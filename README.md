@@ -33,6 +33,9 @@ sudo mkdir -p /tmp/stick && sudo mount /dev/sda1 /tmp/stick
 sudo nano /tmp/stick/2_wave_tables.scd   # make your changes and save
 sudo umount /tmp/stick
 
+If in quite mode one need to start usb:
+sudo bash /home/alarm/QB_Nebulae_V2/Code/scripts/usb_power.sh on && sudo mount /dev/sda1 /tmp/stick
+
 --See buffer under run in jack
 sudo journalctl -u 'jack@*' -f -n 0 | grep --line-buffered XRun
 #Count xruns in the last 10 minutes:
