@@ -11,7 +11,7 @@
 #    (it reboots once more by itself to install the SC extensions)
 # 5. this script waits until the Nebulae is back and shows the version
 #
-# The USB stick must be in the Nebulae.
+# The USB stick must be in the Nebulae (quiet mode's USB off is switched on).
 # Settings (environment variables):
 #   NEB_HOST     default alarm@alarmpi.local
 #   NEB_PW       ssh password of alarm, default alarm
@@ -74,6 +74,15 @@ echo "=== 3/4 Putting it on the USB stick"
 # Code/nebulae (fileloader.py, logger.py) and Code/web/NebFile/file_operations.py.
 neb "echo '$NEB_ROOT_PW' | sudo -S -p '' bash -c '
     set -e
+    # Quiet mode unbinds the USB controller: no /dev/sda1 until it is on again.
+    usb=/home/alarm/QB_Nebulae_V2/Code/scripts/usb_power.sh
+    usb_was_on=1
+    if [ -f \$usb ]; then
+        bash \$usb status || usb_was_on=0
+        bash \$usb on
+    fi
+    restore_usb() { [ \$usb_was_on = 1 ] || bash \$usb off; }
+    trap restore_usb EXIT
     [ -b /dev/sda1 ] || { echo \"no USB stick (/dev/sda1) in the Nebulae\"; exit 1; }
     mkdir -p /mnt/memory
     mounted=0
@@ -84,6 +93,7 @@ neb "echo '$NEB_ROOT_PW' | sudo -S -p '' bash -c '
     [ \"\$got\" = \"$size\" ] || { echo \"size on the stick is \$got, expected $size\"; exit 1; }
     [ \$mounted = 1 ] && umount /mnt/memory
     rm -f /tmp/neb_update.zip
+    trap - EXIT
     echo \"on the stick, rebooting\"
     (sleep 1; reboot) > /dev/null 2>&1 &
 '" || { echo "could not put the update on the stick, nothing was changed"; exit 1; }
