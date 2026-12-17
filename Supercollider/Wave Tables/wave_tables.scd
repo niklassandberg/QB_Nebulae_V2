@@ -1,10 +1,21 @@
+/*
+nebconfigbegin
+osc:pitch,/scsynth/octave,0,5
+osc:blend,/scsynth/range,0,2
+osc:speed,/scsynth/position,0,1
+osc:window,/scsynth/scan,0,1
+nebconfigend
+*/
 
 // Wavetable synth. The wt_*.wav files in the audio folder (mono, frames of
 // 2048 samples, e.g. 256 x 2048 as from Serum) are prepared once without
 // aliasing (NebPatch.loadWavetables) and kept in a cache until a file changes.
-//   pitch   frequency, blend sets the range (low 16-65 Hz .. high 523-2093 Hz)
+//   pitch   frequency, 5 octaves (1V/oct); blend moves the range up 2 octaves
+//           (low 16-65 Hz .. high 523-2093 Hz)
 //   speed   position inside the wavetable file
 //   window  scans across the files
+// The four values go straight to scsynth (/scsynth/ in the block above), already
+// scaled; the synth reads them with NebCtl.kr.
 s.waitForBoot {
     var neb = NebInterface.init(s);
     var wtSize = 2048, numMaps = 16, ratio = 2.sqrt;  // as loadWavetables' defaults
@@ -13,17 +24,13 @@ s.waitForBoot {
         "wave_tables: no wt_*.wav in %".format(NebInterface.audioPath).warn;
     } {
         {
-            var pitchVal = NebPitch.kr(0, 1);
-            var offset = NebBlend.kr(0, 1);
-            var base = LinExp.kr(offset, 0, 1, 16.3515, 65.406);
-            var top  = LinExp.kr(offset, 0, 1, 523.251, 2093.004);
-            var freq = LinExp.kr(pitchVal, 0, 1, base, top);
+            var freq = 16.3515 * 2.pow(NebCtl.kr(\range) + NebCtl.kr(\octave));
 
             var sigs = bufs.collect { |b|
                 var last = NebPatch.wavetablePositions(b, wtSize, numMaps) - 1.001;
                 MultiWtOsc.ar(
                     freq,
-                    NebSpeed.kr(0, last),
+                    NebCtl.kr(\position) * last,
                     0, 0,
                     bufnum: b, numTables: numMaps, wtSize: wtSize, ratio: ratio,
                     numOscs: 1, detune: 1.0,
@@ -31,7 +38,7 @@ s.waitForBoot {
                     mapOffset: 1       // map 0 is unfiltered, see loadWavetables
                 )
             };
-            var wtScan = NebWindow.kr(0, bufs.size - 1);
+            var wtScan = NebCtl.kr(\scan) * (bufs.size - 1);
             SelectX.ar(wtScan, sigs) ! 2 * 0.7
         }.play;
     };
