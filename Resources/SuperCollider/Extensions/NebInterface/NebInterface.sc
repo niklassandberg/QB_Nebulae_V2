@@ -30,6 +30,10 @@ NebInterface {
 	classvar settings;
 	classvar settingBuses;
 	classvar pageBuses;          // encoder pages (Python): name -> bus of /neb/page/<name>
+	// Where Nebulae sends the patch's values (see *prRoutes): name -> bus.
+	classvar scsynthBuses;
+	classvar sclangBuses;
+	classvar routes = "";        // from /neb/loadScFile, read by the next init
 	// Version 0 (no \version key): the state dictionary alone.
 	classvar stateVersion = 1;
 	// +1 on every init, so an older NebPatch knows it is stale.
@@ -71,6 +75,7 @@ NebInterface {
 		buses = Dictionary.new;
 		settingBuses = IdentityDictionary.new;
 		pageBuses = IdentityDictionary.new;
+		this.prRoutes;
 		initialized = true;
 		generation = generation + 1;
 		patch = NebPatch(s, generation);
@@ -102,6 +107,7 @@ NebInterface {
 				OSCdef(\hasBeenLoaded).free; // remove previous handshake listener before loading new file
 				this.prSaveState; // the old patch's values, before its clocks are cleared
 				currentPatch = PathName(file).fileNameWithoutExtension;
+				routes = (msg[2] ? "").asString;
 				file.load;
 			};
         }, '/neb/loadScFile');
@@ -234,6 +240,52 @@ NebInterface {
 			OSCdef(("page_" ++ name).asSymbol, { |msg| bus.set(msg[1]) }, "/neb/page/" ++ name);
 		};
 		^bus
+	}
+
+	/* Where Nebulae sends a value, set by the path in the .scd's nebconfig block:
+
+	       osc:density,/scsynth/feedback,0,1           straight onto a control bus
+	       page:pitch:note,/scsynth/note,16,76,lin,0.4  (no sclang on the way)
+	       osc:reset,/sclang/strum,0,1                  to sclang: onBusChange(\strum, ...)
+
+	   Nebulae reads the block (nebconfig.py) and sends the result with
+	   /neb/loadScFile: "scsynth:<name>=<bus> ... sclang:<name> ...". A SynthDef
+	   reads any of them with NebCtl.kr(\feedback). A name with both: the bus
+	   comes from scsynth, sclang only calls its function. Any other path
+	   (/neb/page/<name>) is a page bus as before.
+	*/
+	*prRoutes {
+		scsynthBuses = IdentityDictionary.new;
+		sclangBuses = IdentityDictionary.new;
+		routes.split($ ).do { |route|
+			var kind = route.split($:), name, bus;
+			if (kind.size == 2 and: { kind[0] == "scsynth" }) {
+				#name, bus = kind[1].split($=);
+				if (bus.notNil) {
+					// Not reserved: the bus is above this client's allocator range
+					// (maxLogins splits the buses), so reserve() would throw.
+					bus = bus.asInteger;
+					scsynthBuses[name.asSymbol] = Bus(\control, bus, 1, server);
+				}
+			};
+			// The scsynth: routes come first: a name already there keeps its bus.
+			if (kind.size == 2 and: { kind[0] == "sclang" }) {
+				name = kind[1].asSymbol;
+				if (scsynthBuses[name].isNil) { sclangBuses[name] = Bus.control(server, 1) };
+				OSCdef(("sclang_" ++ name).asSymbol, { |msg|
+					var val = msg[1];
+					sclangBuses[name] !? { |b| b.set(val) };
+					busValues[name] = val;
+					busCallbacks[name].value(val);
+				}, "/sclang/" ++ name);
+			};
+		};
+	}
+
+	// The bus of a name in the nebconfig block: /scsynth/, /sclang/ or a page.
+	*ctlBus { |name|
+		name = name.asSymbol;
+		^scsynthBuses[name] ?? { sclangBuses[name] } ?? { this.pageBus(name) }
 	}
 
 	*prStateChanged {
@@ -375,6 +427,7 @@ NebInterface {
 		if(buses.notNil) { buses.values.do { |b| b.free }; buses.clear };
 		if(settingBuses.notNil) { settingBuses.do(_.free); settingBuses.clear };
 		if(pageBuses.notNil) { pageBuses.do(_.free); pageBuses.clear };
+		if(sclangBuses.notNil) { sclangBuses.do(_.free); sclangBuses.clear };
 		OSCdef.all.do(_.free);   // free OSC callbacks
 		MIDIdef.freeAll;
 		
@@ -663,9 +716,15 @@ NebSetting {
 	*kr { |name| ^In.kr(NebInterface.settingBus(name)) }
 }
 
-// An encoder page of the .scd's nebconfig block (page:speed:reverb,...): NebPage.kr(\reverb)
+// A value of the .scd's nebconfig block (osc:, page:, hold:): NebCtl.kr(\reverb),
+// wherever it is sent (/scsynth/, /sclang/ or /neb/page/).
+NebCtl {
+	*kr { |name| ^In.kr(NebInterface.ctlBus(name)) }
+}
+
+// As NebCtl, the older name.
 NebPage {
-	*kr { |name| ^In.kr(NebInterface.pageBus(name.asSymbol)) }
+	*kr { |name| ^In.kr(NebInterface.ctlBus(name)) }
 }
 
 NebPitch         : UGenValueRange { *busKey { ^\pitch } }

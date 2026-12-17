@@ -29,6 +29,9 @@ class EncoderControlHandler(ControlHandler):
         self.pageState = None
         self.page_sent = {}
         self.cv_assign = False
+        self.bindings = {}  # control -> [(path, min, max, curve)], the osc: lines
+        self.osc_sent = {}
+        self.speed_leds = False
 
     def setConfig(self, config, pages_path):  # nebconfig.NebConfig
         for name in ENCODERS:
@@ -64,6 +67,32 @@ class EncoderControlHandler(ControlHandler):
                 chn.setOutputPeriod(output_period)
             else:
                 chn.setOutputPeriod(digitaldata.DEFAULT_OUTPUT_PERIOD)
+
+    def setBindings(self, bindings):
+        self.bindings = {}
+        for control, path, lo, hi, curve in bindings:
+            self.bindings.setdefault(control, []).append((path, lo, hi, curve))
+        self.osc_sent = {}
+
+    def setSpeedLeds(self, config):
+        self.speed_leds = config.speedLeds() == "playback" and "speed" in self.bindings
+
+    # The playback speed sent for speed (speedleds,playback), else None.
+    def playbackSpeed(self):
+        if not self.speed_leds or "speed" in self.pages:
+            return None
+        path, lo, hi, curve = self.bindings["speed"][0]
+        return encoderpages.scale(self.channeldict["speed"].getValue(), lo, hi, curve)
+
+    # A bound control: each of its osc: paths, scaled; only what changed
+    # unless full.
+    def sendBound(self, name, value, full=False):
+        sent = self.osc_sent
+        for path, lo, hi, curve in self.bindings.get(name, []):
+            out = encoderpages.scale(value, lo, hi, curve)
+            if full or sent.get(path) != out:
+                self.sendPath(path, out)
+                sent[path] = out
 
     def setPages(self, config, pages_path):
         self.savePages()  # the previous instrument's

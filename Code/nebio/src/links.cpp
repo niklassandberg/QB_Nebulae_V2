@@ -14,6 +14,7 @@ namespace {
 constexpr const char *kScHost = "127.0.0.1";
 constexpr const char *kScSendPort = "3010";    // scsender.py rPort
 constexpr const char *kScListenPort = "3011";  // scsender.py sPort
+constexpr const char *kScsynthPort = "57110";
 
 // Index = NEBIO_RGB_* id
 constexpr const char *kLedPath[4] = {"/sc/led/pitch_pos", "/sc/led/pitch_neg",
@@ -181,6 +182,14 @@ void ScLink::sendString(const char *name, const char *value) {
     send(name, m);
 }
 
+// /neb/loadScFile <file> <routes>: the routes ride along with the load, so
+// sclang has them before the patch runs, and nothing is asked back.
+void ScLink::loadPatch(const char *file, const char *routes) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (target_ && lo_send(target_, "/neb/loadScFile", "ss", file ? file : "", routes ? routes : "") < 0)
+        logError("could not send /neb/loadScFile: %s", lo_address_errstr(target_));
+}
+
 void ScLink::sendPathInt(const char *path, int value) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!target_) return;
@@ -227,6 +236,24 @@ void OscLink::sendFloat(const char *path, double value) {
     if (!target_) return;
     if (lo_send(target_, path, "f", static_cast<float>(value)) < 0)
         logError("could not send %s: %s", path, lo_address_errstr(target_));
+}
+
+// ---- scsynth -----------------------------------------------------------------
+
+ScsynthLink &ScsynthLink::instance() {
+    static ScsynthLink *link = new ScsynthLink();  // never destroyed, see GpioChip
+    return *link;
+}
+
+void ScsynthLink::setBus(int bus, double value) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!target_) target_ = lo_address_new(kScHost, kScsynthPort);
+    if (!target_) {
+        logError("could not create OSC address %s:%s", kScHost, kScsynthPort);
+        return;
+    }
+    if (lo_send(target_, "/c_set", "if", bus, static_cast<float>(value)) < 0)
+        logError("could not set bus %d: %s", bus, lo_address_errstr(target_));
 }
 
 }  // namespace nebio

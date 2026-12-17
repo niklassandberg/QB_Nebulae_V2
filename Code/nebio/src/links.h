@@ -1,5 +1,6 @@
-// links.h - OSC over UDP (liblo): to sclang (ScLink), and to the engine of
-// the Pd or programs bank (OscLink).
+// links.h - OSC over UDP (liblo): to sclang (ScLink), to scsynth's control
+// buses (ScsynthLink), and to the engine of the Pd or programs bank (OscLink).
+// Each has its own lock: none waits for another.
 #pragma once
 
 #include <lo/lo.h>
@@ -28,6 +29,7 @@ public:
     void sendString(const char *name, const char *value);
     void sendPathInt(const char *path, int value);
     void sendPathFloat(const char *path, double value);
+    void loadPatch(const char *file, const char *routes);
     void clearCache();
 
     std::atomic<bool> synthIsUp{false};
@@ -70,6 +72,22 @@ public:
 
 private:
     OscLink() = default;
+
+    std::mutex mutex_;
+    lo_address target_ = nullptr;
+};
+
+// scsynth itself (127.0.0.1:57110): /c_set on a control bus, for the
+// "/scsynth/<name>" lines of an .scd's nebconfig block. Send only, so a
+// value takes no detour through sclang.
+class ScsynthLink {
+public:
+    static ScsynthLink &instance();
+
+    void setBus(int bus, double value);
+
+private:
+    ScsynthLink() = default;
 
     std::mutex mutex_;
     lo_address target_ = nullptr;

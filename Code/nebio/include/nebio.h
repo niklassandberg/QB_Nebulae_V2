@@ -126,6 +126,9 @@ NEBIO_API void nebio_sc_send_string(const char *name, const char *value);
 /* Always sent. */
 NEBIO_API void nebio_sc_send_path_int(const char *path, int value);
 NEBIO_API void nebio_sc_send_path_float(const char *path, double value);
+/* "/neb/loadScFile <file> <routes>", always sent. routes: "scsynth:<name>=<bus>
+   ... sclang:<name> ...", the /scsynth/ and /sclang/ paths of its nebconfig block. */
+NEBIO_API void nebio_sc_load(const char *file, const char *routes);
 NEBIO_API void nebio_sc_clear_cache(void);
 
 /* Set by "/sc/up" from sclang. */
@@ -135,13 +138,15 @@ NEBIO_API void nebio_sc_set_synth_down(void);   /* also clears the cache */
 NEBIO_API int  nebio_sc_handshake(void);
 NEBIO_API void nebio_sc_zero_handshake(void);
 
-/* ---- Programs bank (OSC to a program's port) ----------------------------- */
+/* ---- Engine of the Pd or programs bank (OSC to its port) ----------------- */
 
 /* To 127.0.0.1:<port>; opening again changes the port. */
 NEBIO_API int  nebio_osc_open(int port);
 NEBIO_API void nebio_osc_close(void);
 /* Always sent. */
 NEBIO_API void nebio_osc_send_float(const char *path, double value);
+/* /c_set <bus> <value> to scsynth (127.0.0.1:57110). Never blocks. */
+NEBIO_API void nebio_scsynth_set(int bus, double value);
 
 /* ---- Codec card ---------------------------------------------------------- */
 

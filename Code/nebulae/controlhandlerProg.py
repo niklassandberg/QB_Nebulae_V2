@@ -1,4 +1,3 @@
-import encoderpages
 import nebio
 from controlhandlerEncoders import EncoderControlHandler
 
@@ -9,22 +8,11 @@ class ProgControlHandler(EncoderControlHandler):
         self.oscPort = kwargs.pop("oscPort")
         bindings = kwargs.pop("bindings")
         super(ProgControlHandler, self).__init__(*args, **kwargs)
-        self.bindings = {}  # control -> [(path, min, max, curve)]
-        for control, path, lo, hi, curve in bindings:
-            self.bindings.setdefault(control, []).append((path, lo, hi, curve))
-        self.prog_sent = {}
-        self.speed_leds = False
+        self.setBindings(bindings)
 
     def setConfig(self, config, pages_path):
         super(ProgControlHandler, self).setConfig(config, pages_path)
-        self.speed_leds = config.speedLeds() == "playback" and "speed" in self.bindings
-
-    # The playback speed sent for speed (speedleds,playback), else None.
-    def playbackSpeed(self):
-        if not self.speed_leds or "speed" in self.pages:
-            return None
-        path, lo, hi, curve = self.bindings["speed"][0]
-        return encoderpages.scale(self.channeldict["speed"].getValue(), lo, hi, curve)
+        self.setSpeedLeds(config)
 
     def closeSockets(self):
         self.saveInstrument()
@@ -37,10 +25,7 @@ class ProgControlHandler(EncoderControlHandler):
         nebio.osc_send("/neb/save", 1)
 
     def sendControl(self, name, value):
-        for path, lo, hi, curve in self.bindings.get(name, []):
-            out = encoderpages.scale(value, lo, hi, curve)
-            nebio.osc_send(path, out)
-            self.prog_sent[path] = out
+        self.sendBound(name, value, full=True)
 
     def sendPath(self, path, value):
         nebio.osc_send(path, value)
@@ -63,16 +48,9 @@ class ProgControlHandler(EncoderControlHandler):
     # nebulae.py starts the handler once the program listens: everything goes
     # on the first pass, then only changes.
     def sendProgMessages(self, channels):
-        sent = self.prog_sent
         for chn in channels:
-            if not self.sendsControl(chn.name):
-                continue
-            value = chn.getValue()
-            for path, lo, hi, curve in self.bindings.get(chn.name, []):
-                out = encoderpages.scale(value, lo, hi, curve)
-                if sent.get(path) != out:
-                    nebio.osc_send(path, out)
-                    sent[path] = out
+            if self.sendsControl(chn.name):
+                self.sendBound(chn.name, chn.getValue())
         self.sendPages()
 
     def updateAll(self):

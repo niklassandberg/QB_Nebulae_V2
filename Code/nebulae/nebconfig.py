@@ -14,6 +14,10 @@
 #   hold:record:speed:echo_cutoff,/audrey/echo_cutoff,100,8000[,curve[,default[,step]]]
 #                                            .scd/.prog: the encoder while the button is held
 #   hold:record+file:pitch:echo_volume,...   while file is held during the record hold
+#   osc:density,/scsynth/feedback,0,1        .scd: a path /scsynth/<name> goes straight to
+#                                            a control bus of scsynth, /sclang/<name> to
+#                                            sclang (NebInterface.onBusChange), any other
+#                                            path to sclang as it is
 # Details: Programs/README.md.
 #
 # Where the entries are:
@@ -24,8 +28,10 @@
 #                                             */   (sclang never sees it)
 #   .pd     one comment box per entry, starting with "nebconfig":
 #           nebconfig kernel,rt
-# A key given twice: the last one counts. A line starting with # is a comment
-# (a whole line only, not after an entry).
+# A key given twice: the last one counts, except osc:, page: and hold: lines,
+# which all count: a second line of the same page sends its value to one more
+# path (its own min, max and curve). A line starting with # is a comment (a
+# whole line only, not after an entry).
 
 import io
 import os
@@ -47,6 +53,12 @@ ENCODERS = ("speed", "pitch")
 HOLD_BUTTONS = ("record", "file", "reset", "freeze", "source")
 
 KERNELS = ("rt", "normal", "any")
+
+SCSYNTH_PREFIX = "/scsynth/"
+SCLANG_PREFIX = "/sclang/"
+# The top of scsynth's 16384 control buses, out of reach of sclang's allocator.
+SCSYNTH_BUS_BASE = 16000
+SCSYNTH_BUSES = 384
 
 BLOCK_SIZES = (32, 64, 128, 256, 512, 1024)
 DEFAULT_BLOCK_SIZE = 128
@@ -71,12 +83,15 @@ def instrumentPath(bank, instr):
 class NebConfig(object):
     def __init__(self, entries, body=""):
         self._dict = dict()
+        self._lines = []  # every entry in block order, a key given twice too
         for line in entries:
             line = line.rstrip()
             if not line or line.lstrip().startswith("#"):
                 continue
             values = line.split(",")
-            self._dict[values.pop(0)] = values
+            key = values.pop(0)
+            self._lines.append((key, values))
+            self._dict[key] = values
         self.body = body  # the file without the block
 
     @classmethod
@@ -173,7 +188,7 @@ class NebConfig(object):
     # ([(control, path, min, max, curve)], [error, ...])
     def oscBindings(self):
         bindings, errors = [], []
-        for key, values in self._dict.items():
+        for key, values in self._lines:
             if not key.startswith("osc:"):
                 continue
             control = key[4:].strip()
@@ -192,11 +207,12 @@ class NebConfig(object):
                 errors.append("%s,%s: %s" % (key, ",".join(values), e))
         return bindings, errors
 
-    # ({encoder: [(name, path, min, max, curve, default, step)]}, [error, ...])
+    # ({encoder: [(name, path, min, max, curve, default, step, more)]}, [error, ...])
+    # more: the further lines of the same page, [(path, min, max, curve)].
     def encoderPages(self):
-        pages, errors = {}, []
+        pages, errors, seen = {}, [], {}
         usage = "page:<speed|pitch>:<name>," + PAGE_FIELDS
-        for key, values in self._dict.items():
+        for key, values in self._lines:
             if not key.startswith("page:"):
                 continue
             values = [v.strip() for v in values]
@@ -204,7 +220,8 @@ class NebConfig(object):
                 parts = key.split(":")
                 if len(parts) != 3 or parts[1] not in ENCODERS or not parts[2]:
                     raise ValueError(usage)
-                pages.setdefault(parts[1], []).append((parts[2],) + _pageFields(values, usage))
+                pageList = pages.setdefault(parts[1], [])
+                _addPage(pageList, seen, key, parts[2], _pageFields(values, usage))
             except ValueError as e:
                 errors.append("%s,%s: %s" % (key, ",".join(values), e))
         return pages, errors
@@ -213,9 +230,9 @@ class NebConfig(object):
     # pressed during that hold ("record+file"): as encoderPages, by layer.
     # ({layer: {encoder: [(name, path, min, max, curve, default, step)]}}, [error, ...])
     def holdPages(self):
-        holds, errors = {}, []
+        holds, errors, seen = {}, [], {}
         usage = "hold:<%s>[+<button>]:<speed|pitch>:<name>,%s" % ("|".join(HOLD_BUTTONS), PAGE_FIELDS)
-        for key, values in self._dict.items():
+        for key, values in self._lines:
             if not key.startswith("hold:"):
                 continue
             values = [v.strip() for v in values]
@@ -227,11 +244,36 @@ class NebConfig(object):
                 if len(buttons) > 2 or len(set(buttons)) != len(buttons) \
                         or any(b not in HOLD_BUTTONS for b in buttons):
                     raise ValueError(usage)
-                holds.setdefault(parts[1], {}).setdefault(parts[2], []).append(
-                    (parts[3],) + _pageFields(values, usage))
+                pageList = holds.setdefault(parts[1], {}).setdefault(parts[2], [])
+                _addPage(pageList, seen, key, parts[3], _pageFields(values, usage))
             except ValueError as e:
                 errors.append("%s,%s: %s" % (key, ",".join(values), e))
         return holds, errors
+
+    # The names of the paths with this prefix in the osc:, page: and hold:
+    # lines, in the order they first appear.
+    def routeNames(self, prefix):
+        names = []
+        for key, values in self._lines:
+            if not key.startswith(("osc:", "page:", "hold:")) or not values:
+                continue
+            path = values[0].strip()
+            name = path[len(prefix):]
+            if path.startswith(prefix) and name and name not in names:
+                names.append(name)
+        return names
+
+    # name -> scsynth control bus of the "/scsynth/<name>" paths.
+    def scsynthBuses(self):
+        names = self.routeNames(SCSYNTH_PREFIX)[:SCSYNTH_BUSES]
+        return dict((name, SCSYNTH_BUS_BASE + i) for i, name in enumerate(names))
+
+    # What sclang needs to know, sent with /neb/loadScFile: the scsynth bus of
+    # each /scsynth/ name and the /sclang/ names to listen for.
+    def scRoutes(self):
+        routes = ["scsynth:%s=%d" % (name, bus) for name, bus in self.scsynthBuses().items()]
+        routes += ["sclang:%s" % name for name in self.routeNames(SCLANG_PREFIX)]
+        return " ".join(routes)
 
     def cvTargets(self):
         targets = {}
@@ -253,6 +295,17 @@ class NebConfig(object):
         if number not in choices:
             raise ValueError("%s %r: one of %s" % (key, value, choices))
         return number
+
+
+# A page's first line makes it; a later line of the same key (seen: key ->
+# its page) adds a destination.
+def _addPage(pageList, seen, key, name, fields):
+    path, lo, hi, curve, default, step = fields
+    if key in seen:
+        seen[key][7].append((path, lo, hi, curve))
+    else:
+        seen[key] = (name, path, lo, hi, curve, default, step, [])
+        pageList.append(seen[key])
 
 
 # (path, min, max, curve, default, step) of a page: or hold: line.

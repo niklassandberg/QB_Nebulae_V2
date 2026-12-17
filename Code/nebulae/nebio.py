@@ -93,6 +93,7 @@ def lib():
         "nebio_sc_send_float": (None, [c_char_p, c_double]),
         "nebio_sc_send_bool": (None, [c_char_p, c_int]),
         "nebio_sc_send_string": (None, [c_char_p, c_char_p]),
+        "nebio_sc_load": (None, [c_char_p, c_char_p]),
         "nebio_sc_send_path_int": (None, [c_char_p, c_int]),
         "nebio_sc_send_path_float": (None, [c_char_p, c_double]),
         "nebio_sc_clear_cache": (None, []),
@@ -104,6 +105,7 @@ def lib():
         "nebio_osc_open": (c_int, [c_int]),
         "nebio_osc_close": (None, []),
         "nebio_osc_send_float": (None, [c_char_p, c_double]),
+        "nebio_scsynth_set": (None, [c_int, c_double]),
         "nebio_stats": (c_char_p, []),
     }
     for name, (restype, argtypes) in sigs.items():
@@ -343,6 +345,10 @@ class LedDriver(object):
 _osc_paths = {}
 
 
+def sc_load(file, routes):
+    lib().nebio_sc_load(_b(file), _b(routes))
+
+
 def sc_send_path_float(path, value):
     bpath = _osc_paths.get(path)
     if bpath is None:
@@ -366,6 +372,11 @@ def osc_send(path, value):
     if bpath is None:
         bpath = _osc_paths[path] = _b(path)
     lib().nebio_osc_send_float(bpath, float(value))
+
+
+# /c_set on scsynth's control bus (the "/scsynth/<name>" lines of an .scd).
+def scsynth_set(bus, value):
+    lib().nebio_scsynth_set(int(bus), float(value))
 
 
 # -1: the card driver has no counter.

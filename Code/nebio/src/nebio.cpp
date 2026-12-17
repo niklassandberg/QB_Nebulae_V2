@@ -29,6 +29,7 @@ using nebio::CardClip;
 using nebio::Inputs;
 using nebio::Leds;
 using nebio::OscLink;
+using nebio::ScsynthLink;
 using nebio::ScLink;
 
 extern "C" {
@@ -118,6 +119,7 @@ void nebio_sc_send_path_int(const char *path, int value) { ScLink::instance().se
 void nebio_sc_send_path_float(const char *path, double value) {
     ScLink::instance().sendPathFloat(path, value);
 }
+void nebio_sc_load(const char *file, const char *routes) { ScLink::instance().loadPatch(file, routes); }
 void nebio_sc_clear_cache(void) { ScLink::instance().clearCache(); }
 
 int nebio_sc_synth_is_up(void) { return ScLink::instance().synthIsUp; }
@@ -133,6 +135,7 @@ void nebio_sc_zero_handshake(void) { ScLink::instance().handshake = false; }
 int nebio_osc_open(int port) { return OscLink::instance().open(port) ? 0 : -1; }
 void nebio_osc_close(void) { OscLink::instance().close(); }
 void nebio_osc_send_float(const char *path, double value) { OscLink::instance().sendFloat(path, value); }
+void nebio_scsynth_set(int bus, double value) { ScsynthLink::instance().setBus(bus, value); }
 
 // ---- Codec card ------------------------------------------------------------
 

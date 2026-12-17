@@ -568,7 +568,7 @@ class Runner(object):
         elif op == "h.prog":
             h = o[a[0]]
             self.put([h.oscPort, h.speed_leds,
-                      [[k, h.prog_sent[k]] for k in sorted(h.prog_sent)],
+                      [[k, h.osc_sent[k]] for k in sorted(h.osc_sent)],
                       [[k, [list(t) for t in h.bindings[k]]] for k in sorted(h.bindings)]])
         elif op == "h.pd":
             h = o[a[0]]

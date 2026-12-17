@@ -1,6 +1,7 @@
 import time
 
 import control
+import nebconfig
 import nebio
 import scsender
 from controlhandlerEncoders import EncoderControlHandler, ENCODERS
@@ -11,6 +12,8 @@ class SCControlHandler(EncoderControlHandler):
         super(SCControlHandler, self).__init__(*args, **kwargs)
         self.scSock = scsender.ScSend()
         self.rawReady = False
+        self.scsynth_buses = {}  # name -> control bus of its "/scsynth/<name>" lines
+        self.sc_routes = ""      # for sclang, with /neb/loadScFile
         for name in ENCODERS:
             self.encoders[name]["rawencoder"] = control.ControlChannel(None, name, 0, "rawencoder")
 
@@ -28,11 +31,28 @@ class SCControlHandler(EncoderControlHandler):
         if self.scSock.is_connected():
             self.scSock.send("save", 1)
 
+    # A control with osc: lines goes there, scaled; one without as /neb/<name>.
     def sendControl(self, name, value):
-        self.scSock.send(name, value)
+        if name in self.bindings:
+            self.sendBound(name, value, full=True)
+        else:
+            self.scSock.send(name, value)
 
+    def sendChannel(self, name, value):
+        if name in self.bindings:
+            self.sendBound(name, value)
+        else:
+            self.scSock.send(name, value)
+
+    # /scsynth/<name>: straight onto its control bus; anything else (also
+    # /sclang/<name>) to sclang.
     def sendPath(self, path, value):
-        nebio.sc_send_path_float(path, value)
+        if path.startswith(nebconfig.SCSYNTH_PREFIX):
+            bus = self.scsynth_buses.get(path[len(nebconfig.SCSYNTH_PREFIX):])
+            if bus is not None:
+                nebio.scsynth_set(bus, value)
+        else:
+            nebio.sc_send_path_float(path, value)
 
     def rawChannels(self):
         return [chn for chn in self.channels if chn.source == "rawencoder"]
@@ -41,7 +61,14 @@ class SCControlHandler(EncoderControlHandler):
         self.setRawActive(False)
         self.rawReady = False
         nebio.led_clear_sc()  # the old patch's LED colours
+        bindings, errors = config.oscBindings()
+        for error in errors:
+            self.classlog.error("nebconfig: %s", error)
+        self.setBindings(bindings)
+        self.scsynth_buses = config.scsynthBuses()
+        self.sc_routes = config.scRoutes()
         super(SCControlHandler, self).setConfig(config, pages_path)
+        self.setSpeedLeds(config)
 
     def isRaw(self, name):
         chn = self.channeldict.get(name)
@@ -57,6 +84,7 @@ class SCControlHandler(EncoderControlHandler):
     def startRawEncoders(self):
         self.rawReady = True
         self.page_sent = {}  # the patch's NebPage buses exist now
+        self.osc_sent = {}
         if self.control_mode == "supercollider":
             self.setRawActive(True)
 
@@ -113,7 +141,7 @@ class SCControlHandler(EncoderControlHandler):
                     chn.setIgnoreHID(self.buttonBlocked(chn.name))
                 chn.update() #update all control values
                 if self.sendsControl(chn.name):
-                    self.scSock.send(chn.name, chn.getValue()) ##for each channel I send a OSC message
+                    self.sendChannel(chn.name, chn.getValue())
             self.sendPages()
 
     # specific supercollider things
@@ -182,7 +210,7 @@ class SCControlHandler(EncoderControlHandler):
     def loadScSynth(self, patch):
         self.scSock.setSynthIsDown()
         self.waitForSclangPort()
-        self.scSock.send('loadScFile', patch)
+        nebio.sc_load(patch, self.sc_routes)
         self.synthIsUpStatus()
 
     def closeScSynthProcess(self):
@@ -197,9 +225,9 @@ class SCControlHandler(EncoderControlHandler):
                 continue # nebio and sclang handle it
             chn.update()
             if self.sendsControl(chn.name):
-                self.scSock.send(chn.name, chn.getValue()) ##for each channel I send a OSC message
+                self.sendChannel(chn.name, chn.getValue())
         for chn in self.altchannels:
             chn.update()
-            self.scSock.send(chn.name, chn.getValue()) ##for each channel I send a OSC message
+            self.sendChannel(chn.name, chn.getValue())
         self.sendPages()
 

@@ -45,7 +45,9 @@ def scale(value, lo, hi, curve):
 
 
 class Page(object):
-    def __init__(self, name, path, lo, hi, curve, default, step=PAGE_STEP):
+    # more: further destinations of the same value, [(path, lo, hi, curve)]
+    # (a page: line given twice, e.g. to /sclang/ and /scsynth/).
+    def __init__(self, name, path, lo, hi, curve, default, step=PAGE_STEP, more=()):
         self.name = name
         self.path = path
         self.lo = lo
@@ -53,6 +55,7 @@ class Page(object):
         self.curve = curve
         self.value = default  # 0..1
         self.step = step
+        self.more = list(more)
 
 
 class EncoderPages(object):
@@ -103,7 +106,12 @@ class EncoderPages(object):
         return min(1.0, max(0.0, v))
 
     def outputs(self, cv):
-        return [(p.path, scale(self.withCV(p, cv), p.lo, p.hi, p.curve)) for p in self.pages]
+        out = []
+        for p in self.pages:
+            v = self.withCV(p, cv)
+            out.append((p.path, scale(v, p.lo, p.hi, p.curve)))
+            out.extend((path, scale(v, lo, hi, curve)) for path, lo, hi, curve in p.more)
+        return out
 
     def colour(self, index):
         if self.hold and index == 0:
