@@ -21,10 +21,6 @@ ret sc_sender_open i:0
 sc.connectSender s
 ret sc_open_sender i:-1
 sc.connectSender s
-sc.sclangHandshakeStatus s
-ret sc_handshake i:1
-sc.sclangHandshakeStatus s
-sc.zeroSclangHandshake s
 sc.startListener s
 ret sc_start_listener i:-1
 sc.startListener s

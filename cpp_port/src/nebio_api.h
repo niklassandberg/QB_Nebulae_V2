@@ -53,8 +53,6 @@ public:
     virtual void sc_load(const std::string &file, const std::string &routes) = 0;
     virtual int sc_synth_is_up() = 0;
     virtual void sc_set_synth_down() = 0;
-    virtual int sc_handshake() = 0;
-    virtual void sc_zero_handshake() = 0;
     virtual int card_clip_count() = 0;
     virtual int osc_open(int port) = 0;
     virtual void osc_close() = 0;

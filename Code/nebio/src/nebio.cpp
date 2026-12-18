@@ -117,8 +117,6 @@ void nebio_sc_load(const char *file, const char *routes) { ScLink::instance().lo
 
 int nebio_sc_synth_is_up(void) { return ScLink::instance().synthIsUp; }
 void nebio_sc_set_synth_down(void) { ScLink::instance().synthIsUp = false; }
-int nebio_sc_handshake(void) { return ScLink::instance().handshake; }
-void nebio_sc_zero_handshake(void) { ScLink::instance().handshake = false; }
 
 // ---- Programs bank ---------------------------------------------------------
 

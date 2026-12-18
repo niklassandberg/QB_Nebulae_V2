@@ -153,7 +153,6 @@ class SCControlHandler(EncoderControlHandler):
         self.classlog.info("startScOscServer")
         self.scSock.connectSender()
         self.scSock.addResiver('/sc/up', None)
-        self.scSock.addResiver('/neb/ready', None)
         #TODO: add other listener
         self.scSock.startListener()
 

@@ -63,11 +63,6 @@ int ScLink::onSynthUp(const char *, const char *, lo_arg **, int, lo_message, vo
     return 0;
 }
 
-int ScLink::onReady(const char *, const char *, lo_arg **, int, lo_message, void *) {
-    instance().handshake = true;
-    return 0;
-}
-
 int ScLink::onLed(const char *path, const char *types, lo_arg **argv, int argc, lo_message,
                   void *user) {
     int id = static_cast<int>(reinterpret_cast<intptr_t>(user));
@@ -96,7 +91,6 @@ bool ScLink::startListener() {
         return false;
     }
     lo_server_thread_add_method(server_, "/sc/up", nullptr, &ScLink::onSynthUp, nullptr);
-    lo_server_thread_add_method(server_, "/neb/ready", nullptr, &ScLink::onReady, nullptr);
     for (intptr_t id = 0; id < 4; ++id)
         lo_server_thread_add_method(server_, kLedPath[id], nullptr, &ScLink::onLed,
                                     reinterpret_cast<void *>(id));

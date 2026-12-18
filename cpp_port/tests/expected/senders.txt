@@ -22,145 +22,139 @@ L18 None
 L19 None
 L21 None
 L23 None
-L24 b:False
-L26 b:True
-L27 None
+L24 b:True
+L26 b:False
 L28 b:True
-L30 b:False
-L32 b:True
-L33 None
-L34 None
-L35 b:True
-L36 None
-L38 b:True
+L29 None
+L30 None
+L31 b:True
+L32 None
+L34 b:True
+L35 None
+L36 call sc_set_synth_down()
+L36 call sc_sender_open()
+L36 call sc_sender_open()
+L36 call sc_send_path_int(s:/sclang/hasbeenloaded,i:0)
+L36 call sc_sender_open()
+L36 call sc_sender_open()
+L36 call sc_open_sender()
+L36 call sc_sender_open()
+L36 call sc_open_sender()
+L36 call sc_listener_running()
+L36 call sc_start_listener()
+L36 call sc_listener_running()
+L36 call sc_start_listener()
+L36 call sc_listener_running()
+L36 call sc_sender_open()
+L36 call sc_listener_running()
+L36 call sc_sender_open()
+L36 call sc_listener_running()
+L36 call sc_stop_listener()
+L36 call sc_sender_open()
+L36 call sc_sender_open()
+L36 call sc_close_sender()
+L36 call sc_listener_running()
+L36 call sc_stop_listener()
+L38 None
 L39 None
-L40 call sc_set_synth_down()
-L40 call sc_sender_open()
-L40 call sc_sender_open()
-L40 call sc_send_path_int(s:/sclang/hasbeenloaded,i:0)
-L40 call sc_sender_open()
-L40 call sc_sender_open()
-L40 call sc_open_sender()
-L40 call sc_sender_open()
-L40 call sc_open_sender()
-L40 call sc_handshake()
-L40 call sc_handshake()
-L40 call sc_zero_handshake()
-L40 call sc_listener_running()
-L40 call sc_start_listener()
-L40 call sc_listener_running()
-L40 call sc_start_listener()
-L40 call sc_listener_running()
-L40 call sc_sender_open()
-L40 call sc_listener_running()
-L40 call sc_sender_open()
-L40 call sc_listener_running()
-L40 call sc_stop_listener()
-L40 call sc_sender_open()
-L40 call sc_sender_open()
-L40 call sc_close_sender()
-L40 call sc_listener_running()
-L40 call sc_stop_listener()
+L40 None
+L41 None
 L42 None
-L43 None
-L44 None
+L43 call sc_send_path_int(s:/sclang/save,i:1)
+L43 call sc_send_path_int(s:/sclang/save,i:1)
+L43 call sc_send_path_int(s:/sclang/quit,i:0)
+L43 call sc_send_path_int(s:/sclang/free,i:2)
+L43 call sc_set_synth_down()
 L45 None
 L46 None
-L47 call sc_send_path_int(s:/sclang/save,i:1)
-L47 call sc_send_path_int(s:/sclang/save,i:1)
-L47 call sc_send_path_int(s:/sclang/quit,i:0)
-L47 call sc_send_path_int(s:/sclang/free,i:2)
-L47 call sc_set_synth_down()
-L49 None
+L47 b:True
+L49 b:False
 L50 None
-L51 b:True
-L53 b:False
-L54 None
-L55 None
-L56 None
-L57 i:0
-L59 i:-1
-L60 s:fake stats
-L61 s:fake error
-L62 None
-L63 call sc_send_path_float(s:/sclang/x,f:0.5)
-L63 call sc_send_path_float(s:/sclang/x,f:1.0)
-L63 call osc_open(i:3023)
-L63 call osc_open(i:3023)
-L63 call osc_send_float(s:/lab/speed,f:1.0)
-L63 call osc_send_float(s:/lab/speed,f:-0.5)
-L63 call osc_close()
-L63 call card_clip_count()
-L63 call card_clip_count()
-L63 call led_clear_sc()
-L64 None
-L65 None
-L66 E:KeyError
-L67 b:False
-L69 b:True
+L51 None
+L52 None
+L53 i:0
+L55 i:-1
+L56 s:fake stats
+L57 s:fake error
+L58 None
+L59 call sc_send_path_float(s:/sclang/x,f:0.5)
+L59 call sc_send_path_float(s:/sclang/x,f:1.0)
+L59 call osc_open(i:3023)
+L59 call osc_open(i:3023)
+L59 call osc_send_float(s:/lab/speed,f:1.0)
+L59 call osc_send_float(s:/lab/speed,f:-0.5)
+L59 call osc_close()
+L59 call card_clip_count()
+L59 call card_clip_count()
+L59 call led_clear_sc()
+L60 None
+L61 None
+L62 E:KeyError
+L63 b:False
+L65 b:True
+L66 None
+L67 i:0
+L68 i:0
+L69 None
 L70 None
-L71 i:0
-L72 i:0
-L73 None
-L74 None
-L75 call inputs_init()
-L75 call encoder_set_raw(i:1,i:1)
-L75 call encoder_set_raw(i:0,i:0)
-L75 call encoder_raw(i:0)
-L75 call encoder_raw(i:1)
-L75 call encoder_set_click(i:1,i:1)
-L75 call encoder_id(i:5,i:6)
-L75 call encoder_steps(i:0)
-L75 call set_eol(i:1)
-L75 call set_eol(i:0)
-L76 [i:0,i:0,i:0]
-L80 [i:1200,i:400,i:400]
-L82 [i:1200,i:400,i:400]
-L83 E:ValueError
-L84 None
-L85 None
-L86 None
-L87 None
-L88 b:False
-L90 b:True
-L92 b:True
-L93 b:False
-L94 b:False
-L95 b:False
-L96 b:False
-L99 b:True
-L100 call set_input_rates(i:1200,i:400,i:400)
-L100 call input_scan_hz()
-L100 call input_digital_hz()
-L100 call input_adc_hz()
-L100 call input_scan_hz()
-L100 call input_digital_hz()
-L100 call input_adc_hz()
-L100 call set_input_rates(i:1000,i:500,i:250)
-L100 call input_scan_hz()
-L100 call input_digital_hz()
-L100 call input_adc_hz()
-L100 call set_scan_jitter(f:0.1)
-L100 call set_scan_jitter(f:0.0)
-L100 call set_scan_trigger(i:1)
-L100 call scan_trigger()
-L100 call set_fast_gpio(i:1)
-L100 call fast_gpio()
-L100 call fast_gpio()
-L100 call set_fast_gpio(i:0)
-L100 call fast_gpio()
-L100 call set_gate_holdoff_us(i:5000)
-L100 call set_gate_interrupts(i:0)
-L100 call gate_interrupts()
-L100 call set_gate_holdoff_us(i:0)
-L100 call set_gate_interrupts(i:1)
-L100 call gate_interrupts()
-L100 call set_gate_holdoff_us(i:2)
-L100 call set_gate_interrupts(i:1)
-L100 call gate_interrupts()
-L100 call set_gate_holdoff_us(i:2)
-L100 call set_gate_interrupts(i:1)
-L100 call gate_interrupts()
-L100 call set_gate_holdoff_us(i:12000)
-L100 call set_gate_interrupts(i:1)
-L100 call gate_interrupts()
+L71 call inputs_init()
+L71 call encoder_set_raw(i:1,i:1)
+L71 call encoder_set_raw(i:0,i:0)
+L71 call encoder_raw(i:0)
+L71 call encoder_raw(i:1)
+L71 call encoder_set_click(i:1,i:1)
+L71 call encoder_id(i:5,i:6)
+L71 call encoder_steps(i:0)
+L71 call set_eol(i:1)
+L71 call set_eol(i:0)
+L72 [i:0,i:0,i:0]
+L76 [i:1200,i:400,i:400]
+L78 [i:1200,i:400,i:400]
+L79 E:ValueError
+L80 None
+L81 None
+L82 None
+L83 None
+L84 b:False
+L86 b:True
+L88 b:True
+L89 b:False
+L90 b:False
+L91 b:False
+L92 b:False
+L95 b:True
+L96 call set_input_rates(i:1200,i:400,i:400)
+L96 call input_scan_hz()
+L96 call input_digital_hz()
+L96 call input_adc_hz()
+L96 call input_scan_hz()
+L96 call input_digital_hz()
+L96 call input_adc_hz()
+L96 call set_input_rates(i:1000,i:500,i:250)
+L96 call input_scan_hz()
+L96 call input_digital_hz()
+L96 call input_adc_hz()
+L96 call set_scan_jitter(f:0.1)
+L96 call set_scan_jitter(f:0.0)
+L96 call set_scan_trigger(i:1)
+L96 call scan_trigger()
+L96 call set_fast_gpio(i:1)
+L96 call fast_gpio()
+L96 call fast_gpio()
+L96 call set_fast_gpio(i:0)
+L96 call fast_gpio()
+L96 call set_gate_holdoff_us(i:5000)
+L96 call set_gate_interrupts(i:0)
+L96 call gate_interrupts()
+L96 call set_gate_holdoff_us(i:0)
+L96 call set_gate_interrupts(i:1)
+L96 call gate_interrupts()
+L96 call set_gate_holdoff_us(i:2)
+L96 call set_gate_interrupts(i:1)
+L96 call gate_interrupts()
+L96 call set_gate_holdoff_us(i:2)
+L96 call set_gate_interrupts(i:1)
+L96 call gate_interrupts()
+L96 call set_gate_holdoff_us(i:12000)
+L96 call set_gate_interrupts(i:1)
+L96 call gate_interrupts()

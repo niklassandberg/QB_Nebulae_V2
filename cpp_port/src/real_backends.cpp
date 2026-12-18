@@ -56,8 +56,6 @@ public:
     void sc_load(const std::string &f, const std::string &r) override { nebio_sc_load(f.c_str(), r.c_str()); }
     int sc_synth_is_up() override { return nebio_sc_synth_is_up(); }
     void sc_set_synth_down() override { nebio_sc_set_synth_down(); }
-    int sc_handshake() override { return nebio_sc_handshake(); }
-    void sc_zero_handshake() override { nebio_sc_zero_handshake(); }
     int card_clip_count() override { return nebio_card_clip_count(); }
     int osc_open(int port) override { return nebio_osc_open(port); }
     void osc_close() override { nebio_osc_close(); }

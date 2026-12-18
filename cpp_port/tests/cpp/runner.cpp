@@ -226,8 +226,6 @@ public:
     void sc_load(const std::string &f, const std::string &r) override { call("sc_load", {S(f), S(r)}); }
     int sc_synth_is_up() override { return call("sc_synth_is_up"); }
     void sc_set_synth_down() override { call("sc_set_synth_down"); }
-    int sc_handshake() override { return call("sc_handshake"); }
-    void sc_zero_handshake() override { call("sc_zero_handshake"); }
     int card_clip_count() override { return call("card_clip_count"); }
     int osc_open(int port) override { return call("osc_open", {I(port)}); }
     void osc_close() override { call("osc_close"); }
@@ -1331,8 +1329,6 @@ void Runner::methodOp(const std::string &prefix, const std::string &m, const std
         if (m == "synthIsUpStatus") put(B(s.synthIsUpStatus()));
         else if (m == "setSynthIsDown") { s.setSynthIsDown(); none(); }
         else if (m == "pingLoaded") { s.pingLoaded(); none(); }
-        else if (m == "sclangHandshakeStatus") put(B(s.sclangHandshakeStatus()));
-        else if (m == "zeroSclangHandshake") { s.zeroSclangHandshake(); none(); }
         else if (m == "connectSender") { s.connectSender(); none(); }
         else if (m == "sendSclang") { s.sendSclang(str(0), v.size() > 1 ? static_cast<int>(toInt(arg(1))) : 0); none(); }
         else if (m == "startListener") put(B(s.startListener()));

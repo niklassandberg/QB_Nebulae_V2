@@ -143,7 +143,6 @@ void SCControlHandler::startScOscServer() {
     NLOG(log_, INFO, "startScOscServer");
     scSock.connectSender();
     scSock.addResiver("/sc/up");
-    scSock.addResiver("/neb/ready");
     scSock.startListener();
 }
 

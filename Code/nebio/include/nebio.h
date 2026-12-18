@@ -128,9 +128,6 @@ NEBIO_API void nebio_sc_load(const char *file, const char *routes);
 /* Set by "/sc/up" from sclang. */
 NEBIO_API int  nebio_sc_synth_is_up(void);
 NEBIO_API void nebio_sc_set_synth_down(void);
-/* Set by "/neb/ready" from sclang. */
-NEBIO_API int  nebio_sc_handshake(void);
-NEBIO_API void nebio_sc_zero_handshake(void);
 
 /* ---- Engine of the Pd or programs bank (OSC to its port) ----------------- */
 

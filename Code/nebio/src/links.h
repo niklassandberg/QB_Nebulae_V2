@@ -28,13 +28,11 @@ public:
     void loadPatch(const char *file, const char *routes);
 
     std::atomic<bool> synthIsUp{false};
-    std::atomic<bool> handshake{false};
 
 private:
     ScLink() = default;
 
     static int onSynthUp(const char *, const char *, lo_arg **, int, lo_message, void *);
-    static int onReady(const char *, const char *, lo_arg **, int, lo_message, void *);
     static int onLed(const char *, const char *, lo_arg **, int, lo_message, void *);
     static int onOther(const char *, const char *, lo_arg **, int, lo_message, void *);
     static void onError(int num, const char *msg, const char *where);

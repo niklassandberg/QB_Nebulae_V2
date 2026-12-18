@@ -93,8 +93,6 @@ def lib():
         "nebio_sc_send_path_float": (None, [c_char_p, c_double]),
         "nebio_sc_synth_is_up": (c_int, []),
         "nebio_sc_set_synth_down": (None, []),
-        "nebio_sc_handshake": (c_int, []),
-        "nebio_sc_zero_handshake": (None, []),
         "nebio_card_clip_count": (c_int, []),
         "nebio_osc_open": (c_int, [c_int]),
         "nebio_osc_close": (None, []),

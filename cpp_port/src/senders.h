@@ -19,13 +19,11 @@ public:
     bool waitSynthIsUp(double timeout);  // true as soon as sclang sent /sc/up
     void setSynthIsDown();
     void pingLoaded();
-    bool sclangHandshakeStatus();
-    void zeroSclangHandshake();
     void connectSender();
     // Nebulae's own messages (SCLANG_RESERVED) as /sclang/<name>, always sent.
     void sendSclang(const std::string &name, int value = 0);
     bool startListener();
-    void addResiver(const std::string &address);  // only /sc/up and /neb/ready are handled
+    void addResiver(const std::string &address);  // only /sc/up is handled
     void close();
     bool is_connected();
     void close_client();

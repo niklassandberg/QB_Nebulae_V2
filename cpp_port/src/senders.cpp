@@ -31,17 +31,6 @@ void ScSend::pingLoaded() {
     }
 }
 
-bool ScSend::sclangHandshakeStatus() {
-    bool status = nebioC().sc_handshake() != 0;
-    NLOG(log_, DEBUG, "sclangHandshakeStatus=%s", status ? "True" : "False");
-    return status;
-}
-
-void ScSend::zeroSclangHandshake() {
-    NLOG(log_, DEBUG, "sclang handshake zero!");
-    nebioC().sc_zero_handshake();
-}
-
 void ScSend::connectSender() {
     if (nebioC().sc_sender_open()) {
         NLOG(log_, INFO, "No need to connect, is connected");
@@ -67,7 +56,7 @@ bool ScSend::startListener() {
 }
 
 void ScSend::addResiver(const std::string &address) {
-    if (address != "/sc/up" && address != "/neb/ready")
+    if (address != "/sc/up")
         NLOG(log_, ERROR, "OSC address %s is not handled by nebio", address.c_str());
 }
 
