@@ -109,24 +109,14 @@ int nebio_sc_start_listener(void) { return ScLink::instance().startListener() ? 
 void nebio_sc_stop_listener(void) { ScLink::instance().stopListener(); }
 int nebio_sc_listener_running(void) { return ScLink::instance().listenerRunning(); }
 
-void nebio_sc_send_int(const char *name, int value) { ScLink::instance().sendInt(name, value); }
-void nebio_sc_send_float(const char *name, double value) { ScLink::instance().sendFloat(name, value); }
-void nebio_sc_send_bool(const char *name, int value) { ScLink::instance().sendBool(name, value != 0); }
-void nebio_sc_send_string(const char *name, const char *value) {
-    ScLink::instance().sendString(name, value);
-}
 void nebio_sc_send_path_int(const char *path, int value) { ScLink::instance().sendPathInt(path, value); }
 void nebio_sc_send_path_float(const char *path, double value) {
     ScLink::instance().sendPathFloat(path, value);
 }
 void nebio_sc_load(const char *file, const char *routes) { ScLink::instance().loadPatch(file, routes); }
-void nebio_sc_clear_cache(void) { ScLink::instance().clearCache(); }
 
 int nebio_sc_synth_is_up(void) { return ScLink::instance().synthIsUp; }
-void nebio_sc_set_synth_down(void) {
-    ScLink::instance().clearCache();
-    ScLink::instance().synthIsUp = false;
-}
+void nebio_sc_set_synth_down(void) { ScLink::instance().synthIsUp = false; }
 int nebio_sc_handshake(void) { return ScLink::instance().handshake; }
 void nebio_sc_zero_handshake(void) { ScLink::instance().handshake = false; }
 

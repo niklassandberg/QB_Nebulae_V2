@@ -14,7 +14,6 @@ bool ledsReady = false;
 double lastSnapshot = 0.0;
 int adc[16] = {};
 int gpio[GPIO_PINS] = {};
-std::map<std::string, Value> scLast;
 
 int encoderIndex(const std::string &name) {
     if (name == "pitch") return 0;
@@ -151,20 +150,6 @@ void osc_close() { nebioC().osc_close(); }
 void osc_send(const std::string &path, double value) { nebioC().osc_send_float(path, value); }
 void scsynth_set(int bus, double value) { nebioC().scsynth_set(bus, value); }
 int card_clip_count() { return nebioC().card_clip_count(); }
-void sc_forget_sent() { scLast.clear(); }
-
-void sc_send(const std::string &name, const Value &value) {
-    auto it = scLast.find(name);
-    if (it != scLast.end() && it->second == value) return;
-    scLast[name] = value;
-    NebioC &l = nebioC();
-    switch (value.type) {
-    case Value::Float: l.sc_send_float(name, value.f); break;
-    case Value::Int: l.sc_send_int(name, static_cast<int>(value.i)); break;
-    case Value::Bool: l.sc_send_bool(name, value.b ? 1 : 0); break;
-    default: l.sc_send_string(name, pyStr(value)); break;
-    }
-}
 
 std::string last_error() { return nebioC().last_error(); }
 
@@ -174,7 +159,6 @@ void resetForTests() {
     lastSnapshot = 0.0;
     for (int &v : adc) v = 0;
     for (int &v : gpio) v = 0;
-    scLast.clear();
 }
 
 }  // namespace neb::nebio

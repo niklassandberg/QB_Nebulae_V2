@@ -16,9 +16,21 @@ The keys are the same as for every instrument (`Code/nebulae/nebconfig.py`). The
 
 | Kind | Declared with | Who handles the encoder |
 |---|---|---|
-| hybrid | nothing (the default) | Python. The patch gets `/neb/speed`. |
-| pages | `page:` lines (see `Pages/pages.scd`, `Programs/README.md`) | Python: pages, LEDs and CV target. The patch reads `NebPage.kr(\name)`. |
+| hybrid | nothing (the default) | Python. The patch gets the value from an `osc:speed,...` line, like any control. |
+| pages | `page:` lines (see `Pages/pages.scd`, `Programs/README.md`) | Python: pages, LEDs and CV target. The patch reads `NebCtl.kr(\name)`. |
 | rawencoder | `speed,rawencoder` | The patch: its steps, click, value and LEDs. |
+
+## Routes
+
+Nebulae sends a control to the patch only through its `osc:` lines (and the pages through their `page:`/`hold:` lines):
+
+```
+osc:pitch,/scsynth/freq,32.703,1046.502,exp   straight onto a scsynth control bus, scaled
+osc:reset,/sclang/pluck,0,1                   to sclang: NebInterface.onBusChange(\pluck, { |v| ... })
+osc:file,/scsynth/trig,0,1,raw                the value as it is (a counter: file,incremental)
+```
+
+Curves: `lin` (default), `exp`, `int`, `raw`; min > max turns the control around. A SynthDef reads any of them with `NebCtl.kr(\name)`; a name with both a `/scsynth/` and a `/sclang/` line gets the bus from scsynth and the callback in sclang. A control without a line is not sent. Nebulae's own messages (`/sclang/loadScFile`, `hasbeenloaded`, `save`, `quit`, `free`, `enc/...`) cannot be a route: a patch that uses one is not loaded. Examples: `Routes/routes.scd`, `Sine/sine.scd`, `Tape/tape.scd`.
 
 ## rawencoder
 

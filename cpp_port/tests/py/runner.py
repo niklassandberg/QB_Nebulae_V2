@@ -589,7 +589,8 @@ class Runner(object):
 
     # Main loop passes (tests/bench): knobs, CV, buttons and gates moving,
     # then srg.update(), update() and getValue() of every channel and, with a
-    # sender, ScSend.send() of every value. Only srg and the channels are
+    # sender, every value to /sclang/<name> (nebio.sc_send_path_float, as a
+    # route sends it). Only srg and the channels are
     # timed, not the fake nebio. Returns the timed seconds.
     def passes(self, first, n, srg, chans, last, changes, sender=None):
         import time
@@ -613,7 +614,7 @@ class Runner(object):
             total += time.perf_counter() - t0
             if sender is not None:
                 for c in chans:
-                    sender.send(c.name, c.getValue())
+                    nebio.sc_send_path_float("/sclang/" + c.name, c.getValue())
         return total
 
     # The trace gets each channel's changes and last value: B and W must

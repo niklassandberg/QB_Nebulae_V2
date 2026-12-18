@@ -221,16 +221,9 @@ public:
     int sc_start_listener() override { return call("sc_start_listener"); }
     void sc_stop_listener() override { call("sc_stop_listener"); }
     int sc_listener_running() override { return call("sc_listener_running"); }
-    void sc_send_int(const std::string &n, int v) override { call("sc_send_int", {S(n), I(v)}); }
-    void sc_send_float(const std::string &n, double v) override { call("sc_send_float", {S(n), F(v)}); }
-    void sc_send_bool(const std::string &n, int v) override { call("sc_send_bool", {S(n), I(v)}); }
-    void sc_send_string(const std::string &n, const std::string &v) override {
-        call("sc_send_string", {S(n), S(v)});
-    }
     void sc_send_path_int(const std::string &p, int v) override { call("sc_send_path_int", {S(p), I(v)}); }
     void sc_send_path_float(const std::string &p, double v) override { call("sc_send_path_float", {S(p), F(v)}); }
     void sc_load(const std::string &f, const std::string &r) override { call("sc_load", {S(f), S(r)}); }
-    void sc_clear_cache() override { call("sc_clear_cache"); }
     int sc_synth_is_up() override { return call("sc_synth_is_up"); }
     void sc_set_synth_down() override { call("sc_set_synth_down"); }
     int sc_handshake() override { return call("sc_handshake"); }
@@ -556,7 +549,7 @@ private:
             }
             total += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
             if (sender)
-                for (auto *c : chans) sender->send(c->name, c->getValue());
+                for (auto *c : chans) nebio::sc_send_path_float("/sclang/" + c->name, toFloat(c->getValue()));
         }
         return total;
     }
@@ -1177,8 +1170,6 @@ void Runner::nebioOp(const std::string &name, const std::vector<std::string> &a)
     else if (name == "osc_close") { nebio::osc_close(); put(Value()); }
     else if (name == "osc_send") { nebio::osc_send(str(0), toFloat(arg(1))); put(Value()); }
     else if (name == "card_clip_count") put(I(nebio::card_clip_count()));
-    else if (name == "sc_forget_sent") { nebio::sc_forget_sent(); put(Value()); }
-    else if (name == "sc_send") { nebio::sc_send(str(0), arg(1)); put(Value()); }
     else if (name == "last_error") put(S(nebio::last_error()));
     else throw PyError("AttributeError", name);
 }
@@ -1343,8 +1334,7 @@ void Runner::methodOp(const std::string &prefix, const std::string &m, const std
         else if (m == "sclangHandshakeStatus") put(B(s.sclangHandshakeStatus()));
         else if (m == "zeroSclangHandshake") { s.zeroSclangHandshake(); none(); }
         else if (m == "connectSender") { s.connectSender(); none(); }
-        else if (m == "clear") { s.clear(); none(); }
-        else if (m == "send") { s.send(str(0), arg(1)); none(); }
+        else if (m == "sendSclang") { s.sendSclang(str(0), v.size() > 1 ? static_cast<int>(toInt(arg(1))) : 0); none(); }
         else if (m == "startListener") put(B(s.startListener()));
         else if (m == "addResiver") { s.addResiver(str(0)); none(); }
         else if (m == "close") { s.close(); none(); }

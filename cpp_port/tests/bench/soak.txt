@@ -1,6 +1,6 @@
 # Soak, Python and C++ (traces compared): the main loop of main_loop.txt plus
-# ScSend.send() of every value, 1 M passes (17 min at 1 kHz); RSS per chunk
-# to stderr: it must level off, not grow.
+# every value to /sclang/<name> (as a route sends it), 1 M passes (17 min at
+# 1 kHz); RSS per chunk to stderr: it must level off, not grow.
 time 1000
 calib speed,0.0|pitch,0.0
 cs.new

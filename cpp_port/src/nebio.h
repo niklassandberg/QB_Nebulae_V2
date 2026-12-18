@@ -48,8 +48,6 @@ void osc_send(const std::string &path, double value);
 // /c_set on scsynth's control bus (the "/scsynth/<name>" lines of an .scd).
 void scsynth_set(int bus, double value);
 int card_clip_count();
-void sc_forget_sent();
-void sc_send(const std::string &name, const Value &value);
 std::string last_error();
 
 void resetForTests();  // the module state as after import

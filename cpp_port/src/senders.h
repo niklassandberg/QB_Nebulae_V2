@@ -22,8 +22,6 @@ public:
     bool sclangHandshakeStatus();
     void zeroSclangHandshake();
     void connectSender();
-    void clear();
-    void send(const std::string &what, const Value &value);  // only changed values go out
     // Nebulae's own messages (SCLANG_RESERVED) as /sclang/<name>, always sent.
     void sendSclang(const std::string &name, int value = 0);
     bool startListener();

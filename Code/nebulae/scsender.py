@@ -1,6 +1,7 @@
 # OSC communication with sclang. The OSC sender and listener run inside the
 # nebio C++ library (liblo); this class keeps the old ScSend interface.
-#   send:   127.0.0.1:3010  "/neb/<name> value", Nebulae's own "/sclang/<name>"
+#   send:   127.0.0.1:3010  Nebulae's own "/sclang/<name>" (the patch's routes go
+#                           through nebio.sc_send_path_float / scsynth_set)
 #   listen: :3011           "/sc/up", "/neb/ready"
 
 import time
@@ -43,7 +44,6 @@ class ScSend(object):
     def setSynthIsDown(self):
         self.log.debug("SET SYNTH TO DOWN!!!")
         self.lib.nebio_sc_set_synth_down()
-        nebio.sc_forget_sent()
 
     def pingLoaded(self):
         if self.lib.nebio_sc_sender_open():
@@ -72,14 +72,6 @@ class ScSend(object):
             self.log.info("Sending to 127.0.0.1:%s", self.rPort)
         else:
             self.log.error("Connection failed: %s", nebio.last_error())
-
-    def clear(self):
-        self.lib.nebio_sc_clear_cache()
-        nebio.sc_forget_sent()
-
-    def send(self, what, value):
-        # Only changed values are sent (checked in nebio).
-        nebio.sc_send(what, value)
 
     # Nebulae's own messages (nebconfig.SCLANG_RESERVED), always sent.
     def sendSclang(self, name, value=0):

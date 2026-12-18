@@ -2,7 +2,6 @@
 
 import atexit
 import ctypes
-import numbers
 import os
 import time
 
@@ -89,14 +88,9 @@ def lib():
         "nebio_sc_start_listener": (c_int, []),
         "nebio_sc_stop_listener": (None, []),
         "nebio_sc_listener_running": (c_int, []),
-        "nebio_sc_send_int": (None, [c_char_p, c_int]),
-        "nebio_sc_send_float": (None, [c_char_p, c_double]),
-        "nebio_sc_send_bool": (None, [c_char_p, c_int]),
-        "nebio_sc_send_string": (None, [c_char_p, c_char_p]),
         "nebio_sc_load": (None, [c_char_p, c_char_p]),
         "nebio_sc_send_path_int": (None, [c_char_p, c_int]),
         "nebio_sc_send_path_float": (None, [c_char_p, c_double]),
-        "nebio_sc_clear_cache": (None, []),
         "nebio_sc_synth_is_up": (c_int, []),
         "nebio_sc_set_synth_down": (None, []),
         "nebio_sc_handshake": (c_int, []),
@@ -382,35 +376,3 @@ def scsynth_set(bus, value):
 # -1: the card driver has no counter.
 def card_clip_count():
     return lib().nebio_card_clip_count()
-
-
-# Checked here too: saves the ctypes call.
-_sc_last = {}
-_sc_names = {}
-
-
-def sc_forget_sent():
-    _sc_last.clear()
-
-
-def sc_send(name, value):
-    if name in _sc_last and _sc_last[name] == value:
-        return
-    _sc_last[name] = value
-    bname = _sc_names.get(name)
-    if bname is None:
-        bname = _sc_names[name] = _b(name)
-    l = lib()
-    t = type(value)
-    if t is float:
-        l.nebio_sc_send_float(bname, value)
-    elif t is int:
-        l.nebio_sc_send_int(bname, value)
-    elif t is bool:
-        l.nebio_sc_send_bool(bname, 1 if value else 0)
-    elif isinstance(value, numbers.Integral):
-        l.nebio_sc_send_int(bname, int(value))
-    elif isinstance(value, numbers.Real):
-        l.nebio_sc_send_float(bname, float(value))
-    else:
-        l.nebio_sc_send_string(bname, _b(str(value)))

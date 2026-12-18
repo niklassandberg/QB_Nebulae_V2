@@ -118,70 +118,6 @@ void ScLink::stopListener() {
     server_ = nullptr;
 }
 
-bool ScLink::changed(const char *name, const Last &value) {
-    auto it = last_.find(name);
-    if (it != last_.end()) {
-        const Last &old = it->second;
-        // Same rule as Python's ==: 1 == 1.0, numbers never equal strings.
-        if (old.isString == value.isString &&
-            (value.isString ? old.text == value.text : old.number == value.number))
-            return false;
-    }
-    last_[name] = value;
-    return true;
-}
-
-void ScLink::send(const char *name, lo_message msg) {
-    std::string path = std::string("/neb/") + name;
-    if (target_ && lo_send_message(target_, path.c_str(), msg) < 0)
-        logError("could not send %s: %s", path.c_str(), lo_address_errstr(target_));
-    lo_message_free(msg);
-}
-
-void ScLink::sendInt(const char *name, int value) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    Last v;
-    v.number = value;
-    if (!changed(name, v)) return;
-    lo_message m = lo_message_new();
-    lo_message_add_int32(m, value);
-    send(name, m);
-}
-
-void ScLink::sendFloat(const char *name, double value) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    Last v;
-    v.number = value;
-    if (!changed(name, v)) return;
-    lo_message m = lo_message_new();
-    lo_message_add_float(m, static_cast<float>(value));
-    send(name, m);
-}
-
-void ScLink::sendBool(const char *name, bool value) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    Last v;
-    v.number = value ? 1 : 0;
-    if (!changed(name, v)) return;
-    lo_message m = lo_message_new();
-    if (value)
-        lo_message_add_true(m);
-    else
-        lo_message_add_false(m);
-    send(name, m);
-}
-
-void ScLink::sendString(const char *name, const char *value) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    Last v;
-    v.isString = true;
-    v.text = value ? value : "";
-    if (!changed(name, v)) return;
-    lo_message m = lo_message_new();
-    lo_message_add_string(m, v.text.c_str());
-    send(name, m);
-}
-
 // /sclang/loadScFile <file> <routes>: the routes ride along with the load, so
 // sclang has them before the patch runs, and nothing is asked back.
 void ScLink::loadPatch(const char *file, const char *routes) {
@@ -202,11 +138,6 @@ void ScLink::sendPathFloat(const char *path, double value) {
     if (!target_) return;
     if (lo_send(target_, path, "f", static_cast<float>(value)) < 0)
         logError("could not send %s: %s", path, lo_address_errstr(target_));
-}
-
-void ScLink::clearCache() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    last_.clear();
 }
 
 // ---- Programs bank -------------------------------------------------------

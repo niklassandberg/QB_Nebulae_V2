@@ -141,7 +141,7 @@ device behaves today:
 - **A bad page: line still makes the encoder paged.** `encoderPages()` makes
   the encoder's list before it reads the fields (`setdefault()` first), so an
   encoder whose only page: line is wrong gets an `EncoderPages` without
-  pages: it sends nothing (not even /neb/speed), turning it raises
+  pages: it sends nothing (not even its osc:speed line), turning it raises
   `IndexError`, `nextPage` `ZeroDivisionError`.
 
 Places where the originals raise (the port raises the same error):

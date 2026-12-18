@@ -38,33 +38,16 @@ ret sc_sender_open i:1
 sc.is_connected s
 sc.close s
 calls
-# send: only changed values, Python's == decides
-sc.send s s:speed f:0.5
-sc.send s s:speed f:0.5
-sc.send s s:speed f:0.25
-sc.send s s:file i:1
-sc.send s s:file f:1.0
-sc.send s s:file b:True
-sc.send s s:file i:2
-sc.send s s:freeze b:True
-sc.send s s:freeze b:False
-sc.send s s:name s:granular
-sc.send s s:name s:granular
-sc.send s s:name None
-sc.send s s:name L:a,b
-sc.send s s:num s:1
-sc.send s s:num i:1
-calls
-sc.clear s
-sc.send s s:speed f:0.25
+# sendSclang: Nebulae's own messages, always sent (no change check)
+sc.sendSclang s s:save i:1
+sc.sendSclang s s:save i:1
+sc.sendSclang s s:quit
+sc.sendSclang s s:free f:2.0
 sc.setSynthIsDown s
-sc.send s s:speed f:0.25
-n.sc_forget_sent
-n.sc_send s:speed f:0.25
 calls
 # nebio.py functions the handlers call
-n.sc_send_path_float s:/neb/page/x f:0.5
-n.sc_send_path_float s:/neb/page/x i:1
+n.sc_send_path_float s:/sclang/x f:0.5
+n.sc_send_path_float s:/sclang/x i:1
 n.osc_open i:3023
 ret osc_open i:-1
 n.osc_open f:3023.9

@@ -22,7 +22,6 @@ bool ScSend::waitSynthIsUp(double timeout) {
 void ScSend::setSynthIsDown() {
     NLOG(log_, DEBUG, "SET SYNTH TO DOWN!!!");
     nebioC().sc_set_synth_down();
-    nebio::sc_forget_sent();
 }
 
 void ScSend::pingLoaded() {
@@ -54,13 +53,6 @@ void ScSend::connectSender() {
     else
         NLOG(log_, ERROR, "Connection failed: %s", nebio::last_error().c_str());
 }
-
-void ScSend::clear() {
-    nebioC().sc_clear_cache();
-    nebio::sc_forget_sent();
-}
-
-void ScSend::send(const std::string &what, const Value &value) { nebio::sc_send(what, value); }
 
 void ScSend::sendSclang(const std::string &name, int value) { nebioC().sc_send_path_int("/sclang/" + name, value); }
 

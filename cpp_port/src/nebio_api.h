@@ -48,14 +48,9 @@ public:
     virtual int sc_start_listener() = 0;
     virtual void sc_stop_listener() = 0;
     virtual int sc_listener_running() = 0;
-    virtual void sc_send_int(const std::string &name, int value) = 0;
-    virtual void sc_send_float(const std::string &name, double value) = 0;
-    virtual void sc_send_bool(const std::string &name, int value) = 0;
-    virtual void sc_send_string(const std::string &name, const std::string &value) = 0;
     virtual void sc_send_path_int(const std::string &path, int value) = 0;
     virtual void sc_send_path_float(const std::string &path, double value) = 0;
     virtual void sc_load(const std::string &file, const std::string &routes) = 0;
-    virtual void sc_clear_cache() = 0;
     virtual int sc_synth_is_up() = 0;
     virtual void sc_set_synth_down() = 0;
     virtual int sc_handshake() = 0;

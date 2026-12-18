@@ -84,8 +84,7 @@ cv:pitch,note                                    the page the encoder's CV goes 
 - A pitch page over 60 semitones keeps the pitch CV at 1V/oct.
 - An encoder with pages is not sent as the control `speed`/`pitch`.
 - The same `page:`/`cv:` lines work in a SuperCollider `.scd` (read with
-  `NebPage.kr(
-ame)`, example `Supercollider/Pages/pages.scd`). Both banks use
+  `NebCtl.kr(\name)` from a `/scsynth/<name>` path, example `Supercollider/Pages/pages.scd`). Both banks use
   `Code/nebulae/controlhandlerEncoders.py`.
 
 ## Held buttons (more parameters on the encoders)

@@ -1,7 +1,5 @@
 NebInterface {
-    classvar buses;
 	classvar synthDefs;
-    //classvar params;
 	classvar remote;
 	classvar server;
 	classvar <>onReset;
@@ -29,10 +27,10 @@ NebInterface {
 	// Settings (see *initSettings): name -> value, name -> bus.
 	classvar settings;
 	classvar settingBuses;
-	classvar pageBuses;          // encoder pages (Python): name -> bus of /neb/page/<name>
 	// Where Nebulae sends the patch's values (see *prRoutes): name -> bus.
 	classvar scsynthBuses;
 	classvar sclangBuses;
+	classvar missingBuses;       // NebCtl names not in the nebconfig block: name -> bus
 	classvar routes = "";        // from /sclang/loadScFile, read by the next init
 	// Version 0 (no \version key): the state dictionary alone.
 	classvar stateVersion = 1;
@@ -48,7 +46,6 @@ NebInterface {
 	   };
 	*/
     *init { |s|
-		var params;
         if (initialized) {
             "NebInterface already initialized".warn;
 			if (thisThread.isKindOf(Routine)) {
@@ -72,30 +69,13 @@ NebInterface {
 		
 		server = s;
 		synthDefs = [];
-		buses = Dictionary.new;
 		settingBuses = IdentityDictionary.new;
-		pageBuses = IdentityDictionary.new;
+		missingBuses = IdentityDictionary.new;
 		this.prRoutes;
 		initialized = true;
 		generation = generation + 1;
 		patch = NebPatch(s, generation);
 		this.prReadState;
-
-        // assign the array here instead
-        params = [
-            \speed, \pitch, \start, \size, \blend,
-            \density, \overlap, \window, \reset, \freeze,
-            \record, \file, \source, \filestate, \sourcegate,
-            \speed_alt, \pitch_alt, \start_alt, \size_alt, \blend_alt,
-            \density_alt, \overlap_alt, \window_alt, \reset_alt, \freeze_alt,
-            \source_alt, \record_alt, \file_alt,
-            \record_instr, \file_instr, \source_instr,
-            \reset_instr, \freeze_instr
-        ];
-
-        params.do { |name|
-            this.addBus(name, "/neb/%".format(name));
-        };
 
         OSCdef.new(\loadScFile, { |msg|
             var file = msg[1].asString;
@@ -141,27 +121,7 @@ NebInterface {
 		busCallbacks[name] = action;
 	}
 
-    *addBus { |name, path, def = 0.0|
-        var b = Bus.control(server, 1);
-        b.set(def);
-        buses[name] = b;
-        OSCdef(name, { |msg| 
-			var val = msg[1];
-			b.set(val);
-			busValues[name] = val;
-			busCallbacks[name].value(val);
-		}, path);
-    }
-
-	/* TODO: remove, will not be used.
-	*addSynthReceiver { |symbol, action|
-		OSCdef(symbol, { |msg| 
-			action.value(msg[3]); 
-		}, "/scsynth/" ++ symbol); // Ändrat + till ++
-	}
-	*/
-
-    *bus { |name| ^buses[name] }
+	// The last value of a /sclang/<name> route.
 	*busValue { |name| ^busValues[name] ? 0.0 }
 
 	/* Saved values of the patch: any key, any archivable SC object. They are
@@ -231,29 +191,6 @@ NebInterface {
 		^value
 	}
 
-	/* Encoder pages: values a .scd gives the speed/pitch encoder in its
-	   nebconfig block, owned by Python (encoderpages.py: click = next page,
-	   turn = value, LEDs, CV target, saved as <patch>.pages):
-
-	       page:speed:reverb,/neb/page/reverb,0,1
-	       page:speed:tape,/neb/page/tape,0,1
-	       cv:speed,none
-
-	   Python sends each page, scaled to its range, to its path. A SynthDef
-	   reads it with NebPage.kr(\reverb), the bus of /neb/page/reverb, made
-	   on first use. (Pages and rawencoder are two ways to give an encoder more
-	   values: with pages Python does the encoder, with rawencoder sclang.)
-	*/
-	*pageBus { |name|
-		var bus = pageBuses[name];
-		if (bus.isNil) {
-			bus = Bus.control(server, 1);
-			pageBuses[name] = bus;
-			OSCdef(("page_" ++ name).asSymbol, { |msg| bus.set(msg[1]) }, "/neb/page/" ++ name);
-		};
-		^bus
-	}
-
 	/* Where Nebulae sends a value, set by the path in the .scd's nebconfig block:
 
 	       osc:density,/scsynth/feedback,0,1           straight onto a control bus
@@ -263,8 +200,14 @@ NebInterface {
 	   Nebulae reads the block (nebconfig.py) and sends the result with
 	   /sclang/loadScFile: "scsynth:<name>=<bus> ... sclang:<name> ...". A SynthDef
 	   reads any of them with NebCtl.kr(\feedback). A name with both: the bus
-	   comes from scsynth, sclang only calls its function. Any other path
-	   (/neb/page/<name>) is a page bus as before.
+	   comes from scsynth, sclang only calls its function. A control without a
+	   line is not sent at all.
+
+	   Encoder pages (page: lines) are owned by Python (encoderpages.py: click =
+	   next page, turn = value, LEDs, CV target, saved as <patch>.pages); each
+	   page goes to its path like an osc: line. (Pages and rawencoder are two
+	   ways to give an encoder more values: with pages Python does the encoder,
+	   with rawencoder sclang.)
 	*/
 	*prRoutes {
 		scsynthBuses = IdentityDictionary.new;
@@ -294,10 +237,16 @@ NebInterface {
 		};
 	}
 
-	// The bus of a name in the nebconfig block: /scsynth/, /sclang/ or a page.
+	// The bus of a name in the nebconfig block (/scsynth/ or /sclang/). A name
+	// not there gets a bus of its own that stays 0, and a warning.
 	*ctlBus { |name|
 		name = name.asSymbol;
-		^scsynthBuses[name] ?? { sclangBuses[name] } ?? { this.pageBus(name) }
+		^scsynthBuses[name] ?? { sclangBuses[name] } ?? {
+			missingBuses[name] ?? {
+				"NebCtl: % is not a /scsynth/ or /sclang/ path in the nebconfig block: it stays 0".format(name).warn;
+				missingBuses[name] = Bus.control(server, 1);
+			}
+		}
 	}
 
 	*prStateChanged {
@@ -436,10 +385,9 @@ NebInterface {
 		AppClock.clear;
 
 		// OSC / MIDI
-		if(buses.notNil) { buses.values.do { |b| b.free }; buses.clear };
 		if(settingBuses.notNil) { settingBuses.do(_.free); settingBuses.clear };
-		if(pageBuses.notNil) { pageBuses.do(_.free); pageBuses.clear };
 		if(sclangBuses.notNil) { sclangBuses.do(_.free); sclangBuses.clear };
+		if(missingBuses.notNil) { missingBuses.do(_.free); missingBuses.clear };
 		OSCdef.all.do(_.free);   // free OSC callbacks
 		MIDIdef.freeAll;
 		
@@ -695,97 +643,13 @@ NebPatch {
 	}
 }
 
-// -----------------------------
-// Base generic class
-// -----------------------------
-UGenValueRange : UGen {
-    
-	*mapFunc { |val, srclo, srchi, min, max|
-        ^val.linlin(srclo, srchi, min, max)
-    }
-
-    *kr { |srclo = 0, srchi = 1, min = nil, max = nil|
-        var val;
-		
-		if(min.notNil and: max.isNil) {
-			Error("NebInterface: tre number arguments not valid, 2 or 4 is").throw;
-		};
-		
-		if(min.isNil or: max.isNil) {
-			min = srclo;
-			max = srchi;
-			srclo = 0;
-			srchi = 1;
-		};
-		
-        val = In.kr(NebInterface.bus(this.busKey));
-        ^this.mapFunc(val, srclo, srchi, min, max)
-    }
-}
-
 // A setting declared with NebInterface.initSettings: NebSetting.kr(\reverb)
 NebSetting {
 	*kr { |name| ^In.kr(NebInterface.settingBus(name)) }
 }
 
 // A value of the .scd's nebconfig block (osc:, page:, hold:): NebCtl.kr(\reverb),
-// wherever it is sent (/scsynth/, /sclang/ or /neb/page/).
+// wherever it is sent (/scsynth/ or /sclang/).
 NebCtl {
 	*kr { |name| ^In.kr(NebInterface.ctlBus(name)) }
 }
-
-// As NebCtl, the older name.
-NebPage {
-	*kr { |name| ^In.kr(NebInterface.ctlBus(name)) }
-}
-
-NebPitch         : UGenValueRange { *busKey { ^\pitch } }
-NebSpeed         : UGenValueRange { *busKey { ^\speed } }
-NebStart         : UGenValueRange { *busKey { ^\start } }
-NebSize          : UGenValueRange { *busKey { ^\size } }
-NebBlend         : UGenValueRange { *busKey { ^\blend } }
-NebDensity       : UGenValueRange { *busKey { ^\density } }
-NebOverlap       : UGenValueRange { *busKey { ^\overlap } }
-NebWindow        : UGenValueRange { *busKey { ^\window } }
-NebFile          : UGenValueRange { *busKey { ^\file } }
-NebReset : UGenValueRange {
-
-    *busKey { ^\reset } 
-    
-	/*
-    *mapFunc { |val, srclo, srchi, min, max| 
-        var fileSig = NebFile.kr(0, 1);
-		var resetValue = val.linlin(srclo, srchi, min, max);
-		var isHigh = fileSig > 0.5 && resetValue > 0.5;
-        var trigger = Trig1.kr( HPZ1.kr(isHigh) > 0, 0.1);
-        SendReply.kr(trigger, '/scsynth/zeroBuffer');
-        ^resetValue
-    }
-	*/
-
-}
-NebRecord        : UGenValueRange { *busKey { ^\record } }
-NebFilestate     : UGenValueRange { *busKey { ^\filestate } }
-NebSource        : UGenValueRange { *busKey { ^\source } }
-NebSourcegate    : UGenValueRange { *busKey { ^\sourcegate } }
-NebFreeze        : UGenValueRange { *busKey { ^\freeze } }
-
-NebSpeed_alt     : UGenValueRange { *busKey { ^\speed_alt } }
-NebPitch_alt     : UGenValueRange { *busKey { ^\pitch_alt } }
-NebStart_alt     : UGenValueRange { *busKey { ^\start_alt } }
-NebSize_alt      : UGenValueRange { *busKey { ^\size_alt } }
-NebBlend_alt     : UGenValueRange { *busKey { ^\blend_alt } }
-NebDensity_alt   : UGenValueRange { *busKey { ^\density_alt } }
-NebOverlap_alt   : UGenValueRange { *busKey { ^\overlap_alt } }
-NebWindow_alt    : UGenValueRange { *busKey { ^\window_alt } }
-NebReset_alt     : UGenValueRange { *busKey { ^\reset_alt } }
-NebFreeze_alt    : UGenValueRange { *busKey { ^\freeze_alt } }
-NebSource_alt    : UGenValueRange { *busKey { ^\source_alt } }
-NebRecord_alt    : UGenValueRange { *busKey { ^\record_alt } }
-NebFile_alt      : UGenValueRange { *busKey { ^\file_alt } }
-
-NebRecord_instr  : UGenValueRange { *busKey { ^\record_instr } }
-NebFile_instr    : UGenValueRange { *busKey { ^\file_instr } }
-NebSource_instr  : UGenValueRange { *busKey { ^\source_instr } }
-NebReset_instr   : UGenValueRange { *busKey { ^\reset_instr } }
-NebFreeze_instr  : UGenValueRange { *busKey { ^\freeze_instr } }

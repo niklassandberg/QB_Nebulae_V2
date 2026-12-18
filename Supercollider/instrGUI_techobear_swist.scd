@@ -55,25 +55,98 @@ StaticText.new(w, Rect(width/8.25, 180, 200, 100)).stringColor_(Color.white).str
 StaticText.new(w, Rect(width/3.6, 310, 200, 100)).stringColor_(Color.white).string_("blend").font_(Font("Yuppy TC", 18));
 StaticText.new(w, Rect(width/1.6, 310, 200, 100)).stringColor_(Color.white).string_("window").font_(Font("Yuppy TC", 18));
 
+// --- ROUTES: what Nebulae does with the patch's nebconfig block (nebconfig.py) ---
+// osc:<control>,<path>,<min>,<max>[,curve]: the control's 0..1 value, scaled, goes
+// to <path>: /scsynth/<name> straight onto a control bus (16000 + the order the
+// names first appear), anything else to sclang. A control without a line is not sent.
+~reserved = ["loadScFile", "hasbeenloaded", "save", "quit", "free",
+    "enc/pitch", "enc/speed", "enc/pitch/click", "enc/speed/click"];
+~bindings = IdentityDictionary.new;  // control -> [[path, lo, hi, curve], ...]
+~pageDefaults = [];                  // [[path, lo, hi, curve, default], ...]
+~scsynthBuses = Dictionary.new;      // name -> bus
+~routes = "";
+
+~scale = { |value, lo, hi, curve|
+    var v = value.clip(0, 1), out;
+    case
+    { curve == "raw" } { value }
+    { curve == "exp" } { lo * ((hi / lo) ** v) }
+    { curve == "int" } { (lo + ((hi - lo) * v)).round }
+    { lo + ((hi - lo) * v) };
+};
+
+~readRoutes = { |path|
+    var inside = false, scsynthNames = List.new, sclangNames = List.new;
+    ~bindings = IdentityDictionary.new;
+    ~pageDefaults = [];
+    File.readAllString(path).split($\n).do { |line|
+        line = line.replace("\r", "");
+        if (line.beginsWith("nebconfigend")) { inside = false };
+        if (inside and: { line.beginsWith("#").not }) {
+            var values = line.split($,).collect(_.stripWhiteSpace), key = values.removeAt(0);
+            var routed = key.beginsWith("osc:") or: { key.beginsWith("page:") } or: { key.beginsWith("hold:") };
+            if (routed and: { values.size >= 3 }) {
+                var p = values[0], lo = values[1].asFloat, hi = values[2].asFloat;
+                var curve = (values[3] ? "").toLower;
+                if (curve.isEmpty) { curve = "lin" };
+                if (p.beginsWith("/scsynth/") and: { p.size > 9 } and: { scsynthNames.includesEqual(p[9..]).not }) {
+                    scsynthNames.add(p[9..]);
+                };
+                if (p.beginsWith("/sclang/") and: { p.size > 8 } and: { sclangNames.includesEqual(p[8..]).not }) {
+                    sclangNames.add(p[8..]);
+                };
+                if (key.beginsWith("osc:")) {
+                    var control = key[4..].asSymbol;
+                    ~bindings[control] = (~bindings[control] ? []).add([p, lo, hi, curve]);
+                } {
+                    ~pageDefaults = ~pageDefaults.add([p, lo, hi, curve, (values[4] ? "0").asFloat]);
+                };
+            };
+        };
+        if (line.beginsWith("nebconfigbegin")) { inside = true };
+    };
+    ~scsynthBuses = Dictionary.new;
+    scsynthNames.do { |name, i| ~scsynthBuses[name] = 16000 + i };
+    ~routes = (scsynthNames.collect { |name, i| "scsynth:%=%".format(name, 16000 + i) }
+        ++ sclangNames.collect { |name| "sclang:" ++ name }).join(" ");
+};
+
+~sendPath = { |p, out|
+    case
+    { p.beginsWith("/sclang/") and: { ~reserved.includesEqual(p[8..]) } } { }
+    { p.beginsWith("/scsynth/") } {
+        var bus = ~scsynthBuses[p[9..]];
+        if (bus.notNil) { s.sendMsg("/c_set", bus, out) };
+    }
+    { guiAddr.sendMsg(p, out) };
+};
+
+~send = { |control, value|
+    (~bindings[control.asSymbol] ? []).do { |b|
+        ~sendPath.(b[0], ~scale.(value, b[1], b[2], b[3]));
+    };
+};
+
 // --- SYNK Help function ---
 ~syncGuiToNeb = {
     "Syncing GUI knobs to Nebulae...".postln;
-    guiAddr.sendMsg("/neb/start", startKnob.value);
-    guiAddr.sendMsg("/neb/density", densityKnob.value);
-    guiAddr.sendMsg("/neb/blend", blendKnob.value);
-    guiAddr.sendMsg("/neb/speed", speedKnob.value);
-    guiAddr.sendMsg("/neb/pitch", pitchKnob.value);
-    guiAddr.sendMsg("/neb/size", sizeKnob.value);
-    guiAddr.sendMsg("/neb/overlap", overlapKnob.value);
-    guiAddr.sendMsg("/neb/window", windowKnob.value);
-    guiAddr.sendMsg("/neb/file", buttonFile.value);
-    guiAddr.sendMsg("/neb/reset", buttonReset.value);
+    ~send.(\start, startKnob.value);
+    ~send.(\density, densityKnob.value);
+    ~send.(\blend, blendKnob.value);
+    ~send.(\speed, speedKnob.value);
+    ~send.(\pitch, pitchKnob.value);
+    ~send.(\size, sizeKnob.value);
+    ~send.(\overlap, overlapKnob.value);
+    ~send.(\window, windowKnob.value);
+    ~send.(\file, buttonFile.value);
+    ~send.(\reset, buttonReset.value);
+    ~pageDefaults.do { |p| ~sendPath.(p[0], ~scale.(p[4], p[1], p[2], p[3])) };
 };
 
 // HELPERS
 ~bindKnob = { |knob, oscName|
     knob.action_ { |k|
-        guiAddr.sendMsg("/neb/" ++ oscName.asString, k.value);
+        ~send.(oscName, k.value);
     };
 };
 
@@ -86,7 +159,7 @@ pitchKnob.action_ { |k|
 		k.value = val;
     };
     ("pitch value: %".format(val)).postln;
-    guiAddr.sendMsg("/neb/pitch", val);
+    ~send.(\pitch, val);
 };
 
 ~bindKnob.(startKnob, \start);
@@ -140,8 +213,19 @@ filePathBox.action_({ |field|
         statusLamp.setProperty(\color, Color.red); // Reset to red while loading
         statusLamp.refresh;
     }.defer;
-    guiAddr.sendMsg("/sclang/loadScFile", path);
-    ("Sent OSC /sclang/loadScFile " ++ path).postln;
+    ~readRoutes.(path);
+    guiAddr.sendMsg("/sclang/loadScFile", path, ~routes);
+    ("Sent OSC /sclang/loadScFile % %".format(path, ~routes)).postln;
+    // As Nebulae: ping until the patch's NebInterface.ready answers with /sc/up.
+    ~upReceived = false;
+    ~pingTask.stop;
+    ~pingTask = Routine {
+        50.do {
+            0.5.wait;
+            if (~upReceived) { nil.alwaysYield };
+            guiAddr.sendMsg("/sclang/hasbeenloaded", 0);
+        };
+    }.play(AppClock);
 });
 
 audioPathBox.action_({ |field|
@@ -169,8 +253,8 @@ buttonFile = Button.new(w, Rect(50, 420, 40, 40))
 			["", Color.black, Color.gray]
 		])
 		.action_({ |btn|
-			guiAddr.sendMsg("/neb/file", btn.value);
-			("Sent OSC /neb/file: " ++ btn.value).postln;
+			~send.(\file, btn.value);
+			("file: " ++ btn.value).postln;
 		});
 
 	buttonReset = Button.new(w, Rect(width-90, 420, 40, 40))
@@ -179,8 +263,8 @@ buttonFile = Button.new(w, Rect(50, 420, 40, 40))
 			["", Color.black, Color.gray]
 		])
 		.action_({ |btn|
-			guiAddr.sendMsg("/neb/reset", btn.value);
-			("Sent OSC /neb/reset: " ++ btn.value).postln;
+			~send.(\reset, btn.value);
+			("reset: " ++ btn.value).postln;
 		});
 
 	StaticText.new(w, Rect(45, 400, 50, 20))
@@ -219,7 +303,7 @@ w.view.keyDownAction_ { |view, char, mods|
         if ((now - ~pLastDown) > ~debounceMS) {
 			var val = 0.6;
 			pitchKnob.value = val;
-			guiAddr.sendMsg("/neb/pitch", val);
+			~send.(\pitch, val);
             pitchPressed = false;
             ~pLastDown = now;
             "Double p pressed = true".postln;
@@ -231,6 +315,7 @@ w.view.keyDownAction_ { |view, char, mods|
     "Setup OSC Receiver for GUI".postln;
 	thisProcess.openUDPPort(3011);
     OSCdef(\instrup, { |msg|
+        ~upReceived = true;
         {
 			~syncGuiToNeb.value;
             "GUI is up!".postln;
@@ -260,8 +345,8 @@ s.freeAll();
 
 
 
-guiAddr.sendMsg("/neb/file", 1.0);
-guiAddr.sendMsg("/neb/reset", 1.0);
+~send.(\file, 1.0);
+~send.(\reset, 1.0);
 //Vänta
-guiAddr.sendMsg("/neb/file", 0.0);
-guiAddr.sendMsg("/neb/reset", 0.0);
+~send.(\file, 0.0);
+~send.(\reset, 0.0);

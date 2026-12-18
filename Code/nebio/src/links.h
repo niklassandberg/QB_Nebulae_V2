@@ -23,28 +23,15 @@ public:
     void stopListener();
     bool listenerRunning() const { return server_ != nullptr; }
 
-    void sendInt(const char *name, int value);
-    void sendFloat(const char *name, double value);
-    void sendBool(const char *name, bool value);
-    void sendString(const char *name, const char *value);
     void sendPathInt(const char *path, int value);
     void sendPathFloat(const char *path, double value);
     void loadPatch(const char *file, const char *routes);
-    void clearCache();
 
     std::atomic<bool> synthIsUp{false};
     std::atomic<bool> handshake{false};
 
 private:
     ScLink() = default;
-    struct Last {
-        bool isString = false;
-        double number = 0;
-        std::string text;
-    };
-    // True if the value differs from the last one (and remembers it).
-    bool changed(const char *name, const Last &value);
-    void send(const char *name, lo_message msg);
 
     static int onSynthUp(const char *, const char *, lo_arg **, int, lo_message, void *);
     static int onReady(const char *, const char *, lo_arg **, int, lo_message, void *);
@@ -55,7 +42,6 @@ private:
     std::mutex mutex_;
     lo_address target_ = nullptr;
     lo_server_thread server_ = nullptr;
-    std::map<std::string, Last> last_;
 };
 
 // The engine of the Pd or programs bank: OSC to 127.0.0.1 (Pd on 3000, a

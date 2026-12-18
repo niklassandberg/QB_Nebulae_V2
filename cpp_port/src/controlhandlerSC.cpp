@@ -29,19 +29,9 @@ void SCControlHandler::saveInstrument() {
     if (scSock.is_connected()) scSock.sendSclang("save", 1);
 }
 
-void SCControlHandler::sendControl(const std::string &name, const Value &value) {
-    if (bindings.count(name))
-        sendBound(name, value, true);
-    else
-        scSock.send(name, value);
-}
+void SCControlHandler::sendControl(const std::string &name, const Value &value) { sendBound(name, value, true); }
 
-void SCControlHandler::sendChannel(const std::string &name, const Value &value) {
-    if (bindings.count(name))
-        sendBound(name, value);
-    else
-        scSock.send(name, value);
-}
+void SCControlHandler::sendChannel(const std::string &name, const Value &value) { sendBound(name, value); }
 
 void SCControlHandler::sendPath(const std::string &path, double value) {
     if (isSclangReservedPath(path)) return;
@@ -90,7 +80,7 @@ void SCControlHandler::setRawActive(bool state) {
 
 void SCControlHandler::startRawEncoders() {
     rawReady = true;
-    page_sent.clear();  // the patch's NebPage buses exist now
+    page_sent.clear();  // the patch's buses exist now
     osc_sent.clear();
     if (control_mode == "supercollider") setRawActive(true);
 }

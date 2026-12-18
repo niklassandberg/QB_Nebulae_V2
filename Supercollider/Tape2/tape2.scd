@@ -36,7 +36,7 @@ s.waitForBoot {
         var rate = NebCtl.kr(\rate);
         var rateScale = BufRateScale.kr(buf) * rate;
         
-        //NebDensity.kr(256,  size - 256).varlag(0.0);
+        //NebCtl.kr(\readhead).linlin(0, 1, 256, size - 256).varlag(0.0);
         
         var wet = NebCtl.kr(\wet);
         var dry = 1 - wet;

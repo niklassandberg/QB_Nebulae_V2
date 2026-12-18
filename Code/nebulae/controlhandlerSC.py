@@ -32,18 +32,12 @@ class SCControlHandler(EncoderControlHandler):
         if self.scSock.is_connected():
             self.scSock.sendSclang("save", 1)
 
-    # A control with osc: lines goes there, scaled; one without as /neb/<name>.
+    # Only a control with osc: lines is sent: to those paths, scaled.
     def sendControl(self, name, value):
-        if name in self.bindings:
-            self.sendBound(name, value, full=True)
-        else:
-            self.scSock.send(name, value)
+        self.sendBound(name, value, full=True)
 
     def sendChannel(self, name, value):
-        if name in self.bindings:
-            self.sendBound(name, value)
-        else:
-            self.scSock.send(name, value)
+        self.sendBound(name, value)
 
     # /scsynth/<name>: straight onto its control bus; anything else (also
     # /sclang/<name>) to sclang, never to one of Nebulae's own messages.
@@ -87,7 +81,7 @@ class SCControlHandler(EncoderControlHandler):
 
     def startRawEncoders(self):
         self.rawReady = True
-        self.page_sent = {}  # the patch's NebPage buses exist now
+        self.page_sent = {}  # the patch's buses exist now
         self.osc_sent = {}
         if self.control_mode == "supercollider":
             self.setRawActive(True)

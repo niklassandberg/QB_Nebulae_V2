@@ -51,16 +51,9 @@ public:
     int sc_start_listener() override { return nebio_sc_start_listener(); }
     void sc_stop_listener() override { nebio_sc_stop_listener(); }
     int sc_listener_running() override { return nebio_sc_listener_running(); }
-    void sc_send_int(const std::string &n, int v) override { nebio_sc_send_int(n.c_str(), v); }
-    void sc_send_float(const std::string &n, double v) override { nebio_sc_send_float(n.c_str(), v); }
-    void sc_send_bool(const std::string &n, int v) override { nebio_sc_send_bool(n.c_str(), v); }
-    void sc_send_string(const std::string &n, const std::string &v) override {
-        nebio_sc_send_string(n.c_str(), v.c_str());
-    }
     void sc_send_path_int(const std::string &p, int v) override { nebio_sc_send_path_int(p.c_str(), v); }
     void sc_send_path_float(const std::string &p, double v) override { nebio_sc_send_path_float(p.c_str(), v); }
     void sc_load(const std::string &f, const std::string &r) override { nebio_sc_load(f.c_str(), r.c_str()); }
-    void sc_clear_cache() override { nebio_sc_clear_cache(); }
     int sc_synth_is_up() override { return nebio_sc_synth_is_up(); }
     void sc_set_synth_down() override { nebio_sc_set_synth_down(); }
     int sc_handshake() override { return nebio_sc_handshake(); }

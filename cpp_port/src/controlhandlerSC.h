@@ -1,6 +1,6 @@
 // controlhandlerSC.py: the SuperCollider bank. A channel with osc: lines goes
-// to their paths (/scsynth/<name> straight onto a control bus), any other to
-// sclang as /neb/<name>; encoder pages go to their own paths.
+// to their paths (/scsynth/<name> straight onto a control bus), a channel
+// without is not sent; encoder pages go to their own paths.
 #pragma once
 
 #include <string>
@@ -21,7 +21,7 @@ public:
     // sclang writes the patch's own values (<patch>.state) 1 s after a change:
     // /sclang/save writes them now.
     void saveInstrument() override;
-    // A control with osc: lines goes there, scaled; one without as /neb/<name>.
+    // Only a control with osc: lines is sent: to those paths, scaled.
     void sendControl(const std::string &name, const Value &value) override;
     void sendChannel(const std::string &name, const Value &value);
     // /scsynth/<name>: straight onto its control bus; anything else (also
