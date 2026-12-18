@@ -269,6 +269,17 @@ class ControlHandler(object):
         self.prev_control_mode = self.control_mode
         self.control_mode = "normal"
 
+    # The mode of an engine outside Csound (puredata, supercollider,
+    # programs): Csound muted, the secondary controls back, values saved.
+    def enterEngineMode(self, mode):
+        self.prev_control_mode = self.control_mode
+        if self.control_mode == "secondary controls":
+            self.resistSecondarySettings()
+        for chn in self.channels:
+            chn.muteCSound(True)
+        self.control_mode = mode
+        self.saveInstrument()
+
     # Everything of the instrument, at every mode change and before a
     # restart: subclasses add theirs (pages, the engine's own values).
     def saveInstrument(self):

@@ -8,13 +8,14 @@ from controlhandlerEncoders import EncoderControlHandler, ENCODERS
 
 class SCControlHandler(EncoderControlHandler):
 
+    RESERVED_PATHS = nebconfig.SCLANG_RESERVED_PATHS
+
     def __init__(self, *args, **kwargs):
         super(SCControlHandler, self).__init__(*args, **kwargs)
         self.scSock = scsender.ScSend()
         self.rawReady = False
         self.scsynth_buses = {}  # name -> control bus of its "/scsynth/<name>" lines
         self.sc_routes = ""      # for sclang, with /sclang/loadScFile
-        self.refused = []        # SCLANG_RESERVED names the patch routes to: not loaded
         for name in ENCODERS:
             self.encoders[name]["rawencoder"] = control.ControlChannel(None, name, 0, "rawencoder")
 
@@ -32,18 +33,9 @@ class SCControlHandler(EncoderControlHandler):
         if self.scSock.is_connected():
             self.scSock.sendSclang("save", 1)
 
-    # Only a control with osc: lines is sent: to those paths, scaled.
-    def sendControl(self, name, value):
-        self.sendBound(name, value, full=True)
-
-    def sendChannel(self, name, value):
-        self.sendBound(name, value)
-
     # /scsynth/<name>: straight onto its control bus; anything else (also
-    # /sclang/<name>) to sclang, never to one of Nebulae's own messages.
+    # /sclang/<name>) to sclang.
     def sendPath(self, path, value):
-        if path in nebconfig.SCLANG_RESERVED_PATHS:
-            return
         if path.startswith(nebconfig.SCSYNTH_PREFIX):
             bus = self.scsynth_buses.get(path[len(nebconfig.SCSYNTH_PREFIX):])
             if bus is not None:
@@ -58,15 +50,9 @@ class SCControlHandler(EncoderControlHandler):
         self.setRawActive(False)
         self.rawReady = False
         nebio.led_clear_sc()  # the old patch's LED colours
-        bindings, errors = config.oscBindings()
-        for error in errors:
-            self.classlog.error("nebconfig: %s", error)
-        self.setBindings(bindings)
         self.scsynth_buses = config.scsynthBuses()
         self.sc_routes = config.scRoutes()
-        self.refused = config.reservedRoutes()
         super(SCControlHandler, self).setConfig(config, pages_path)
-        self.setSpeedLeds(config)
 
     def isRaw(self, name):
         chn = self.channeldict.get(name)
@@ -86,14 +72,8 @@ class SCControlHandler(EncoderControlHandler):
         if self.control_mode == "supercollider":
             self.setRawActive(True)
 
-    def enterSuperColliderMode(self): ##added supercollider mode, very similar to the PD mode
-        self.prev_control_mode = self.control_mode
-        for chn in self.channels: #mutes csound
-            chn.muteCSound(True)
-        if self.control_mode == "secondary controls":
-            self.resistSecondarySettings()
-        self.control_mode = "supercollider"
-        self.saveInstrument()
+    def enterSuperColliderMode(self):
+        self.enterEngineMode("supercollider")
         self.altchanneldict["source_alt"].setValue(0)
         #TODO: HERE ADD ALL SUPERCOLLIDER INITS!!!
         if not self.scSock.is_connected():
@@ -117,32 +97,7 @@ class SCControlHandler(EncoderControlHandler):
 
     def enterInstrSelMode(self):
         self.setRawActive(False)
-        if self.refused:
-            nebio.led_animation_stop()  # the refused patch's red pulse hides the selector
         super(SCControlHandler, self).enterInstrSelMode()
-
-    def updateAll(self):
-        self.countUpdateAll()
-        self.shiftReg.update()
-        self.handleSourceHold()
-
-        if self.control_mode == "secondary controls":
-            self.sendScOscMessages() # all channels and alt channels
-            self.setInputLevel(self.altchanneldict["speed_alt"].getValue())
-        elif self.control_mode == "instr selector":
-            self.updateInstrSelector()
-        else: # supercollider
-            self.updateCvAssign()
-            self.updateHolds()
-            for chn in self.channels: #for each of the adc channels
-                if chn.source == "rawencoder":
-                    continue # nebio and sclang handle it
-                if chn.name != "sourcegate":
-                    chn.setIgnoreHID(self.buttonBlocked(chn.name))
-                chn.update() #update all control values
-                if self.sendsControl(chn.name):
-                    self.sendChannel(chn.name, chn.getValue())
-            self.sendPages()
 
     # specific supercollider things
 
@@ -190,14 +145,14 @@ class SCControlHandler(EncoderControlHandler):
                               scsender.ScSend.rPort, timeout)
         return False
 
-    # A patch that routes to a reserved name is not loaded: sclang frees the
+    # A patch that routes to a reserved path is not loaded: sclang frees the
     # old one, so the bank stays silent.
     def loadScSynth(self, patch):
         self.scSock.setSynthIsDown()
         self.waitForSclangPort()
         if self.refused:
             self.classlog.error("%s not loaded: its nebconfig block routes to %s, reserved for Nebulae",
-                                patch, ", ".join(nebconfig.SCLANG_PREFIX + n for n in self.refused))
+                                patch, ", ".join(self.refused))
             self.scSock.sendSclang("free")
             return
         nebio.sc_load(patch, self.sc_routes)
@@ -208,16 +163,4 @@ class SCControlHandler(EncoderControlHandler):
             self.scSock.sendSclang("quit")
         except Exception as e:
             self.classlog.error("Error in closeScSynthProcess(): %s", e)
-
-    def sendScOscMessages(self):
-        for chn in self.channels: #for each of the adc channels
-            if chn.source == "rawencoder":
-                continue # nebio and sclang handle it
-            chn.update()
-            if self.sendsControl(chn.name):
-                self.sendChannel(chn.name, chn.getValue())
-        for chn in self.altchannels:
-            chn.update()
-            self.sendChannel(chn.name, chn.getValue())
-        self.sendPages()
 

@@ -212,18 +212,16 @@ h.setConfig h rt rt.pages
 h.sc h
 calls
 h.startRawEncoders h
-h.sendScOscMessages h
+h.sendAll h
 calls
 h.sc h
-h.sendPath h s:/sclang/quit f:1
+h.routePath h s:/sclang/quit f:1
 h.sendPath h s:/scsynth/level f:0.5
 h.sendPath h s:/scsynth/nosuch f:0.5
 h.sendPath h s:/sclang/lvl f:0.25
 h.sendControl h s:density f:0.5
 h.sendControl h s:window f:0.5
 h.sendControl h s:file i:3
-h.sendChannel h s:density f:0.5
-h.sendChannel h s:density f:0.75
 calls
 h.loadScSynth h s:/home/alarm/sc/rt.scd
 calls

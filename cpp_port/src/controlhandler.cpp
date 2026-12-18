@@ -188,6 +188,14 @@ void ControlHandler::enterNormalMode() {
     control_mode = "normal";
 }
 
+void ControlHandler::enterEngineMode(const std::string &mode) {
+    prev_control_mode = control_mode;
+    if (control_mode == "secondary controls") resistSecondarySettings();
+    for (auto *chn : channels) chn->muteCSound(true);
+    control_mode = mode;
+    saveInstrument();
+}
+
 void ControlHandler::saveInstrument() {
     settings_.update(I(now));
     settings_.write();

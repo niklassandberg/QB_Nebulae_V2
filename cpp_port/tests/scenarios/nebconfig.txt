@@ -32,14 +32,16 @@ nc.new f f.scd
 nc.outputPeriod f
 nc.new g nosuch.scd
 # routes: osc:/page:/hold: lines given twice all count; /scsynth/ and /sclang/ paths; reserved names
-file.write rt.scd nebconfigbegin|osc:file,/sclang/file,0,1,raw|osc:density,/scsynth/level,0,1|osc:density,/sclang/lvl,0,2|osc:blend,\_/scsynth/blend\_,0,1|page:speed:note,/scsynth/note,24,84,lin,0.5|page:speed:note,/sclang/note,0,1|page:speed:note,/x/bad|page:pitch:v,/x/v,a,1|page:pitch:v,/x/v2,0,1|page:pitch:v,/scsynth/v,0,4,int|hold:record:pitch:fb,/sclang/fb,0,1|hold:record:pitch:fb,/scsynth/fb,0,2,int|osc:reset,/sclang/quit,0,1|osc:file,/sclang/save,0,1|osc:freeze,/sclang/free2,0,1|osc:x,/scsynth/,0,1|osc:y,/scsynth/level,0,3|osc:z,/sclang/enc/speed/click,0,1|osc:w,/sclang/enc/other,0,1|nebconfigend
+file.write rt.scd nebconfigbegin|osc:file,/sclang/file,0,1,raw|osc:density,/scsynth/level,0,1|osc:density,/sclang/lvl,0,2|osc:blend,\_/scsynth/blend\_,0,1|page:speed:note,/scsynth/note,24,84,lin,0.5|page:speed:note,/sclang/note,0,1|page:speed:note,/x/bad|page:pitch:v,/x/v,a,1|page:pitch:v,/x/v2,0,1|page:pitch:v,/scsynth/v,0,4,int|hold:record:pitch:fb,/sclang/fb,0,1|hold:record:pitch:fb,/scsynth/fb,0,2,int|osc:reset,/sclang/quit,0,1|osc:file,/sclang/save,0,1|osc:freeze,/sclang/free2,0,1|osc:x,/scsynth/,0,1|osc:y,/scsynth/level,0,3|osc:z,/sclang/enc/speed/click,0,1|osc:w,/sclang/enc/other,0,1|osc:v,/neb/save,0,1|nebconfigend
 nc.new rt rt.scd
 nc.osc rt
 nc.pages rt
 nc.holds rt
 nc.routeNames rt s:/scsynth/
 nc.routeNames rt s:/sclang/
-nc.reservedRoutes rt
+nc.reservedSC rt
+nc.reservedProg rt
 nc.scRoutes rt
-nc.reservedRoutes c
+nc.reservedSC c
+nc.reservedProg c
 nc.scRoutes c

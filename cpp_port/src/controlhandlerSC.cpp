@@ -29,12 +29,7 @@ void SCControlHandler::saveInstrument() {
     if (scSock.is_connected()) scSock.sendSclang("save", 1);
 }
 
-void SCControlHandler::sendControl(const std::string &name, const Value &value) { sendBound(name, value, true); }
-
-void SCControlHandler::sendChannel(const std::string &name, const Value &value) { sendBound(name, value); }
-
 void SCControlHandler::sendPath(const std::string &path, double value) {
-    if (isSclangReservedPath(path)) return;
     if (path.compare(0, SCSYNTH_PREFIX.size(), SCSYNTH_PREFIX) == 0) {
         std::string name = path.substr(SCSYNTH_PREFIX.size());
         for (auto &[bus_name, bus] : scsynth_buses)
@@ -58,14 +53,9 @@ void SCControlHandler::setConfig(const NebConfig &config, const std::string &pag
     setRawActive(false);
     rawReady = false;
     nebio::led_clear_sc();  // the old patch's LED colours
-    auto [oscBindings, errors] = config.oscBindings();
-    for (auto &error : errors) NLOG(log_, ERROR, "nebconfig: %s", error.c_str());
-    setBindings(oscBindings);
     scsynth_buses = config.scsynthBuses();
     sc_routes = config.scRoutes();
-    refused = config.reservedRoutes();
     EncoderControlHandler::setConfig(config, pages_path);
-    setSpeedLeds(config);
 }
 
 bool SCControlHandler::isRaw(const std::string &name) {
@@ -86,11 +76,7 @@ void SCControlHandler::startRawEncoders() {
 }
 
 void SCControlHandler::enterSuperColliderMode() {
-    prev_control_mode = control_mode;
-    for (auto *chn : channels) chn->muteCSound(true);
-    if (control_mode == "secondary controls") resistSecondarySettings();
-    control_mode = "supercollider";
-    saveInstrument();
+    enterEngineMode("supercollider");
     altChannel("source_alt").setValue(I(0));
     if (!scSock.is_connected()) {
         NLOG(log_, INFO, "enterSuperColliderMode: connecting to SC socket");
@@ -112,31 +98,7 @@ void SCControlHandler::enterSecondaryMode() {
 
 void SCControlHandler::enterInstrSelMode() {
     setRawActive(false);
-    if (!refused.empty()) nebio::led_animation_stop();  // the refused patch's red pulse hides the selector
     EncoderControlHandler::enterInstrSelMode();
-}
-
-void SCControlHandler::updateAll() {
-    countUpdateAll();
-    shiftReg_.update();
-    handleSourceHold();
-
-    if (control_mode == "secondary controls") {
-        sendScOscMessages();  // all channels and alt channels
-        setInputLevel(getAltValue("speed_alt"));
-    } else if (control_mode == "instr selector") {
-        updateInstrSelector();
-    } else {
-        updateCvAssign();
-        updateHolds();
-        for (auto *chn : channels) {
-            if (chn->source == "rawencoder") continue;  // nebio and sclang handle it
-            if (chn->name != "sourcegate") chn->setIgnoreHID(buttonBlocked(chn->name));
-            chn->update();
-            if (sendsControl(chn->name)) sendChannel(chn->name, chn->getValue());
-        }
-        sendPages();
-    }
 }
 
 void SCControlHandler::startScOscServer() {
@@ -205,7 +167,7 @@ void SCControlHandler::loadScSynth(const Value &patch) {
     waitForSclangPort();
     if (!refused.empty()) {
         std::string paths;
-        for (auto &name : refused) paths += (paths.empty() ? "" : ", ") + SCLANG_PREFIX + name;
+        for (auto &path : refused) paths += (paths.empty() ? "" : ", ") + path;
         NLOG(log_, ERROR, "%s not loaded: its nebconfig block routes to %s, reserved for Nebulae",
              pyStr(patch).c_str(), paths.c_str());
         scSock.sendSclang("free");
@@ -223,17 +185,5 @@ void SCControlHandler::closeScSynthProcess() {
     }
 }
 
-void SCControlHandler::sendScOscMessages() {
-    for (auto *chn : channels) {
-        if (chn->source == "rawencoder") continue;  // nebio and sclang handle it
-        chn->update();
-        if (sendsControl(chn->name)) sendChannel(chn->name, chn->getValue());
-    }
-    for (auto *chn : altchannels) {
-        chn->update();
-        sendChannel(chn->name, chn->getValue());
-    }
-    sendPages();
-}
 
 }  // namespace neb

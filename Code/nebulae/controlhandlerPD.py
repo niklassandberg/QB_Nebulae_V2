@@ -18,16 +18,8 @@ class PDControlHandler(ControlHandler):
         nebio.osc_close()
 
     def enterPureDataMode(self):
-        self.prev_control_mode = self.control_mode
-        if self.modeChangeControl is not None:
-            self.channeldict[self.modeChangeControl].setIgnoreNextButton()
-        if self.control_mode == "secondary controls":
-            self.resistSecondarySettings()
-        for chn in self.channels:
-            chn.muteCSound(True)
         nebio.osc_open(PD_PORT)
-        self.control_mode = "puredata"
-        self.saveInstrument()
+        self.enterEngineMode("puredata")
 
     def enterNormalMode(self):
         self.enterPureDataMode()

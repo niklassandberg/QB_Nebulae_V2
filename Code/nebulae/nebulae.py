@@ -504,7 +504,7 @@ class Nebulae(object):
 
             
             self.loadUI()
-            self.c_handle.sendScOscMessages()
+            self.c_handle.sendAll()
             self.c_handle.updateAll() # Update all values to ensure their at their initial state.
             nebmixer.init()
             nebmixer.enable()
@@ -726,9 +726,6 @@ class Nebulae(object):
             self.quit_scsynth()
             self.start_jack(jack)
             self.orc_handle.refreshFileHandler()
-            bindings, errors = config.oscBindings()
-            for error in errors:
-                self.classlog.error("%s.prog: %s", name, error)
             try:
                 port = config.oscPort()
             except ValueError as e:
@@ -736,7 +733,11 @@ class Nebulae(object):
                 port = nebconfig.DEFAULT_OSC_PORT
             self.wait_for_jack_to_start()
             program = config.run()
-            if program is None:
+            refused = config.reservedRoutes(chProg.ProgControlHandler.RESERVED_PATHS)
+            if refused:
+                self.classlog.error("%s.prog not started: its nebconfig block routes to %s, reserved for Nebulae",
+                                    name, ", ".join(refused))
+            elif program is None:
                 self.classlog.error("%s.prog has no run entry: nothing started", name)
             else:
                 cmd = [program, "--port", str(port), nebconfig.instrumentPath("programs", name)]
@@ -750,10 +751,12 @@ class Nebulae(object):
                 self.prog = subprocess.Popen(cmd)
                 self.wait_for_port(self.prog, port, "The program")
             self.c_handle = chProg.ProgControlHandler(None, self.orc_handle.numFiles(), None, self.new_instr,
-                                                      bank="programs", oscPort=port, bindings=bindings)
+                                                      bank="programs", oscPort=port)
             self.c_handle.setConfig(config, self.pagesPath("programs", name))
             self.c_handle.setCsoundPerformanceThread(None)
             self.c_handle.enterProgramsMode()
+            if refused:
+                nebio.led_animation("error", "pulse")
             self.loadUI()
             nebmixer.init()
             nebmixer.enable()

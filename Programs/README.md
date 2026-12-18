@@ -43,6 +43,15 @@ are sent: every value once as soon as the program listens on its OSC port
 (Nebulae waits for it), then when a value changes. Button modes
 as for the other banks, e.g. `reset,momentary,rising` (a gate: 1 while held).
 
+The block is the same as in a SuperCollider `.scd` and is read by the same
+code (`Code/nebulae/nebconfig.py`, `controlhandlerEncoders.py`): `osc:`,
+`page:`, `hold:`, `cv:`, curves and button modes work the same in both banks.
+Only where a path goes differs: in a `.prog` every path goes to the program's
+`oscport`. `/neb/save` is Nebulae's own message to the program (below) and
+cannot be a route: a `.prog` that routes to it is not started (red pulse until
+the instr selector, an error in the journal), as a `.scd` that routes to one of
+sclang's reserved paths is not loaded.
+
 ## Encoder pages (more parameters than knobs)
 
 The speed and pitch encoders can have pages, as `Supercollider/Chompi/chompi.scd`:

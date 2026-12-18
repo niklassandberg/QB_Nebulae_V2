@@ -32,6 +32,8 @@ osc:file,/scsynth/trig,0,1,raw                the value as it is (a counter: fil
 
 Curves: `lin` (default), `exp`, `int`, `raw`; min > max turns the control around. A SynthDef reads any of them with `NebCtl.kr(\name)`; a name with both a `/scsynth/` and a `/sclang/` line gets the bus from scsynth and the callback in sclang. A control without a line is not sent. Nebulae's own messages (`/sclang/loadScFile`, `hasbeenloaded`, `save`, `quit`, `free`, `enc/...`) cannot be a route: a patch that uses one is not loaded. Examples: `Routes/routes.scd`, `Sine/sine.scd`, `Tape/tape.scd`.
 
+The nebconfig block and the code that reads it are the same as for a program's `.prog` (`Programs/README.md`); only where a path goes is the bank's own.
+
 ## rawencoder
 
 A raw encoder only works in supercollider mode. In secondary controls and the instr selector, Python takes the encoder back.

@@ -70,6 +70,9 @@ public:
 
     virtual void closeSockets() {}
     virtual void enterNormalMode();
+    // The mode of an engine outside Csound (puredata, supercollider,
+    // programs): Csound muted, the secondary controls back, values saved.
+    void enterEngineMode(const std::string &mode);
     // Everything of the instrument, at every mode change and before a
     // restart: subclasses add theirs (pages, the engine's own values).
     virtual void saveInstrument();

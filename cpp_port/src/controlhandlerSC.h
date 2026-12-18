@@ -21,12 +21,10 @@ public:
     // sclang writes the patch's own values (<patch>.state) 1 s after a change:
     // /sclang/save writes them now.
     void saveInstrument() override;
-    // Only a control with osc: lines is sent: to those paths, scaled.
-    void sendControl(const std::string &name, const Value &value) override;
-    void sendChannel(const std::string &name, const Value &value);
     // /scsynth/<name>: straight onto its control bus; anything else (also
-    // /sclang/<name>) to sclang, never to one of Nebulae's own messages.
+    // /sclang/<name>) to sclang.
     void sendPath(const std::string &path, double value) override;
+    const std::set<std::string> &reservedPaths() const override { return SCLANG_RESERVED_PATHS; }
     std::vector<ControlChannel *> rawChannels() const;
     void setConfig(const NebConfig &config, const std::string &pages_path) override;
     bool isRaw(const std::string &name) override;
@@ -36,7 +34,6 @@ public:
     void enterNormalMode() override { enterSuperColliderMode(); }
     void enterSecondaryMode() override;
     void enterInstrSelMode() override;
-    void updateAll() override;
     void startScOscServer();
     void synthIsUpStatus();
     // A loadScFile sent before sclang listens is lost: the bank stays silent.
@@ -45,13 +42,11 @@ public:
     // old one, so the bank stays silent.
     void loadScSynth(const Value &patch);
     void closeScSynthProcess();
-    void sendScOscMessages();
 
     ScSend scSock;
     bool rawReady = false;
     std::vector<std::pair<std::string, int>> scsynth_buses;  // name -> control bus of its "/scsynth/<name>" lines
     std::string sc_routes;                                   // for sclang, with /sclang/loadScFile
-    std::vector<std::string> refused;  // SCLANG_RESERVED names the patch routes to: not loaded
     // Where waitForSclangPort() looks for sclang's UDP port.
     std::vector<std::string> udpTables = {"/proc/net/udp", "/proc/net/udp6"};
 

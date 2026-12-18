@@ -4,6 +4,7 @@
 #pragma once
 
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -44,7 +45,9 @@ extern const std::string SCSYNTH_PREFIX;  // "/scsynth/"
 extern const std::string SCLANG_PREFIX;   // "/sclang/"
 // Nebulae's own messages to sclang, /sclang/<name>: never a patch's route.
 extern const std::vector<std::string> SCLANG_RESERVED;
-bool isSclangReservedPath(const std::string &path);
+extern const std::set<std::string> SCLANG_RESERVED_PATHS;
+// Nebulae's own messages to a program.
+extern const std::set<std::string> PROG_RESERVED_PATHS;
 // The top of scsynth's 16384 control buses, out of reach of sclang's allocator.
 constexpr int SCSYNTH_BUS_BASE = 16000;
 constexpr int SCSYNTH_BUSES = 384;
@@ -79,8 +82,9 @@ public:
     std::vector<std::string> routeNames(const std::string &prefix) const;
     // name -> scsynth control bus of the "/scsynth/<name>" paths, in block order.
     std::vector<std::pair<std::string, int>> scsynthBuses() const;
-    // The SCLANG_RESERVED names this block routes to: a patch with any is not loaded.
-    std::vector<std::string> reservedRoutes() const;
+    // The paths of reserved (a bank's own messages) this block routes to, in
+    // the order they first appear: an instrument with any is not loaded.
+    std::vector<std::string> reservedRoutes(const std::set<std::string> &reserved) const;
     // What sclang needs to know, sent with /sclang/loadScFile.
     std::string scRoutes() const;
     // Encoder -> its CV page; nullopt inside: "none". Only the encoders with a cv: line.

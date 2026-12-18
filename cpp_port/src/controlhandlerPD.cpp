@@ -14,12 +14,8 @@ void PDControlHandler::closeSockets() {
 }
 
 void PDControlHandler::enterPureDataMode() {
-    prev_control_mode = control_mode;
-    if (control_mode == "secondary controls") resistSecondarySettings();
-    for (auto *chn : channels) chn->muteCSound(true);
     nebio::osc_open(PD_PORT);
-    control_mode = "puredata";
-    saveInstrument();
+    enterEngineMode("puredata");
 }
 
 void PDControlHandler::sendPdMessages(const std::vector<ControlChannel *> &chans) {

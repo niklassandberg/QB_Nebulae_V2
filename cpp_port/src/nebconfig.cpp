@@ -14,11 +14,13 @@ const std::string SCLANG_PREFIX = "/sclang/";
 const std::vector<std::string> SCLANG_RESERVED = {"loadScFile", "hasbeenloaded", "save", "quit", "free",
                                                   "enc/pitch", "enc/speed", "enc/pitch/click", "enc/speed/click"};
 
-bool isSclangReservedPath(const std::string &path) {
-    if (path.compare(0, SCLANG_PREFIX.size(), SCLANG_PREFIX) != 0) return false;
-    std::string name = path.substr(SCLANG_PREFIX.size());
-    return std::find(SCLANG_RESERVED.begin(), SCLANG_RESERVED.end(), name) != SCLANG_RESERVED.end();
-}
+const std::set<std::string> SCLANG_RESERVED_PATHS = [] {
+    std::set<std::string> paths;
+    for (auto &name : SCLANG_RESERVED) paths.insert(SCLANG_PREFIX + name);
+    return paths;
+}();
+
+const std::set<std::string> PROG_RESERVED_PATHS = {"/neb/save"};
 
 namespace {
 
@@ -408,11 +410,15 @@ std::vector<std::pair<std::string, int>> NebConfig::scsynthBuses() const {
     return buses;
 }
 
-std::vector<std::string> NebConfig::reservedRoutes() const {
-    std::vector<std::string> names;
-    for (auto &name : routeNames(SCLANG_PREFIX))
-        if (contains(SCLANG_RESERVED, name)) names.push_back(name);
-    return names;
+std::vector<std::string> NebConfig::reservedRoutes(const std::set<std::string> &reserved) const {
+    std::vector<std::string> paths;
+    for (auto &kv : lines_) {
+        bool routed = startsWith(kv.first, "osc:") || startsWith(kv.first, "page:") || startsWith(kv.first, "hold:");
+        if (!routed || kv.second.empty()) continue;
+        std::string path = strip(kv.second.front());
+        if (reserved.count(path) && !contains(paths, path)) paths.push_back(path);
+    }
+    return paths;
 }
 
 std::string NebConfig::scRoutes() const {

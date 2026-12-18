@@ -17,9 +17,10 @@
 #   osc:density,/scsynth/feedback,0,1        .scd: a path /scsynth/<name> goes straight to
 #                                            a control bus of scsynth, /sclang/<name> to
 #                                            sclang (NebInterface.onBusChange), any other
-#                                            path to sclang as it is; the names of
-#                                            SCLANG_RESERVED are Nebulae's own: a .scd
-#                                            that routes to one is not loaded
+#                                            path to sclang as it is; .prog: every path to
+#                                            the program. Each bank's RESERVED paths are
+#                                            Nebulae's own messages: an instrument that
+#                                            routes to one is not loaded
 # Details: Programs/README.md.
 #
 # Where the entries are:
@@ -62,6 +63,8 @@ SCLANG_PREFIX = "/sclang/"
 SCLANG_RESERVED = ("loadScFile", "hasbeenloaded", "save", "quit", "free",
                    "enc/pitch", "enc/speed", "enc/pitch/click", "enc/speed/click")
 SCLANG_RESERVED_PATHS = frozenset(SCLANG_PREFIX + name for name in SCLANG_RESERVED)
+# Nebulae's own messages to a program.
+PROG_RESERVED_PATHS = frozenset(("/neb/save",))
 # The top of scsynth's 16384 control buses, out of reach of sclang's allocator.
 SCSYNTH_BUS_BASE = 16000
 SCSYNTH_BUSES = 384
@@ -274,9 +277,17 @@ class NebConfig(object):
         names = self.routeNames(SCSYNTH_PREFIX)[:SCSYNTH_BUSES]
         return dict((name, SCSYNTH_BUS_BASE + i) for i, name in enumerate(names))
 
-    # The SCLANG_RESERVED names this block routes to: a patch with any is not loaded.
-    def reservedRoutes(self):
-        return [name for name in self.routeNames(SCLANG_PREFIX) if name in SCLANG_RESERVED]
+    # The paths of reserved (a bank's own messages) this block routes to, in
+    # the order they first appear: an instrument with any is not loaded.
+    def reservedRoutes(self, reserved):
+        paths = []
+        for key, values in self._lines:
+            if not key.startswith(("osc:", "page:", "hold:")) or not values:
+                continue
+            path = values[0].strip()
+            if path in reserved and path not in paths:
+                paths.append(path)
+        return paths
 
     # What sclang needs to know, sent with /sclang/loadScFile: the scsynth bus of
     # each /scsynth/ name and the /sclang/ names to listen for.

@@ -51,8 +51,24 @@ public:
     bool sendsControl(const std::string &name) const;
     Value encoderCV(const std::string &encoder);  // hybrid = encoder + CV
     void sendPages(bool full = false);
-    virtual void sendControl(const std::string &name, const Value &value) = 0;
+    // Only a control with osc: lines is sent: to those paths, scaled.
+    virtual void sendControl(const std::string &name, const Value &value) { sendBound(name, value, true); }
+    // How a value reaches the bank's engine.
     virtual void sendPath(const std::string &path, double value) = 0;
+    // The bank's own messages to its engine: never a route of an instrument.
+    virtual const std::set<std::string> &reservedPaths() const;
+    // Every value of a route goes through here: never to a reserved path.
+    void routePath(const std::string &path, double value);
+    // The bound controls of these channels (a raw encoder is the engine's
+    // own), then the pages; only what changed.
+    void sendControls(const std::vector<ControlChannel *> &chans);
+    // All channels and alt channels, updated and sent: secondary controls,
+    // and once when the engine is ready.
+    void sendAll();
+    // nebulae.py starts the handler once the engine listens: everything goes
+    // on the first pass, then only changes.
+    void updateAll() override;
+    void enterInstrSelMode() override;
     void setBindings(const std::vector<OscBinding> &bindings);
     void setSpeedLeds(const NebConfig &config);
     // The playback speed sent for speed (speedleds,playback), else none.
@@ -68,6 +84,7 @@ public:
     std::map<std::string, std::vector<Target>> bindings;  // control -> its osc: lines
     std::map<std::string, double> osc_sent;
     bool speed_leds = false;
+    std::vector<std::string> refused;  // the reserved paths the instrument routes to: not loaded
 
     // encoders[name][source]: a paged encoder keeps its hybrid channel for the CV.
     std::map<std::string, std::map<std::string, ControlChannel *>> encoders;

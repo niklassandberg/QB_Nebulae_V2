@@ -986,6 +986,8 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
         put(L(l));
         put(strs(errors));
     }
+    else if (op == "nc.reservedSC") { put(strs(o(a.at(0)).nc->reservedRoutes(SCLANG_RESERVED_PATHS))); }
+    else if (op == "nc.reservedProg") { put(strs(o(a.at(0)).nc->reservedRoutes(PROG_RESERVED_PATHS))); }
     else if (op == "nc.cv") {
         std::vector<Value> l;
         for (auto &[e, t] : o(a.at(0)).nc->cvTargets()) l.push_back(L({S(e), t ? S(*t) : Value()}));
@@ -1032,8 +1034,7 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
                 } catch (const PyError &) {
                     port = DEFAULT_OSC_PORT;
                 }
-                ob.h = std::make_unique<ProgControlHandler>(cs, val(a.at(2)), nullptr, a.at(3), a.at(4), port,
-                                                            config.oscBindings().first, env);
+                ob.h = std::make_unique<ProgControlHandler>(cs, val(a.at(2)), nullptr, a.at(3), a.at(4), port, env);
             } else if (a.at(1) == "pd")
                 ob.h = std::make_unique<PDControlHandler>(cs, val(a.at(2)), ob.ncDict.get(), a.at(3), a.at(4), env);
             else if (a.at(1) == "base")
@@ -1092,7 +1093,7 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
     else if (op == "h.prog") {
         auto *h = dynamic_cast<ProgControlHandler *>(o(a.at(0)).h.get());
         if (!h) throw PyError("AttributeError", a[0]);
-        put(L({I(h->oscPort), B(h->speed_leds), oscSent(*h), oscBindings(*h)}));
+        put(L({I(h->oscPort), B(h->speed_leds), strs(h->refused), oscSent(*h), oscBindings(*h)}));
     }
     else if (op == "h.sc") {
         SCControlHandler &h = sc(a.at(0));
@@ -1363,7 +1364,6 @@ void Runner::methodOp(const std::string &prefix, const std::string &m, const std
         else if (m == "speedLeds") put(c.speedLeds() ? S(*c.speedLeds()) : Value());
         else if (m == "value") put(c.value(str(0)) ? S(*c.value(str(0))) : Value());
         else if (m == "routeNames") put(strs(c.routeNames(str(0))));
-        else if (m == "reservedRoutes") put(strs(c.reservedRoutes()));
         else if (m == "scRoutes") put(S(c.scRoutes()));
         else throw PyError("AttributeError", m);
     } else {
@@ -1442,6 +1442,7 @@ void Runner::handlerMethod(ControlHandler &h, const std::string &m, const std::v
     else if (m == "updateHolds") { needE().updateHolds(); none(); }
     else if (m == "updateCvAssign") { needE().updateCvAssign(); none(); }
     else if (m == "sendPath") { needE().sendPath(str(0), arg(1).number()); none(); }
+    else if (m == "routePath") { needE().routePath(str(0), arg(1).number()); none(); }
     else if (m == "sendControl") { needE().sendControl(str(0), arg(1)); none(); }
     // controlhandlerProg
     else if (m == "playbackSpeed" || m == "enterProgramsMode") {
@@ -1466,8 +1467,7 @@ void Runner::handlerMethod(ControlHandler &h, const std::string &m, const std::v
     else if (m == "waitForSclangPort") put(B(v.empty() ? needS().waitForSclangPort() : needS().waitForSclangPort(arg(0).number())));
     else if (m == "loadScSynth") { needS().loadScSynth(arg(0)); none(); }
     else if (m == "closeScSynthProcess") { needS().closeScSynthProcess(); none(); }
-    else if (m == "sendScOscMessages") { needS().sendScOscMessages(); none(); }
-    else if (m == "sendChannel") { needS().sendChannel(str(0), arg(1)); none(); }
+    else if (m == "sendAll") { needE().sendAll(); none(); }
     else throw PyError("AttributeError", m);
 }
 

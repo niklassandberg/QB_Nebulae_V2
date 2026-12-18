@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "digitaldata.h"
+#include "nebio.h"
 
 namespace neb {
 
@@ -44,6 +45,10 @@ EncoderControlHandler::EncoderControlHandler(Csound *csound, const Value &number
 }
 
 void EncoderControlHandler::setConfig(const NebConfig &config, const std::string &pages_path) {
+    auto [oscBindings, errors] = config.oscBindings();
+    for (auto &error : errors) NLOG(log_, ERROR, "nebconfig: %s", error.c_str());
+    setBindings(oscBindings);
+    refused = config.reservedRoutes(reservedPaths());
     for (auto &name : ENCODERS) {
         std::string source = config.encoderType(name);
         if (!encoders[name].count(source) && source != "pages") {
@@ -61,6 +66,57 @@ void EncoderControlHandler::setConfig(const NebConfig &config, const std::string
     }
     setPages(config, pages_path);
     setButtonConfig(config);
+    setSpeedLeds(config);
+}
+
+const std::set<std::string> &EncoderControlHandler::reservedPaths() const {
+    static const std::set<std::string> none;
+    return none;
+}
+
+void EncoderControlHandler::routePath(const std::string &path, double value) {
+    if (!reservedPaths().count(path)) sendPath(path, value);
+}
+
+void EncoderControlHandler::sendControls(const std::vector<ControlChannel *> &chans) {
+    for (auto *chn : chans)
+        if (chn->source != "rawencoder" && sendsControl(chn->name)) sendBound(chn->name, chn->getValue());
+    sendPages();
+}
+
+void EncoderControlHandler::sendAll() {
+    std::vector<ControlChannel *> all(channels);
+    all.insert(all.end(), altchannels.begin(), altchannels.end());
+    for (auto *chn : all)
+        if (chn->source != "rawencoder") chn->update();
+    sendControls(all);
+}
+
+void EncoderControlHandler::updateAll() {
+    countUpdateAll();
+    shiftReg_.update();
+    handleSourceHold();
+
+    if (control_mode == "secondary controls") {
+        sendAll();
+        setInputLevel(getAltValue("speed_alt"));
+    } else if (control_mode == "instr selector") {
+        updateInstrSelector();
+    } else {
+        updateCvAssign();
+        updateHolds();
+        for (auto *chn : channels) {
+            if (chn->source == "rawencoder") continue;  // the engine reads it itself
+            if (chn->name != "sourcegate") chn->setIgnoreHID(buttonBlocked(chn->name));
+            chn->update();
+        }
+        sendControls(channels);
+    }
+}
+
+void EncoderControlHandler::enterInstrSelMode() {
+    if (!refused.empty()) nebio::led_animation_stop();  // the refused instrument's red pulse hides the selector
+    ControlHandler::enterInstrSelMode();
 }
 
 void EncoderControlHandler::setButtonConfig(const NebConfig &nebConfig) {
@@ -113,7 +169,7 @@ void EncoderControlHandler::sendBound(const std::string &name, const Value &valu
         double out = scale(value, F(t.lo), F(t.hi), t.curve);
         auto sent = osc_sent.find(t.path);
         if (full || sent == osc_sent.end() || sent->second != out) {
-            sendPath(t.path, out);
+            routePath(t.path, out);
             osc_sent[t.path] = out;
         }
     }
@@ -344,7 +400,7 @@ void EncoderControlHandler::sendPages(bool full) {
         for (auto &[path, out] : p->outputs(cv)) {
             auto it = page_sent.find(path);
             if (full || it == page_sent.end() || it->second != out) {
-                sendPath(path, out);
+                routePath(path, out);
                 page_sent[path] = out;
             }
         }

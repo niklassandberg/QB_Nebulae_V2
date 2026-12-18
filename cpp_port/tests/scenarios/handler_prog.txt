@@ -157,3 +157,19 @@ h.new p2 prog 2 pb programs cp2
 h.setConfig p2 cp2 pb2.pages
 h.prog p2
 h.playbackSpeed p2
+# the same rules as SC: a route to Nebulae's own /neb/save is refused and never sent
+file.write rp.prog nebconfigbegin|oscport,3021|osc:blend,/neb/save,0,1|osc:density,/p/dens,0,1|page:speed:x,/neb/save,0,1|nebconfigend
+nc.new crp rp.prog
+nc.reservedProg crp
+nc.reservedSC crp
+h.new rp prog 2 rp programs crp
+h.setConfig rp crp rp.pages
+h.prog rp
+h.enterProgramsMode rp
+calls
+h.sendControl rp s:blend f:0.5
+h.sendControl rp s:density f:0.5
+h.sendPages rp b:True
+calls
+h.enterInstrSelMode rp
+calls

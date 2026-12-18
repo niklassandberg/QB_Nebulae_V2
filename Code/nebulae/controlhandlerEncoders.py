@@ -1,5 +1,6 @@
 import digitaldata
 import encoderpages
+import nebio
 import shiftregister as libSR
 from controlhandler import ControlHandler, DIGITAL_CONTROLS
 
@@ -10,9 +11,13 @@ HOLD_PINS = {"record": libSR.PIN_RECORD, "file": libSR.PIN_NEXT, "reset": libSR.
 # A hold: button reacts on release, so a hold is no press.
 HOLD_EDGE_MODES = ("latching", "triggered", "incremental")
 
-# Base for the SuperCollider and programs banks: encoder sources, button
-# modes and encoder pages per instrument.
+# Base for the SuperCollider and programs banks: the same nebconfig block for
+# both (encoder sources, button modes, encoder pages, osc: routes, reserved
+# paths). Only sendPath, how a value reaches the engine, is the bank's own.
 class EncoderControlHandler(ControlHandler):
+
+    # The bank's own messages to its engine: never a route of an instrument.
+    RESERVED_PATHS = frozenset()
 
     def __init__(self, *args, **kwargs):
         super(EncoderControlHandler, self).__init__(*args, **kwargs)
@@ -32,8 +37,14 @@ class EncoderControlHandler(ControlHandler):
         self.bindings = {}  # control -> [(path, min, max, curve)], the osc: lines
         self.osc_sent = {}
         self.speed_leds = False
+        self.refused = []   # the RESERVED_PATHS the instrument routes to: not loaded
 
     def setConfig(self, config, pages_path):  # nebconfig.NebConfig
+        bindings, errors = config.oscBindings()
+        for error in errors:
+            self.classlog.error("nebconfig: %s", error)
+        self.setBindings(bindings)
+        self.refused = config.reservedRoutes(self.RESERVED_PATHS)
         for name in ENCODERS:
             source = config.encoderType(name)
             if source not in self.encoders[name] and source != "pages":
@@ -48,6 +59,7 @@ class EncoderControlHandler(ControlHandler):
             self.classlog.info("%s: %s", name, source)
         self.setPages(config, pages_path)
         self.setButtonConfig(config)
+        self.setSpeedLeds(config)
 
     def setButtonConfig(self, nebConfig):
         output_period = nebConfig.outputPeriod()
@@ -91,8 +103,53 @@ class EncoderControlHandler(ControlHandler):
         for path, lo, hi, curve in self.bindings.get(name, []):
             out = encoderpages.scale(value, lo, hi, curve)
             if full or sent.get(path) != out:
-                self.sendPath(path, out)
+                self.routePath(path, out)
                 sent[path] = out
+
+    # Every value of a route goes through here: never to a reserved path.
+    def routePath(self, path, value):
+        if path not in self.RESERVED_PATHS:
+            self.sendPath(path, value)
+
+    # The bound controls of these channels (a raw encoder is the engine's
+    # own), then the pages; only what changed.
+    def sendControls(self, channels):
+        for chn in channels:
+            if chn.source != "rawencoder" and self.sendsControl(chn.name):
+                self.sendBound(chn.name, chn.getValue())
+        self.sendPages()
+
+    # All channels and alt channels, updated and sent: secondary controls,
+    # and once when the engine is ready.
+    def sendAll(self):
+        channels = self.channels + self.altchannels
+        for chn in channels:
+            if chn.source != "rawencoder":
+                chn.update()
+        self.sendControls(channels)
+
+    # nebulae.py starts the handler once the engine listens: everything goes
+    # on the first pass, then only changes.
+    def updateAll(self):
+        self.countUpdateAll()
+        self.shiftReg.update()
+        self.handleSourceHold()
+
+        if self.control_mode == "secondary controls":
+            self.sendAll()
+            self.setInputLevel(self.altchanneldict["speed_alt"].getValue())
+        elif self.control_mode == "instr selector":
+            self.updateInstrSelector()
+        else:
+            self.updateCvAssign()
+            self.updateHolds()
+            for chn in self.channels:
+                if chn.source == "rawencoder":
+                    continue  # the engine reads it itself
+                if chn.name != "sourcegate":
+                    chn.setIgnoreHID(self.buttonBlocked(chn.name))
+                chn.update()
+            self.sendControls(self.channels)
 
     def setPages(self, config, pages_path):
         self.savePages()  # the previous instrument's
@@ -264,13 +321,20 @@ class EncoderControlHandler(ControlHandler):
             cv = 0.0 if pages.hold else self.encoderCV(key)
             for path, out in pages.outputs(cv):
                 if full or sent.get(path) != out:
-                    self.sendPath(path, out)
+                    self.routePath(path, out)
                     sent[path] = out
         if self.pageState is not None:
             self.pageState.saveIfDue(self.now, self.allPages())
 
+    # Only a control with osc: lines is sent: to those paths, scaled.
     def sendControl(self, name, value):
-        raise NotImplementedError
+        self.sendBound(name, value, full=True)
 
+    # How a value reaches the bank's engine.
     def sendPath(self, path, value):
         raise NotImplementedError
+
+    def enterInstrSelMode(self):
+        if self.refused:
+            nebio.led_animation_stop()  # the refused instrument's red pulse hides the selector
+        super(EncoderControlHandler, self).enterInstrSelMode()

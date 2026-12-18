@@ -519,6 +519,10 @@ class Runner(object):
             self.put([[layer, [[e, [list(p) for p in ps]] for e, ps in encs.items()]]
                       for layer, encs in holds.items()])
             self.put(errors)
+        elif op == "nc.reservedSC":
+            self.put(o[a[0]].reservedRoutes(nebconfig.SCLANG_RESERVED_PATHS))
+        elif op == "nc.reservedProg":
+            self.put(o[a[0]].reservedRoutes(nebconfig.PROG_RESERVED_PATHS))
         elif op == "nc.cv":
             self.put([[k, v] for k, v in o[a[0]].cvTargets().items()])
         elif op == "nc.entry":
@@ -529,15 +533,15 @@ class Runner(object):
             self.put(errors)
         # --- controlhandler*.py ------------------------------------------
         elif op == "h.new" and a[1] == "prog":
-            # As nebulae.py's start_programs(): no configData, the port and
-            # bindings from the block.
+            # As nebulae.py's start_programs(): no configData, the port from
+            # the block (the bindings come with setConfig).
             config = o[a[5]]
             try:
                 port = config.oscPort()
             except ValueError:
                 port = nebconfig.DEFAULT_OSC_PORT
             o[a[0]] = controlhandlerProg.ProgControlHandler(
-                self.cs, val(a[2]), None, a[3], bank=a[4], oscPort=port, bindings=config.oscBindings()[0])
+                self.cs, val(a[2]), None, a[3], bank=a[4], oscPort=port)
         elif op == "h.new":
             cls = {"base": controlhandler.ControlHandler,
                    "sc": controlhandlerSC.SCControlHandler,
@@ -567,7 +571,7 @@ class Runner(object):
                        list(p.hold) if p.hold else None] for k, p in h.allPages().items()])
         elif op == "h.prog":
             h = o[a[0]]
-            self.put([h.oscPort, h.speed_leds,
+            self.put([h.oscPort, h.speed_leds, h.refused,
                       [[k, h.osc_sent[k]] for k in sorted(h.osc_sent)],
                       [[k, [list(t) for t in h.bindings[k]]] for k in sorted(h.bindings)]])
         elif op == "h.sc":
