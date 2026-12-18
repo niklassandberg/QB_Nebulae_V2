@@ -9,20 +9,12 @@ ProgControlHandler::ProgControlHandler(Csound *csound, const Value &numberFiles,
                                        const std::vector<OscBinding> &oscBindings, HandlerEnv env)
     : EncoderControlHandler(csound, numberFiles, configData, std::move(instr), std::move(bank), std::move(env)),
       oscPort(oscPort_) {
-    for (auto &b : oscBindings) bindings[b.control].push_back(Target{b.path, b.lo, b.hi, b.curve});
+    setBindings(oscBindings);
 }
 
 void ProgControlHandler::setConfig(const NebConfig &config, const std::string &pages_path) {
     EncoderControlHandler::setConfig(config, pages_path);
-    speed_leds = config.speedLeds() == std::optional<std::string>("playback") && bindings.count("speed");
-}
-
-std::optional<double> ProgControlHandler::playbackSpeed() {
-    if (!speed_leds) return std::nullopt;
-    for (auto &kv : pages)
-        if (kv.first == "speed") return std::nullopt;
-    const Target &t = bindings.at("speed").front();
-    return scale(channel("speed").getValue(), F(t.lo), F(t.hi), t.curve);
+    setSpeedLeds(config);
 }
 
 void ProgControlHandler::closeSockets() {
@@ -37,13 +29,7 @@ void ProgControlHandler::saveInstrument() {
 }
 
 void ProgControlHandler::sendControl(const std::string &name, const Value &value) {
-    auto it = bindings.find(name);
-    if (it == bindings.end()) return;
-    for (auto &t : it->second) {
-        double out = scale(value, F(t.lo), F(t.hi), t.curve);
-        nebio::osc_send(t.path, out);
-        prog_sent[t.path] = out;
-    }
+    sendBound(name, value, true);
 }
 
 void ProgControlHandler::sendPath(const std::string &path, double value) { nebio::osc_send(path, value); }
@@ -58,20 +44,8 @@ void ProgControlHandler::enterProgramsMode() {
 }
 
 void ProgControlHandler::sendProgMessages(const std::vector<ControlChannel *> &chans) {
-    for (auto *chn : chans) {
-        if (!sendsControl(chn->name)) continue;
-        auto it = bindings.find(chn->name);
-        if (it == bindings.end()) continue;
-        Value value = chn->getValue();
-        for (auto &t : it->second) {
-            double out = scale(value, F(t.lo), F(t.hi), t.curve);
-            auto sent = prog_sent.find(t.path);
-            if (sent == prog_sent.end() || sent->second != out) {
-                nebio::osc_send(t.path, out);
-                prog_sent[t.path] = out;
-            }
-        }
-    }
+    for (auto *chn : chans)
+        if (sendsControl(chn->name)) sendBound(chn->name, chn->getValue());
     sendPages();
 }
 

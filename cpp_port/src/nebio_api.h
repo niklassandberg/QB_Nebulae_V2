@@ -39,6 +39,8 @@ public:
     virtual void set_gate_holdoff_us(int us) = 0;
     virtual std::string stats() = 0;
     virtual void led_clear_sc() = 0;
+    virtual int leds_init() = 0;
+    virtual void led_animation_stop() = 0;
     virtual void shutdown() = 0;
     virtual int sc_open_sender() = 0;
     virtual void sc_close_sender() = 0;
@@ -52,6 +54,7 @@ public:
     virtual void sc_send_string(const std::string &name, const std::string &value) = 0;
     virtual void sc_send_path_int(const std::string &path, int value) = 0;
     virtual void sc_send_path_float(const std::string &path, double value) = 0;
+    virtual void sc_load(const std::string &file, const std::string &routes) = 0;
     virtual void sc_clear_cache() = 0;
     virtual int sc_synth_is_up() = 0;
     virtual void sc_set_synth_down() = 0;
@@ -61,6 +64,7 @@ public:
     virtual int osc_open(int port) = 0;
     virtual void osc_close() = 0;
     virtual void osc_send_float(const std::string &path, double value) = 0;
+    virtual void scsynth_set(int bus, double value) = 0;
 };
 
 // time.time() and time.sleep().

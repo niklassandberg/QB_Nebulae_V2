@@ -5,7 +5,7 @@ NebInterface {
 	classvar remote;
 	classvar server;
 	classvar <>onReset;
-	// While startup.scd boots scsynth early, /neb/loadScFile waits: a patch
+	// While startup.scd boots scsynth early, /sclang/loadScFile waits: a patch
 	// loaded before the first status reply rebooted the server.
 	classvar <>earlyBoot = false;
 
@@ -33,7 +33,7 @@ NebInterface {
 	// Where Nebulae sends the patch's values (see *prRoutes): name -> bus.
 	classvar scsynthBuses;
 	classvar sclangBuses;
-	classvar routes = "";        // from /neb/loadScFile, read by the next init
+	classvar routes = "";        // from /sclang/loadScFile, read by the next init
 	// Version 0 (no \version key): the state dictionary alone.
 	classvar stateVersion = 1;
 	// +1 on every init, so an older NebPatch knows it is stale.
@@ -110,17 +110,29 @@ NebInterface {
 				routes = (msg[2] ? "").asString;
 				file.load;
 			};
-        }, '/neb/loadScFile');
-		
+        }, '/sclang/loadScFile');
+
+		// A patch Nebulae refuses (see nebconfig.SCLANG_RESERVED): the old one
+		// goes, nothing new comes.
+		OSCdef.new(\free_n, { |msg|
+			fork {
+				OSCdef(\hasBeenLoaded).free;
+				this.prSaveState;
+				currentPatch = nil;
+				routes = "";
+				if (server.serverRunning) { this.init(server) };
+			};
+		}, '/sclang/free');
+
 		OSCdef.new(\quit_n, { |msg|
             var code = "{ s.waitForBoot { NebInterface.init(s); s.quit; NebInterface.storedBuffers.clear; } }";
 			var func = code.compile.value;
 			this.prSaveState;
 			func.value;
-        }, '/neb/quit');
+        }, '/sclang/quit');
 
 		// Before Nebulae restarts: the values now, not after saveDelay.
-		OSCdef.new(\save_n, { this.prSaveState }, '/neb/save');
+		OSCdef.new(\save_n, { this.prSaveState }, '/sclang/save');
 
 		^patch
     }
@@ -155,7 +167,7 @@ NebInterface {
 	/* Saved values of the patch: any key, any archivable SC object. They are
 	   read in NebInterface.init and written by sclang itself (writeArchive)
 	   saveDelay seconds after the last change, and at once when the next patch
-	   is loaded or on /neb/quit. File: statePath ++ <patch> ++ ".state", next
+	   is loaded or on /sclang/quit. File: statePath ++ <patch> ++ ".state", next
 	   to the .scd. A firmware update keeps it, a USB load leaves it, and a
 	   <patch>.state on the USB stick replaces it when that one is new or
 	   changed (fileloader.py).
@@ -249,7 +261,7 @@ NebInterface {
 	       osc:reset,/sclang/strum,0,1                  to sclang: onBusChange(\strum, ...)
 
 	   Nebulae reads the block (nebconfig.py) and sends the result with
-	   /neb/loadScFile: "scsynth:<name>=<bus> ... sclang:<name> ...". A SynthDef
+	   /sclang/loadScFile: "scsynth:<name>=<bus> ... sclang:<name> ...". A SynthDef
 	   reads any of them with NebCtl.kr(\feedback). A name with both: the bus
 	   comes from scsynth, sclang only calls its function. Any other path
 	   (/neb/page/<name>) is a page bus as before.
@@ -387,7 +399,7 @@ NebInterface {
 		storedBuffers = IdentityDictionary.new;
         OSCdef.new(\hasBeenLoaded, { |msg|
             remote.sendMsg("/sc/up", 0);
-        }, '/neb/hasbeenloaded');
+        }, '/sclang/hasbeenloaded');
     }
 	
     *synthDef { |name, defFunc|

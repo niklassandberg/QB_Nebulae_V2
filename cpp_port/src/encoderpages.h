@@ -33,16 +33,25 @@ extern const Colour HOLD2_COLOUR;  // orange
 double scale(const Value &value, const Value &lo, const Value &hi, const std::string &curve);
 double pulse(const Value &now_ms);
 
+// A further destination of a page's value (a page: line given twice, e.g. to
+// /sclang/ and /scsynth/).
+struct PageTarget {
+    std::string path;
+    Value lo, hi;
+    std::string curve;
+};
+
 struct Page {
     Page(std::string name, std::string path, Value lo, Value hi, std::string curve, Value value,
-         Value step = F(PAGE_STEP))
+         Value step = F(PAGE_STEP), std::vector<PageTarget> more = {})
         : name(std::move(name)), path(std::move(path)), lo(std::move(lo)), hi(std::move(hi)),
-          curve(std::move(curve)), value(std::move(value)), step(std::move(step)) {}
+          curve(std::move(curve)), value(std::move(value)), step(std::move(step)), more(std::move(more)) {}
     std::string name, path;
     Value lo, hi;
     std::string curve;
     Value value;  // 0..1
     Value step;
+    std::vector<PageTarget> more;
 };
 
 class EncoderPages {

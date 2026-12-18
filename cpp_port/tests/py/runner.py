@@ -570,6 +570,11 @@ class Runner(object):
             self.put([h.oscPort, h.speed_leds,
                       [[k, h.osc_sent[k]] for k in sorted(h.osc_sent)],
                       [[k, [list(t) for t in h.bindings[k]]] for k in sorted(h.bindings)]])
+        elif op == "h.sc":
+            h = o[a[0]]
+            self.put([[[k, h.scsynth_buses[k]] for k in sorted(h.scsynth_buses)], h.sc_routes, h.refused,
+                      h.speed_leds, [[k, h.osc_sent[k]] for k in sorted(h.osc_sent)],
+                      [[k, [list(t) for t in h.bindings[k]]] for k in sorted(h.bindings)]])
         elif op == "h.pd":
             h = o[a[0]]
             self.put([[k, h.pd_sent[k]] for k in sorted(h.pd_sent)])

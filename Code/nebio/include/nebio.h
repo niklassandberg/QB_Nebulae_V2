@@ -126,7 +126,7 @@ NEBIO_API void nebio_sc_send_string(const char *name, const char *value);
 /* Always sent. */
 NEBIO_API void nebio_sc_send_path_int(const char *path, int value);
 NEBIO_API void nebio_sc_send_path_float(const char *path, double value);
-/* "/neb/loadScFile <file> <routes>", always sent. routes: "scsynth:<name>=<bus>
+/* "/sclang/loadScFile <file> <routes>", always sent. routes: "scsynth:<name>=<bus>
    ... sclang:<name> ...", the /scsynth/ and /sclang/ paths of its nebconfig block. */
 NEBIO_API void nebio_sc_load(const char *file, const char *routes);
 NEBIO_API void nebio_sc_clear_cache(void);

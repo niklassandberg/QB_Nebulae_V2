@@ -88,11 +88,45 @@ void EncoderControlHandler::setButtonConfig(const NebConfig &nebConfig) {
     }
 }
 
+void EncoderControlHandler::setBindings(const std::vector<OscBinding> &oscBindings) {
+    bindings.clear();
+    for (auto &b : oscBindings) bindings[b.control].push_back(Target{b.path, b.lo, b.hi, b.curve});
+    osc_sent.clear();
+}
+
+void EncoderControlHandler::setSpeedLeds(const NebConfig &config) {
+    speed_leds = config.speedLeds() == std::optional<std::string>("playback") && bindings.count("speed");
+}
+
+std::optional<double> EncoderControlHandler::playbackSpeed() {
+    if (!speed_leds) return std::nullopt;
+    for (auto &kv : pages)
+        if (kv.first == "speed") return std::nullopt;
+    const Target &t = bindings.at("speed").front();
+    return scale(channel("speed").getValue(), F(t.lo), F(t.hi), t.curve);
+}
+
+void EncoderControlHandler::sendBound(const std::string &name, const Value &value, bool full) {
+    auto it = bindings.find(name);
+    if (it == bindings.end()) return;
+    for (auto &t : it->second) {
+        double out = scale(value, F(t.lo), F(t.hi), t.curve);
+        auto sent = osc_sent.find(t.path);
+        if (full || sent == osc_sent.end() || sent->second != out) {
+            sendPath(t.path, out);
+            osc_sent[t.path] = out;
+        }
+    }
+}
+
 EncoderPages *EncoderControlHandler::makePages(const std::string &encoder, const PageList &specs,
                                                std::optional<std::string> cv_target, std::optional<Colour> hold) {
     std::vector<Page *> list;
     for (auto &p : specs) {
-        ownedPages_.push_back(std::make_unique<Page>(p.name, p.path, F(p.lo), F(p.hi), p.curve, F(p.value), F(p.step)));
+        std::vector<PageTarget> more;
+        for (auto &r : p.more) more.push_back(PageTarget{r.path, F(r.lo), F(r.hi), r.curve});
+        ownedPages_.push_back(
+            std::make_unique<Page>(p.name, p.path, F(p.lo), F(p.hi), p.curve, F(p.value), F(p.step), more));
         list.push_back(ownedPages_.back().get());
     }
     ownedEncoderPages_.push_back(std::make_unique<EncoderPages>(encoder, list, std::move(cv_target), hold));

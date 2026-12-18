@@ -42,6 +42,8 @@ public:
         return s ? s : "";
     }
     void led_clear_sc() override { nebio_led_clear_sc(); }
+    int leds_init() override { return nebio_leds_init(); }
+    void led_animation_stop() override { nebio_led_animation_stop(); }
     void shutdown() override { nebio_shutdown(); }
     int sc_open_sender() override { return nebio_sc_open_sender(); }
     void sc_close_sender() override { nebio_sc_close_sender(); }
@@ -57,6 +59,7 @@ public:
     }
     void sc_send_path_int(const std::string &p, int v) override { nebio_sc_send_path_int(p.c_str(), v); }
     void sc_send_path_float(const std::string &p, double v) override { nebio_sc_send_path_float(p.c_str(), v); }
+    void sc_load(const std::string &f, const std::string &r) override { nebio_sc_load(f.c_str(), r.c_str()); }
     void sc_clear_cache() override { nebio_sc_clear_cache(); }
     int sc_synth_is_up() override { return nebio_sc_synth_is_up(); }
     void sc_set_synth_down() override { nebio_sc_set_synth_down(); }
@@ -66,6 +69,7 @@ public:
     int osc_open(int port) override { return nebio_osc_open(port); }
     void osc_close() override { nebio_osc_close(); }
     void osc_send_float(const std::string &p, double v) override { nebio_osc_send_float(p.c_str(), v); }
+    void scsynth_set(int bus, double v) override { nebio_scsynth_set(bus, v); }
 };
 
 class AlsaAsound : public Asound {

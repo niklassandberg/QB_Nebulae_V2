@@ -17,7 +17,9 @@
 #   osc:density,/scsynth/feedback,0,1        .scd: a path /scsynth/<name> goes straight to
 #                                            a control bus of scsynth, /sclang/<name> to
 #                                            sclang (NebInterface.onBusChange), any other
-#                                            path to sclang as it is
+#                                            path to sclang as it is; the names of
+#                                            SCLANG_RESERVED are Nebulae's own: a .scd
+#                                            that routes to one is not loaded
 # Details: Programs/README.md.
 #
 # Where the entries are:
@@ -56,6 +58,9 @@ KERNELS = ("rt", "normal", "any")
 
 SCSYNTH_PREFIX = "/scsynth/"
 SCLANG_PREFIX = "/sclang/"
+# Nebulae's own messages to sclang, /sclang/<name>: never a patch's route.
+SCLANG_RESERVED = ("loadScFile", "hasbeenloaded", "save", "quit", "free")
+SCLANG_RESERVED_PATHS = frozenset(SCLANG_PREFIX + name for name in SCLANG_RESERVED)
 # The top of scsynth's 16384 control buses, out of reach of sclang's allocator.
 SCSYNTH_BUS_BASE = 16000
 SCSYNTH_BUSES = 384
@@ -268,7 +273,11 @@ class NebConfig(object):
         names = self.routeNames(SCSYNTH_PREFIX)[:SCSYNTH_BUSES]
         return dict((name, SCSYNTH_BUS_BASE + i) for i, name in enumerate(names))
 
-    # What sclang needs to know, sent with /neb/loadScFile: the scsynth bus of
+    # The SCLANG_RESERVED names this block routes to: a patch with any is not loaded.
+    def reservedRoutes(self):
+        return [name for name in self.routeNames(SCLANG_PREFIX) if name in SCLANG_RESERVED]
+
+    # What sclang needs to know, sent with /sclang/loadScFile: the scsynth bus of
     # each /scsynth/ name and the /sclang/ names to listen for.
     def scRoutes(self):
         routes = ["scsynth:%s=%d" % (name, bus) for name, bus in self.scsynthBuses().items()]

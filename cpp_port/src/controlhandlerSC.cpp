@@ -26,10 +26,36 @@ void SCControlHandler::closeSockets() {
 
 void SCControlHandler::saveInstrument() {
     EncoderControlHandler::saveInstrument();
-    if (scSock.is_connected()) scSock.send("save", I(1));
+    if (scSock.is_connected()) scSock.sendSclang("save", 1);
 }
 
-void SCControlHandler::sendPath(const std::string &path, double value) { nebio::sc_send_path_float(path, value); }
+void SCControlHandler::sendControl(const std::string &name, const Value &value) {
+    if (bindings.count(name))
+        sendBound(name, value, true);
+    else
+        scSock.send(name, value);
+}
+
+void SCControlHandler::sendChannel(const std::string &name, const Value &value) {
+    if (bindings.count(name))
+        sendBound(name, value);
+    else
+        scSock.send(name, value);
+}
+
+void SCControlHandler::sendPath(const std::string &path, double value) {
+    if (isSclangReservedPath(path)) return;
+    if (path.compare(0, SCSYNTH_PREFIX.size(), SCSYNTH_PREFIX) == 0) {
+        std::string name = path.substr(SCSYNTH_PREFIX.size());
+        for (auto &[bus_name, bus] : scsynth_buses)
+            if (bus_name == name) {
+                nebio::scsynth_set(bus, value);
+                return;
+            }
+    } else {
+        nebio::sc_send_path_float(path, value);
+    }
+}
 
 std::vector<ControlChannel *> SCControlHandler::rawChannels() const {
     std::vector<ControlChannel *> out;
@@ -42,7 +68,14 @@ void SCControlHandler::setConfig(const NebConfig &config, const std::string &pag
     setRawActive(false);
     rawReady = false;
     nebio::led_clear_sc();  // the old patch's LED colours
+    auto [oscBindings, errors] = config.oscBindings();
+    for (auto &error : errors) NLOG(log_, ERROR, "nebconfig: %s", error.c_str());
+    setBindings(oscBindings);
+    scsynth_buses = config.scsynthBuses();
+    sc_routes = config.scRoutes();
+    refused = config.reservedRoutes();
     EncoderControlHandler::setConfig(config, pages_path);
+    setSpeedLeds(config);
 }
 
 bool SCControlHandler::isRaw(const std::string &name) {
@@ -58,6 +91,7 @@ void SCControlHandler::setRawActive(bool state) {
 void SCControlHandler::startRawEncoders() {
     rawReady = true;
     page_sent.clear();  // the patch's NebPage buses exist now
+    osc_sent.clear();
     if (control_mode == "supercollider") setRawActive(true);
 }
 
@@ -88,6 +122,7 @@ void SCControlHandler::enterSecondaryMode() {
 
 void SCControlHandler::enterInstrSelMode() {
     setRawActive(false);
+    if (!refused.empty()) nebio::led_animation_stop();  // the refused patch's red pulse hides the selector
     EncoderControlHandler::enterInstrSelMode();
 }
 
@@ -108,7 +143,7 @@ void SCControlHandler::updateAll() {
             if (chn->source == "rawencoder") continue;  // nebio and sclang handle it
             if (chn->name != "sourcegate") chn->setIgnoreHID(buttonBlocked(chn->name));
             chn->update();
-            if (sendsControl(chn->name)) scSock.send(chn->name, chn->getValue());
+            if (sendsControl(chn->name)) sendChannel(chn->name, chn->getValue());
         }
         sendPages();
     }
@@ -120,23 +155,6 @@ void SCControlHandler::startScOscServer() {
     scSock.addResiver("/sc/up");
     scSock.addResiver("/neb/ready");
     scSock.startListener();
-}
-
-void SCControlHandler::waitOnScLang() {
-    NLOG(log_, INFO, "waitOnScLang");
-    scSock.zeroSclangHandshake();
-    int retries = 0;
-    while (!scSock.sclangHandshakeStatus()) {
-        NLOG(log_, INFO, "sclang is not ready yet, waiting...");
-        scSock.send("ready", I(0));
-        ++retries;
-        if (retries > 50) {
-            NLOG(log_, INFO, "Timeout waiting for sclang to be ready!");
-            break;
-        }
-        clock().sleep(0.1);
-    }
-    if (retries >= 50) NLOG(log_, INFO, "sclang is not ready after 50 retries!");
 }
 
 void SCControlHandler::synthIsUpStatus() {
@@ -196,13 +214,21 @@ bool SCControlHandler::waitForSclangPort(double timeout) {
 void SCControlHandler::loadScSynth(const Value &patch) {
     scSock.setSynthIsDown();
     waitForSclangPort();
-    scSock.send("loadScFile", patch);
+    if (!refused.empty()) {
+        std::string paths;
+        for (auto &name : refused) paths += (paths.empty() ? "" : ", ") + SCLANG_PREFIX + name;
+        NLOG(log_, ERROR, "%s not loaded: its nebconfig block routes to %s, reserved for Nebulae",
+             pyStr(patch).c_str(), paths.c_str());
+        scSock.sendSclang("free");
+        return;
+    }
+    nebio::sc_load(pyStr(patch), sc_routes);
     synthIsUpStatus();
 }
 
 void SCControlHandler::closeScSynthProcess() {
     try {
-        scSock.send("quit", I(0));
+        scSock.sendSclang("quit");
     } catch (const std::exception &e) {
         NLOG(log_, ERROR, "Error in closeScSynthProcess(): %s", e.what());
     }
@@ -212,11 +238,11 @@ void SCControlHandler::sendScOscMessages() {
     for (auto *chn : channels) {
         if (chn->source == "rawencoder") continue;  // nebio and sclang handle it
         chn->update();
-        if (sendsControl(chn->name)) scSock.send(chn->name, chn->getValue());
+        if (sendsControl(chn->name)) sendChannel(chn->name, chn->getValue());
     }
     for (auto *chn : altchannels) {
         chn->update();
-        scSock.send(chn->name, chn->getValue());
+        sendChannel(chn->name, chn->getValue());
     }
     sendPages();
 }

@@ -140,8 +140,8 @@ filePathBox.action_({ |field|
         statusLamp.setProperty(\color, Color.red); // Reset to red while loading
         statusLamp.refresh;
     }.defer;
-    guiAddr.sendMsg("/neb/loadScFile", path);
-    ("Sent OSC /neb/loadScFile " ++ path).postln;
+    guiAddr.sendMsg("/sclang/loadScFile", path);
+    ("Sent OSC /sclang/loadScFile " ++ path).postln;
 });
 
 audioPathBox.action_({ |field|

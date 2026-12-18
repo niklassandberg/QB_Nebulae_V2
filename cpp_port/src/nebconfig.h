@@ -12,12 +12,21 @@
 
 namespace neb {
 
-// One page: or hold: line: (name, path, min, max, curve, default, step).
+// A further line of the same page: the same value to one more path.
+struct PageRoute {
+    std::string path;
+    double lo, hi;
+    std::string curve;
+};
+
+// One page: or hold: page (name, path, min, max, curve, default, step, more):
+// its first line makes it, a later line of the same key adds to more.
 struct PageSpec {
     std::string name, path;
     double lo, hi;
     std::string curve;
     double value, step;
+    std::vector<PageRoute> more;
 };
 
 using PageList = std::vector<PageSpec>;
@@ -31,6 +40,15 @@ struct OscBinding {
 
 constexpr int DEFAULT_OSC_PORT = 3020;
 
+extern const std::string SCSYNTH_PREFIX;  // "/scsynth/"
+extern const std::string SCLANG_PREFIX;   // "/sclang/"
+// Nebulae's own messages to sclang, /sclang/<name>: never a patch's route.
+extern const std::vector<std::string> SCLANG_RESERVED;
+bool isSclangReservedPath(const std::string &path);
+// The top of scsynth's 16384 control buses, out of reach of sclang's allocator.
+constexpr int SCSYNTH_BUS_BASE = 16000;
+constexpr int SCSYNTH_BUSES = 384;
+
 // In the order the encoders first appear in the block.
 using EncoderPageSpecs = std::vector<std::pair<std::string, PageList>>;
 // Layer ("record", "record+file") -> its encoders, in block order.
@@ -38,7 +56,8 @@ using HoldPageSpecs = std::vector<std::pair<std::string, EncoderPageSpecs>>;
 
 class NebConfig {
 public:
-    // A key given twice keeps its first place and the last values.
+    // A key given twice keeps its first place and the last values, except
+    // osc:, page: and hold: lines, which all count.
     explicit NebConfig(const std::vector<std::string> &entries, std::string body = "");
     static NebConfig readFile(const std::string &path);  // PyError of textfile::read
 
@@ -55,6 +74,15 @@ public:
     std::pair<std::vector<OscBinding>, std::vector<std::string>> oscBindings() const;
     std::pair<EncoderPageSpecs, std::vector<std::string>> encoderPages() const;
     std::pair<HoldPageSpecs, std::vector<std::string>> holdPages() const;
+    // The names of the paths with this prefix in the osc:, page: and hold:
+    // lines, in the order they first appear.
+    std::vector<std::string> routeNames(const std::string &prefix) const;
+    // name -> scsynth control bus of the "/scsynth/<name>" paths, in block order.
+    std::vector<std::pair<std::string, int>> scsynthBuses() const;
+    // The SCLANG_RESERVED names this block routes to: a patch with any is not loaded.
+    std::vector<std::string> reservedRoutes() const;
+    // What sclang needs to know, sent with /sclang/loadScFile.
+    std::string scRoutes() const;
     // Encoder -> its CV page; nullopt inside: "none". Only the encoders with a cv: line.
     std::vector<std::pair<std::string, std::optional<std::string>>> cvTargets() const;
 
@@ -62,6 +90,7 @@ public:
 
 private:
     std::vector<std::pair<std::string, std::vector<std::string>>> entries_;
+    std::vector<std::pair<std::string, std::vector<std::string>>> lines_;  // every entry in block order
 };
 
 }  // namespace neb

@@ -162,12 +162,6 @@ h.enterNormalMode h
 h.state h
 calls
 # sclang handshakes
-ret sc_handshake 1
-h.waitOnScLang h
-calls
-ret sc_handshake 0
-h.waitOnScLang h
-calls
 ret sc_sender_open 1
 ret sc_synth_is_up 1
 h.synthIsUpStatus h
@@ -211,3 +205,38 @@ h.setConfig h u u.pages
 h.chans h
 h.pageStep h s:speed i:1
 h.setCvOn h s:speed b:True
+# routes: osc: bindings, /scsynth/ buses, /sclang/ paths, a refused patch
+file.write rt.scd nebconfigbegin|osc:density,/scsynth/level,0,1|osc:density,/sclang/lvl,0,2|page:speed:note,/scsynth/note,24,84|page:speed:note,/sclang/note,0,1|osc:reset,/sclang/quit,0,1|speedleds,playback|osc:speed,/scsynth/rate,-2,2|nebconfigend
+nc.new rt rt.scd
+h.setConfig h rt rt.pages
+h.sc h
+calls
+h.startRawEncoders h
+h.sendScOscMessages h
+calls
+h.sc h
+h.sendPath h s:/sclang/quit f:1
+h.sendPath h s:/scsynth/level f:0.5
+h.sendPath h s:/scsynth/nosuch f:0.5
+h.sendPath h s:/sclang/lvl f:0.25
+h.sendControl h s:density f:0.5
+h.sendControl h s:window f:0.5
+h.sendChannel h s:density f:0.5
+h.sendChannel h s:density f:0.75
+calls
+h.loadScSynth h s:/home/alarm/sc/rt.scd
+calls
+h.enterInstrSelMode h
+calls
+h.closeScSynthProcess h
+h.saveInstrument h
+calls
+# the same without the reserved route: loaded with its routes
+file.write rs.scd nebconfigbegin|osc:density,/scsynth/level,0,1|page:speed:note,/sclang/note,0,1|nebconfigend
+nc.new rs rs.scd
+h.setConfig h rs rs.pages
+h.sc h
+h.loadScSynth h s:/home/alarm/sc/rs.scd
+calls
+h.enterInstrSelMode h
+calls

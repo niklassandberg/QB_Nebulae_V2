@@ -37,7 +37,7 @@ L39 None
 L40 call sc_set_synth_down()
 L40 call sc_sender_open()
 L40 call sc_sender_open()
-L40 call sc_send_path_int(s:/neb/hasbeenloaded,i:0)
+L40 call sc_send_path_int(s:/sclang/hasbeenloaded,i:0)
 L40 call sc_sender_open()
 L40 call sc_sender_open()
 L40 call sc_open_sender()

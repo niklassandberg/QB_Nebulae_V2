@@ -1,6 +1,7 @@
 #include "nebio.h"
 
 #include <cmath>
+#include <cstdlib>
 
 #include "classlogger.h"
 
@@ -9,6 +10,7 @@ namespace neb::nebio {
 namespace {
 Logger log_("Nebio");
 bool inputsReady = false;
+bool ledsReady = false;
 double lastSnapshot = 0.0;
 int adc[16] = {};
 int gpio[GPIO_PINS] = {};
@@ -122,6 +124,19 @@ bool set_gate_interrupts(bool on, double holdoff_ms) {
 
 std::string stats() { return nebioC().stats(); }
 void led_clear_sc() { nebioC().led_clear_sc(); }
+
+NebioC &leds() {
+    if (!ledsReady) {
+        std::system("pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py");
+        clock().sleep(0.05);
+        if (nebioC().leds_init() != 0) NLOG(log_, ERROR, "nebio LED init failed: %s", last_error().c_str());
+        ledsReady = true;
+    }
+    return nebioC();
+}
+
+void led_animation_stop() { leds().led_animation_stop(); }
+void sc_load(const std::string &file, const std::string &routes) { nebioC().sc_load(file, routes); }
 void sc_send_path_float(const std::string &path, double value) { nebioC().sc_send_path_float(path, value); }
 
 bool osc_open(int port) {
@@ -134,6 +149,7 @@ bool osc_open(int port) {
 
 void osc_close() { nebioC().osc_close(); }
 void osc_send(const std::string &path, double value) { nebioC().osc_send_float(path, value); }
+void scsynth_set(int bus, double value) { nebioC().scsynth_set(bus, value); }
 int card_clip_count() { return nebioC().card_clip_count(); }
 void sc_forget_sent() { scLast.clear(); }
 
@@ -154,6 +170,7 @@ std::string last_error() { return nebioC().last_error(); }
 
 void resetForTests() {
     inputsReady = false;
+    ledsReady = false;
     lastSnapshot = 0.0;
     for (int &v : adc) v = 0;
     for (int &v : gpio) v = 0;

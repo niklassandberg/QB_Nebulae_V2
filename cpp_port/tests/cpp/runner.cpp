@@ -212,6 +212,8 @@ public:
     void set_gate_holdoff_us(int us) override { call("set_gate_holdoff_us", {I(us)}); }
     std::string stats() override { return "fake stats"; }
     void led_clear_sc() override { call("led_clear_sc"); }
+    int leds_init() override { return call("leds_init"); }
+    void led_animation_stop() override { call("led_animation_stop"); }
     void shutdown() override { call("shutdown"); }
     int sc_open_sender() override { return call("sc_open_sender"); }
     void sc_close_sender() override { call("sc_close_sender"); }
@@ -227,6 +229,7 @@ public:
     }
     void sc_send_path_int(const std::string &p, int v) override { call("sc_send_path_int", {S(p), I(v)}); }
     void sc_send_path_float(const std::string &p, double v) override { call("sc_send_path_float", {S(p), F(v)}); }
+    void sc_load(const std::string &f, const std::string &r) override { call("sc_load", {S(f), S(r)}); }
     void sc_clear_cache() override { call("sc_clear_cache"); }
     int sc_synth_is_up() override { return call("sc_synth_is_up"); }
     void sc_set_synth_down() override { call("sc_set_synth_down"); }
@@ -236,6 +239,7 @@ public:
     int osc_open(int port) override { return call("osc_open", {I(port)}); }
     void osc_close() override { call("osc_close"); }
     void osc_send_float(const std::string &p, double v) override { call("osc_send_float", {S(p), F(v)}); }
+    void scsynth_set(int bus, double v) override { call("scsynth_set", {I(bus), F(v)}); }
 };
 
 class FakeCsound : public Csound {
@@ -473,11 +477,31 @@ private:
         std::vector<Value> l;
         for (auto &[e, specs] : pages) {
             std::vector<Value> ps;
-            for (auto &p : specs)
-                ps.push_back(L({S(p.name), S(p.path), F(p.lo), F(p.hi), S(p.curve), F(p.value), F(p.step)}));
+            for (auto &p : specs) {
+                std::vector<Value> more;
+                for (auto &r : p.more) more.push_back(L({S(r.path), F(r.lo), F(r.hi), S(r.curve)}));
+                ps.push_back(L({S(p.name), S(p.path), F(p.lo), F(p.hi), S(p.curve), F(p.value), F(p.step), L(more)}));
+            }
             l.push_back(L({S(e), L(ps)}));
         }
         return L(l);
+    }
+
+    // As sorted(h.osc_sent) / sorted(h.bindings).
+    static Value oscSent(const EncoderControlHandler &h) {
+        std::vector<Value> sent;
+        for (auto &[k, v] : h.osc_sent) sent.push_back(L({S(k), F(v)}));
+        return L(sent);
+    }
+
+    static Value oscBindings(const EncoderControlHandler &h) {
+        std::vector<Value> bindings;
+        for (auto &[k, ts] : h.bindings) {
+            std::vector<Value> l;
+            for (auto &t : ts) l.push_back(L({S(t.path), F(t.lo), F(t.hi), S(t.curve)}));
+            bindings.push_back(L({S(k), L(l)}));
+        }
+        return L(bindings);
     }
 
     EncoderControlHandler &enc(const std::string &id) {
@@ -1077,14 +1101,15 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
     else if (op == "h.prog") {
         auto *h = dynamic_cast<ProgControlHandler *>(o(a.at(0)).h.get());
         if (!h) throw PyError("AttributeError", a[0]);
-        std::vector<Value> sent, bindings;
-        for (auto &[k, v] : h->prog_sent) sent.push_back(L({S(k), F(v)}));
-        for (auto &[k, ts] : h->bindings) {
-            std::vector<Value> l;
-            for (auto &t : ts) l.push_back(L({S(t.path), F(t.lo), F(t.hi), S(t.curve)}));
-            bindings.push_back(L({S(k), L(l)}));
-        }
-        put(L({I(h->oscPort), B(h->speed_leds), L(sent), L(bindings)}));
+        put(L({I(h->oscPort), B(h->speed_leds), oscSent(*h), oscBindings(*h)}));
+    }
+    else if (op == "h.sc") {
+        SCControlHandler &h = sc(a.at(0));
+        std::vector<std::pair<std::string, int>> buses(h.scsynth_buses);
+        std::sort(buses.begin(), buses.end());
+        std::vector<Value> busList;
+        for (auto &[k, bus] : buses) busList.push_back(L({S(k), I(bus)}));
+        put(L({L(busList), S(h.sc_routes), strs(h.refused), B(h.speed_leds), oscSent(h), oscBindings(h)}));
     }
     else if (op == "h.pd") {
         auto *h = dynamic_cast<PDControlHandler *>(o(a.at(0)).h.get());
@@ -1351,6 +1376,9 @@ void Runner::methodOp(const std::string &prefix, const std::string &m, const std
         else if (m == "oscPort") put(I(c.oscPort()));
         else if (m == "speedLeds") put(c.speedLeds() ? S(*c.speedLeds()) : Value());
         else if (m == "value") put(c.value(str(0)) ? S(*c.value(str(0))) : Value());
+        else if (m == "routeNames") put(strs(c.routeNames(str(0))));
+        else if (m == "reservedRoutes") put(strs(c.reservedRoutes()));
+        else if (m == "scRoutes") put(S(c.scRoutes()));
         else throw PyError("AttributeError", m);
     } else {
         throw PyError("ValueError", "unknown op " + prefix + "." + m);
@@ -1427,6 +1455,8 @@ void Runner::handlerMethod(ControlHandler &h, const std::string &m, const std::v
     else if (m == "encoderCV") put(needE().encoderCV(str(0)));
     else if (m == "updateHolds") { needE().updateHolds(); none(); }
     else if (m == "updateCvAssign") { needE().updateCvAssign(); none(); }
+    else if (m == "sendPath") { needE().sendPath(str(0), arg(1).number()); none(); }
+    else if (m == "sendControl") { needE().sendControl(str(0), arg(1)); none(); }
     // controlhandlerProg
     else if (m == "playbackSpeed" || m == "enterProgramsMode") {
         auto *p = dynamic_cast<ProgControlHandler *>(&h);
@@ -1446,12 +1476,12 @@ void Runner::handlerMethod(ControlHandler &h, const std::string &m, const std::v
     else if (m == "setRawActive") { needS().setRawActive(arg(0).truthy()); none(); }
     else if (m == "enterSuperColliderMode") { needS().enterSuperColliderMode(); none(); }
     else if (m == "startScOscServer") { needS().startScOscServer(); none(); }
-    else if (m == "waitOnScLang") { needS().waitOnScLang(); none(); }
     else if (m == "synthIsUpStatus") { needS().synthIsUpStatus(); none(); }
     else if (m == "waitForSclangPort") put(B(v.empty() ? needS().waitForSclangPort() : needS().waitForSclangPort(arg(0).number())));
     else if (m == "loadScSynth") { needS().loadScSynth(arg(0)); none(); }
     else if (m == "closeScSynthProcess") { needS().closeScSynthProcess(); none(); }
     else if (m == "sendScOscMessages") { needS().sendScOscMessages(); none(); }
+    else if (m == "sendChannel") { needS().sendChannel(str(0), arg(1)); none(); }
     else throw PyError("AttributeError", m);
 }
 

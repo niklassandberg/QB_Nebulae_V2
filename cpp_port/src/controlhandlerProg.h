@@ -18,8 +18,6 @@ public:
                        HandlerEnv env = HandlerEnv());
 
     void setConfig(const NebConfig &config, const std::string &pages_path) override;
-    // The playback speed sent for speed (speedleds,playback), else none.
-    std::optional<double> playbackSpeed();
     void closeSockets() override;
     // Nebulae saves what it sends; /neb/save is for a program's own values.
     void saveInstrument() override;
@@ -32,15 +30,7 @@ public:
     void sendProgMessages(const std::vector<ControlChannel *> &chans);
     void updateAll() override;
 
-    struct Target {
-        std::string path;
-        double lo, hi;
-        std::string curve;
-    };
     int oscPort;
-    std::map<std::string, std::vector<Target>> bindings;  // control -> its osc: lines
-    std::map<std::string, double> prog_sent;
-    bool speed_leds = false;
 };
 
 }  // namespace neb

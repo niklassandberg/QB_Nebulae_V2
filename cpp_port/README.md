@@ -19,7 +19,7 @@ safety net.
 | `control.py`: `addHysteresis`, `AdcData`, `StaticData`, `HybridData`, `RawEncoderData`, `CommChannel`, `ControlChannel` | `src/control.*` | |
 | `digitaldata.py`: `DigitalData` | `src/digitaldata.*` | |
 | `switch.py`, `shiftregister.py` | `src/inputs.*` | the ADCs are read from `nebio::adc_codes()` in `control.*` |
-| `nebio.py` (inputs, SC/OSC/PD, gate and rate settings) | `src/nebio.*` | LED part (`LedDriver`, ui.py's) not ported |
+| `nebio.py` (inputs, SC/OSC/PD, gate and rate settings) | `src/nebio.*` | of the LED part only `leds()` and `led_animation_stop` (`LedDriver`, ui.py's, not ported) |
 | `encoderpages.py`: `scale`, `pulse`, `Page`, `EncoderPages`, `PageState` | `src/encoderpages.*` | |
 | `settings.py`: `SettingManager` | `src/settings.*` | |
 | `wavewriter.py`: `WaveWriter` | `src/wavewriter.*` | |
@@ -28,7 +28,7 @@ safety net.
 | `configsettings.py` | `src/configsettings.*` | |
 | `classlogger.py` | `src/classlogger.*` | formatting and levels; not the crash hooks |
 | `nconfig.py` (configparser) | `src/nconfig.*` | |
-| `nebconfig.py`: `NebConfig` (block, `entry`, `value`, `asDict`, `encoderType`, `outputPeriod`, `encoderPages`, `holdPages`, `cvTargets`, `oscBindings`, `oscPort`, `speedLeds`) | `src/nebconfig.*` | also the `.pd` comment boxes; not yet: the JACK, kernel and `run` keys |
+| `nebconfig.py`: `NebConfig` (block, `entry`, `value`, `asDict`, `encoderType`, `outputPeriod`, `encoderPages`, `holdPages`, `cvTargets`, `oscBindings`, `oscPort`, `speedLeds`, the SC routes: `routeNames`, `scsynthBuses`, `reservedRoutes`, `scRoutes`) | `src/nebconfig.*` | also the `.pd` comment boxes; not yet: the JACK, kernel and `run` keys |
 | `controlhandler.py`: `ControlHandler` | `src/controlhandler.*` | the Csound bank; settings dir, WAV writer and the writing thread in `HandlerEnv` |
 | `controlhandlerEncoders.py`: `EncoderControlHandler` | `src/controlhandlerEncoders.*` | |
 | `controlhandlerSC.py`: `SCControlHandler` | `src/controlhandlerSC.*` | `/proc/net/udp` paths in `udpTables` |

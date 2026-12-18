@@ -53,6 +53,21 @@ public:
     void sendPages(bool full = false);
     virtual void sendControl(const std::string &name, const Value &value) = 0;
     virtual void sendPath(const std::string &path, double value) = 0;
+    void setBindings(const std::vector<OscBinding> &bindings);
+    void setSpeedLeds(const NebConfig &config);
+    // The playback speed sent for speed (speedleds,playback), else none.
+    std::optional<double> playbackSpeed();
+    // A bound control: each of its osc: paths, scaled; only what changed unless full.
+    void sendBound(const std::string &name, const Value &value, bool full = false);
+
+    struct Target {
+        std::string path;
+        double lo, hi;
+        std::string curve;
+    };
+    std::map<std::string, std::vector<Target>> bindings;  // control -> its osc: lines
+    std::map<std::string, double> osc_sent;
+    bool speed_leds = false;
 
     // encoders[name][source]: a paged encoder keeps its hybrid channel for the CV.
     std::map<std::string, std::map<std::string, ControlChannel *>> encoders;

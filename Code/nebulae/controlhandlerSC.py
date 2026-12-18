@@ -13,7 +13,8 @@ class SCControlHandler(EncoderControlHandler):
         self.scSock = scsender.ScSend()
         self.rawReady = False
         self.scsynth_buses = {}  # name -> control bus of its "/scsynth/<name>" lines
-        self.sc_routes = ""      # for sclang, with /neb/loadScFile
+        self.sc_routes = ""      # for sclang, with /sclang/loadScFile
+        self.refused = []        # SCLANG_RESERVED names the patch routes to: not loaded
         for name in ENCODERS:
             self.encoders[name]["rawencoder"] = control.ControlChannel(None, name, 0, "rawencoder")
 
@@ -25,11 +26,11 @@ class SCControlHandler(EncoderControlHandler):
             self.scSock.close()
 
     # sclang writes the patch's own values (<patch>.state) 1 s after a change:
-    # /neb/save writes them now.
+    # /sclang/save writes them now.
     def saveInstrument(self):
         super(SCControlHandler, self).saveInstrument()
         if self.scSock.is_connected():
-            self.scSock.send("save", 1)
+            self.scSock.sendSclang("save", 1)
 
     # A control with osc: lines goes there, scaled; one without as /neb/<name>.
     def sendControl(self, name, value):
@@ -45,8 +46,10 @@ class SCControlHandler(EncoderControlHandler):
             self.scSock.send(name, value)
 
     # /scsynth/<name>: straight onto its control bus; anything else (also
-    # /sclang/<name>) to sclang.
+    # /sclang/<name>) to sclang, never to one of Nebulae's own messages.
     def sendPath(self, path, value):
+        if path in nebconfig.SCLANG_RESERVED_PATHS:
+            return
         if path.startswith(nebconfig.SCSYNTH_PREFIX):
             bus = self.scsynth_buses.get(path[len(nebconfig.SCSYNTH_PREFIX):])
             if bus is not None:
@@ -67,6 +70,7 @@ class SCControlHandler(EncoderControlHandler):
         self.setBindings(bindings)
         self.scsynth_buses = config.scsynthBuses()
         self.sc_routes = config.scRoutes()
+        self.refused = config.reservedRoutes()
         super(SCControlHandler, self).setConfig(config, pages_path)
         self.setSpeedLeds(config)
 
@@ -119,6 +123,8 @@ class SCControlHandler(EncoderControlHandler):
 
     def enterInstrSelMode(self):
         self.setRawActive(False)
+        if self.refused:
+            nebio.led_animation_stop()  # the refused patch's red pulse hides the selector
         super(SCControlHandler, self).enterInstrSelMode()
 
     def updateAll(self):
@@ -157,22 +163,6 @@ class SCControlHandler(EncoderControlHandler):
         #TODO: add other listener
         self.scSock.startListener()
 
-    def waitOnScLang(self):
-        self.classlog.info("waitOnScang")
-        self.scSock.zeroSclangHandshake()
-        retries = 0
-        while not self.scSock.sclangHandshakeStatus():
-            self.classlog.info("sclang is not ready yet, waiting...")
-            self.scSock.send('ready', 0)
-            retries += 1
-            if retries > 50:
-                self.classlog.info("Timeout waiting for sclang to be ready!")
-                break
-            time.sleep(0.1)
-        if retries >= 50:
-            self.classlog.info("sclang is not ready after 50 retries!")
-            #sys.exit(50)
-
     def synthIsUpStatus(self):
         try:
             retries = 0
@@ -207,15 +197,22 @@ class SCControlHandler(EncoderControlHandler):
                               scsender.ScSend.rPort, timeout)
         return False
 
+    # A patch that routes to a reserved name is not loaded: sclang frees the
+    # old one, so the bank stays silent.
     def loadScSynth(self, patch):
         self.scSock.setSynthIsDown()
         self.waitForSclangPort()
+        if self.refused:
+            self.classlog.error("%s not loaded: its nebconfig block routes to %s, reserved for Nebulae",
+                                patch, ", ".join(nebconfig.SCLANG_PREFIX + n for n in self.refused))
+            self.scSock.sendSclang("free")
+            return
         nebio.sc_load(patch, self.sc_routes)
         self.synthIsUpStatus()
 
     def closeScSynthProcess(self):
         try:
-            self.scSock.send("quit", 0)
+            self.scSock.sendSclang("quit")
         except Exception as e:
             self.classlog.error("Error in closeScSynthProcess(): %s", e)
 

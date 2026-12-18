@@ -170,7 +170,11 @@ Value EncoderPages::withCV(const Page &p, const Value &cv) const {
 
 std::vector<std::pair<std::string, double>> EncoderPages::outputs(const Value &cv) const {
     std::vector<std::pair<std::string, double>> out;
-    for (auto *p : pages) out.emplace_back(p->path, scale(withCV(*p, cv), p->lo, p->hi, p->curve));
+    for (auto *p : pages) {
+        Value v = withCV(*p, cv);
+        out.emplace_back(p->path, scale(v, p->lo, p->hi, p->curve));
+        for (auto &t : p->more) out.emplace_back(t.path, scale(v, t.lo, t.hi, t.curve));
+    }
     return out;
 }
 

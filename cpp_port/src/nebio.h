@@ -17,6 +17,7 @@ constexpr double SNAPSHOT_MAX_AGE = 0.25;
 constexpr int GPIO_PINS = 64;
 
 NebioC &inputs();
+NebioC &leds();  // the LED driver set up on first use, as nebio.leds()
 long long snapshot();
 int sr_bits();
 int gpio_level(int pin);
@@ -38,10 +39,14 @@ bool fast_gpio();
 bool set_gate_interrupts(bool on, double holdoff_ms);
 std::string stats();
 void led_clear_sc();
+void led_animation_stop();
+void sc_load(const std::string &file, const std::string &routes);
 void sc_send_path_float(const std::string &path, double value);
 bool osc_open(int port);
 void osc_close();
 void osc_send(const std::string &path, double value);
+// /c_set on scsynth's control bus (the "/scsynth/<name>" lines of an .scd).
+void scsynth_set(int bus, double value);
 int card_clip_count();
 void sc_forget_sent();
 void sc_send(const std::string &name, const Value &value);

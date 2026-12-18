@@ -2,11 +2,22 @@
 
 #include <algorithm>
 #include <cctype>
+#include <functional>
 #include <set>
 
 #include "textfile.h"
 
 namespace neb {
+
+const std::string SCSYNTH_PREFIX = "/scsynth/";
+const std::string SCLANG_PREFIX = "/sclang/";
+const std::vector<std::string> SCLANG_RESERVED = {"loadScFile", "hasbeenloaded", "save", "quit", "free"};
+
+bool isSclangReservedPath(const std::string &path) {
+    if (path.compare(0, SCLANG_PREFIX.size(), SCLANG_PREFIX) != 0) return false;
+    std::string name = path.substr(SCLANG_PREFIX.size());
+    return std::find(SCLANG_RESERVED.begin(), SCLANG_RESERVED.end(), name) != SCLANG_RESERVED.end();
+}
 
 namespace {
 
@@ -95,6 +106,25 @@ T &slot(std::vector<std::pair<std::string, T>> &list, const std::string &key) {
         if (kv.first == key) return kv.second;
     list.emplace_back(key, T());
     return list.back().second;
+}
+
+// Where a page key's first line went: its list (by its keys) and index.
+struct Seen {
+    std::string outer, inner;
+    size_t index;
+};
+
+// A page's first line makes it; a later line of the same key adds a destination.
+void addPage(PageList &list, std::vector<std::pair<std::string, Seen>> &seen, const std::string &key,
+             PageSpec spec, const std::string &outer, const std::string &inner,
+             const std::function<PageList &(const Seen &)> &listOf) {
+    for (auto &kv : seen)
+        if (kv.first == key) {
+            listOf(kv.second)[kv.second.index].more.push_back(PageRoute{spec.path, spec.lo, spec.hi, spec.curve});
+            return;
+        }
+    seen.emplace_back(key, Seen{outer, inner, list.size()});
+    list.push_back(std::move(spec));
 }
 
 bool isSpace(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'; }
@@ -195,6 +225,7 @@ NebConfig::NebConfig(const std::vector<std::string> &entries, std::string body_)
         std::vector<std::string> values = split(line, ',');
         std::string key = values.front();
         values.erase(values.begin());
+        lines_.emplace_back(key, values);
         slot(entries_, key) = values;
     }
 }
@@ -287,7 +318,7 @@ int NebConfig::oscPort() const {
 std::pair<std::vector<OscBinding>, std::vector<std::string>> NebConfig::oscBindings() const {
     std::vector<OscBinding> bindings;
     std::vector<std::string> errors;
-    for (auto &kv : entries_) {
+    for (auto &kv : lines_) {
         if (!startsWith(kv.first, "osc:")) continue;
         std::string control = strip(kv.first.substr(4));
         auto values = stripped(kv.second);
@@ -309,8 +340,10 @@ std::pair<std::vector<OscBinding>, std::vector<std::string>> NebConfig::oscBindi
 std::pair<EncoderPageSpecs, std::vector<std::string>> NebConfig::encoderPages() const {
     EncoderPageSpecs pages;
     std::vector<std::string> errors;
+    std::vector<std::pair<std::string, Seen>> seen;
+    auto listOf = [&](const Seen &s) -> PageList & { return slot(pages, s.outer); };
     std::string usage = std::string("page:<speed|pitch>:<name>,") + PAGE_FIELDS;
-    for (auto &kv : entries_) {
+    for (auto &kv : lines_) {
         if (!startsWith(kv.first, "page:")) continue;
         auto values = stripped(kv.second);
         try {
@@ -318,7 +351,7 @@ std::pair<EncoderPageSpecs, std::vector<std::string>> NebConfig::encoderPages() 
             if (parts.size() != 3 || !contains(ENCODERS, parts[1]) || parts[2].empty()) throw BadEntry{usage};
             // The list first, as Python's setdefault() runs before the fields are read.
             PageList &list = slot(pages, parts[1]);
-            list.push_back(pageFields(parts[2], values, usage));
+            addPage(list, seen, kv.first, pageFields(parts[2], values, usage), parts[1], "", listOf);
         } catch (const BadEntry &e) {
             errors.push_back(kv.first + "," + join(values, ",") + ": " + e.message);
         }
@@ -329,8 +362,10 @@ std::pair<EncoderPageSpecs, std::vector<std::string>> NebConfig::encoderPages() 
 std::pair<HoldPageSpecs, std::vector<std::string>> NebConfig::holdPages() const {
     HoldPageSpecs holds;
     std::vector<std::string> errors;
+    std::vector<std::pair<std::string, Seen>> seen;
+    auto listOf = [&](const Seen &s) -> PageList & { return slot(slot(holds, s.outer), s.inner); };
     std::string usage = "hold:<" + join(HOLD_BUTTONS, "|") + ">[+<button>]:<speed|pitch>:<name>," + PAGE_FIELDS;
-    for (auto &kv : entries_) {
+    for (auto &kv : lines_) {
         if (!startsWith(kv.first, "hold:")) continue;
         auto values = stripped(kv.second);
         try {
@@ -342,12 +377,47 @@ std::pair<HoldPageSpecs, std::vector<std::string>> NebConfig::holdPages() const 
                                      [](const std::string &b) { return contains(HOLD_BUTTONS, b); });
             if (buttons.size() > 2 || unique.size() != buttons.size() || !known) throw BadEntry{usage};
             PageList &list = slot(slot(holds, parts[1]), parts[2]);
-            list.push_back(pageFields(parts[3], values, usage));
+            addPage(list, seen, kv.first, pageFields(parts[3], values, usage), parts[1], parts[2], listOf);
         } catch (const BadEntry &e) {
             errors.push_back(kv.first + "," + join(values, ",") + ": " + e.message);
         }
     }
     return {holds, errors};
+}
+
+std::vector<std::string> NebConfig::routeNames(const std::string &prefix) const {
+    std::vector<std::string> names;
+    for (auto &kv : lines_) {
+        bool routed = startsWith(kv.first, "osc:") || startsWith(kv.first, "page:") || startsWith(kv.first, "hold:");
+        if (!routed || kv.second.empty()) continue;
+        std::string path = strip(kv.second.front());
+        if (!startsWith(path, prefix)) continue;
+        std::string name = path.substr(prefix.size());
+        if (!name.empty() && !contains(names, name)) names.push_back(name);
+    }
+    return names;
+}
+
+std::vector<std::pair<std::string, int>> NebConfig::scsynthBuses() const {
+    std::vector<std::pair<std::string, int>> buses;
+    auto names = routeNames(SCSYNTH_PREFIX);
+    for (size_t i = 0; i < names.size() && i < static_cast<size_t>(SCSYNTH_BUSES); ++i)
+        buses.emplace_back(names[i], SCSYNTH_BUS_BASE + static_cast<int>(i));
+    return buses;
+}
+
+std::vector<std::string> NebConfig::reservedRoutes() const {
+    std::vector<std::string> names;
+    for (auto &name : routeNames(SCLANG_PREFIX))
+        if (contains(SCLANG_RESERVED, name)) names.push_back(name);
+    return names;
+}
+
+std::string NebConfig::scRoutes() const {
+    std::vector<std::string> routes;
+    for (auto &[name, bus] : scsynthBuses()) routes.push_back("scsynth:" + name + "=" + std::to_string(bus));
+    for (auto &name : routeNames(SCLANG_PREFIX)) routes.push_back("sclang:" + name);
+    return join(routes, " ");
 }
 
 std::vector<std::pair<std::string, std::optional<std::string>>> NebConfig::cvTargets() const {

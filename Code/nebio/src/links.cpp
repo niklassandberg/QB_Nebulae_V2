@@ -182,12 +182,12 @@ void ScLink::sendString(const char *name, const char *value) {
     send(name, m);
 }
 
-// /neb/loadScFile <file> <routes>: the routes ride along with the load, so
+// /sclang/loadScFile <file> <routes>: the routes ride along with the load, so
 // sclang has them before the patch runs, and nothing is asked back.
 void ScLink::loadPatch(const char *file, const char *routes) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (target_ && lo_send(target_, "/neb/loadScFile", "ss", file ? file : "", routes ? routes : "") < 0)
-        logError("could not send /neb/loadScFile: %s", lo_address_errstr(target_));
+    if (target_ && lo_send(target_, "/sclang/loadScFile", "ss", file ? file : "", routes ? routes : "") < 0)
+        logError("could not send /sclang/loadScFile: %s", lo_address_errstr(target_));
 }
 
 void ScLink::sendPathInt(const char *path, int value) {

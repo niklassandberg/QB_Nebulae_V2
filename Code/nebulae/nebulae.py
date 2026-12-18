@@ -393,7 +393,7 @@ class Nebulae(object):
             if subprocess.call(["pgrep", "-x", "scsynth"], stdout=subprocess.DEVNULL) != 0:
                 return
             self.classlog.info("scsynth still runs on jackd: asking sclang to quit it")
-            address = b"/neb/quit\0\0\0"
+            address = b"/sclang/quit\0\0\0\0"
             message = address + b",i\0\0" + struct.pack(">i", 0)
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.sendto(message, ("127.0.0.1", 3010))
@@ -497,8 +497,10 @@ class Nebulae(object):
             #self.kill_bootled() #maybe warning is because scsynth starts??? Moved here
             self.c_handle.loadScSynth(fullPath)
             self.c_handle.startRawEncoders()
-            
+
             self.kill_bootled()
+            if self.c_handle.refused:
+                nebio.led_animation("error", "pulse")
 
             
             self.loadUI()

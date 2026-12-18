@@ -27,8 +27,8 @@ void ScSend::setSynthIsDown() {
 
 void ScSend::pingLoaded() {
     if (nebioC().sc_sender_open()) {
-        NLOG(log_, DEBUG, "sending /neb/hasbeenloaded ping");
-        nebioC().sc_send_path_int("/neb/hasbeenloaded", 0);
+        NLOG(log_, DEBUG, "sending /sclang/hasbeenloaded ping");
+        sendSclang("hasbeenloaded");
     }
 }
 
@@ -61,6 +61,8 @@ void ScSend::clear() {
 }
 
 void ScSend::send(const std::string &what, const Value &value) { nebio::sc_send(what, value); }
+
+void ScSend::sendSclang(const std::string &name, int value) { nebioC().sc_send_path_int("/sclang/" + name, value); }
 
 bool ScSend::startListener() {
     if (nebioC().sc_listener_running()) return true;

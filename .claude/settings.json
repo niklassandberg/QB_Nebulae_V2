@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/cpp-port-reminder.sh\" 2>/dev/null || true",
+            "statusMessage": "Checking C++ port mapping"
+          }
+        ]
+      }
+    ]
+  }
+}
