@@ -66,7 +66,11 @@ then
     rm -f "$ZIP"
     # check_calibration.py reads the knobs through nebio.
     echo "building nebio for the new firmware"
+    pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py
+    python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py compiling pulse &
     sh /home/alarm/QB_Nebulae_V2/Code/scripts/build_nebio.sh
+    pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py
+    python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py updating &
     bash /home/alarm/QB_Nebulae_V2/Code/scripts/engines_check.sh
     python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/check_calibration.py force
     if [ -f /home/alarm/QB_Nebulae_V2/Code/localfiles/nebulae.service ]

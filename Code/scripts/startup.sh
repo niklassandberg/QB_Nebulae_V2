@@ -20,9 +20,13 @@ bash /home/alarm/QB_Nebulae_V2/Code/scripts/eeprom_update.sh
 echo "building nebio (only if changed)"
 if ! sh /home/alarm/QB_Nebulae_V2/Code/scripts/build_nebio.sh check
 then
+    pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py
+    python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py compiling pulse &
     sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw
     sh /home/alarm/QB_Nebulae_V2/Code/scripts/build_nebio.sh
     sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh ro
+    pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py
+    python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py booting &
 fi
 
 echo "optimizing system."
@@ -86,6 +90,8 @@ then
         HWLOG=/mnt/memory/hwtest_log.txt
     fi
     # update.sh may just have installed libgpiod/liblo.
+    pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py
+    python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py compiling pulse &
     sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw
     sh /home/alarm/QB_Nebulae_V2/Code/scripts/build_nebio.sh > /tmp/nebio_build.log 2>&1
     BUILD=$?

@@ -3,6 +3,7 @@ import time
 import sys
 import random
 import colorsys
+import math
 
 def blendColor(color_a, color_b, amount):
     newred = (color_a.red() * (1.0 - amount)) + (color_b.red() * amount)
@@ -18,7 +19,8 @@ orange = leddriver.Color(4095, 1100, 0)
 yellow = leddriver.Color(4095, 3395, 0)
 blue = leddriver.Color(0,0,4095) 
 green = leddriver.Color(0, 4095, 0) 
-purple = leddriver.Color(511, 0, 4095) 
+purple = leddriver.Color(511, 0, 4095)
+magenta = leddriver.Color(4095, 0, 2600)
 
 if len(sys.argv) > 1:
     arg = sys.argv[1]
@@ -36,6 +38,8 @@ if len(sys.argv) > 1:
         tempc = yellow
     elif arg == "wifi":
         tempc = purple
+    elif arg == "compiling":  # nebio (C++) being built
+        tempc = magenta
     else:
         print("Unknown LED option")
         tempc = leddriver.Color(r=4095, g=0, b=1024)
@@ -54,6 +58,7 @@ else:
     print("updating")
     print("error")
     print("calibration")
+    print("compiling")
     print("You can add a second argument to control if the LEDs will cycle or pulse:")
     print("pulse")
     print("cycle (default)")
@@ -109,7 +114,8 @@ while True:
             tempc = leddriver.Color(r, g, b)
             bright[i] = abs(((temptime % dur) / (dur / 2)) - 1.0)
         else:
-            bright[i] = (abs(((now & 400) - 200.0)) / 400.0)  # this is not right and still ugly.
+            # pulse: all LEDs breathe together, once per 1.5 s
+            bright[i] = 0.5 - 0.5 * math.cos(2.0 * math.pi * (now % 1500) / 1500.0)
     ledDriver.update()
     ledDriver.set_rgb("speed_neg", tempc.red(), tempc.green(),tempc.blue(), bright[4])
     ledDriver.set_rgb("speed_pos", tempc.red(), tempc.green(),tempc.blue(), bright[3])
