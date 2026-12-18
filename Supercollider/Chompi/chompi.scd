@@ -4,6 +4,16 @@ speed,rawencoder
 record,momentary,rising
 reset,triggered,rising
 freeze,latching,rising
+osc:record,/scsynth/record,0,1
+osc:reset,/scsynth/play,0,1
+osc:freeze,/scsynth/loop,0,1
+osc:pitch,/scsynth/semis,-36,24
+osc:start,/scsynth/start,0,1
+osc:size,/scsynth/end,0,1
+osc:density,/scsynth/attack,0.002,2,exp
+osc:overlap,/scsynth/release,0.01,4,exp
+osc:window,/scsynth/filter,0,1
+osc:blend,/scsynth/blend,0,1
 nebconfigend
 */
 
@@ -64,7 +74,7 @@ s.waitForBoot {
 	NebInterface.synthDef(\chompiRec, { |buf, wet|
 		var in, rec, recTrig, frames;
 		in      = SoundIn.ar([0, 1]) + In.ar(wet, 2);
-		rec     = NebRecord.kr(0, 1) > 0.5;
+		rec     = NebCtl.kr(\record) > 0.5;
 		recTrig = Trig1.kr(rec, 0.001);
 		RecordBuf.ar(in, buf, 0, 1, 0, rec, 0, recTrig);
 		frames  = Sweep.kr(recTrig, SampleRate.ir * rec).min(BufFrames.kr(buf));
@@ -79,25 +89,25 @@ s.waitForBoot {
 		var loopOn, t, dur, gate, att, rel, env, declick;
 
 		len    = len.max(64);
-		startF = (NebStart.kr(0, 1) * len).min(len - 64);
-		endF   = (NebSize.kr(0, 1) * len).max(startF + 64).min(len);
+		startF = (NebCtl.kr(\start) * len).min(len - 64);
+		endF   = (NebCtl.kr(\end) * len).max(startF + 64).min(len);
 		segLen = endF - startF;
 
-		semis = ((NebPitch.kr(0, 1) - 0.6) * 60).round(1);  // 0.2 per octave = 1V/oct
+		semis = NebCtl.kr(\semis).round(1);  // 0.2 per octave = 1V/oct, 0 at 0.6
 		rate  = NebSetting.kr(\speed).lag(0.05) * semis.midiratio * BufRateScale.kr(buf);
 
-		trig  = (Trig1.kr(NebReset.kr(0, 1) > 0.5, 0.001) + t_new) > 0;
+		trig  = (Trig1.kr(NebCtl.kr(\play) > 0.5, 0.001) + t_new) > 0;
 		phase = Phasor.ar(trig, rate, startF, endF, Select.kr(rate < 0, [startF, endF - 1]));
 		sig   = BufRd.ar(2, buf, phase, loop: 1, interpolation: 4);
 
 		// One-shot: the gate is open for one pass through the window.
-		loopOn = NebFreeze.kr(0, 1) > 0.5;
+		loopOn = NebCtl.kr(\loop) > 0.5;
 		t      = Sweep.kr(trig, 1);
 		dur    = segLen / (SampleRate.ir * rate.abs.max(0.01));
 		gate   = loopOn.max(t < dur);
 
-		att = NebDensity.kr(0, 1).linexp(0, 1, 0.002, 2);
-		rel = NebOverlap.kr(0, 1).linexp(0, 1, 0.01, 4);
+		att = NebCtl.kr(\attack);
+		rel = NebCtl.kr(\release);
 		env = EnvGen.kr(Env.asr(att, 1, rel), gate);
 		declick = EnvGen.kr(Env([0, 1], [0.005]), trig + Impulse.kr(0));
 
@@ -119,7 +129,7 @@ s.waitForBoot {
 		sig = (sig * (1 + (tape * 15))).tanh / (1 + tape);
 		sig = LPF.ar(sig, tape.linexp(0, 1, 18000, 5000));
 
-		window = NebWindow.kr(0, 1);
+		window = NebCtl.kr(\filter);
 		sig = RLPF.ar(sig, window.linexp(0, 0.45, 120, 20000), 0.7);
 		sig = RHPF.ar(sig, window.linexp(0.55, 1, 20, 5000), 0.7);
 
@@ -127,7 +137,7 @@ s.waitForBoot {
 
 		Out.ar(wet, sig);  // to the recorder
 
-		blend = NebBlend.kr(0, 1);
+		blend = NebCtl.kr(\blend);
 		dry = SoundIn.ar([0, 1]);
 		Out.ar(0, Limiter.ar((dry * (1 - blend)) + (sig * blend), 0.95));
 	}).add;

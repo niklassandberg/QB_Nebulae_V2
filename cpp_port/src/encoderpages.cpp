@@ -87,6 +87,7 @@ const EncoderPages *find(const EncoderMap &m, const std::string &name) {
 
 double scale(const Value &value, const Value &lo, const Value &hi, const std::string &curve) {
     double f = toFloat(value);
+    if (curve == "raw") return f;
     double v = f > 0.0 ? f : 0.0;
     v = v < 1.0 ? v : 1.0;
     if (curve == "exp") {

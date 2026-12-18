@@ -1,7 +1,7 @@
 /*
 nebconfigbegin
-osc:pitch,/scsynth/octave,0,5
-osc:blend,/scsynth/range,0,2
+osc:pitch,/scsynth/freq,16.3515,523.248,exp
+osc:blend,/scsynth/shift,1,4,exp
 osc:speed,/scsynth/position,0,1
 osc:window,/scsynth/scan,0,1
 nebconfigend
@@ -10,8 +10,9 @@ nebconfigend
 // Wavetable synth. The wt_*.wav files in the audio folder (mono, frames of
 // 2048 samples, e.g. 256 x 2048 as from Serum) are prepared once without
 // aliasing (NebPatch.loadWavetables) and kept in a cache until a file changes.
-//   pitch   frequency, 5 octaves (1V/oct); blend moves the range up 2 octaves
-//           (low 16-65 Hz .. high 523-2093 Hz)
+//   pitch   frequency, 5 octaves (1V/oct)
+//   blend   moves the range up 2 octaves (x1 .. x4)
+//           (low 16-523 Hz .. high 65-2093 Hz)
 //   speed   position inside the wavetable file
 //   window  scans across the files
 // The four values go straight to scsynth (/scsynth/ in the block above), already
@@ -24,7 +25,7 @@ s.waitForBoot {
         "wave_tables: no wt_*.wav in %".format(NebInterface.audioPath).warn;
     } {
         {
-            var freq = 16.3515 * 2.pow(NebCtl.kr(\range) + NebCtl.kr(\octave));
+            var freq = NebCtl.kr(\freq) * NebCtl.kr(\shift);
 
             var sigs = bufs.collect { |b|
                 var last = NebPatch.wavetablePositions(b, wtSize, numMaps) - 1.001;

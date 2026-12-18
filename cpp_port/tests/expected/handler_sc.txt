@@ -294,7 +294,7 @@ L205 [[s:speed,s:hybrid,i:1],[s:pitch,s:hybrid,f:1.034],[s:start,s:analog,i:1],[
 L205 [[s:speed_alt,f:23.0],[s:pitch_alt,f:0.0],[s:start_alt,i:0],[s:size_alt,i:0],[s:blend_alt,i:0],[s:density_alt,i:0],[s:overlap_alt,i:0],[s:window_alt,i:0],[s:reset_alt,i:0],[s:freeze_alt,i:0],[s:source_alt,i:0],[s:record_alt,i:0],[s:file_alt,i:0]]
 L206 E:AttributeError
 L207 E:KeyError
-L212 [[[s:level,i:16000],[s:note,i:16001],[s:rate,i:16002]],s:scsynth:level=16000 scsynth:note=16001 scsynth:rate=16002 sclang:lvl sclang:note sclang:quit,[s:quit],b:True,[],[[s:density,[[s:/scsynth/level,f:0.0,f:1.0,s:lin],[s:/sclang/lvl,f:0.0,f:2.0,s:lin]]],[s:reset,[[s:/sclang/quit,f:0.0,f:1.0,s:lin]]],[s:speed,[[s:/scsynth/rate,f:-2.0,f:2.0,s:lin]]]]]
+L212 [[[s:level,i:16000],[s:note,i:16001],[s:rate,i:16002]],s:scsynth:level=16000 scsynth:note=16001 scsynth:rate=16002 sclang:file sclang:lvl sclang:note sclang:quit,[s:quit],b:True,[],[[s:density,[[s:/scsynth/level,f:0.0,f:1.0,s:lin],[s:/sclang/lvl,f:0.0,f:2.0,s:lin]]],[s:file,[[s:/sclang/file,f:0.0,f:1.0,s:raw]]],[s:reset,[[s:/sclang/quit,f:0.0,f:1.0,s:lin]]],[s:speed,[[s:/scsynth/rate,f:-2.0,f:2.0,s:lin]]]]]
 L213 call encoder_set_raw(i:1,i:0)
 L213 call encoder_set_click(i:1,i:0)
 L213 call encoder_set_click(i:0,i:0)
@@ -308,6 +308,7 @@ L216 call encoder_set_click(i:1,i:1)
 L216 call encoder_set_click(i:0,i:1)
 L216 call scsynth_set(i:16000,f:1.0)
 L216 call sc_send_path_float(s:/sclang/lvl,f:2.0)
+L216 call sc_send_path_float(s:/sclang/file,f:0.0)
 L216 call sc_send_float(s:speed_alt,f:23.0)
 L216 call sc_send_float(s:pitch_alt,f:0.0)
 L216 call sc_send_int(s:start_alt,i:0)
@@ -323,7 +324,7 @@ L216 call sc_send_int(s:record_alt,i:0)
 L216 call sc_send_int(s:file_alt,i:0)
 L216 call scsynth_set(i:16001,f:24.0)
 L216 call sc_send_path_float(s:/sclang/note,f:0.0)
-L217 [[[s:level,i:16000],[s:note,i:16001],[s:rate,i:16002]],s:scsynth:level=16000 scsynth:note=16001 scsynth:rate=16002 sclang:lvl sclang:note sclang:quit,[s:quit],b:True,[[s:/sclang/lvl,f:2.0],[s:/sclang/quit,f:0.0],[s:/scsynth/level,f:1.0]],[[s:density,[[s:/scsynth/level,f:0.0,f:1.0,s:lin],[s:/sclang/lvl,f:0.0,f:2.0,s:lin]]],[s:reset,[[s:/sclang/quit,f:0.0,f:1.0,s:lin]]],[s:speed,[[s:/scsynth/rate,f:-2.0,f:2.0,s:lin]]]]]
+L217 [[[s:level,i:16000],[s:note,i:16001],[s:rate,i:16002]],s:scsynth:level=16000 scsynth:note=16001 scsynth:rate=16002 sclang:file sclang:lvl sclang:note sclang:quit,[s:quit],b:True,[[s:/sclang/file,f:0.0],[s:/sclang/lvl,f:2.0],[s:/sclang/quit,f:0.0],[s:/scsynth/level,f:1.0]],[[s:density,[[s:/scsynth/level,f:0.0,f:1.0,s:lin],[s:/sclang/lvl,f:0.0,f:2.0,s:lin]]],[s:file,[[s:/sclang/file,f:0.0,f:1.0,s:raw]]],[s:reset,[[s:/sclang/quit,f:0.0,f:1.0,s:lin]]],[s:speed,[[s:/scsynth/rate,f:-2.0,f:2.0,s:lin]]]]]
 L218 None
 L219 None
 L220 None
@@ -332,38 +333,40 @@ L222 None
 L223 None
 L224 None
 L225 None
-L226 call scsynth_set(i:16000,f:0.5)
-L226 call sc_send_path_float(s:/sclang/lvl,f:0.25)
-L226 call scsynth_set(i:16000,f:0.5)
-L226 call sc_send_path_float(s:/sclang/lvl,f:1.0)
-L226 call sc_send_float(s:window,f:0.5)
-L226 call scsynth_set(i:16000,f:0.75)
-L226 call sc_send_path_float(s:/sclang/lvl,f:1.5)
-L227 None
-L228 call sc_set_synth_down()
-L228 call sc_send_path_int(s:/sclang/free,i:0)
-L229 None
-L230 call encoder_set_click(i:1,i:0)
-L230 call encoder_set_click(i:0,i:0)
-L230 call leds_init()
-L230 call led_animation_stop()
-L230 call sc_sender_open()
-L230 call sc_send_path_int(s:/sclang/save,i:1)
-L231 None
+L226 None
+L227 call scsynth_set(i:16000,f:0.5)
+L227 call sc_send_path_float(s:/sclang/lvl,f:0.25)
+L227 call scsynth_set(i:16000,f:0.5)
+L227 call sc_send_path_float(s:/sclang/lvl,f:1.0)
+L227 call sc_send_float(s:window,f:0.5)
+L227 call sc_send_path_float(s:/sclang/file,f:3.0)
+L227 call scsynth_set(i:16000,f:0.75)
+L227 call sc_send_path_float(s:/sclang/lvl,f:1.5)
+L228 None
+L229 call sc_set_synth_down()
+L229 call sc_send_path_int(s:/sclang/free,i:0)
+L230 None
+L231 call encoder_set_click(i:1,i:0)
+L231 call encoder_set_click(i:0,i:0)
+L231 call leds_init()
+L231 call led_animation_stop()
+L231 call sc_sender_open()
+L231 call sc_send_path_int(s:/sclang/save,i:1)
 L232 None
-L233 call sc_send_path_int(s:/sclang/quit,i:0)
-L233 call sc_sender_open()
-L233 call sc_send_path_int(s:/sclang/save,i:1)
-L238 [[[s:level,i:16000]],s:scsynth:level=16000 sclang:note,[],b:False,[],[[s:density,[[s:/scsynth/level,f:0.0,f:1.0,s:lin]]]]]
-L239 None
-L240 call encoder_set_click(i:1,i:0)
-L240 call encoder_set_click(i:0,i:0)
-L240 call led_clear_sc()
-L240 call sc_set_synth_down()
-L240 call sc_load(s:/home/alarm/sc/rs.scd,s:scsynth:level=16000 sclang:note)
-L240 call sc_synth_is_up()
-L241 None
-L242 call encoder_set_click(i:1,i:0)
-L242 call encoder_set_click(i:0,i:0)
-L242 call sc_sender_open()
-L242 call sc_send_path_int(s:/sclang/save,i:1)
+L233 None
+L234 call sc_send_path_int(s:/sclang/quit,i:0)
+L234 call sc_sender_open()
+L234 call sc_send_path_int(s:/sclang/save,i:1)
+L239 [[[s:level,i:16000]],s:scsynth:level=16000 sclang:note,[],b:False,[],[[s:density,[[s:/scsynth/level,f:0.0,f:1.0,s:lin]]]]]
+L240 None
+L241 call encoder_set_click(i:1,i:0)
+L241 call encoder_set_click(i:0,i:0)
+L241 call led_clear_sc()
+L241 call sc_set_synth_down()
+L241 call sc_load(s:/home/alarm/sc/rs.scd,s:scsynth:level=16000 sclang:note)
+L241 call sc_synth_is_up()
+L242 None
+L243 call encoder_set_click(i:1,i:0)
+L243 call encoder_set_click(i:0,i:0)
+L243 call sc_sender_open()
+L243 call sc_send_path_int(s:/sclang/save,i:1)

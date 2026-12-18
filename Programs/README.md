@@ -32,7 +32,7 @@ nebconfigend
 |---|---|
 | `run,<program>` | What to start. A bare name is in `/home/alarm/prog/` (copied from the USB stick together with the `.prog`). `.sh` runs with `sh`, `.py` with `python3`, anything else as a binary. |
 | `oscport,<port>` | The UDP port the program listens on (127.0.0.1), default 3020. |
-| `osc:<control>,<path>,<min>,<max>[,<curve>]` | Control `<control>` is sent to `<path>` as one float, scaled from 0..1 to min..max. Curve `lin` (default), `exp` (min and max > 0) or `int` (rounded). min > max turns the control around. One line per control; no comment after an entry. |
+| `osc:<control>,<path>,<min>,<max>[,<curve>]` | Control `<control>` is sent to `<path>` as one float, scaled from 0..1 to min..max. Curve `lin` (default), `exp` (min and max > 0), `int` (rounded) or `raw` (the value as it is, not clamped: a counter such as `file,incremental`; min and max unused). min > max turns the control around. Several lines for one control: the value goes to each path. No comment after an entry. |
 | `kernel`, `blocksize`, `-n`, `-r` | As for .scd/.pd: kernel, JACK period, periods, sample rate. |
 | `speedleds,playback` | The `osc:speed` value is a playback speed (1 = normal, negative = backward): the speed LEDs show it as the granular looper shows its speed (right = forward, left = backward; white 1/8, orange 1/4, yellow 1/2, blue 1, green 2, purple 4, bright on those speeds). Without it the speed LEDs stay dark (unless speed has pages). |
 

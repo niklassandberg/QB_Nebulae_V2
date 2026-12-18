@@ -1,3 +1,15 @@
+/*
+nebconfigbegin
+osc:pitch,/scsynth/rate,0,1
+osc:start,/scsynth/start,0,1
+osc:size,/scsynth/size,0,1
+osc:blend,/scsynth/wet,0,1
+osc:overlap,/scsynth/feedback,0,1
+osc:reset,/scsynth/reset,0,1
+osc:reset,/sclang/reset,0,1
+osc:file,/sclang/file,0,1
+nebconfigend
+*/
 s.waitForBoot {
 
     NebInterface.init(s);
@@ -21,15 +33,14 @@ s.waitForBoot {
         var readHeadMin, readHeadMax;
 
         // Kontroller
-        var pitchVal = NebPitch.kr(0, 1);
-        var rate = LinLin.kr(pitchVal, 0, 1, 0, 1);
+        var rate = NebCtl.kr(\rate);
         var rateScale = BufRateScale.kr(buf) * rate;
         
         //NebDensity.kr(256,  size - 256).varlag(0.0);
         
-        var dry = NebBlend.kr(1, 0);
-        var wet = NebBlend.kr(0, 1);
-        var preLevel = NebOverlap.kr(0, 1);
+        var wet = NebCtl.kr(\wet);
+        var dry = 1 - wet;
+        var preLevel = NebCtl.kr(\feedback);
 
         // -------------------------------
 
@@ -53,13 +64,13 @@ s.waitForBoot {
 		var sr = BufSampleRate.kr(buf);
 		var frames = BufFrames.kr(buf);
 		
-		var start = NebStart.kr(0, BufFrames.kr(buf)).varlag(0.0);
-		var size =  NebSize.kr(4096, BufFrames.kr(buf)-1).varlag(0.0); //YOU NEED TO HAVE SIZE THT FITS READHEAD!!!!
+		var start = (NebCtl.kr(\start) * BufFrames.kr(buf)).varlag(0.0);
+		var size =  NebCtl.kr(\size).linlin(0, 1, 4096, BufFrames.kr(buf)-1).varlag(0.0); //YOU NEED TO HAVE SIZE THT FITS READHEAD!!!!
 		var xFadeSamples = 1024;
 		
 		var limit = (size - xFadeSamples);
 		
-		var mouseTrig = HPZ1.kr(NebReset.kr(0, 1)) > 0.5;
+		var mouseTrig = HPZ1.kr(NebCtl.kr(\reset)) > 0.5;
 		var mouseTrigP1 = Trig1.ar(mouseTrig * (lastVol1 < 0.9), SampleDur.ir);
 		var mouseTrigP2 = Trig1.ar(mouseTrig * (lastVol1 > 0.1), SampleDur.ir);
 		

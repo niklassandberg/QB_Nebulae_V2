@@ -43,8 +43,8 @@ NEBIO_API int nebio_gpio_levels(int *out, int n);
 NEBIO_API int nebio_encoder_id(int pin_a, int pin_b);
 /* Steps since the last call (then reset to 0). Always 0 while the encoder is raw. */
 NEBIO_API int nebio_encoder_steps(int id);
-/* rawencoder. On: steps ("/neb/enc/<name> i") and clicks
- * ("/neb/enc/<name>/click i") go to sclang, which owns the encoder's LEDs
+/* rawencoder. On: steps ("/sclang/enc/<name> i") and clicks
+ * ("/sclang/enc/<name>/click i") go to sclang, which owns the encoder's LEDs
  * ("/sc/led/<name>_pos|_neg r g b"). Off: a held click gets its release. */
 NEBIO_API void nebio_encoder_set_raw(int id, int on);
 NEBIO_API int  nebio_encoder_raw(int id);

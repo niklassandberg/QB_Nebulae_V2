@@ -206,7 +206,7 @@ h.chans h
 h.pageStep h s:speed i:1
 h.setCvOn h s:speed b:True
 # routes: osc: bindings, /scsynth/ buses, /sclang/ paths, a refused patch
-file.write rt.scd nebconfigbegin|osc:density,/scsynth/level,0,1|osc:density,/sclang/lvl,0,2|page:speed:note,/scsynth/note,24,84|page:speed:note,/sclang/note,0,1|osc:reset,/sclang/quit,0,1|speedleds,playback|osc:speed,/scsynth/rate,-2,2|nebconfigend
+file.write rt.scd nebconfigbegin|osc:file,/sclang/file,0,1,raw|osc:density,/scsynth/level,0,1|osc:density,/sclang/lvl,0,2|page:speed:note,/scsynth/note,24,84|page:speed:note,/sclang/note,0,1|osc:reset,/sclang/quit,0,1|speedleds,playback|osc:speed,/scsynth/rate,-2,2|nebconfigend
 nc.new rt rt.scd
 h.setConfig h rt rt.pages
 h.sc h
@@ -221,6 +221,7 @@ h.sendPath h s:/scsynth/nosuch f:0.5
 h.sendPath h s:/sclang/lvl f:0.25
 h.sendControl h s:density f:0.5
 h.sendControl h s:window f:0.5
+h.sendControl h s:file i:3
 h.sendChannel h s:density f:0.5
 h.sendChannel h s:density f:0.75
 calls

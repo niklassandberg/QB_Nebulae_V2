@@ -179,7 +179,7 @@ L137 call osc_send_float(s:/rings/structure,f:0.7989)
 L137 call osc_send_float(s:/rings/damping,f:0.8118)
 L137 call osc_send_float(s:/rings/brightness,f:0.7989)
 L141 [[s:speed,s:/p/speed,f:-2.0,f:2.0,s:lin],[s:start,s:/p/st,f:1.0,f:8.0,s:exp]]
-L141 [s:osc:,/p/x,0,1: osc:<control>,<path>,<min>,<max>[,curve],s:osc:pitch,p/nopath,0,1: osc:<control>,<path>,<min>,<max>[,curve],s:osc:size,/p/s,0: osc:<control>,<path>,<min>,<max>[,curve],s:osc:blend,/p/b,x,1: could not convert string to float: 'x',s:osc:window,/p/w,0,1,cubic: curve one of ('lin', 'exp', 'int'),s:osc:density,/p/d,0,1,exp: exp needs min and max > 0]
+L141 [s:osc:,/p/x,0,1: osc:<control>,<path>,<min>,<max>[,curve],s:osc:pitch,p/nopath,0,1: osc:<control>,<path>,<min>,<max>[,curve],s:osc:size,/p/s,0: osc:<control>,<path>,<min>,<max>[,curve],s:osc:blend,/p/b,x,1: could not convert string to float: 'x',s:osc:window,/p/w,0,1,cubic: curve one of ('lin', 'exp', 'int', 'raw'),s:osc:density,/p/d,0,1,exp: exp needs min and max > 0]
 L142 E:ValueError
 L143 s:playback
 L146 [i:3020,b:True,[],[[s:speed,[[s:/p/speed,f:-2.0,f:2.0,s:lin]]],[s:start,[[s:/p/st,f:1.0,f:8.0,s:exp]]]]]

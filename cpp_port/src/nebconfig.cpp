@@ -11,7 +11,8 @@ namespace neb {
 
 const std::string SCSYNTH_PREFIX = "/scsynth/";
 const std::string SCLANG_PREFIX = "/sclang/";
-const std::vector<std::string> SCLANG_RESERVED = {"loadScFile", "hasbeenloaded", "save", "quit", "free"};
+const std::vector<std::string> SCLANG_RESERVED = {"loadScFile", "hasbeenloaded", "save", "quit", "free",
+                                                  "enc/pitch", "enc/speed", "enc/pitch/click", "enc/speed/click"};
 
 bool isSclangReservedPath(const std::string &path) {
     if (path.compare(0, SCLANG_PREFIX.size(), SCLANG_PREFIX) != 0) return false;
@@ -25,7 +26,8 @@ const double PAGE_STEP = 0.01;
 const char *PAGE_FIELDS = "<path>,<min>,<max>[,curve[,default[,step]]]";
 const std::vector<std::string> ENCODERS = {"speed", "pitch"};
 const std::vector<std::string> HOLD_BUTTONS = {"record", "file", "reset", "freeze", "source"};
-const std::vector<std::string> OSC_CURVES = {"lin", "exp", "int"};
+const std::vector<std::string> OSC_CURVES = {"lin", "exp", "int", "raw"};
+const char *CURVE_ERROR = "curve one of ('lin', 'exp', 'int', 'raw')";
 
 bool contains(const std::vector<std::string> &list, const std::string &x) {
     return std::find(list.begin(), list.end(), x) != list.end();
@@ -84,7 +86,7 @@ PageSpec pageFields(const std::string &name, const std::vector<std::string> &val
     if (values.size() < 3 || !startsWith(values[0], "/")) throw BadEntry{usage};
     double lo = toNumber(values[1]), hi = toNumber(values[2]);
     std::string curve = values.size() > 3 && !values[3].empty() ? lower(values[3]) : "lin";
-    if (!contains(OSC_CURVES, curve)) throw BadEntry{"curve one of ('lin', 'exp', 'int')"};
+    if (!contains(OSC_CURVES, curve)) throw BadEntry{CURVE_ERROR};
     if (curve == "exp" && (lo <= 0 || hi <= 0)) throw BadEntry{"exp needs min and max > 0"};
     double value = values.size() > 4 && !values[4].empty() ? toNumber(values[4]) : 0.0;
     double step = values.size() > 5 && !values[5].empty() ? toNumber(values[5]) : PAGE_STEP;
@@ -327,7 +329,7 @@ std::pair<std::vector<OscBinding>, std::vector<std::string>> NebConfig::oscBindi
                 throw BadEntry{"osc:<control>,<path>,<min>,<max>[,curve]"};
             double lo = toNumber(values[1]), hi = toNumber(values[2]);
             std::string curve = values.size() > 3 && !values[3].empty() ? lower(values[3]) : "lin";
-            if (!contains(OSC_CURVES, curve)) throw BadEntry{"curve one of ('lin', 'exp', 'int')"};
+            if (!contains(OSC_CURVES, curve)) throw BadEntry{CURVE_ERROR};
             if (curve == "exp" && (lo <= 0 || hi <= 0)) throw BadEntry{"exp needs min and max > 0"};
             bindings.push_back(OscBinding{control, values[0], lo, hi, curve});
         } catch (const BadEntry &e) {

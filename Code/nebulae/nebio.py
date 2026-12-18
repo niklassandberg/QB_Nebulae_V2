@@ -196,7 +196,7 @@ def encoder_raw(name):
     return bool(inputs().nebio_encoder_raw(ENCODERS[name]))
 
 
-# The click only goes to sclang (/neb/enc/<name>/click).
+# The click only goes to sclang (/sclang/enc/<name>/click).
 def encoder_set_click(name, on):
     inputs().nebio_encoder_set_click(ENCODERS[name], 1 if on else 0)
 

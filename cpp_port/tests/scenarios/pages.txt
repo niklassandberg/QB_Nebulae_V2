@@ -12,6 +12,9 @@ scale f:nan f:1.0 f:2.0 lin
 scale s:0.75 f:1.0 f:2.0 lin
 scale s:abc f:1.0 f:2.0 lin
 scale f:0.5 f:0.0 f:1.0 exp
+scale i:3 f:0.0 f:1.0 raw
+scale f:-2.5 f:1.0 f:2.0 raw
+scale s:abc f:0.0 f:1.0 raw
 scale f:0.5 f:-1.0 f:1.0 exp
 scale f:0.0 f:-1.0 f:1.0 exp
 scale f:1.0 f:-2.0 f:1.0 exp

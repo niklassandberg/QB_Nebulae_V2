@@ -24,8 +24,8 @@ constexpr unsigned kClickPitch = 22;  // ui.py
 constexpr unsigned kClickSpeed = 26;
 // Per encoder id (0 = pitch, 1 = speed): click pin and OSC paths for raw mode.
 constexpr unsigned kEncClick[2] = {kClickPitch, kClickSpeed};
-constexpr const char *kEncStepsPath[2] = {"/neb/enc/pitch", "/neb/enc/speed"};
-constexpr const char *kEncClickPath[2] = {"/neb/enc/pitch/click", "/neb/enc/speed/click"};
+constexpr const char *kEncStepsPath[2] = {"/sclang/enc/pitch", "/sclang/enc/speed"};
+constexpr const char *kEncClickPath[2] = {"/sclang/enc/pitch/click", "/sclang/enc/speed/click"};
 const std::vector<unsigned> kGates = {4, 25, 23, 24};  // freeze, reset, next, record
 // NOTE: GPIO 7/8 (POT/CV select in control.py) are the SPI chip selects and
 // are owned by the spidev driver, so they are deliberately not touched here.

@@ -1,3 +1,17 @@
+/*
+nebconfigbegin
+osc:pitch,/scsynth/rate,0,1
+osc:start,/scsynth/start,0,1
+osc:size,/scsynth/size,0,1
+osc:density,/scsynth/readhead,0,1
+osc:blend,/scsynth/wet,0,1
+osc:overlap,/scsynth/feedback,0,1
+osc:reset,/sclang/reset,0,1
+osc:file,/sclang/file,0,1
+nebconfigend
+*/
+// start, size and readhead come as 0..1: their ranges depend on the buffer.
+// Hold file + press reset: the buffer is cleared (in sclang).
 s.waitForBoot {
 
     NebInterface.init(s);
@@ -21,22 +35,21 @@ s.waitForBoot {
         var readHeadMin, readHeadMax;
 
         // Kontroller
-        var pitchVal = NebPitch.kr(0, 1);
-        rate = LinLin.kr(pitchVal, 0, 1, 0, 1);
+        rate = NebCtl.kr(\rate);
         rateScale = BufRateScale.kr(buf) * rate;
-        
-        start = NebStart.kr(0, BufFrames.kr(buf)).varlag(0.0);
+
+        start = (NebCtl.kr(\start) * BufFrames.kr(buf)).varlag(0.0);
         //I dont want start+size to warp around the buffer two times. Small increments are better ofr the brain.
-        size = NebSize.kr(1024, BufFrames.kr(buf)-1).varlag(0.0); //YOU NEED TO HAVE SIZE THT FITS READHEAD!!!!
-        
-        readHead = NebDensity.kr(256,  size - 256).varlag(0.0);
+        size = NebCtl.kr(\size).linlin(0, 1, 1024, BufFrames.kr(buf)-1).varlag(0.0); //YOU NEED TO HAVE SIZE THT FITS READHEAD!!!!
+
+        readHead = NebCtl.kr(\readhead).linlin(0, 1, 256, size - 256).varlag(0.0);
         
 
         //TODO: WE NEED PROBABLY TO HAVE SILENCE WHEN CHANGING.... WHY THE FUCK DO WE NEED SO BIG READHEAD!!!!!!!!!
         
-        dry = NebBlend.kr(1, 0);
-        wet = NebBlend.kr(0, 1);
-        preLevel = NebOverlap.kr(0, 1);
+        wet = NebCtl.kr(\wet);
+        dry = 1 - wet;
+        preLevel = NebCtl.kr(\feedback);
 
         // 1. FHASES
 

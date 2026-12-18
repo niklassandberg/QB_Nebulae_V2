@@ -6,7 +6,7 @@
 #   blocksize,256  -n,3  -r,48000            .scd/.pd/.prog: JACK
 #   run,miRings                              .prog: binary or .sh/.py script
 #   oscport,3020                             .prog
-#   osc:blend,/rings/structure,0,1[,lin|exp|int]
+#   osc:blend,/rings/structure,0,1[,lin|exp|int|raw]   raw: the value as it is (a counter), min/max unused
 #   speedleds,playback                       .prog: osc:speed is a playback speed, shown on the LEDs
 #   speed,pages                              .scd/.prog (implied by page: lines)
 #   page:pitch:note,/audrey/note,16,76[,curve[,default[,step]]]
@@ -47,7 +47,7 @@ INSTR_DIRS = {"instr": ("/home/alarm/instr/", ".instr"),
               "programs": ("/home/alarm/prog/", ".prog")}
 
 DEFAULT_OSC_PORT = 3020
-OSC_CURVES = ("lin", "exp", "int")
+OSC_CURVES = ("lin", "exp", "int", "raw")
 PAGE_STEP = 0.01
 PAGE_FIELDS = "<path>,<min>,<max>[,curve[,default[,step]]]"
 ENCODERS = ("speed", "pitch")
@@ -59,7 +59,8 @@ KERNELS = ("rt", "normal", "any")
 SCSYNTH_PREFIX = "/scsynth/"
 SCLANG_PREFIX = "/sclang/"
 # Nebulae's own messages to sclang, /sclang/<name>: never a patch's route.
-SCLANG_RESERVED = ("loadScFile", "hasbeenloaded", "save", "quit", "free")
+SCLANG_RESERVED = ("loadScFile", "hasbeenloaded", "save", "quit", "free",
+                   "enc/pitch", "enc/speed", "enc/pitch/click", "enc/speed/click")
 SCLANG_RESERVED_PATHS = frozenset(SCLANG_PREFIX + name for name in SCLANG_RESERVED)
 # The top of scsynth's 16384 control buses, out of reach of sclang's allocator.
 SCSYNTH_BUS_BASE = 16000

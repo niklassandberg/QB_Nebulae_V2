@@ -33,7 +33,7 @@ NebInterface.encoderClick(\pitch, { |state| ... });   // any encoder, click only
 ```
 
 OSC used underneath:
-- From nebio to sclang (port 3010): `/neb/enc/<name> i` and `/neb/enc/<name>/click i`.
+- From nebio to sclang (port 3010): `/sclang/enc/<name> i` and `/sclang/enc/<name>/click i`.
 - From sclang to nebio (port 3011): `/sc/led/<speed|pitch>_<pos|neg> r g b`.
 
 ## Saved values

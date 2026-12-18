@@ -34,7 +34,9 @@ HOLD2_COLOUR = (4095, 2000, 0)  # orange
 
 
 def scale(value, lo, hi, curve):
-    """0..1 to lo..hi: lin, exp (lo, hi > 0) or int (rounded)."""
+    """0..1 to lo..hi: lin, exp (lo, hi > 0) or int (rounded); raw: the value as it is."""
+    if curve == "raw":
+        return float(value)
     v = min(1.0, max(0.0, float(value)))
     if curve == "exp":
         return lo * math.pow(hi / lo, v)

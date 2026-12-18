@@ -369,7 +369,7 @@ NebInterface {
 	*rawEncoder { |name, onStep, onClick|
 		OSCdef(("rawenc_" ++ name).asSymbol, { |msg|
 			onStep.value(msg[1]);
-		}, "/neb/enc/%".format(name).asSymbol);
+		}, "/sclang/enc/%".format(name).asSymbol);
 		if (onClick.notNil) { this.encoderClick(name, onClick) };
 	}
 
@@ -386,7 +386,7 @@ NebInterface {
 	*encoderClick { |name, func|
 		OSCdef(("encclick_" ++ name).asSymbol, { |msg|
 			func.value(msg[1]);
-		}, "/neb/enc/%/click".format(name).asSymbol);
+		}, "/sclang/enc/%/click".format(name).asSymbol);
 	}
 
 	/* Colour of an encoder LED owned by the patch (rawencoder):

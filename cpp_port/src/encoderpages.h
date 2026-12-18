@@ -29,7 +29,7 @@ extern const Colour PAGE_COLOURS[5];
 extern const Colour HOLD_COLOUR;   // cyan
 extern const Colour HOLD2_COLOUR;  // orange
 
-// 0..1 to lo..hi: lin, exp (lo, hi > 0) or int (rounded). Always a float.
+// 0..1 to lo..hi: lin, exp (lo, hi > 0) or int (rounded); raw: the value as it is. Always a float.
 double scale(const Value &value, const Value &lo, const Value &hi, const std::string &curve);
 double pulse(const Value &now_ms);
 
