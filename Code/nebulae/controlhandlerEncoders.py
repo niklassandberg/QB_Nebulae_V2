@@ -41,6 +41,8 @@ class EncoderControlHandler(ControlHandler):
         self.page_sent = {}
         self.cv_assign = False
         self.bindings = {}  # control -> [(path, min, max, curve)], the osc: lines
+        # The controls without an osc: line, sent to "/<name>".
+        self.default_names = []
         self.osc_sent = {}
         self.speed_leds = None
         # The reserved paths the instrument routes to: not loaded.
@@ -100,8 +102,10 @@ class EncoderControlHandler(ControlHandler):
         self.bindings = {}
         for control, path, lo, hi, curve in bindings:
             self.bindings.setdefault(control, []).append((path, lo, hi, curve))
+        self.default_names = []
         for chn in self.channels + self.altchannels:
             if chn.name not in self.bindings:
+                self.default_names.append(chn.name)
                 self.bindings[chn.name] = [("/" + chn.name, 0.0, 1.0, "raw")]
         self.osc_sent = {}
 

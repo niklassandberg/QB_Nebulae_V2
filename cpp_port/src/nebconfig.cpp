@@ -417,9 +417,17 @@ std::vector<std::string> NebConfig::routeNames(const std::string &prefix) const 
     return names;
 }
 
-std::vector<std::pair<std::string, int>> NebConfig::scsynthBuses() const {
+namespace {
+std::vector<std::string> withExtra(std::vector<std::string> names, const std::vector<std::string> &extra) {
+    for (auto &name : extra)
+        if (!contains(names, name)) names.push_back(name);
+    return names;
+}
+}  // namespace
+
+std::vector<std::pair<std::string, int>> NebConfig::scsynthBuses(const std::vector<std::string> &extra) const {
     std::vector<std::pair<std::string, int>> buses;
-    auto names = routeNames(SCSYNTH_PREFIX);
+    auto names = withExtra(routeNames(SCSYNTH_PREFIX), extra);
     for (size_t i = 0; i < names.size() && i < static_cast<size_t>(SCSYNTH_BUSES); ++i)
         buses.emplace_back(names[i], SCSYNTH_BUS_BASE + static_cast<int>(i));
     return buses;
@@ -436,9 +444,9 @@ std::vector<std::string> NebConfig::reservedRoutes(const std::set<std::string> &
     return paths;
 }
 
-std::string NebConfig::scRoutes() const {
+std::string NebConfig::scRoutes(const std::vector<std::string> &extra) const {
     std::vector<std::string> routes;
-    for (auto &[name, bus] : scsynthBuses()) routes.push_back("scsynth:" + name + "=" + std::to_string(bus));
+    for (auto &[name, bus] : scsynthBuses(extra)) routes.push_back("scsynth:" + name + "=" + std::to_string(bus));
     for (auto &name : routeNames(SCLANG_PREFIX)) routes.push_back("sclang:" + name);
     return join(routes, " ");
 }

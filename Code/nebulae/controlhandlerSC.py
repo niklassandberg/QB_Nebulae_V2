@@ -14,6 +14,8 @@ class SCControlHandler(EncoderControlHandler):
     def __init__(self, *args, **kwargs):
         super(SCControlHandler, self).__init__(*args, **kwargs)
         self.scsynth_buses = {}  # name -> control bus of its "/scsynth/<name>" lines
+        # name -> bus of a control without an osc: line, also sent to sclang.
+        self.default_buses = {}
         self.sc_routes = ""      # for sclang, with /sclang/loadScFile
 
     def closeSockets(self):
@@ -22,7 +24,7 @@ class SCControlHandler(EncoderControlHandler):
         nebio.sc_close()
 
     # /scsynth/<name>: straight onto its control bus; anything else (also
-    # /sclang/<name>) to sclang.
+    # /sclang/<name>) to sclang, a control without an osc: line onto its bus too.
     def sendPath(self, path, value):
         if path.startswith(nebconfig.SCSYNTH_PREFIX):
             bus = self.scsynth_buses.get(path[len(nebconfig.SCSYNTH_PREFIX):])
@@ -30,6 +32,9 @@ class SCControlHandler(EncoderControlHandler):
                 nebio.scsynth_set(bus, value)
         else:
             nebio.sc_send_path_float(path, value)
+            bus = self.default_buses.get(path[1:])
+            if bus is not None:
+                nebio.scsynth_set(bus, value)
 
     def enginePrefix(self):
         return "/sclang"
@@ -38,9 +43,11 @@ class SCControlHandler(EncoderControlHandler):
         return nebconfig.SCLANG_RESERVED_PATHS
 
     def setConfig(self, config, pages_path):
-        self.scsynth_buses = config.scsynthBuses()
-        self.sc_routes = config.scRoutes()
         super(SCControlHandler, self).setConfig(config, pages_path)
+        self.scsynth_buses = config.scsynthBuses(self.default_names)
+        self.sc_routes = config.scRoutes(self.default_names)
+        self.default_buses = dict((name, self.scsynth_buses[name]) for name in self.default_names
+                                  if name in self.scsynth_buses)
 
     def enterNormalMode(self):
         #TODO: HERE ADD ALL SUPERCOLLIDER INITS!!!

@@ -28,13 +28,19 @@ void SCControlHandler::sendPath(const std::string &path, double value) {
             }
     } else {
         nebio::sc_send_path_float(path, value);
+        auto it = default_buses.find(path.substr(1));
+        if (it != default_buses.end()) nebio::scsynth_set(it->second, value);
     }
 }
 
 void SCControlHandler::setConfig(const NebConfig &config, const std::string &pages_path) {
-    scsynth_buses = config.scsynthBuses();
-    sc_routes = config.scRoutes();
     EncoderControlHandler::setConfig(config, pages_path);
+    scsynth_buses = config.scsynthBuses(default_names);
+    sc_routes = config.scRoutes(default_names);
+    default_buses.clear();
+    for (auto &name : default_names)
+        for (auto &[bus_name, bus] : scsynth_buses)
+            if (bus_name == name) default_buses[name] = bus;
 }
 
 void SCControlHandler::enterNormalMode() {

@@ -30,7 +30,7 @@ osc:reset,/sclang/pluck,0,1                   to sclang: NebInterface.onBusChang
 osc:file,/scsynth/trig,0,1,raw                the value as it is (a counter: file,incremental)
 ```
 
-Curves: `lin` (default), `exp`, `int`, `raw`; min > max turns the control around. A SynthDef reads any of them with `NebCtl.kr(\name)`; a name with both a `/scsynth/` and a `/sclang/` line gets the bus from scsynth and the callback in sclang. A control without a line goes to sclang as `/<name>` with its value as it is (`/start 0.25`, for an `OSCdef`), as in every bank. Nebulae's own messages (`/sclang/save`, `enc/...`, `loadScFile`, `hasbeenloaded`, `quit`, `free`; in Pd under `/pd`, in a program under its name) cannot be a route: a patch that uses one is not loaded. Examples: `Routes/routes.scd`, `Sine/sine.scd`, `Tape/tape.scd`.
+Curves: `lin` (default), `exp`, `int`, `raw`; min > max turns the control around. A SynthDef reads any of them with `NebCtl.kr(\name)`; a name with both a `/scsynth/` and a `/sclang/` line gets the bus from scsynth and the callback in sclang. A control without a line goes to `/<name>` with its value as it is, as in every bank: sclang gets `/start 0.25` (for an `OSCdef`) and scsynth gets it on its bus (`NebCtl.kr(start)`). Nebulae's own messages (`/sclang/save`, `enc/...`, `loadScFile`, `hasbeenloaded`, `quit`, `free`; in Pd under `/pd`, in a program under its name) cannot be a route: a patch that uses one is not loaded. Examples: `Routes/routes.scd`, `Sine/sine.scd`, `Tape/tape.scd`.
 
 The nebconfig block and the code that reads it are the same as for a Pd patch and a program's `.prog` (`Programs/README.md`); only where a path goes is the bank's own.
 

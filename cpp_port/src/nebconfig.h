@@ -92,13 +92,14 @@ public:
     // The names of the paths with this prefix in the osc:, page: and hold:
     // lines, in the order they first appear.
     std::vector<std::string> routeNames(const std::string &prefix) const;
-    // name -> scsynth control bus of the "/scsynth/<name>" paths, in block order.
-    std::vector<std::pair<std::string, int>> scsynthBuses() const;
+    // name -> scsynth control bus of the "/scsynth/<name>" paths, in block order,
+    // then of extra (the controls without an osc: line).
+    std::vector<std::pair<std::string, int>> scsynthBuses(const std::vector<std::string> &extra = {}) const;
     // The paths of reserved (a bank's own messages) this block routes to, in
     // the order they first appear: an instrument with any is not loaded.
     std::vector<std::string> reservedRoutes(const std::set<std::string> &reserved) const;
     // What sclang needs to know, sent with /sclang/loadScFile.
-    std::string scRoutes() const;
+    std::string scRoutes(const std::vector<std::string> &extra = {}) const;
     // Encoder -> its CV page; nullopt inside: "none". Only the encoders with a cv: line.
     std::vector<std::pair<std::string, std::optional<std::string>>> cvTargets() const;
 

@@ -100,6 +100,8 @@ public:
         std::string curve;
     };
     std::map<std::string, std::vector<Target>> bindings;  // control -> its osc: lines
+    // The controls without an osc: line, sent to "/<name>".
+    std::vector<std::string> default_names;
     std::map<std::string, double> osc_sent;
     std::optional<std::string> speed_leds;
     std::set<std::string> reserved;

@@ -9,6 +9,7 @@
 #   oscport,3020                             .prog (default 3020), .pd (default 3000)
 #   osc:blend,/rings/structure,0,1[,lin|exp|int|raw]   raw: the value as it is (a counter), min/max unused
 #                                            a control without one goes to /<name>, raw
+#                                            (.scd: also onto its scsynth bus)
 #   speedleds,playback                       osc:speed is a playback speed, shown on the LEDs
 #   speedleds,off                            dark speed LEDs (default: the knob)
 #   speed,pages                              (implied by page: lines)
@@ -294,9 +295,10 @@ class NebConfig(object):
                 names.append(name)
         return names
 
-    # name -> scsynth control bus of the "/scsynth/<name>" paths.
-    def scsynthBuses(self):
-        names = self.routeNames(SCSYNTH_PREFIX)[:SCSYNTH_BUSES]
+    # name -> scsynth control bus of the "/scsynth/<name>" paths, then of
+    # extra (the controls without an osc: line).
+    def scsynthBuses(self, extra=()):
+        names = _withExtra(self.routeNames(SCSYNTH_PREFIX), extra)[:SCSYNTH_BUSES]
         return dict((name, SCSYNTH_BUS_BASE + i) for i, name in enumerate(names))
 
     # The paths of reserved (a bank's own messages) this block routes to, in
@@ -313,8 +315,8 @@ class NebConfig(object):
 
     # What sclang needs to know, sent with /sclang/loadScFile: the scsynth bus of
     # each /scsynth/ name and the /sclang/ names to listen for.
-    def scRoutes(self):
-        routes = ["scsynth:%s=%d" % (name, bus) for name, bus in self.scsynthBuses().items()]
+    def scRoutes(self, extra=()):
+        routes = ["scsynth:%s=%d" % (name, bus) for name, bus in self.scsynthBuses(extra).items()]
         routes += ["sclang:%s" % name for name in self.routeNames(SCLANG_PREFIX)]
         return " ".join(routes)
 
@@ -338,6 +340,10 @@ class NebConfig(object):
         if number not in choices:
             raise ValueError("%s %r: one of %s" % (key, value, choices))
         return number
+
+
+def _withExtra(names, extra):
+    return names + [name for name in extra if name not in names]
 
 
 # A page's first line makes it; a later line of the same key (seen: key ->

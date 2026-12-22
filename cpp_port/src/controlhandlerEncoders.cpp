@@ -155,9 +155,12 @@ void EncoderControlHandler::setBindings(const std::vector<OscBinding> &oscBindin
     for (auto &b : oscBindings) bindings[b.control].push_back(Target{b.path, b.lo, b.hi, b.curve});
     std::vector<ControlChannel *> all(channels);
     all.insert(all.end(), altchannels.begin(), altchannels.end());
-    for (auto *chn : all)
-        if (!bindings.count(chn->name))
-            bindings[chn->name] = {Target{"/" + chn->name, 0.0, 1.0, "raw"}};
+    default_names.clear();
+    for (auto *chn : all) {
+        if (bindings.count(chn->name)) continue;
+        default_names.push_back(chn->name);
+        bindings[chn->name] = {Target{"/" + chn->name, 0.0, 1.0, "raw"}};
+    }
     osc_sent.clear();
 }
 

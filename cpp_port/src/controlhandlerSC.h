@@ -18,7 +18,7 @@ public:
 
     void closeSockets() override;
     // /scsynth/<name>: straight onto its control bus; anything else (also
-    // /sclang/<name>) to sclang.
+    // /sclang/<name>) to sclang, a control without an osc: line onto its bus too.
     void sendPath(const std::string &path, double value) override;
     std::string enginePrefix() const override { return "/sclang"; }
     std::set<std::string> reservedPaths() const override { return SCLANG_RESERVED_PATHS; }
@@ -35,6 +35,8 @@ public:
     void closeScSynthProcess();
 
     std::vector<std::pair<std::string, int>> scsynth_buses;  // name -> control bus of its "/scsynth/<name>" lines
+    // name -> bus of a control without an osc: line, also sent to sclang.
+    std::map<std::string, int> default_buses;
     std::string sc_routes;                                   // for sclang, with /sclang/loadScFile
     // Where waitForSclangPort() looks for sclang's UDP port.
     std::vector<std::string> udpTables = {"/proc/net/udp", "/proc/net/udp6"};
