@@ -1,6 +1,7 @@
-from controlhandlerProg import ProgControlHandler
+from controlhandlerEncoders import EncoderControlHandler
 
-class PDControlHandler(ProgControlHandler):
+# Puredata bank: OSC on its port, like a program; Pd is the engine, as sclang.
+class PDControlHandler(EncoderControlHandler):
 
     ENGINE_MODE = "puredata"
 

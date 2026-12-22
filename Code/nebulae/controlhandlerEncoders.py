@@ -14,15 +14,16 @@ HOLD_PINS = {"record": libSR.PIN_RECORD, "file": libSR.PIN_NEXT, "reset": libSR.
 HOLD_EDGE_MODES = ("latching", "triggered", "incremental")
 
 # Base for the SuperCollider, Pd and programs banks: the same nebconfig block
-# and behaviour for all. The bank's own: sendPath, ENGINE_TARGET and how the
-# engine starts.
+# and behaviour for all, the engine reached by OSC on oscPort. SC overrides how
+# a value reaches its engine.
 class EncoderControlHandler(ControlHandler):
 
     ENGINE_MODE = None
     # A nebio.ENGINE_TARGETS key.
-    ENGINE_TARGET = None
+    ENGINE_TARGET = "osc"
 
     def __init__(self, *args, **kwargs):
+        self.oscPort = kwargs.pop("oscPort", None)
         super(EncoderControlHandler, self).__init__(*args, **kwargs)
         self.reserved = frozenset()
         # encoders[name][source]. A paged encoder keeps its hybrid channel for the CV.
@@ -359,7 +360,13 @@ class EncoderControlHandler(ControlHandler):
 
     # How a value reaches the bank's engine.
     def sendPath(self, path, value):
-        raise NotImplementedError
+        nebio.osc_send(path, value)
+
+    def openEngine(self):
+        nebio.osc_open(self.oscPort)
+
+    def closeEngine(self):
+        nebio.osc_close()
 
     # Nebulae's own messages to the engine are "<prefix>/save", ...: a
     # program's name (nebconfig.oscPrefix); SC and Pd have their own.
@@ -373,6 +380,7 @@ class EncoderControlHandler(ControlHandler):
         self.setRawActive(False)
         self.saveInstrument()
         super(EncoderControlHandler, self).closeSockets()
+        self.closeEngine()
 
     def rawChannels(self):
         return [chn for chn in self.channels if chn.source == "rawencoder"]
@@ -404,6 +412,7 @@ class EncoderControlHandler(ControlHandler):
             self.setRawActive(True)
 
     def enterNormalMode(self):
+        self.openEngine()
         self.enterEngineMode(self.ENGINE_MODE)
 
     def enterSecondaryMode(self):

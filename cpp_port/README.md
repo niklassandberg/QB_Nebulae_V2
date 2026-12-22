@@ -31,8 +31,8 @@ safety net.
 | `controlhandler.py`: `ControlHandler` | `src/controlhandler.*` | the Csound bank; settings dir, WAV writer and the writing thread in `HandlerEnv` |
 | `controlhandlerEncoders.py`: `EncoderControlHandler` | `src/controlhandlerEncoders.*` | |
 | `controlhandlerSC.py`: `SCControlHandler` | `src/controlhandlerSC.*` | `/proc/net/udp` paths in `udpTables` |
-| `controlhandlerProg.py`: `ProgControlHandler` | `src/controlhandlerProg.*` | |
-| `controlhandlerPD.py`: `PDControlHandler` | `src/controlhandlerPD.h` | on `ProgControlHandler`, only its mode name |
+| `controlhandlerProg.py`: `ProgControlHandler` | `src/controlhandlerProg.h` | only its mode name |
+| `controlhandlerPD.py`: `PDControlHandler` | `src/controlhandlerPD.h` | its mode name and `/pd` |
 | `textfile.py`: UTF-8 (BOM, any line end) or `fatal` | `src/textfile.*` | Python's strict decoder rejects the same bytes |
 | `fatal.py`: stop on a file that is not UTF-8 | `src/fatal.*` | LEDs, stick, journal, exit behind `fatal::Backend` |
 | Python semantics: `round`, `repr(float)`, `float()`/`int()` of a text, `str.strip()` with Unicode spaces, int/float types | `src/pyvalue.*` | |

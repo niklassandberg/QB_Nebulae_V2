@@ -21,7 +21,6 @@ class SCControlHandler(EncoderControlHandler):
     def closeSockets(self):
         self.closeScSynthProcess()
         super(SCControlHandler, self).closeSockets()
-        nebio.sc_close()
 
     # /scsynth/<name>: straight onto its control bus; anything else (also
     # /sclang/<name>) to sclang, a control without an osc: line onto its bus too.
@@ -49,10 +48,12 @@ class SCControlHandler(EncoderControlHandler):
         self.default_buses = dict((name, self.scsynth_buses[name]) for name in self.default_names
                                   if name in self.scsynth_buses)
 
-    def enterNormalMode(self):
+    def openEngine(self):
         #TODO: HERE ADD ALL SUPERCOLLIDER INITS!!!
         nebio.sc_open()
-        super(SCControlHandler, self).enterNormalMode()
+
+    def closeEngine(self):
+        nebio.sc_close()
 
     def synthIsUpStatus(self):
         try:

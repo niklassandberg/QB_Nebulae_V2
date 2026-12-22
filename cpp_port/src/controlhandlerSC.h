@@ -25,7 +25,8 @@ public:
     std::string engineMode() const override { return "supercollider"; }
     std::string engineTarget() const override { return "sclang"; }
     void setConfig(const NebConfig &config, const std::string &pages_path) override;
-    void enterNormalMode() override;
+    void openEngine() override;
+    void closeEngine() override;
     void synthIsUpStatus();
     // A loadScFile sent before sclang listens is lost: the bank stays silent.
     bool waitForSclangPort(double timeout = 30.0);

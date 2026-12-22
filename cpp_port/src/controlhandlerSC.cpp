@@ -10,12 +10,11 @@ namespace neb {
 
 SCControlHandler::SCControlHandler(Csound *csound, const Value &numberFiles, const OrderedDict *configData,
                                    std::string instr, std::string bank, HandlerEnv env)
-    : EncoderControlHandler(csound, numberFiles, configData, std::move(instr), std::move(bank), std::move(env)) {}
+    : EncoderControlHandler(csound, numberFiles, configData, std::move(instr), std::move(bank), 0, std::move(env)) {}
 
 void SCControlHandler::closeSockets() {
     closeScSynthProcess();
     EncoderControlHandler::closeSockets();
-    nebio::sc_close();
 }
 
 void SCControlHandler::sendPath(const std::string &path, double value) {
@@ -43,10 +42,9 @@ void SCControlHandler::setConfig(const NebConfig &config, const std::string &pag
             if (bus_name == name) default_buses[name] = bus;
 }
 
-void SCControlHandler::enterNormalMode() {
-    nebio::sc_open();
-    EncoderControlHandler::enterNormalMode();
-}
+void SCControlHandler::openEngine() { nebio::sc_open(); }
+
+void SCControlHandler::closeEngine() { nebio::sc_close(); }
 
 void SCControlHandler::synthIsUpStatus() {
     try {

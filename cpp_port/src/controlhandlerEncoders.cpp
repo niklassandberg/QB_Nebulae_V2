@@ -39,8 +39,9 @@ int holdPin(const std::string &button) {
 }
 
 EncoderControlHandler::EncoderControlHandler(Csound *csound, const Value &numberFiles, const OrderedDict *configData,
-                                             std::string instr, std::string bank, HandlerEnv env)
-    : ControlHandler(csound, numberFiles, configData, std::move(instr), std::move(bank), std::move(env)) {
+                                             std::string instr, std::string bank, int oscPort_, HandlerEnv env)
+    : ControlHandler(csound, numberFiles, configData, std::move(instr), std::move(bank), std::move(env)),
+      oscPort(oscPort_) {
     for (auto &name : ENCODERS) {
         rawOwned_.push_back(std::make_unique<ControlChannel>(nullptr, name, I(0), "rawencoder"));
         encoders[name]["hybrid"] = &channel(name);
@@ -278,6 +279,18 @@ void EncoderControlHandler::closeSockets() {
     setRawActive(false);
     saveInstrument();
     ControlHandler::closeSockets();
+    closeEngine();
+}
+
+void EncoderControlHandler::sendPath(const std::string &path, double value) { nebio::osc_send(path, value); }
+
+void EncoderControlHandler::openEngine() { nebio::osc_open(oscPort); }
+
+void EncoderControlHandler::closeEngine() { nebio::osc_close(); }
+
+void EncoderControlHandler::enterNormalMode() {
+    openEngine();
+    enterEngineMode(engineMode());
 }
 
 std::vector<ControlChannel *> EncoderControlHandler::rawChannels() const {

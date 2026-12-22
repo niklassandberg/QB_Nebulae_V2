@@ -1,6 +1,6 @@
 // controlhandlerEncoders.py: base for the SuperCollider, Pd and programs
-// banks: the same nebconfig block and behaviour for all. The bank's own:
-// sendPath, engineTarget and how the engine starts.
+// banks: the same nebconfig block and behaviour for all, the engine reached by
+// OSC on oscPort. SC overrides how a value reaches its engine.
 #pragma once
 
 #include <map>
@@ -25,7 +25,7 @@ class EncoderControlHandler : public ControlHandler {
 public:
     EncoderControlHandler(Csound *csound, const Value &numberFiles, const OrderedDict *configData,
                           std::string instr = "a_granularlooper", std::string bank = "instr",
-                          HandlerEnv env = HandlerEnv());
+                          int oscPort = 0, HandlerEnv env = HandlerEnv());
 
     virtual void setConfig(const NebConfig &config, const std::string &pages_path);
     void setButtonConfig(const NebConfig &config);
@@ -54,14 +54,16 @@ public:
     void sendPages(bool full = false);
     virtual void sendControl(const std::string &name, const Value &value) { sendBound(name, value, true); }
     // How a value reaches the bank's engine.
-    virtual void sendPath(const std::string &path, double value) = 0;
+    virtual void sendPath(const std::string &path, double value);
+    virtual void openEngine();
+    virtual void closeEngine();
     // Nebulae's own messages to the engine are "<prefix>/save", ...: a
     // program's name (oscPrefix); SC and Pd have their own.
     virtual std::string enginePrefix() const { return oscPrefix(currentInstr); }
     virtual std::set<std::string> reservedPaths() const { return neb::reservedPaths(enginePrefix()); }
     virtual std::string engineMode() const = 0;
     // A nebio::ENGINE_TARGETS key.
-    virtual std::string engineTarget() const = 0;
+    virtual std::string engineTarget() const { return "osc"; }
     // Every value of a route goes through here: never to a reserved path.
     void routePath(const std::string &path, double value);
     // The bound controls of these channels (a raw encoder is the engine's
@@ -75,7 +77,7 @@ public:
     void updateAll() override;
     void enterInstrSelMode() override;
     void enterSecondaryMode() override;
-    void enterNormalMode() override { enterEngineMode(engineMode()); }
+    void enterNormalMode() override;
     void enterEngineMode(const std::string &mode) override;
     void closeSockets() override;
     std::vector<ControlChannel *> rawChannels() const;
@@ -99,6 +101,7 @@ public:
         double lo, hi;
         std::string curve;
     };
+    int oscPort;
     std::map<std::string, std::vector<Target>> bindings;  // control -> its osc: lines
     // The controls without an osc: line, sent to "/<name>".
     std::vector<std::string> default_names;

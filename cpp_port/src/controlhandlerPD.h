@@ -1,16 +1,16 @@
-// controlhandlerPD.py: the Pure Data bank, OSC on a port as the programs bank;
-// the same nebconfig block, as comment boxes.
+// controlhandlerPD.py: the Pure Data bank, OSC on its port like a program; Pd
+// is the engine, as sclang.
 #pragma once
 
 #include <string>
 
-#include "controlhandlerProg.h"
+#include "controlhandlerEncoders.h"
 
 namespace neb {
 
-class PDControlHandler : public ProgControlHandler {
+class PDControlHandler : public EncoderControlHandler {
 public:
-    using ProgControlHandler::ProgControlHandler;
+    using EncoderControlHandler::EncoderControlHandler;
 
     std::string engineMode() const override { return "puredata"; }
     std::string enginePrefix() const override { return "/pd"; }

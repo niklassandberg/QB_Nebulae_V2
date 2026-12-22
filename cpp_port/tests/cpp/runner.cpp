@@ -1090,7 +1090,7 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
         put(L(l));
     }
     else if (op == "h.prog") {
-        auto *h = dynamic_cast<ProgControlHandler *>(o(a.at(0)).h.get());
+        auto *h = dynamic_cast<EncoderControlHandler *>(o(a.at(0)).h.get());
         if (!h) throw PyError("AttributeError", a[0]);
         put(L({I(h->oscPort), h->speed_leds ? S(*h->speed_leds) : Value(), strs(h->refused), oscSent(*h), oscBindings(*h)}));
     }
