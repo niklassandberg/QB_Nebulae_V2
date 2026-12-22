@@ -141,7 +141,7 @@ bool startListener() {
         logError("could not listen for OSC on port %s", kListenPort);
         return false;
     }
-    lo_server_thread_add_method(server, "/sc/up", nullptr, &onSynthUp, nullptr);
+    lo_server_thread_add_method(server, "/neb/sc/up", nullptr, &onSynthUp, nullptr);
     for (intptr_t id = 0; id < 4; ++id)
         lo_server_thread_add_method(server, kLedPath[id], nullptr, &onLed, reinterpret_cast<void *>(id));
     lo_server_thread_add_method(server, nullptr, nullptr, &onOther, nullptr);

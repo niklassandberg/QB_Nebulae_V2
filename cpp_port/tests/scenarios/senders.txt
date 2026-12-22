@@ -26,7 +26,7 @@ ret sc_start_listener i:-1
 sc.startListener s
 ret sc_listener_running i:1
 sc.startListener s
-sc.addResiver s s:/sc/up None
+sc.addResiver s s:/neb/sc/up None
 sc.addResiver s s:/other None
 sc.is_connected s
 sc.close s

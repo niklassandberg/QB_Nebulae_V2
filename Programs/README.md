@@ -49,8 +49,8 @@ The block is the same in a SuperCollider `.scd`, a Pd patch and a `.prog`, and
 is read by the same code (`Code/nebulae/nebconfig.py`,
 `controlhandlerEncoders.py`): every entry works the same in all three banks.
 Only where a path goes differs: in a `.prog` (and a Pd patch) every path goes
-to the `oscport`. Nebulae's own messages go under the instrument's name
-(`/miRings/save`, `/miRings/enc/...`, below; a character an OSC address
+to the `oscport`. Nebulae's own messages go under the program's name
+(`/miRings/save`, `/miRings/enc/...`, below; a Pd patch's under `/pd`; a character an OSC address
 cannot hold becomes `_`) and cannot be a route: an instrument that routes to one is not started
 (red pulse until the instr selector, an error in the journal). sclang has a
 few more (`Supercollider/README.md`).

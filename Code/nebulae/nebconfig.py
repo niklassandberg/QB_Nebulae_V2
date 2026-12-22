@@ -23,7 +23,7 @@
 #                                            path to sclang as it is; .pd/.prog: every
 #                                            path to the engine's port. Reserved paths
 #                                            are Nebulae's own messages, under the
-#                                            engine's prefix (/sclang, /<instrument>):
+#                                            engine's prefix (/sclang, /pd, /<program>):
 #                                            an instrument that routes to one is not loaded
 # Details: Programs/README.md.
 #
@@ -57,7 +57,7 @@ INSTR_DIRS = {"instr": ("/home/alarm/instr/", ".instr"),
 SCLANG_PORT = 3010
 PD_PORT = 3000
 PROG_PORT = 3020
-# nebio's listener for every engine: /neb/led/..., /sc/up.
+# nebio's listener for every engine: /neb/led/..., /neb/sc/up.
 LISTEN_PORT = 3011
 OSC_CURVES = ("lin", "exp", "int", "raw")
 PAGE_STEP = 0.01
@@ -78,12 +78,12 @@ SCLANG_RESERVED = ("loadScFile", "hasbeenloaded", "quit", "free")
 SCLANG_RESERVED_PATHS = frozenset(SCLANG_PREFIX + name for name in NEB_MESSAGES + SCLANG_RESERVED)
 
 
-# "/<prefix>/save", ...: a Pd patch's or a program's own messages.
+# "/<prefix>/save", ...: an engine's own messages.
 def reservedPaths(prefix):
     return frozenset(prefix + "/" + name for name in NEB_MESSAGES)
 
 
-# The OSC prefix of a Pd patch or program: "/" + its name, what an OSC
+# The OSC prefix of a program: "/" + its name, what an OSC
 # address cannot hold as "_".
 def oscPrefix(name):
     return "/" + re.sub(r"[^A-Za-z0-9_.-]", "_", name)

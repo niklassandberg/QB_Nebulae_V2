@@ -48,7 +48,7 @@ void SCControlHandler::enterNormalMode() {
 void SCControlHandler::startScOscServer() {
     NLOG(log_, INFO, "startScOscServer");
     scSock.connectSender();
-    scSock.addResiver("/sc/up");
+    scSock.addResiver("/neb/sc/up");
     scSock.startListener();
 }
 

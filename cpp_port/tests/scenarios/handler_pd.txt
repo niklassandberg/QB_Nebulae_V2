@@ -124,7 +124,7 @@ nc.new c p.pd
 nc.entries c
 nc.encoderType c s:speed
 # a patch with its own lines: osc: replaces /<name>, a page, a button mode, a reserved path (refused)
-file.write q.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_text\_20\_40\_nebconfig\_osc:density\,\_/fb\,\_0\,\_2;|#X\_text\_20\_60\_nebconfig\_page:pitch:note\,\_/note\,\_16\,\_76\,\_lin\,\_0.5;|#X\_text\_20\_80\_nebconfig\_freeze\,\_momentary\,\_rising;|#X\_text\_20\_100\_nebconfig\_osc:x\,\_/q/save\,\_0\,\_1;
+file.write q.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_text\_20\_40\_nebconfig\_osc:density\,\_/fb\,\_0\,\_2;|#X\_text\_20\_60\_nebconfig\_page:pitch:note\,\_/note\,\_16\,\_76\,\_lin\,\_0.5;|#X\_text\_20\_80\_nebconfig\_freeze\,\_momentary\,\_rising;|#X\_text\_20\_100\_nebconfig\_osc:x\,\_/pd/save\,\_0\,\_1;
 nc.new cq q.pd
 h.new g pd 4 q puredata None
 h.setConfig g cq q.pages
@@ -138,7 +138,7 @@ h.saveInstrument g
 h.closeSockets g
 calls
 # what the other banks have: its own oscport, a raw encoder (steps and clicks to
-# the OSC port, /r/enc/speed), dark speed LEDs; the default: the knob as speed
+# the OSC port, /pd/enc/speed), dark speed LEDs; the default: the knob as speed
 file.write r.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_text\_20\_40\_nebconfig\_oscport\,\_3005;|#X\_text\_20\_60\_nebconfig\_speed\,\_rawencoder;|#X\_text\_20\_80\_nebconfig\_speedleds\,\_off;
 nc.new cr r.pd
 h.new r pd 4 r puredata cr

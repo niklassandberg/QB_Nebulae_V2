@@ -203,7 +203,7 @@ def engine_set(target, prefix):
     lib().nebio_engine_set(ENGINE_TARGETS[target], _b(prefix))
 
 
-# The engine's LED colours (/neb/led/...) and sclang's /sc/up, on 3011.
+# The engine's LED colours (/neb/led/...) and sclang's /neb/sc/up, on 3011.
 def engine_start_listener():
     if lib().nebio_sc_start_listener() != 0:
         _log.error("nebio: %s", last_error())

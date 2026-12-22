@@ -44,7 +44,7 @@ struct OscBinding {
 constexpr int SCLANG_PORT = 3010;
 constexpr int PD_PORT = 3000;
 constexpr int PROG_PORT = 3020;
-// nebio's listener for every engine: /neb/led/..., /sc/up.
+// nebio's listener for every engine: /neb/led/..., /neb/sc/up.
 constexpr int LISTEN_PORT = 3011;
 
 extern const std::string SCSYNTH_PREFIX;  // "/scsynth/"
@@ -55,9 +55,9 @@ extern const std::vector<std::string> NEB_MESSAGES;
 // And to sclang, which loads the patches.
 extern const std::vector<std::string> SCLANG_RESERVED;
 extern const std::set<std::string> SCLANG_RESERVED_PATHS;
-// "/<prefix>/save", ...: a Pd patch's or a program's own messages.
+// "/<prefix>/save", ...: an engine's own messages.
 std::set<std::string> reservedPaths(const std::string &prefix);
-// The OSC prefix of a Pd patch or program: "/" + its name, what an OSC
+// The OSC prefix of a program: "/" + its name, what an OSC
 // address cannot hold as "_".
 std::string oscPrefix(const std::string &name);
 // The top of scsynth's 16384 control buses, out of reach of sclang's allocator.

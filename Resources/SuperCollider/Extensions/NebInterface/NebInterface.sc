@@ -347,7 +347,7 @@ NebInterface {
     *ready { |s|
 		storedBuffers = IdentityDictionary.new;
         OSCdef.new(\hasBeenLoaded, { |msg|
-            remote.sendMsg("/sc/up", 0);
+            remote.sendMsg("/neb/sc/up", 0);
         }, '/sclang/hasbeenloaded');
     }
 	

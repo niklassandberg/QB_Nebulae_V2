@@ -55,8 +55,8 @@ public:
     virtual void sendControl(const std::string &name, const Value &value) { sendBound(name, value, true); }
     // How a value reaches the bank's engine.
     virtual void sendPath(const std::string &path, double value) = 0;
-    // Nebulae's own messages to the engine are "<prefix>/save", ...: the
-    // instrument's name (oscPrefix).
+    // Nebulae's own messages to the engine are "<prefix>/save", ...: a
+    // program's name (oscPrefix); SC and Pd have their own.
     virtual std::string enginePrefix() const { return oscPrefix(currentInstr); }
     virtual std::set<std::string> reservedPaths() const { return neb::reservedPaths(enginePrefix()); }
     virtual std::string engineMode() const = 0;

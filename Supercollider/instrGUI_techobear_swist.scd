@@ -216,7 +216,7 @@ filePathBox.action_({ |field|
     ~readRoutes.(path);
     guiAddr.sendMsg("/sclang/loadScFile", path, ~routes);
     ("Sent OSC /sclang/loadScFile % %".format(path, ~routes)).postln;
-    // As Nebulae: ping until the patch's NebInterface.ready answers with /sc/up.
+    // As Nebulae: ping until the patch's NebInterface.ready answers with /neb/sc/up.
     ~upReceived = false;
     ~pingTask.stop;
     ~pingTask = Routine {
@@ -328,7 +328,7 @@ w.view.keyDownAction_ { |view, char, mods|
 			};
 			FreqScope.new; s.scope;
         }.defer;
-    }, '/sc/up');
+    }, '/neb/sc/up');
 };
 
 NebInterface.onReset = ~setupTestGUI;

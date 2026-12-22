@@ -1,5 +1,5 @@
 // controlhandlerSC.py: the SuperCollider bank. The engine is sclang, which
-// loads the patches (/sclang/loadScFile) and answers /sc/up; /scsynth/ routes
+// loads the patches (/sclang/loadScFile) and answers /neb/sc/up; /scsynth/ routes
 // go straight onto scsynth's control buses.
 #pragma once
 

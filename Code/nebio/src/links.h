@@ -40,7 +40,7 @@ OscTarget &engine();
 // so sclang has them before the patch runs, and nothing is asked back.
 void loadPatch(const char *file, const char *routes);
 
-// The listener on 3011: /sc/up from sclang, /neb/led/... (raw encoders) from
+// The listener on 3011: /neb/sc/up from sclang, /neb/led/... (raw encoders) from
 // any engine.
 bool startListener();
 void stopListener();

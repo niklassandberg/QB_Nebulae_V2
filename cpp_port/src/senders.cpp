@@ -57,7 +57,7 @@ bool ScSend::startListener() {
 }
 
 void ScSend::addResiver(const std::string &address) {
-    if (address != "/sc/up")
+    if (address != "/neb/sc/up")
         NLOG(log_, ERROR, "OSC address %s is not handled by nebio", address.c_str());
 }
 

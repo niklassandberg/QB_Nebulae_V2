@@ -13,6 +13,7 @@ public:
     using ProgControlHandler::ProgControlHandler;
 
     std::string engineMode() const override { return "puredata"; }
+    std::string enginePrefix() const override { return "/pd"; }
 };
 
 }  // namespace neb

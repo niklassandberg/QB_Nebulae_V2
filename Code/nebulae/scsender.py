@@ -2,7 +2,7 @@
 # nebio C++ library (liblo); this class keeps the old ScSend interface.
 #   send:   127.0.0.1:SCLANG_PORT  Nebulae's own "/sclang/<name>" (the patch's routes go
 #                           through nebio.sc_send_path_float / scsynth_set)
-#   listen: :LISTEN_PORT     "/sc/up"
+#   listen: :LISTEN_PORT     "/neb/sc/up"
 
 import time
 
@@ -14,7 +14,7 @@ from classlogger import ClassLogger
 class ScSend(object):
 
     # OSC addresses handled inside nebio; anything else is logged there.
-    _handled = ('/sc/up',)
+    _handled = ('/neb/sc/up',)
 
     def __init__(self):
         self.log = ClassLogger.loggerSetup(self)
@@ -30,7 +30,7 @@ class ScSend(object):
         return status
 
     def waitSynthIsUp(self, timeout):
-        """True as soon as sclang sent /sc/up, False after timeout seconds."""
+        """True as soon as sclang sent /neb/sc/up, False after timeout seconds."""
         end = time.time() + timeout
         while True:
             if self.lib.nebio_sc_synth_is_up():
@@ -80,7 +80,7 @@ class ScSend(object):
         return False
 
     def addResiver(self, address, callback):
-        # /sc/up is handled inside nebio and read through synthIsUpStatus();
+        # /neb/sc/up is handled inside nebio and read through synthIsUpStatus();
         # callbacks are not used.
         if address not in self._handled:
             self.log.error("OSC address %s is not handled by nebio", address)

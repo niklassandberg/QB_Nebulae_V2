@@ -31,13 +31,13 @@ nebconfig freeze, momentary, rising
 ```
 
 Every entry works as in SuperCollider and the programs bank: `osc:`, `page:`,
-`hold:` and `cv:` lines, button modes, `speed,rawencoder` (`/<patch>/enc/speed`
+`hold:` and `cv:` lines, button modes, `speed,rawencoder` (`/pd/enc/speed`
 steps and clicks, the patch owns the LEDs), `speedleds`, `oscport` (another
 port than 3000 for `[netreceive]`), the JACK and kernel entries. A control
 without an `osc:` line (or a page) goes to `/<name>` with its value as it is,
 so a patch without a block works unchanged. A control with one goes only to
-its paths. `/<patch>/save 1` comes at a mode change and before a restart; it
-and `/<patch>/enc/...` cannot be a route (the patch is not started).
+its paths. `/pd/save 1` comes at a mode change and before a restart; it
+and `/pd/enc/...` cannot be a route (the patch is not started).
 
 ## Older patches
 

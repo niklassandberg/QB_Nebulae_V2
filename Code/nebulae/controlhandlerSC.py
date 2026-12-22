@@ -6,7 +6,7 @@ import scsender
 from controlhandlerEncoders import EncoderControlHandler
 
 # The engine is sclang, which loads the patches (/sclang/loadScFile) and
-# answers /sc/up; /scsynth/ routes go straight onto scsynth's control buses.
+# answers /neb/sc/up; /scsynth/ routes go straight onto scsynth's control buses.
 class SCControlHandler(EncoderControlHandler):
 
     ENGINE_MODE = "supercollider"
@@ -55,7 +55,7 @@ class SCControlHandler(EncoderControlHandler):
     def startScOscServer(self):
         self.classlog.info("startScOscServer")
         self.scSock.connectSender()
-        self.scSock.addResiver('/sc/up', None)
+        self.scSock.addResiver('/neb/sc/up', None)
         #TODO: add other listener
         self.scSock.startListener()
 

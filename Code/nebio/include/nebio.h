@@ -52,7 +52,7 @@ NEBIO_API int  nebio_encoder_raw(int id);
 /* Only the clicks go to the engine (hybrid encoders). */
 NEBIO_API void nebio_encoder_set_click(int id, int on);
 /* The bank's engine: where the raw encoders go.
- * prefix: of the raw encoders' paths, "/sclang" or "/<instrument>". */
+ * prefix: of the raw encoders' paths, "/sclang", "/pd" or "/<program>". */
 #define NEBIO_ENGINE_SCLANG 1   /* sclang, 3010 */
 #define NEBIO_ENGINE_OSC    2   /* nebio_osc_open's port */
 NEBIO_API void nebio_engine_set(int target, const char *prefix);
@@ -120,7 +120,7 @@ NEBIO_API void nebio_led_set_stagger(int on);
 NEBIO_API int  nebio_sc_open_sender(void);      /* to 127.0.0.1:3010 */
 NEBIO_API void nebio_sc_close_sender(void);
 NEBIO_API int  nebio_sc_sender_open(void);
-/* On :3011, for every engine: "/neb/led/..." (nebio_encoder_set_raw), "/sc/up". */
+/* On :3011, for every engine: "/neb/led/..." (nebio_encoder_set_raw), "/neb/sc/up". */
 NEBIO_API int  nebio_sc_start_listener(void);
 NEBIO_API void nebio_sc_stop_listener(void);
 NEBIO_API int  nebio_sc_listener_running(void);
@@ -132,7 +132,7 @@ NEBIO_API void nebio_sc_send_path_float(const char *path, double value);
    ... sclang:<name> ...", the /scsynth/ and /sclang/ paths of its nebconfig block. */
 NEBIO_API void nebio_sc_load(const char *file, const char *routes);
 
-/* Set by "/sc/up" from sclang. */
+/* Set by "/neb/sc/up" from sclang. */
 NEBIO_API int  nebio_sc_synth_is_up(void);
 NEBIO_API void nebio_sc_set_synth_down(void);
 

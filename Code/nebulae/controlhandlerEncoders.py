@@ -357,8 +357,8 @@ class EncoderControlHandler(ControlHandler):
     def sendPath(self, path, value):
         raise NotImplementedError
 
-    # Nebulae's own messages to the engine are "<prefix>/save", ...: the
-    # instrument's name (nebconfig.oscPrefix).
+    # Nebulae's own messages to the engine are "<prefix>/save", ...: a
+    # program's name (nebconfig.oscPrefix); SC and Pd have their own.
     def enginePrefix(self):
         return nebconfig.oscPrefix(self.currentInstr)
 
