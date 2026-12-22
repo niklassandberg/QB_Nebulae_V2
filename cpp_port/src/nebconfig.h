@@ -39,7 +39,13 @@ struct OscBinding {
     std::string curve;
 };
 
-constexpr int DEFAULT_OSC_PORT = 3020;
+// The engines' OSC ports on 127.0.0.1. Pd and a program: their oscport entry
+// overrides the default.
+constexpr int SCLANG_PORT = 3010;
+constexpr int PD_PORT = 3000;
+constexpr int PROG_PORT = 3020;
+// nebio's listener for every engine: /neb/led/..., /sc/up.
+constexpr int LISTEN_PORT = 3011;
 
 extern const std::string SCSYNTH_PREFIX;  // "/scsynth/"
 extern const std::string SCLANG_PREFIX;   // "/sclang/"
@@ -79,7 +85,7 @@ public:
     double outputPeriod() const;                              // PyError ValueError: ksmps/sr not an int
     // "playback": speed's osc: value is a playback speed, shown on the speed LEDs.
     std::optional<std::string> speedLeds() const;
-    int oscPort(int def = DEFAULT_OSC_PORT) const;  // PyError ValueError: not 1024..65535
+    int oscPort(int def = PROG_PORT) const;  // PyError ValueError: not 1024..65535
     std::pair<std::vector<OscBinding>, std::vector<std::string>> oscBindings() const;
     std::pair<EncoderPageSpecs, std::vector<std::string>> encoderPages() const;
     std::pair<HoldPageSpecs, std::vector<std::string>> holdPages() const;

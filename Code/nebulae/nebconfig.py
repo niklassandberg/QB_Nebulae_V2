@@ -51,7 +51,14 @@ INSTR_DIRS = {"instr": ("/home/alarm/instr/", ".instr"),
               "puredata": ("/home/alarm/pd/", ".pd"),
               "programs": ("/home/alarm/prog/", ".prog")}
 
-DEFAULT_OSC_PORT = 3020
+# The engines' OSC ports on 127.0.0.1. Pd and a program: their oscport entry
+# overrides the default; a Pd patch listens with [netreceive -u -b 3000] ->
+# [oscparse] -> [list trim] (pdconvert.py converts the old TCP patches).
+SCLANG_PORT = 3010
+PD_PORT = 3000
+PROG_PORT = 3020
+# nebio's listener for every engine: /neb/led/..., /sc/up.
+LISTEN_PORT = 3011
 OSC_CURVES = ("lin", "exp", "int", "raw")
 PAGE_STEP = 0.01
 PAGE_FIELDS = "<path>,<min>,<max>[,curve[,default[,step]]]"
@@ -197,7 +204,7 @@ class NebConfig(object):
             return value
         return os.path.join(INSTR_DIRS["programs"][0], value)
 
-    def oscPort(self, default=DEFAULT_OSC_PORT):
+    def oscPort(self, default=PROG_PORT):
         value = self.value("oscport")
         if value is None:
             return default

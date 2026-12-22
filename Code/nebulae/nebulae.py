@@ -390,7 +390,7 @@ class Nebulae(object):
             address = b"/sclang/quit\0\0\0\0"
             message = address + b",i\0\0" + struct.pack(">i", 0)
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            sock.sendto(message, ("127.0.0.1", 3010))
+            sock.sendto(message, ("127.0.0.1", nebconfig.SCLANG_PORT))
             sock.close()
             for _ in range(50):
                 if subprocess.call(["pgrep", "-x", "scsynth"], stdout=subprocess.DEVNULL) != 0:
@@ -514,7 +514,7 @@ class Nebulae(object):
             floader.copyFileInternaly(kept, nebconfig.instrumentDir(bank))
 
     def oscPort(self, bank, name, config):
-        default = chPD.PD_PORT if bank == "puredata" else nebconfig.DEFAULT_OSC_PORT
+        default = nebconfig.PD_PORT if bank == "puredata" else nebconfig.PROG_PORT
         try:
             return config.oscPort(default)
         except ValueError as e:

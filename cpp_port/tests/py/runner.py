@@ -460,7 +460,7 @@ class Runner(object):
         elif op == "sc.new":
             o[a[0]] = scsender.ScSend()
         elif op == "sc.const":
-            self.put([scsender.ScSend.rPort, scsender.ScSend.sPort, controlhandlerPD.PD_PORT])
+            self.put([nebconfig.SCLANG_PORT, nebconfig.LISTEN_PORT, nebconfig.PD_PORT])
         elif op in ("sc.waitSynthIsUp",):
             self.put(o[a[0]].waitSynthIsUp(val(a[1])))
             self.put(clock.t)
@@ -542,7 +542,7 @@ class Runner(object):
             kwargs = {"bank": a[4]}
             if a[1] in ("prog", "pd"):
                 # As nebulae.py's oscPort(): the block's oscport, else the bank's default.
-                port = controlhandlerPD.PD_PORT if a[1] == "pd" else nebconfig.DEFAULT_OSC_PORT
+                port = nebconfig.PD_PORT if a[1] == "pd" else nebconfig.PROG_PORT
                 if config is not None:
                     try:
                         port = config.oscPort(port)

@@ -93,16 +93,16 @@ bool tableHasPort(const std::string &table, const std::string &port) {
 }  // namespace
 
 bool SCControlHandler::waitForSclangPort(double timeout) {
-    NLOG(log_, INFO, "wait until sclang listens on port %d", ScSend::rPort);
+    NLOG(log_, INFO, "wait until sclang listens on port %d", SCLANG_PORT);
     char port[16];
-    std::snprintf(port, sizeof port, ":%04X", ScSend::rPort);
+    std::snprintf(port, sizeof port, ":%04X", SCLANG_PORT);
     double start = clock().time();
     while (clock().time() - start < timeout) {
         for (auto &table : udpTables)
             if (tableHasPort(table, port)) return true;
         clock().sleep(0.1);
     }
-    NLOG(log_, WARNING, "sclang does not listen on %d after %.0f s, loading anyway", ScSend::rPort, timeout);
+    NLOG(log_, WARNING, "sclang does not listen on %d after %.0f s, loading anyway", SCLANG_PORT, timeout);
     return false;
 }
 

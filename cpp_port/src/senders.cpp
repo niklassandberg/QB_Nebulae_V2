@@ -1,5 +1,6 @@
 #include "senders.h"
 
+#include "nebconfig.h"
 #include "nebio.h"
 
 namespace neb {
@@ -38,7 +39,7 @@ void ScSend::connectSender() {
     }
     NLOG(log_, INFO, "Connecting");
     if (nebioC().sc_open_sender() == 0)
-        NLOG(log_, INFO, "Sending to 127.0.0.1:%d", rPort);
+        NLOG(log_, INFO, "Sending to 127.0.0.1:%d", SCLANG_PORT);
     else
         NLOG(log_, ERROR, "Connection failed: %s", nebio::last_error().c_str());
 }
@@ -48,7 +49,7 @@ void ScSend::sendSclang(const std::string &name, int value) { nebioC().sc_send_p
 bool ScSend::startListener() {
     if (nebioC().sc_listener_running()) return true;
     if (nebioC().sc_start_listener() == 0) {
-        NLOG(log_, INFO, "Listening for OSC on port %d", sPort);
+        NLOG(log_, INFO, "Listening for OSC on port %d", LISTEN_PORT);
         return true;
     }
     NLOG(log_, ERROR, "Failed to start OSC listener: %s", nebio::last_error().c_str());

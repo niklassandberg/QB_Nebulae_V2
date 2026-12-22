@@ -12,9 +12,6 @@ namespace neb {
 
 class ScSend {
 public:
-    static constexpr int rPort = 3010;  // SC server port
-    static constexpr int sPort = 3011;  // this server port
-
     bool synthIsUpStatus();
     bool waitSynthIsUp(double timeout);  // true as soon as sclang sent /sc/up
     void setSynthIsDown();

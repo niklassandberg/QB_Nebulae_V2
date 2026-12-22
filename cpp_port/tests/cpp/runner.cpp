@@ -903,7 +903,7 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
     else if (op == "mx.inputLevel") { nebmixer::inputLevel(val(a.at(0))); put(Value()); }
     // --- scsender.py ---------------------------------------------------------------
     else if (op == "sc.new") { objs_[a.at(0)].sc = std::make_unique<ScSend>(); }
-    else if (op == "sc.const") { put(L({I(ScSend::rPort), I(ScSend::sPort), I(PD_PORT)})); }
+    else if (op == "sc.const") { put(L({I(SCLANG_PORT), I(LISTEN_PORT), I(PD_PORT)})); }
     else if (op == "sc.waitSynthIsUp") {
         put(B(o(a.at(0)).sc->waitSynthIsUp(val(a.at(1)).number())));
         put(F(fakeClock.t));
@@ -1028,7 +1028,7 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
         try {
             if (a.at(1) == "prog" || a.at(1) == "pd") {
                 // As nebulae.py's oscPort(): the block's oscport, else the bank's default.
-                int port = a.at(1) == "pd" ? PD_PORT : DEFAULT_OSC_PORT;
+                int port = a.at(1) == "pd" ? PD_PORT : PROG_PORT;
                 if (a.at(5) != "None") {
                     try {
                         port = o(a[5]).nc->oscPort(port);

@@ -1,19 +1,17 @@
 # OSC communication with sclang. The OSC sender and listener run inside the
 # nebio C++ library (liblo); this class keeps the old ScSend interface.
-#   send:   127.0.0.1:3010  Nebulae's own "/sclang/<name>" (the patch's routes go
+#   send:   127.0.0.1:SCLANG_PORT  Nebulae's own "/sclang/<name>" (the patch's routes go
 #                           through nebio.sc_send_path_float / scsynth_set)
-#   listen: :3011           "/sc/up"
+#   listen: :LISTEN_PORT     "/sc/up"
 
 import time
 
+import nebconfig
 import nebio
 from classlogger import ClassLogger
 
 
 class ScSend(object):
-
-    rPort = 3010  # SC server port
-    sPort = 3011  # this server port
 
     # OSC addresses handled inside nebio; anything else is logged there.
     _handled = ('/sc/up',)
@@ -60,7 +58,7 @@ class ScSend(object):
             return
         self.log.info("Connecting")
         if self.lib.nebio_sc_open_sender() == 0:
-            self.log.info("Sending to 127.0.0.1:%s", self.rPort)
+            self.log.info("Sending to 127.0.0.1:%s", nebconfig.SCLANG_PORT)
         else:
             self.log.error("Connection failed: %s", nebio.last_error())
 
@@ -76,7 +74,7 @@ class ScSend(object):
         if self.lib.nebio_sc_listener_running():
             return True
         if self.lib.nebio_sc_start_listener() == 0:
-            self.log.info("Listening for OSC on port %s", self.sPort)
+            self.log.info("Listening for OSC on port %s", nebconfig.LISTEN_PORT)
             return True
         self.log.error("Failed to start OSC listener: %s", nebio.last_error())
         return False

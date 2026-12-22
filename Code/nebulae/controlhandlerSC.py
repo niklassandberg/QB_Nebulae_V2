@@ -76,8 +76,8 @@ class SCControlHandler(EncoderControlHandler):
 
     # A loadScFile sent before sclang listens is lost: the bank stays silent.
     def waitForSclangPort(self, timeout=30.0):
-        self.classlog.info("wait until sclang lisen on port %d", scsender.ScSend.rPort)
-        port = ":%04X" % scsender.ScSend.rPort
+        self.classlog.info("wait until sclang lisen on port %d", nebconfig.SCLANG_PORT)
+        port = ":%04X" % nebconfig.SCLANG_PORT
         start = time.time()
         while time.time() - start < timeout:
             for table in ("/proc/net/udp", "/proc/net/udp6"):
@@ -90,7 +90,7 @@ class SCControlHandler(EncoderControlHandler):
                     pass
             time.sleep(0.1)
         self.classlog.warning("sclang does not listen on %d after %.0f s, loading anyway",
-                              scsender.ScSend.rPort, timeout)
+                              nebconfig.SCLANG_PORT, timeout)
         return False
 
     # A refused patch is not loaded: sclang frees the old one, so the bank
