@@ -25,7 +25,6 @@ add_library(nebport STATIC
     src/settings.cpp
     src/wavewriter.cpp
     src/nebmixer.cpp
-    src/senders.cpp
     src/nebconfig.cpp
     src/controlhandler.cpp
     src/controlhandlerEncoders.cpp

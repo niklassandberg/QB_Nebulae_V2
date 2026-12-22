@@ -15,7 +15,7 @@ SCControlHandler::SCControlHandler(Csound *csound, const Value &numberFiles, con
 void SCControlHandler::closeSockets() {
     closeScSynthProcess();
     EncoderControlHandler::closeSockets();
-    if (scSock.is_connected()) scSock.close();
+    nebio::sc_close();
 }
 
 void SCControlHandler::sendPath(const std::string &path, double value) {
@@ -38,27 +38,17 @@ void SCControlHandler::setConfig(const NebConfig &config, const std::string &pag
 }
 
 void SCControlHandler::enterNormalMode() {
-    if (!scSock.is_connected()) {
-        NLOG(log_, INFO, "Connecting to SC socket");
-        scSock.connectSender();
-    }
+    nebio::sc_open();
     EncoderControlHandler::enterNormalMode();
-}
-
-void SCControlHandler::startScOscServer() {
-    NLOG(log_, INFO, "startScOscServer");
-    scSock.connectSender();
-    scSock.addResiver("/neb/sc/up");
-    scSock.startListener();
 }
 
 void SCControlHandler::synthIsUpStatus() {
     try {
         int retries = 0;
         NLOG(log_, INFO, "Waiting for synth handshake...");
-        while (!scSock.waitSynthIsUp(0.5)) {
+        while (!nebio::sc_wait_synth_up(0.5)) {
             NLOG(log_, INFO, "synth is not up yet, pinging SC...");
-            scSock.pingLoaded();
+            if (nebio::sc_is_open()) nebio::sc_send("hasbeenloaded");
             ++retries;
             if (retries > 50) {
                 NLOG(log_, ERROR, "Synth did not respond after 50 pings, giving up!");
@@ -107,10 +97,12 @@ bool SCControlHandler::waitForSclangPort(double timeout) {
 }
 
 void SCControlHandler::loadScSynth(const Value &patch) {
-    scSock.setSynthIsDown();
+    nebio::sc_open();
+    nebio::engine_start_listener();
+    nebio::sc_set_synth_down();
     waitForSclangPort();
     if (!refused.empty()) {
-        scSock.sendSclang("free");
+        nebio::sc_send("free");
         return;
     }
     nebio::sc_load(pyStr(patch), sc_routes);
@@ -119,7 +111,7 @@ void SCControlHandler::loadScSynth(const Value &patch) {
 
 void SCControlHandler::closeScSynthProcess() {
     try {
-        scSock.sendSclang("quit");
+        nebio::sc_send("quit");
     } catch (const std::exception &e) {
         NLOG(log_, ERROR, "Error in closeScSynthProcess(): %s", e.what());
     }

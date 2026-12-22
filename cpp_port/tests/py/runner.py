@@ -31,7 +31,6 @@ import nebconfig
 import nconfig
 import nebio
 import nebmixer
-import scsender
 import settings
 import shiftregister
 import switch
@@ -41,7 +40,6 @@ import wavewriter
 rng = harness.FakeRandom()
 digitaldata.time = clock
 digitaldata.random = rng
-scsender.time = clock
 
 CALIBRATION = "/home/alarm/QB_Nebulae_V2/Code/misc/calibration_data.txt"
 BUFFER_CNT = "/home/alarm/QB_Nebulae_V2/Code/config/buffer_cnt.txt"
@@ -290,7 +288,7 @@ class Runner(object):
             except OSError:
                 pass
         elif op == "soak":
-            self.soak(int(a[0]), int(a[1]), o[a[2]], o[a[3]], [o[x] for x in a[4:]])
+            self.soak(int(a[0]), int(a[1]), o[a[2]], a[3] == "send", [o[x] for x in a[4:]])
         elif op == "bench":
             self.bench(int(a[0]), o[a[1]], [o[x] for x in a[2:]])
         elif op == "file.bytes":
@@ -456,13 +454,11 @@ class Runner(object):
         elif op.startswith("mx."):
             fn = getattr(nebmixer, op[3:])
             self.put(fn(*[val(x) for x in a]))
-        # --- scsender.py -------------------------------------------------
-        elif op == "sc.new":
-            o[a[0]] = scsender.ScSend()
+        # --- nebconfig.py ports, nebio.py sclang ----------------------------
         elif op == "sc.const":
             self.put([nebconfig.SCLANG_PORT, nebconfig.LISTEN_PORT, nebconfig.PD_PORT])
-        elif op in ("sc.waitSynthIsUp",):
-            self.put(o[a[0]].waitSynthIsUp(val(a[1])))
+        elif op == "sc.wait":
+            self.put(nebio.sc_wait_synth_up(val(a[0])))
             self.put(clock.t)
         # --- configsettings.py -------------------------------------------
         elif op == "cmdline.nohlt":
@@ -595,10 +591,10 @@ class Runner(object):
 
     # Main loop passes (tests/bench): knobs, CV, buttons and gates moving,
     # then srg.update(), update() and getValue() of every channel and, with a
-    # sender, every value to /sclang/<name> (nebio.sc_send_path_float, as a
+    # send, every value to /sclang/<name> (nebio.sc_send_path_float, as a
     # route sends it). Only srg and the channels are
     # timed, not the fake nebio. Returns the timed seconds.
-    def passes(self, first, n, srg, chans, last, changes, sender=None):
+    def passes(self, first, n, srg, chans, last, changes, send=False):
         import time
         total = 0.0
         for i in range(first, first + n):
@@ -618,7 +614,7 @@ class Runner(object):
                     changes[j] += 1
                     last[j] = v
             total += time.perf_counter() - t0
-            if sender is not None:
+            if send:
                 for c in chans:
                     nebio.sc_send_path_float("/sclang/" + c.name, c.getValue())
         return total
@@ -634,12 +630,12 @@ class Runner(object):
         self.put([[changes[j], last[j]] for j in range(len(chans))])
 
     # Hours of passes in chunks; resident memory after each chunk to stderr.
-    def soak(self, chunks, n, srg, sender, chans):
+    def soak(self, chunks, n, srg, send, chans):
         last = [c.getValue() for c in chans]
         changes = [0] * len(chans)
         rss = []
         for chunk in range(chunks):
-            self.passes(chunk * n, n, srg, chans, last, changes, sender)
+            self.passes(chunk * n, n, srg, chans, last, changes, send)
             del clib.calls[:]  # the fake's call log, not the code under test
             with open("/proc/self/statm") as f:
                 rss.append(int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") // 1024)

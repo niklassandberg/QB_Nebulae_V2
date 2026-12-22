@@ -1,45 +1,30 @@
-# scsender.py and the nebio.py SC/OSC/settings functions
+# nebconfig.py ports and the nebio.py SC/OSC/settings functions
 time 50
 sc.const
 calls
 calls
-# ScSend
-sc.new s
-sc.synthIsUpStatus s
-sc.waitSynthIsUp s f:0.05
+# nebio.py sclang: open, ready handshake, Nebulae's own messages
+n.sc_is_open
+sc.wait f:0.05
 ret sc_synth_is_up i:1
-sc.waitSynthIsUp s f:0.05
-ret sc_synth_is_up i:0
-sc.waitSynthIsUp s i:0
+sc.wait f:0.05
+sc.wait i:0
 calls
-sc.setSynthIsDown s
-sc.pingLoaded s
+n.sc_set_synth_down
 ret sc_sender_open i:1
-sc.pingLoaded s
-sc.connectSender s
-ret sc_sender_open i:0
-sc.connectSender s
+n.sc_open
+n.sc_open
 ret sc_open_sender i:-1
-sc.connectSender s
-sc.startListener s
-ret sc_start_listener i:-1
-sc.startListener s
-ret sc_listener_running i:1
-sc.startListener s
-sc.addResiver s s:/neb/sc/up None
-sc.addResiver s s:/other None
-sc.is_connected s
-sc.close s
+n.sc_open
 ret sc_sender_open i:1
-sc.is_connected s
-sc.close s
+n.sc_is_open
+n.sc_close
 calls
-# sendSclang: Nebulae's own messages, always sent (no change check)
-sc.sendSclang s s:save i:1
-sc.sendSclang s s:save i:1
-sc.sendSclang s s:quit
-sc.sendSclang s s:free f:2.0
-sc.setSynthIsDown s
+# sc_send: always sent (no change check)
+n.sc_send s:save i:1
+n.sc_send s:save i:1
+n.sc_send s:quit
+n.sc_send s:free f:2.0
 calls
 # nebio.py functions the handlers call
 n.sc_send_path_float s:/sclang/x f:0.5

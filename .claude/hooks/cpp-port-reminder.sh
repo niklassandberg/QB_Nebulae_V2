@@ -15,7 +15,6 @@ if [ -z "$cpp" ]; then
     name=$(basename "$path" .py)
     case "$name" in
         switch|shiftregister) cpp="cpp_port/src/inputs.*" ;;
-        scsender) cpp="cpp_port/src/senders.*" ;;
         control|digitaldata|nebio|encoderpages|settings|wavewriter|nebmixer|configsettings|classlogger|nconfig|nebconfig|textfile|fatal|controlhandler|controlhandlerEncoders|controlhandlerSC|controlhandlerProg|controlhandlerPD)
             cpp="cpp_port/src/$name.*" ;;
         *) exit 0 ;;

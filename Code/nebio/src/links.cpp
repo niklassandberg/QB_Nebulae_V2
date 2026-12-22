@@ -11,8 +11,8 @@ namespace nebio {
 
 namespace {
 constexpr const char *kHost = "127.0.0.1";
-constexpr int kSclangPort = 3010;     // scsender.py rPort
-constexpr const char *kListenPort = "3011";  // scsender.py sPort
+constexpr int kSclangPort = 3010;     // nebconfig.py SCLANG_PORT
+constexpr const char *kListenPort = "3011";  // nebconfig.py LISTEN_PORT
 constexpr int kScsynthPort = 57110;
 
 // Index = NEBIO_RGB_* id

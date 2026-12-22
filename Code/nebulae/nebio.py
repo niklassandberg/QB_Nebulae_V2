@@ -353,6 +353,42 @@ class LedDriver(object):
 _osc_paths = {}
 
 
+def sc_open():
+    if lib().nebio_sc_sender_open():
+        return True
+    if lib().nebio_sc_open_sender() != 0:
+        _log.error("nebio: %s", last_error())
+        return False
+    return True
+
+
+def sc_close():
+    lib().nebio_sc_close_sender()
+
+
+def sc_is_open():
+    return bool(lib().nebio_sc_sender_open())
+
+
+# Nebulae's own "/sclang/<name> <value>" (nebconfig.SCLANG_RESERVED).
+def sc_send(name, value=0):
+    lib().nebio_sc_send_path_int(_b("/sclang/" + name), int(value))
+
+
+def sc_set_synth_down():
+    lib().nebio_sc_set_synth_down()
+
+
+# True as soon as sclang sent /neb/sc/up, False after timeout seconds.
+def sc_wait_synth_up(timeout):
+    end = time.time() + timeout
+    while not lib().nebio_sc_synth_is_up():
+        if time.time() >= end:
+            return False
+        time.sleep(0.01)
+    return True
+
+
 def sc_load(file, routes):
     lib().nebio_sc_load(_b(file), _b(routes))
 

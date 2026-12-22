@@ -47,6 +47,14 @@ bool set_gate_interrupts(bool on, double holdoff_ms);
 std::string stats();
 void led_clear_sc();
 void led_animation_stop();
+bool sc_open();
+void sc_close();
+bool sc_is_open();
+// Nebulae's own "/sclang/<name> <value>" (SCLANG_RESERVED).
+void sc_send(const std::string &name, int value = 0);
+void sc_set_synth_down();
+// True as soon as sclang sent /neb/sc/up, false after timeout seconds.
+bool sc_wait_synth_up(double timeout);
 void sc_load(const std::string &file, const std::string &routes);
 void sc_send_path_float(const std::string &path, double value);
 bool osc_open(int port);

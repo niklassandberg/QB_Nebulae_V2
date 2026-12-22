@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "controlhandlerEncoders.h"
-#include "senders.h"
 
 namespace neb {
 
@@ -27,7 +26,6 @@ public:
     std::string engineTarget() const override { return "sclang"; }
     void setConfig(const NebConfig &config, const std::string &pages_path) override;
     void enterNormalMode() override;
-    void startScOscServer();
     void synthIsUpStatus();
     // A loadScFile sent before sclang listens is lost: the bank stays silent.
     bool waitForSclangPort(double timeout = 30.0);
@@ -36,7 +34,6 @@ public:
     void loadScSynth(const Value &patch);
     void closeScSynthProcess();
 
-    ScSend scSock;
     std::vector<std::pair<std::string, int>> scsynth_buses;  // name -> control bus of its "/scsynth/<name>" lines
     std::string sc_routes;                                   // for sclang, with /sclang/loadScFile
     // Where waitForSclangPort() looks for sclang's UDP port.

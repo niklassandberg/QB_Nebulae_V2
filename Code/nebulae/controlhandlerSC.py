@@ -2,7 +2,6 @@ import time
 
 import nebconfig
 import nebio
-import scsender
 from controlhandlerEncoders import EncoderControlHandler
 
 # The engine is sclang, which loads the patches (/sclang/loadScFile) and
@@ -14,15 +13,13 @@ class SCControlHandler(EncoderControlHandler):
 
     def __init__(self, *args, **kwargs):
         super(SCControlHandler, self).__init__(*args, **kwargs)
-        self.scSock = scsender.ScSend()
         self.scsynth_buses = {}  # name -> control bus of its "/scsynth/<name>" lines
         self.sc_routes = ""      # for sclang, with /sclang/loadScFile
 
     def closeSockets(self):
         self.closeScSynthProcess()
         super(SCControlHandler, self).closeSockets()
-        if self.scSock.is_connected():
-            self.scSock.close()
+        nebio.sc_close()
 
     # /scsynth/<name>: straight onto its control bus; anything else (also
     # /sclang/<name>) to sclang.
@@ -47,25 +44,17 @@ class SCControlHandler(EncoderControlHandler):
 
     def enterNormalMode(self):
         #TODO: HERE ADD ALL SUPERCOLLIDER INITS!!!
-        if not self.scSock.is_connected():
-            self.classlog.info("Connecting to SC Socket")
-            self.scSock.connectSender()
+        nebio.sc_open()
         super(SCControlHandler, self).enterNormalMode()
-
-    def startScOscServer(self):
-        self.classlog.info("startScOscServer")
-        self.scSock.connectSender()
-        self.scSock.addResiver('/neb/sc/up', None)
-        #TODO: add other listener
-        self.scSock.startListener()
 
     def synthIsUpStatus(self):
         try:
             retries = 0
             self.classlog.info("Waiting for synth handshake...")
-            while not self.scSock.waitSynthIsUp(timeout=0.5):
+            while not nebio.sc_wait_synth_up(0.5):
                 self.classlog.info("synth is not up yet, pinging SC...")
-                self.scSock.pingLoaded()
+                if nebio.sc_is_open():
+                    nebio.sc_send("hasbeenloaded")
                 retries += 1
                 if retries > 50:
                     self.classlog.error("Synth did not respond after 50 pings, giving up!")
@@ -96,16 +85,19 @@ class SCControlHandler(EncoderControlHandler):
     # A refused patch is not loaded: sclang frees the old one, so the bank
     # stays silent.
     def loadScSynth(self, patch):
-        self.scSock.setSynthIsDown()
+        nebio.sc_open()
+        #TODO: add other listener
+        nebio.engine_start_listener()
+        nebio.sc_set_synth_down()
         self.waitForSclangPort()
         if self.refused:
-            self.scSock.sendSclang("free")
+            nebio.sc_send("free")
             return
         nebio.sc_load(patch, self.sc_routes)
         self.synthIsUpStatus()
 
     def closeScSynthProcess(self):
         try:
-            self.scSock.sendSclang("quit")
+            nebio.sc_send("quit")
         except Exception as e:
             self.classlog.error("Error in closeScSynthProcess(): %s", e)

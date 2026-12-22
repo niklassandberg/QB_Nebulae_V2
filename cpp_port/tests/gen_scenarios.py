@@ -249,7 +249,7 @@ def fuzz_handler(r, n, bank="sc"):
         out.append("nc.new c%s %s" % (name[0], name))
     first = configs[0][0][0]
     if sc:
-        out += ["h.new h sc 5 p supercollider cp", "h.setConfig h cp p.pages", "h.startScOscServer h",
+        out += ["h.new h sc 5 p supercollider cp", "h.setConfig h cp p.pages",
                 "h.enterNormalMode h", "h.startRawEncoders h", "time 5000", "calls"]
     else:
         out += ["h.new h prog 5 %s programs c%s" % (first, first), "h.setConfig h c%s %s.pages" % (first, first),

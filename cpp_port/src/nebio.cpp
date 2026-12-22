@@ -151,6 +151,32 @@ NebioC &leds() {
 }
 
 void led_animation_stop() { leds().led_animation_stop(); }
+bool sc_open() {
+    if (nebioC().sc_sender_open()) return true;
+    if (nebioC().sc_open_sender() != 0) {
+        NLOG(log_, ERROR, "nebio: %s", last_error().c_str());
+        return false;
+    }
+    return true;
+}
+
+void sc_close() { nebioC().sc_close_sender(); }
+
+bool sc_is_open() { return nebioC().sc_sender_open() != 0; }
+
+void sc_send(const std::string &name, int value) { nebioC().sc_send_path_int("/sclang/" + name, value); }
+
+void sc_set_synth_down() { nebioC().sc_set_synth_down(); }
+
+bool sc_wait_synth_up(double timeout) {
+    double end = clock().time() + timeout;
+    while (!nebioC().sc_synth_is_up()) {
+        if (clock().time() >= end) return false;
+        clock().sleep(0.01);
+    }
+    return true;
+}
+
 void sc_load(const std::string &file, const std::string &routes) { nebioC().sc_load(file, routes); }
 void sc_send_path_float(const std::string &path, double value) { nebioC().sc_send_path_float(path, value); }
 

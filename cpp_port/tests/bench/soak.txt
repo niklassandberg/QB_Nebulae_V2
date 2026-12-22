@@ -20,5 +20,4 @@ ctl.new file file f:0.0 digital data_channel=i:1 sr=srg gate_pin=i:23 button_pin
 ctl.new source source f:0.0 digital data_channel=i:2 sr=srg gate_pin=i:6 button_pin=i:5 config=latching,falling
 ctl.new filestate filestate i:0 digital data_channel=i:1 sr=srg gate_pin=i:23 button_pin=i:7 config=momentary,rising
 ctl.new sourcegate sourcegate i:0 digital data_channel=i:2 sr=srg gate_pin=i:6 button_pin=i:5 config=momentary,rising
-sc.new s
-soak 100 10000 srg s speed pitch start size blend density overlap window reset freeze record file source filestate sourcegate
+soak 100 10000 srg send speed pitch start size blend density overlap window reset freeze record file source filestate sourcegate

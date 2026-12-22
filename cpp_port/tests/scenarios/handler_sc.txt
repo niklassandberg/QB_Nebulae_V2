@@ -22,7 +22,6 @@ h.pages h
 h.chans h
 h.isRaw h s:pitch
 h.rawChannels h
-h.startScOscServer h
 h.enterNormalMode h
 h.startRawEncoders h
 h.state h

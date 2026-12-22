@@ -38,7 +38,6 @@
 #include "nebconfig.h"
 #include "nebio.h"
 #include "nebmixer.h"
-#include "senders.h"
 #include "settings.h"
 #include "textfile.h"
 #include "wavewriter.h"
@@ -317,7 +316,6 @@ struct Obj {
     std::unique_ptr<PageState> ps;
     std::unique_ptr<SettingManager> set;
     std::unique_ptr<WaveWriter> wav;
-    std::unique_ptr<ScSend> sc;
     std::unique_ptr<ConfigSettings> cfg;
     std::unique_ptr<NConfig> ini;
     std::unique_ptr<NebConfig> nc;
@@ -528,7 +526,7 @@ private:
 
     // As Runner.passes in tests/py/runner.py: returns the timed seconds.
     double passes(long long first, long long n, ShiftRegister &srg, const std::vector<ControlChannel *> &chans,
-                  std::vector<Value> &last, std::vector<long long> &changes, ScSend *sender) {
+                  std::vector<Value> &last, std::vector<long long> &changes, bool send) {
         double total = 0.0;
         for (long long i = first; i < first + n; ++i) {
             fakeClock.t += 0.001;
@@ -547,7 +545,7 @@ private:
                 }
             }
             total += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-            if (sender)
+            if (send)
                 for (auto *c : chans) nebio::sc_send_path_float("/sclang/" + c->name, toFloat(c->getValue()));
         }
         return total;
@@ -672,7 +670,7 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
         size_t at = soak ? 4 : 2;
         long long chunks = soak ? ival(a.at(0)) : 1, n = ival(a.at(soak ? 1 : 0));
         ShiftRegister &srg = *o(a.at(soak ? 2 : 1)).sr;
-        ScSend *sender = soak ? o(a.at(3)).sc.get() : nullptr;
+        bool send = soak && a.at(3) == "send";
         std::vector<ControlChannel *> chans;
         for (size_t k = at; k < a.size(); ++k) chans.push_back(o(a[k]).ctl.get());
         std::vector<Value> last;
@@ -681,7 +679,7 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
         double total = 0.0;
         std::string rss;
         for (long long chunk = 0; chunk < chunks; ++chunk) {
-            total += passes(chunk * n, n, srg, chans, last, changes, sender);
+            total += passes(chunk * n, n, srg, chans, last, changes, send);
             if (!soak) continue;
             clib.calls.clear();  // the fake's call log, not the code under test
             std::ifstream statm("/proc/self/statm");
@@ -901,11 +899,10 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
     else if (op == "mx.enable") { nebmixer::enable(); put(Value()); }
     else if (op == "mx.disable") { nebmixer::disable(); put(Value()); }
     else if (op == "mx.inputLevel") { nebmixer::inputLevel(val(a.at(0))); put(Value()); }
-    // --- scsender.py ---------------------------------------------------------------
-    else if (op == "sc.new") { objs_[a.at(0)].sc = std::make_unique<ScSend>(); }
+    // --- nebconfig.py ports, nebio.py sclang ----------------------------------------
     else if (op == "sc.const") { put(L({I(SCLANG_PORT), I(LISTEN_PORT), I(PD_PORT)})); }
-    else if (op == "sc.waitSynthIsUp") {
-        put(B(o(a.at(0)).sc->waitSynthIsUp(val(a.at(1)).number())));
+    else if (op == "sc.wait") {
+        put(B(nebio::sc_wait_synth_up(val(a.at(0)).number())));
         put(F(fakeClock.t));
     }
     // --- configsettings.py --------------------------------------------------------
@@ -1166,6 +1163,11 @@ void Runner::nebioOp(const std::string &name, const std::vector<std::string> &a)
     else if (name == "set_gate_interrupts") put(B(nebio::set_gate_interrupts(arg(0).truthy(), arg(1).number())));
     else if (name == "stats") put(S(nebio::stats()));
     else if (name == "led_clear_sc") { nebio::led_clear_sc(); put(Value()); }
+    else if (name == "sc_open") put(B(nebio::sc_open()));
+    else if (name == "sc_close") { nebio::sc_close(); put(Value()); }
+    else if (name == "sc_is_open") put(B(nebio::sc_is_open()));
+    else if (name == "sc_send") { nebio::sc_send(str(0), v.size() > 1 ? static_cast<int>(toInt(arg(1))) : 0); put(Value()); }
+    else if (name == "sc_set_synth_down") { nebio::sc_set_synth_down(); put(Value()); }
     else if (name == "sc_send_path_float") { nebio::sc_send_path_float(str(0), toFloat(arg(1))); put(Value()); }
     else if (name == "osc_open") put(B(nebio::osc_open(static_cast<int>(toInt(arg(0))))));
     else if (name == "osc_close") { nebio::osc_close(); put(Value()); }
@@ -1327,20 +1329,6 @@ void Runner::methodOp(const std::string &prefix, const std::string &m, const std
         else if (m == "getLastUpdate") put(s.getLastUpdate());
         else if (m == "printSettings") none();
         else throw PyError("AttributeError", m);
-    } else if (prefix == "sc") {
-        ScSend &s = *ob.sc;
-        if (m == "synthIsUpStatus") put(B(s.synthIsUpStatus()));
-        else if (m == "setSynthIsDown") { s.setSynthIsDown(); none(); }
-        else if (m == "pingLoaded") { s.pingLoaded(); none(); }
-        else if (m == "connectSender") { s.connectSender(); none(); }
-        else if (m == "sendSclang") { s.sendSclang(str(0), v.size() > 1 ? static_cast<int>(toInt(arg(1))) : 0); none(); }
-        else if (m == "startListener") put(B(s.startListener()));
-        else if (m == "addResiver") { s.addResiver(str(0)); none(); }
-        else if (m == "close") { s.close(); none(); }
-        else if (m == "is_connected") put(B(s.is_connected()));
-        else if (m == "close_client") { s.close_client(); none(); }
-        else if (m == "close_server") { s.close_server(); none(); }
-        else throw PyError("AttributeError", m);
     } else if (prefix == "cfg") {
         ConfigSettings &c = *ob.cfg;
         if (m == "load") { c.load(); none(); }
@@ -1453,7 +1441,6 @@ void Runner::handlerMethod(ControlHandler &h, const std::string &m, const std::v
     else if (m == "startRawEncoders") { needE().startRawEncoders(); none(); }
     else if (m == "setRawActive") { needE().setRawActive(arg(0).truthy()); none(); }
     // controlhandlerSC
-    else if (m == "startScOscServer") { needS().startScOscServer(); none(); }
     else if (m == "synthIsUpStatus") { needS().synthIsUpStatus(); none(); }
     else if (m == "waitForSclangPort") put(B(v.empty() ? needS().waitForSclangPort() : needS().waitForSclangPort(arg(0).number())));
     else if (m == "loadScSynth") { needS().loadScSynth(arg(0)); none(); }

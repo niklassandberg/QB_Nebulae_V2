@@ -524,7 +524,6 @@ class Nebulae(object):
     def start_bank_engine(self, bank, name, config):
         path = nebconfig.instrumentPath(bank, name)
         if bank == "supercollider":
-            self.c_handle.startScOscServer()
             self.c_handle.loadScSynth(path)
             return
         if self.c_handle.refused:

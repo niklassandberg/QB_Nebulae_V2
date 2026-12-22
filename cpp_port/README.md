@@ -24,7 +24,6 @@ safety net.
 | `settings.py`: `SettingManager` | `src/settings.*` | |
 | `wavewriter.py`: `WaveWriter` | `src/wavewriter.*` | |
 | `nebmixer.py` | `src/nebmixer.*` | |
-| `scsender.py` | `src/senders.*` | |
 | `configsettings.py` | `src/configsettings.*` | |
 | `classlogger.py` | `src/classlogger.*` | formatting and levels; not the crash hooks |
 | `nconfig.py` (configparser) | `src/nconfig.*` | |
@@ -197,7 +196,7 @@ originals (2026-11-13) three failed, now fixed in both:
   to stderr (the fake nebio not timed). Per pass, 2026-11-13: PC (i7-4710HQ)
   Python 80.5 us, C++ 9.3 us; Pi 4 (Nebulae playing) Python 295-346 us,
   C++ 28-32 us, about 11 times. Traces identical after 20 000 passes.
-- `soak.txt` (both, 1 M passes = 17 min at 1 kHz, plus ScSend.send of every
+- `soak.txt` (both, 1 M passes = 17 min at 1 kHz, plus nebio.sc_send_path_float of every
   value) and `soak_long_cpp.txt` (C++, 10 M = 2.8 h): RSS per chunk to
   stderr. Flat after the first chunks (C++ 9.3 MB; 45.9 MB in the long run,
   the fake's call log; Python 36 MB); traces identical after 1 M passes.
