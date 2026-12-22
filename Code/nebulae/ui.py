@@ -22,7 +22,6 @@ LED_DRAW_MS = 10
 
 BANKS = ["instr", "supercollider", "puredata", "programs", "configsettings"]
 
-# The banks on controlhandlerEncoders: the same encoders and LEDs in all.
 ENGINE_MODES = ("supercollider", "programs", "puredata")
 
 LED_DIM_STEP = 0.02

@@ -184,7 +184,8 @@ def encoder_steps(enc_id):
 # On: steps, clicks and the two LEDs belong to the engine.
 def encoder_set_raw(name, on):
     inputs().nebio_encoder_set_raw(ENCODERS[name], 1 if on else 0)
-    _rgb_last.clear()  # nebio showed the engine's colours meanwhile
+    # nebio showed the engine's colours meanwhile.
+    _rgb_last.clear()
 
 
 def encoder_raw(name):

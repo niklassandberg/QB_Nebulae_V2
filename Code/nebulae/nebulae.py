@@ -64,7 +64,8 @@ class Nebulae(object):
             self.ui = None
             self.c_handle = None
             self.led_process = None
-            self.engine_proc = None  # Pd or a program
+            # Pd or a program.
+            self.engine_proc = None
             # Check the config file for last instr
             self.new_bank = None
             self.new_instr = None
@@ -437,14 +438,14 @@ class Nebulae(object):
         except Exception as e:
             self.classlog.error("Error in wait_for_jack_to_die(): %s", e)
 
-    # A bank on controlhandlerEncoders: the same steps for all of them; only
-    # how the engine starts (start_bank_engine) is the bank's own.
+    # The same steps for SC, Pd and programs; only start_bank_engine is the bank's own.
     def start_engine(self, bank, name):
         try:
             self.log.spill_basic_info()
             self.launch_bootled()
+            # Csound's instance is used up: start() makes a new one.
             if self.c is not None:
-                self.c.cleanup()  # Csound's instance is used up: start() makes a new one
+                self.c.cleanup()
                 self.c = None
             self.currentInstr = name
             self.newInstr = name
@@ -520,8 +521,6 @@ class Nebulae(object):
             self.classlog.error("%s: %s", name, e)
             return default
 
-    # sclang loads the patch (or frees the old one: refused); Pd and a program
-    # are started, unless refused.
     def start_bank_engine(self, bank, name, config):
         path = nebconfig.instrumentPath(bank, name)
         if bank == "supercollider":

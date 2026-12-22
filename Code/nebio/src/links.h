@@ -13,7 +13,8 @@ namespace nebio {
 
 class OscTarget {
 public:
-    bool open(int port);  // 127.0.0.1:port, replacing the old address
+    // 127.0.0.1:port, replacing the old address.
+    bool open(int port);
     void close();
     bool isOpen() const { return address_ != nullptr; }
     // Nothing is sent while closed. Frees message.
@@ -28,7 +29,8 @@ private:
 
 OscTarget &sclang();
 bool openSclang();
-OscTarget &oscEngine();  // Pd or a program, nebio_osc_open's port
+// Pd or a program, nebio_osc_open's port.
+OscTarget &oscEngine();
 OscTarget &scsynth();
 // The bank's engine (NEBIO_ENGINE_*), for the raw encoders.
 void setEngine(int target);

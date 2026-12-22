@@ -73,7 +73,8 @@ public:
     void setEncoderRaw(int id, bool on);
     bool encoderRaw(int id) const;
     void setEncoderClick(int id, bool on);
-    void setEnginePrefix(const std::string &prefix);  // the raw paths: <prefix>/enc/<name>
+    // The raw paths: <prefix>/enc/<name>.
+    void setEnginePrefix(const std::string &prefix);
     void setEol(int high);
     void stats(char *buf, size_t len);
 

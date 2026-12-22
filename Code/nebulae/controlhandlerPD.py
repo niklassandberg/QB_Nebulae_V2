@@ -5,8 +5,6 @@ from controlhandlerProg import ProgControlHandler
 # the old TCP patches).
 PD_PORT = 3000
 
-# Puredata bank: OSC on a port as the programs bank; the same nebconfig block
-# (as comment boxes, nebconfig.py).
 class PDControlHandler(ProgControlHandler):
 
     ENGINE_MODE = "puredata"

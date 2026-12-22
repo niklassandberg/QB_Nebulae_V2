@@ -14,19 +14,17 @@ HOLD_PINS = {"record": libSR.PIN_RECORD, "file": libSR.PIN_NEXT, "reset": libSR.
 HOLD_EDGE_MODES = ("latching", "triggered", "incremental")
 
 # Base for the SuperCollider, Pd and programs banks: the same nebconfig block
-# and the same behaviour for all (encoder sources, raw encoders, button modes,
-# encoder pages, osc: routes, reserved paths). The bank's own:
-# how a value reaches the engine (sendPath, ENGINE_TARGET) and how the engine
-# starts and stops.
+# and behaviour for all. The bank's own: sendPath, ENGINE_TARGET and how the
+# engine starts.
 class EncoderControlHandler(ControlHandler):
 
     ENGINE_MODE = None
-    # nebio.ENGINE_TARGETS: where nebio sends the raw encoders and the audio buffer.
+    # A nebio.ENGINE_TARGETS key.
     ENGINE_TARGET = None
 
     def __init__(self, *args, **kwargs):
         super(EncoderControlHandler, self).__init__(*args, **kwargs)
-        self.reserved = frozenset()  # reservedPaths(), from setConfig on
+        self.reserved = frozenset()
         # encoders[name][source]. A paged encoder keeps its hybrid channel for the CV.
         self.encoders = dict()
         for name in ENCODERS:
@@ -44,13 +42,15 @@ class EncoderControlHandler(ControlHandler):
         self.cv_assign = False
         self.bindings = {}  # control -> [(path, min, max, curve)], the osc: lines
         self.osc_sent = {}
-        self.speed_leds = None  # nebconfig.speedLeds
-        self.refused = []   # the reserved paths the instrument routes to: not loaded
+        self.speed_leds = None
+        # The reserved paths the instrument routes to: not loaded.
+        self.refused = []
 
     def setConfig(self, config, pages_path):  # nebconfig.NebConfig
         self.setRawActive(False)
         self.rawReady = False
-        nebio.led_clear_sc()  # the old instrument's LED colours
+        # The old instrument's LED colours.
+        nebio.led_clear_sc()
         nebio.engine_set(self.ENGINE_TARGET, self.enginePrefix())
         self.reserved = self.reservedPaths()
         self.refused = config.reservedRoutes(self.reserved)
@@ -350,7 +350,6 @@ class EncoderControlHandler(ControlHandler):
         if self.pageState is not None:
             self.pageState.saveIfDue(self.now, self.allPages())
 
-    # A control, to its osc: paths (or "/<name>"), scaled.
     def sendControl(self, name, value):
         self.sendBound(name, value, full=True)
 
@@ -363,7 +362,6 @@ class EncoderControlHandler(ControlHandler):
     def enginePrefix(self):
         return nebconfig.oscPrefix(self.currentInstr)
 
-    # Never a route of an instrument.
     def reservedPaths(self):
         return nebconfig.reservedPaths(self.enginePrefix())
 

@@ -51,7 +51,8 @@ EncoderControlHandler::EncoderControlHandler(Csound *csound, const Value &number
 void EncoderControlHandler::setConfig(const NebConfig &config, const std::string &pages_path) {
     setRawActive(false);
     rawReady = false;
-    nebio::led_clear_sc();  // the old instrument's LED colours
+    // The old instrument's LED colours.
+    nebio::led_clear_sc();
     nebio::engine_set(engineTarget(), enginePrefix());
     reserved = reservedPaths();
     refused = config.reservedRoutes(reserved);

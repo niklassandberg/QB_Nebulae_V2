@@ -1,7 +1,6 @@
 // controlhandlerEncoders.py: base for the SuperCollider, Pd and programs
-// banks: the same nebconfig block and behaviour for all (encoder sources, raw
-// encoders, button modes, encoder pages, hold layers, routes).
-// The bank's own: sendPath, engineTarget and how the engine starts.
+// banks: the same nebconfig block and behaviour for all. The bank's own:
+// sendPath, engineTarget and how the engine starts.
 #pragma once
 
 #include <map>
@@ -53,17 +52,15 @@ public:
     bool sendsControl(const std::string &name) const;
     Value encoderCV(const std::string &encoder);  // hybrid = encoder + CV
     void sendPages(bool full = false);
-    // A control, to its osc: paths (or "/<name>"), scaled.
     virtual void sendControl(const std::string &name, const Value &value) { sendBound(name, value, true); }
     // How a value reaches the bank's engine.
     virtual void sendPath(const std::string &path, double value) = 0;
     // Nebulae's own messages to the engine are "<prefix>/save", ...: the
     // instrument's name (oscPrefix).
     virtual std::string enginePrefix() const { return oscPrefix(currentInstr); }
-    // Never a route of an instrument.
     virtual std::set<std::string> reservedPaths() const { return neb::reservedPaths(enginePrefix()); }
     virtual std::string engineMode() const = 0;
-    // nebio::ENGINE_TARGETS: where nebio sends the raw encoders.
+    // A nebio::ENGINE_TARGETS key.
     virtual std::string engineTarget() const = 0;
     // Every value of a route goes through here: never to a reserved path.
     void routePath(const std::string &path, double value);
@@ -104,9 +101,10 @@ public:
     };
     std::map<std::string, std::vector<Target>> bindings;  // control -> its osc: lines
     std::map<std::string, double> osc_sent;
-    std::optional<std::string> speed_leds;  // NebConfig::speedLeds
-    std::set<std::string> reserved;  // reservedPaths(), from setConfig on
-    std::vector<std::string> refused;  // the reserved paths the instrument routes to: not loaded
+    std::optional<std::string> speed_leds;
+    std::set<std::string> reserved;
+    // The reserved paths the instrument routes to: not loaded.
+    std::vector<std::string> refused;
 
     // encoders[name][source]: a paged encoder keeps its hybrid channel for the CV.
     std::map<std::string, std::map<std::string, ControlChannel *>> encoders;

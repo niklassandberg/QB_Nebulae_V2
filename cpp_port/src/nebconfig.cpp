@@ -30,7 +30,8 @@ std::set<std::string> reservedPaths(const std::string &prefix) {
 std::string oscPrefix(const std::string &name) {
     std::string out = "/";
     for (unsigned char c : name) {
-        if (c >= 0x80 && c < 0xC0) continue;  // UTF-8: one "_" per character, as Python
+        // UTF-8: one "_" per character, as Python.
+        if (c >= 0x80 && c < 0xC0) continue;
         out += (std::isalnum(c) || c == '_' || c == '.' || c == '-') ? static_cast<char>(c) : '_';
     }
     return out;
