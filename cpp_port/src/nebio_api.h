@@ -24,6 +24,7 @@ public:
     virtual void encoder_set_raw(int id, int on) = 0;
     virtual int encoder_raw(int id) = 0;
     virtual void encoder_set_click(int id, int on) = 0;
+    virtual void engine_set(int target, const std::string &prefix) = 0;
     virtual void set_eol(int high) = 0;
     virtual int set_input_rates(int scan, int digital, int adc) = 0;
     virtual int input_scan_hz() = 0;

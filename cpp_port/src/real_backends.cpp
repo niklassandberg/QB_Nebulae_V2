@@ -24,6 +24,7 @@ public:
     void encoder_set_raw(int id, int on) override { nebio_encoder_set_raw(id, on); }
     int encoder_raw(int id) override { return nebio_encoder_raw(id); }
     void encoder_set_click(int id, int on) override { nebio_encoder_set_click(id, on); }
+    void engine_set(int target, const std::string &prefix) override { nebio_engine_set(target, prefix.c_str()); }
     void set_eol(int high) override { nebio_set_eol(high); }
     int set_input_rates(int s, int d, int a) override { return nebio_set_input_rates(s, d, a); }
     int input_scan_hz() override { return nebio_input_scan_hz(); }

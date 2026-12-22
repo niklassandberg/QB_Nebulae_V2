@@ -1,27 +1,59 @@
 #include "links.h"
 
-#include <errno.h>
-
 #include <cstdint>
-#include <cstring>
+#include <string>
 
 #include "leds.h"
 #include "log.h"
+#include "nebio.h"
 
 namespace nebio {
 
 namespace {
-constexpr const char *kScHost = "127.0.0.1";
-constexpr const char *kScSendPort = "3010";    // scsender.py rPort
-constexpr const char *kScListenPort = "3011";  // scsender.py sPort
-constexpr const char *kScsynthPort = "57110";
+constexpr const char *kHost = "127.0.0.1";
+constexpr int kSclangPort = 3010;     // scsender.py rPort
+constexpr const char *kListenPort = "3011";  // scsender.py sPort
+constexpr int kScsynthPort = 57110;
 
 // Index = NEBIO_RGB_* id
-constexpr const char *kLedPath[4] = {"/sc/led/pitch_pos", "/sc/led/pitch_neg",
-                                     "/sc/led/speed_pos", "/sc/led/speed_neg"};
+constexpr const char *kLedPath[4] = {"/neb/led/pitch_pos", "/neb/led/pitch_neg",
+                                     "/neb/led/speed_pos", "/neb/led/speed_neg"};
 
-// OSC number argument as double (sclang sends f, i or d), false if it is not a number.
-bool argNumber(const char *types, lo_arg **argv, int argc, int i, double &out) {
+std::atomic<int> engineTarget{NEBIO_ENGINE_SCLANG};
+std::mutex listenerMutex;
+lo_server_thread server = nullptr;
+
+void onError(int num, const char *msg, const char *where) {
+    logError("OSC server error %d in %s: %s", num, where ? where : "?", msg ? msg : "?");
+}
+
+int onSynthUp(const char *, const char *, lo_arg **, int, lo_message, void *) {
+    synthIsUp = true;
+    return 0;
+}
+
+int onLed(const char *path, const char *types, lo_arg **argv, int argc, lo_message, void *user) {
+    int id = static_cast<int>(reinterpret_cast<intptr_t>(user));
+    double rgb[3];
+    for (int k = 0; k < 3; ++k) {
+        if (!oscNumber(types, argv, argc, k, rgb[k])) {
+            logError("%s: expected r g b (0-4095)", path);
+            return 0;
+        }
+    }
+    Leds::instance().setScRgb(id, rgb[0], rgb[1], rgb[2]);
+    return 0;
+}
+
+int onOther(const char *path, const char *, lo_arg **, int, lo_message, void *) {
+    logError("OSC message not handled: %s", path ? path : "?");
+    return 0;
+}
+}  // namespace
+
+std::atomic<bool> synthIsUp{false};
+
+bool oscNumber(const char *types, lo_arg **argv, int argc, int i, double &out) {
     if (i >= argc || !types) return false;
     switch (types[i]) {
         case 'f': out = argv[i]->f; return true;
@@ -31,154 +63,108 @@ bool argNumber(const char *types, lo_arg **argv, int argc, int i, double &out) {
         default: return false;
     }
 }
-}  // namespace
 
-// ---- SuperCollider -------------------------------------------------------
-
-ScLink &ScLink::instance() {
-    static ScLink *link = new ScLink();  // never destroyed, see GpioChip
-    return *link;
-}
-
-bool ScLink::openSender() {
+bool OscTarget::open(int port) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (target_) return true;
-    target_ = lo_address_new(kScHost, kScSendPort);
-    if (!target_) logError("could not create OSC address %s:%s", kScHost, kScSendPort);
-    return target_ != nullptr;
+    if (address_) lo_address_free(address_);
+    std::string p = std::to_string(port);
+    address_ = lo_address_new(kHost, p.c_str());
+    if (!address_) logError("could not create OSC address %s:%s", kHost, p.c_str());
+    return address_ != nullptr;
 }
 
-void ScLink::closeSender() {
+void OscTarget::close() {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (target_) lo_address_free(target_);
-    target_ = nullptr;
+    if (address_) lo_address_free(address_);
+    address_ = nullptr;
 }
 
-void ScLink::onError(int num, const char *msg, const char *where) {
-    logError("OSC server error %d in %s: %s", num, where ? where : "?", msg ? msg : "?");
-}
-
-int ScLink::onSynthUp(const char *, const char *, lo_arg **, int, lo_message, void *) {
-    instance().synthIsUp = true;
-    return 0;
-}
-
-int ScLink::onLed(const char *path, const char *types, lo_arg **argv, int argc, lo_message,
-                  void *user) {
-    int id = static_cast<int>(reinterpret_cast<intptr_t>(user));
-    double rgb[3];
-    for (int k = 0; k < 3; ++k) {
-        if (!argNumber(types, argv, argc, k, rgb[k])) {
-            logError("%s: expected r g b (0-4095)", path);
-            return 0;
-        }
+void OscTarget::send(const char *path, lo_message message) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (address_ && lo_send_message(address_, path, message) < 0)
+            logError("could not send %s: %s", path, lo_address_errstr(address_));
     }
-    Leds::instance().setScRgb(id, rgb[0], rgb[1], rgb[2]);
-    return 0;
+    lo_message_free(message);
 }
 
-int ScLink::onOther(const char *path, const char *, lo_arg **, int, lo_message, void *) {
-    logError("OSC message not handled: %s", path ? path : "?");
-    return 0;
+void OscTarget::sendInt(const char *path, int value) {
+    lo_message m = lo_message_new();
+    lo_message_add_int32(m, value);
+    send(path, m);
 }
 
-bool ScLink::startListener() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (server_) return true;
-    server_ = lo_server_thread_new(kScListenPort, &ScLink::onError);
-    if (!server_) {
-        logError("could not listen for OSC on port %s", kScListenPort);
+void OscTarget::sendFloat(const char *path, double value) {
+    lo_message m = lo_message_new();
+    lo_message_add_float(m, static_cast<float>(value));
+    send(path, m);
+}
+
+// Never destroyed, see GpioChip.
+OscTarget &sclang() {
+    static OscTarget *t = new OscTarget();
+    return *t;
+}
+
+OscTarget &oscEngine() {
+    static OscTarget *t = new OscTarget();
+    return *t;
+}
+
+OscTarget &scsynth() {
+    static OscTarget *t = [] {
+        auto *target = new OscTarget();
+        target->open(kScsynthPort);
+        return target;
+    }();
+    return *t;
+}
+
+void setEngine(int target) { engineTarget = target; }
+
+OscTarget &engine() { return engineTarget == NEBIO_ENGINE_OSC ? oscEngine() : sclang(); }
+
+bool openSclang() { return sclang().open(kSclangPort); }
+
+void loadPatch(const char *file, const char *routes) {
+    lo_message m = lo_message_new();
+    lo_message_add_string(m, file ? file : "");
+    lo_message_add_string(m, routes ? routes : "");
+    sclang().send("/sclang/loadScFile", m);
+}
+
+bool startListener() {
+    std::lock_guard<std::mutex> lock(listenerMutex);
+    if (server) return true;
+    server = lo_server_thread_new(kListenPort, &onError);
+    if (!server) {
+        logError("could not listen for OSC on port %s", kListenPort);
         return false;
     }
-    lo_server_thread_add_method(server_, "/sc/up", nullptr, &ScLink::onSynthUp, nullptr);
+    lo_server_thread_add_method(server, "/sc/up", nullptr, &onSynthUp, nullptr);
     for (intptr_t id = 0; id < 4; ++id)
-        lo_server_thread_add_method(server_, kLedPath[id], nullptr, &ScLink::onLed,
-                                    reinterpret_cast<void *>(id));
-    lo_server_thread_add_method(server_, nullptr, nullptr, &ScLink::onOther, nullptr);
-    if (lo_server_thread_start(server_) != 0) {
+        lo_server_thread_add_method(server, kLedPath[id], nullptr, &onLed, reinterpret_cast<void *>(id));
+    lo_server_thread_add_method(server, nullptr, nullptr, &onOther, nullptr);
+    if (lo_server_thread_start(server) != 0) {
         logError("could not start OSC listener thread");
-        lo_server_thread_free(server_);
-        server_ = nullptr;
+        lo_server_thread_free(server);
+        server = nullptr;
         return false;
     }
     return true;
 }
 
-void ScLink::stopListener() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!server_) return;
-    lo_server_thread_stop(server_);
-    lo_server_thread_free(server_);
-    server_ = nullptr;
+void stopListener() {
+    std::lock_guard<std::mutex> lock(listenerMutex);
+    if (!server) return;
+    lo_server_thread_stop(server);
+    lo_server_thread_free(server);
+    server = nullptr;
 }
 
-// /sclang/loadScFile <file> <routes>: the routes ride along with the load, so
-// sclang has them before the patch runs, and nothing is asked back.
-void ScLink::loadPatch(const char *file, const char *routes) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (target_ && lo_send(target_, "/sclang/loadScFile", "ss", file ? file : "", routes ? routes : "") < 0)
-        logError("could not send /sclang/loadScFile: %s", lo_address_errstr(target_));
-}
-
-void ScLink::sendPathInt(const char *path, int value) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!target_) return;
-    if (lo_send(target_, path, "i", value) < 0)
-        logError("could not send %s: %s", path, lo_address_errstr(target_));
-}
-
-void ScLink::sendPathFloat(const char *path, double value) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!target_) return;
-    if (lo_send(target_, path, "f", static_cast<float>(value)) < 0)
-        logError("could not send %s: %s", path, lo_address_errstr(target_));
-}
-
-// ---- Programs bank -------------------------------------------------------
-
-OscLink &OscLink::instance() {
-    static OscLink *link = new OscLink();  // never destroyed, see GpioChip
-    return *link;
-}
-
-bool OscLink::open(int port) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (target_) lo_address_free(target_);
-    std::string p = std::to_string(port);
-    target_ = lo_address_new(kScHost, p.c_str());
-    if (!target_) logError("could not create OSC address %s:%s", kScHost, p.c_str());
-    return target_ != nullptr;
-}
-
-void OscLink::close() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (target_) lo_address_free(target_);
-    target_ = nullptr;
-}
-
-void OscLink::sendFloat(const char *path, double value) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!target_) return;
-    if (lo_send(target_, path, "f", static_cast<float>(value)) < 0)
-        logError("could not send %s: %s", path, lo_address_errstr(target_));
-}
-
-// ---- scsynth -----------------------------------------------------------------
-
-ScsynthLink &ScsynthLink::instance() {
-    static ScsynthLink *link = new ScsynthLink();  // never destroyed, see GpioChip
-    return *link;
-}
-
-void ScsynthLink::setBus(int bus, double value) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!target_) target_ = lo_address_new(kScHost, kScsynthPort);
-    if (!target_) {
-        logError("could not create OSC address %s:%s", kScHost, kScsynthPort);
-        return;
-    }
-    if (lo_send(target_, "/c_set", "if", bus, static_cast<float>(value)) < 0)
-        logError("could not set bus %d: %s", bus, lo_address_errstr(target_));
+bool listenerRunning() {
+    std::lock_guard<std::mutex> lock(listenerMutex);
+    return server != nullptr;
 }
 
 }  // namespace nebio

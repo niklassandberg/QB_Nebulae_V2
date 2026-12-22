@@ -250,10 +250,10 @@ def fuzz_handler(r, n, bank="sc"):
     first = configs[0][0][0]
     if sc:
         out += ["h.new h sc 5 p supercollider cp", "h.setConfig h cp p.pages", "h.startScOscServer h",
-                "h.enterSuperColliderMode h", "h.startRawEncoders h", "time 5000", "calls"]
+                "h.enterNormalMode h", "h.startRawEncoders h", "time 5000", "calls"]
     else:
         out += ["h.new h prog 5 %s programs c%s" % (first, first), "h.setConfig h c%s %s.pages" % (first, first),
-                "h.enterProgramsMode h", "time 5000", "calls"]
+                "h.enterNormalMode h", "time 5000", "calls"]
     codes = {(d, c): 2048 for d in (0, 1) for c in range(8)}
     bits = 0
     for _ in range(n):
@@ -303,7 +303,8 @@ def fuzz_pd(r, n):
     """The Pd handler's main loop."""
     out = ["# random main-loop passes through controlhandlerPD.py",
            "cs.none", "mx.reset lib", "file.write defaultnebsettings.txt " + HANDLER_SETTINGS,
-           "h.new h pd 5 p puredata None", "h.enterPureDataMode h",
+           "h.new h pd 5 p puredata None", r"file.write p.pd #N\_canvas\_0\_50\_450\_300\_12;",
+           "nc.new c p.pd", "h.setConfig h c p.pages", "h.enterNormalMode h",
            "time 5000", "calls"]
     codes = {(d, c): 2048 for d in (0, 1) for c in range(8)}
     bits = 0

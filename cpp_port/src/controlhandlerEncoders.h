@@ -1,5 +1,7 @@
-// controlhandlerEncoders.py: base for the SuperCollider and programs banks:
-// encoder sources, button modes, encoder pages and hold layers per instrument.
+// controlhandlerEncoders.py: base for the SuperCollider, Pd and programs
+// banks: the same nebconfig block and behaviour for all (encoder sources, raw
+// encoders, button modes, encoder pages, hold layers, routes).
+// The bank's own: sendPath, engineTarget and how the engine starts.
 #pragma once
 
 #include <map>
@@ -51,12 +53,18 @@ public:
     bool sendsControl(const std::string &name) const;
     Value encoderCV(const std::string &encoder);  // hybrid = encoder + CV
     void sendPages(bool full = false);
-    // Only a control with osc: lines is sent: to those paths, scaled.
+    // A control, to its osc: paths (or "/<name>"), scaled.
     virtual void sendControl(const std::string &name, const Value &value) { sendBound(name, value, true); }
     // How a value reaches the bank's engine.
     virtual void sendPath(const std::string &path, double value) = 0;
-    // The bank's own messages to its engine: never a route of an instrument.
-    virtual const std::set<std::string> &reservedPaths() const;
+    // Nebulae's own messages to the engine are "<prefix>/save", ...: the
+    // instrument's name (oscPrefix).
+    virtual std::string enginePrefix() const { return oscPrefix(currentInstr); }
+    // Never a route of an instrument.
+    virtual std::set<std::string> reservedPaths() const { return neb::reservedPaths(enginePrefix()); }
+    virtual std::string engineMode() const = 0;
+    // nebio::ENGINE_TARGETS: where nebio sends the raw encoders.
+    virtual std::string engineTarget() const = 0;
     // Every value of a route goes through here: never to a reserved path.
     void routePath(const std::string &path, double value);
     // The bound controls of these channels (a raw encoder is the engine's
@@ -69,9 +77,22 @@ public:
     // on the first pass, then only changes.
     void updateAll() override;
     void enterInstrSelMode() override;
+    void enterSecondaryMode() override;
+    void enterNormalMode() override { enterEngineMode(engineMode()); }
+    void enterEngineMode(const std::string &mode) override;
+    void closeSockets() override;
+    std::vector<ControlChannel *> rawChannels() const;
+    bool isRaw(const std::string &name) override;
+    // Also routes the clicks of both encoders (raw or hybrid) to the engine.
+    void setRawActive(bool state);
+    // Once the engine listens. Its LED colours come on nebio's port 3011.
+    void startRawEncoders();
+    // A control without an osc: line goes to "/<name>" as it is. Encoder
+    // pages and raw encoders are never sent as a control (sendsControl,
+    // sendControls).
     void setBindings(const std::vector<OscBinding> &bindings);
     void setSpeedLeds(const NebConfig &config);
-    // The playback speed sent for speed (speedleds,playback), else none.
+    // What the speed LEDs show as a playback speed (speedleds), none: dark.
     std::optional<double> playbackSpeed();
     // A bound control: each of its osc: paths, scaled; only what changed unless full.
     void sendBound(const std::string &name, const Value &value, bool full = false);
@@ -83,11 +104,13 @@ public:
     };
     std::map<std::string, std::vector<Target>> bindings;  // control -> its osc: lines
     std::map<std::string, double> osc_sent;
-    bool speed_leds = false;
+    std::optional<std::string> speed_leds;  // NebConfig::speedLeds
+    std::set<std::string> reserved;  // reservedPaths(), from setConfig on
     std::vector<std::string> refused;  // the reserved paths the instrument routes to: not loaded
 
     // encoders[name][source]: a paged encoder keeps its hybrid channel for the CV.
     std::map<std::string, std::map<std::string, ControlChannel *>> encoders;
+    bool rawReady = false;
     EncoderMap pages;                                    // encoder -> its pages, in block order
     std::vector<std::pair<std::string, EncoderMap>> holds;  // layer -> {encoder: pages}
     std::map<std::string, long long> hold_since;         // button -> ms it went down, while down
@@ -105,6 +128,7 @@ protected:
 
 private:
     std::vector<std::unique_ptr<Page>> ownedPages_;
+    std::vector<std::unique_ptr<ControlChannel>> rawOwned_;
     std::vector<std::unique_ptr<EncoderPages>> ownedEncoderPages_;
 };
 

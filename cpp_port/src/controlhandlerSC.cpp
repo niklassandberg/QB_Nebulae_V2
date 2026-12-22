@@ -10,23 +10,12 @@ namespace neb {
 
 SCControlHandler::SCControlHandler(Csound *csound, const Value &numberFiles, const OrderedDict *configData,
                                    std::string instr, std::string bank, HandlerEnv env)
-    : EncoderControlHandler(csound, numberFiles, configData, std::move(instr), std::move(bank), std::move(env)) {
-    for (auto &name : ENCODERS) {
-        rawOwned_.push_back(std::make_unique<ControlChannel>(nullptr, name, I(0), "rawencoder"));
-        encoders[name]["rawencoder"] = rawOwned_.back().get();
-    }
-}
+    : EncoderControlHandler(csound, numberFiles, configData, std::move(instr), std::move(bank), std::move(env)) {}
 
 void SCControlHandler::closeSockets() {
-    setRawActive(false);
-    saveInstrument();
+    closeScSynthProcess();
     EncoderControlHandler::closeSockets();
     if (scSock.is_connected()) scSock.close();
-}
-
-void SCControlHandler::saveInstrument() {
-    EncoderControlHandler::saveInstrument();
-    if (scSock.is_connected()) scSock.sendSclang("save", 1);
 }
 
 void SCControlHandler::sendPath(const std::string &path, double value) {
@@ -42,63 +31,18 @@ void SCControlHandler::sendPath(const std::string &path, double value) {
     }
 }
 
-std::vector<ControlChannel *> SCControlHandler::rawChannels() const {
-    std::vector<ControlChannel *> out;
-    for (auto *chn : channels)
-        if (chn->source == "rawencoder") out.push_back(chn);
-    return out;
-}
-
 void SCControlHandler::setConfig(const NebConfig &config, const std::string &pages_path) {
-    setRawActive(false);
-    rawReady = false;
-    nebio::led_clear_sc();  // the old patch's LED colours
     scsynth_buses = config.scsynthBuses();
     sc_routes = config.scRoutes();
     EncoderControlHandler::setConfig(config, pages_path);
 }
 
-bool SCControlHandler::isRaw(const std::string &name) {
-    auto it = channeldict.find(name);
-    return it != channeldict.end() && it->second->source == "rawencoder";
-}
-
-void SCControlHandler::setRawActive(bool state) {
-    for (auto *chn : rawChannels()) chn->raw()->setActive(state);
-    for (auto &name : ENCODERS) nebio::encoder_set_click(name, state);
-}
-
-void SCControlHandler::startRawEncoders() {
-    rawReady = true;
-    page_sent.clear();  // the patch's buses exist now
-    osc_sent.clear();
-    if (control_mode == "supercollider") setRawActive(true);
-}
-
-void SCControlHandler::enterSuperColliderMode() {
-    enterEngineMode("supercollider");
-    altChannel("source_alt").setValue(I(0));
+void SCControlHandler::enterNormalMode() {
     if (!scSock.is_connected()) {
-        NLOG(log_, INFO, "enterSuperColliderMode: connecting to SC socket");
+        NLOG(log_, INFO, "Connecting to SC socket");
         scSock.connectSender();
     }
-    for (auto *chn : channels)
-        NLOG(log_, INFO, "enterSuperColliderMode: %s value %s", chn->name.c_str(), pyStr(chn->getValue()).c_str());
-    if (rawReady) setRawActive(true);
-}
-
-void SCControlHandler::enterSecondaryMode() {
-    if (!scSock.is_connected() && control_mode == "supercollider") {
-        NLOG(log_, INFO, "enterSecondaryMode: connecting to SC socket");
-        scSock.connectSender();
-    }
-    setRawActive(false);
-    EncoderControlHandler::enterSecondaryMode();
-}
-
-void SCControlHandler::enterInstrSelMode() {
-    setRawActive(false);
-    EncoderControlHandler::enterInstrSelMode();
+    EncoderControlHandler::enterNormalMode();
 }
 
 void SCControlHandler::startScOscServer() {
@@ -166,10 +110,6 @@ void SCControlHandler::loadScSynth(const Value &patch) {
     scSock.setSynthIsDown();
     waitForSclangPort();
     if (!refused.empty()) {
-        std::string paths;
-        for (auto &path : refused) paths += (paths.empty() ? "" : ", ") + path;
-        NLOG(log_, ERROR, "%s not loaded: its nebconfig block routes to %s, reserved for Nebulae",
-             pyStr(patch).c_str(), paths.c_str());
         scSock.sendSclang("free");
         return;
     }

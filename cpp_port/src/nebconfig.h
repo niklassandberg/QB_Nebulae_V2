@@ -43,11 +43,17 @@ constexpr int DEFAULT_OSC_PORT = 3020;
 
 extern const std::string SCSYNTH_PREFIX;  // "/scsynth/"
 extern const std::string SCLANG_PREFIX;   // "/sclang/"
-// Nebulae's own messages to sclang, /sclang/<name>: never a patch's route.
+// Nebulae's own messages to every engine, under its prefix: never an
+// instrument's route.
+extern const std::vector<std::string> NEB_MESSAGES;
+// And to sclang, which loads the patches.
 extern const std::vector<std::string> SCLANG_RESERVED;
 extern const std::set<std::string> SCLANG_RESERVED_PATHS;
-// Nebulae's own messages to a program.
-extern const std::set<std::string> PROG_RESERVED_PATHS;
+// "/<prefix>/save", ...: a Pd patch's or a program's own messages.
+std::set<std::string> reservedPaths(const std::string &prefix);
+// The OSC prefix of a Pd patch or program: "/" + its name, what an OSC
+// address cannot hold as "_".
+std::string oscPrefix(const std::string &name);
 // The top of scsynth's 16384 control buses, out of reach of sclang's allocator.
 constexpr int SCSYNTH_BUS_BASE = 16000;
 constexpr int SCSYNTH_BUSES = 384;
@@ -73,7 +79,7 @@ public:
     double outputPeriod() const;                              // PyError ValueError: ksmps/sr not an int
     // "playback": speed's osc: value is a playback speed, shown on the speed LEDs.
     std::optional<std::string> speedLeds() const;
-    int oscPort() const;  // PyError ValueError: not 1024..65535
+    int oscPort(int def = DEFAULT_OSC_PORT) const;  // PyError ValueError: not 1024..65535
     std::pair<std::vector<OscBinding>, std::vector<std::string>> oscBindings() const;
     std::pair<EncoderPageSpecs, std::vector<std::string>> encoderPages() const;
     std::pair<HoldPageSpecs, std::vector<std::string>> holdPages() const;

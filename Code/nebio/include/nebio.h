@@ -43,13 +43,19 @@ NEBIO_API int nebio_gpio_levels(int *out, int n);
 NEBIO_API int nebio_encoder_id(int pin_a, int pin_b);
 /* Steps since the last call (then reset to 0). Always 0 while the encoder is raw. */
 NEBIO_API int nebio_encoder_steps(int id);
-/* rawencoder. On: steps ("/sclang/enc/<name> i") and clicks
- * ("/sclang/enc/<name>/click i") go to sclang, which owns the encoder's LEDs
- * ("/sc/led/<name>_pos|_neg r g b"). Off: a held click gets its release. */
+/* rawencoder. On: steps ("<prefix>/enc/<name> i") and clicks
+ * ("<prefix>/enc/<name>/click i") go to the engine (nebio_engine_set),
+ * which owns the encoder's LEDs ("/neb/led/<name>_pos|_neg r g b" to the
+ * listener on 3011). Off: a held click gets its release. */
 NEBIO_API void nebio_encoder_set_raw(int id, int on);
 NEBIO_API int  nebio_encoder_raw(int id);
-/* Only the clicks go to sclang (hybrid encoders in a patch). */
+/* Only the clicks go to the engine (hybrid encoders). */
 NEBIO_API void nebio_encoder_set_click(int id, int on);
+/* The bank's engine: where the raw encoders go.
+ * prefix: of the raw encoders' paths, "/sclang" or "/<instrument>". */
+#define NEBIO_ENGINE_SCLANG 1   /* sclang, 3010 */
+#define NEBIO_ENGINE_OSC    2   /* nebio_osc_open's port */
+NEBIO_API void nebio_engine_set(int target, const char *prefix);
 /* End-of-loop gate output (GPIO 16). */
 NEBIO_API void nebio_set_eol(int high);
 /* scan_hz 100-2000: encoders. digital_hz: buttons, clicks, gates. adc_hz:
@@ -114,7 +120,8 @@ NEBIO_API void nebio_led_set_stagger(int on);
 NEBIO_API int  nebio_sc_open_sender(void);      /* to 127.0.0.1:3010 */
 NEBIO_API void nebio_sc_close_sender(void);
 NEBIO_API int  nebio_sc_sender_open(void);
-NEBIO_API int  nebio_sc_start_listener(void);   /* on :3011 */
+/* On :3011, for every engine: "/neb/led/..." (nebio_encoder_set_raw), "/sc/up". */
+NEBIO_API int  nebio_sc_start_listener(void);
 NEBIO_API void nebio_sc_stop_listener(void);
 NEBIO_API int  nebio_sc_listener_running(void);
 

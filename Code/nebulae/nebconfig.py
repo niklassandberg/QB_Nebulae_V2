@@ -1,26 +1,30 @@
 # The nebconfig block of an instrument, one "key,value[,value...]" per line:
 #   ksmps,64  -B,2048  -b,512  sr,48000      Csound
 #   freeze,latching,rising                   button mode and edge
-#   speed,rawencoder                         .scd: sclang reads the encoder
+# The rest is the same for .scd, .pd and .prog:
+#   speed,rawencoder                         the engine reads the encoder (/<engine>/enc/speed)
 #   kernel,rt                                rt | normal | any
-#   blocksize,256  -n,3  -r,48000            .scd/.pd/.prog: JACK
+#   blocksize,256  -n,3  -r,48000            JACK
 #   run,miRings                              .prog: binary or .sh/.py script
-#   oscport,3020                             .prog
+#   oscport,3020                             .prog (default 3020), .pd (default 3000)
 #   osc:blend,/rings/structure,0,1[,lin|exp|int|raw]   raw: the value as it is (a counter), min/max unused
-#   speedleds,playback                       .prog: osc:speed is a playback speed, shown on the LEDs
-#   speed,pages                              .scd/.prog (implied by page: lines)
+#                                            a control without one goes to /<name>, raw
+#   speedleds,playback                       osc:speed is a playback speed, shown on the LEDs
+#   speedleds,off                            dark speed LEDs (default: the knob)
+#   speed,pages                              (implied by page: lines)
 #   page:pitch:note,/audrey/note,16,76[,curve[,default[,step]]]
-#   cv:pitch,note                            .scd/.prog: page the CV goes to, or none
+#   cv:pitch,note                            page the CV goes to, or none
 #   hold:record:speed:echo_cutoff,/audrey/echo_cutoff,100,8000[,curve[,default[,step]]]
-#                                            .scd/.prog: the encoder while the button is held
+#                                            the encoder while the button is held
 #   hold:record+file:pitch:echo_volume,...   while file is held during the record hold
 #   osc:density,/scsynth/feedback,0,1        .scd: a path /scsynth/<name> goes straight to
 #                                            a control bus of scsynth, /sclang/<name> to
 #                                            sclang (NebInterface.onBusChange), any other
-#                                            path to sclang as it is; .prog: every path to
-#                                            the program. Each bank's RESERVED paths are
-#                                            Nebulae's own messages: an instrument that
-#                                            routes to one is not loaded
+#                                            path to sclang as it is; .pd/.prog: every
+#                                            path to the engine's port. Reserved paths
+#                                            are Nebulae's own messages, under the
+#                                            engine's prefix (/sclang, /<instrument>):
+#                                            an instrument that routes to one is not loaded
 # Details: Programs/README.md.
 #
 # Where the entries are:
@@ -59,12 +63,23 @@ KERNELS = ("rt", "normal", "any")
 
 SCSYNTH_PREFIX = "/scsynth/"
 SCLANG_PREFIX = "/sclang/"
-# Nebulae's own messages to sclang, /sclang/<name>: never a patch's route.
-SCLANG_RESERVED = ("loadScFile", "hasbeenloaded", "save", "quit", "free",
-                   "enc/pitch", "enc/speed", "enc/pitch/click", "enc/speed/click")
-SCLANG_RESERVED_PATHS = frozenset(SCLANG_PREFIX + name for name in SCLANG_RESERVED)
-# Nebulae's own messages to a program.
-PROG_RESERVED_PATHS = frozenset(("/neb/save",))
+# Nebulae's own messages to every engine, under its prefix: never an
+# instrument's route.
+NEB_MESSAGES = ("save", "enc/pitch", "enc/speed", "enc/pitch/click", "enc/speed/click")
+# And to sclang, which loads the patches.
+SCLANG_RESERVED = ("loadScFile", "hasbeenloaded", "quit", "free")
+SCLANG_RESERVED_PATHS = frozenset(SCLANG_PREFIX + name for name in NEB_MESSAGES + SCLANG_RESERVED)
+
+
+# "/<prefix>/save", ...: a Pd patch's or a program's own messages.
+def reservedPaths(prefix):
+    return frozenset(prefix + "/" + name for name in NEB_MESSAGES)
+
+
+# The OSC prefix of a Pd patch or program: "/" + its name, what an OSC
+# address cannot hold as "_".
+def oscPrefix(name):
+    return "/" + re.sub(r"[^A-Za-z0-9_.-]", "_", name)
 # The top of scsynth's 16384 control buses, out of reach of sclang's allocator.
 SCSYNTH_BUS_BASE = 16000
 SCSYNTH_BUSES = 384
@@ -135,12 +150,12 @@ class NebConfig(object):
             return "pages"
         return "hybrid"
 
-    # "playback": the speed control's osc: value is a playback speed (1 =
-    # normal, negative = backward), shown on the speed LEDs as the granular
-    # looper shows its speed.
+    # The speed LEDs show, as the granular looper shows its speed: the knob
+    # (None, the default), or "playback": the speed control's osc: value as a
+    # playback speed (1 = normal, negative = backward); "off": dark.
     def speedLeds(self):
         value = (self.value("speedleds") or "").strip().lower()
-        return value if value == "playback" else None
+        return value if value in ("playback", "off") else None
 
     def outputPeriod(self):
         ksmps = int(self.value("ksmps", "128"))
@@ -182,10 +197,10 @@ class NebConfig(object):
             return value
         return os.path.join(INSTR_DIRS["programs"][0], value)
 
-    def oscPort(self):
+    def oscPort(self, default=DEFAULT_OSC_PORT):
         value = self.value("oscport")
         if value is None:
-            return DEFAULT_OSC_PORT
+            return default
         try:
             port = int(value.strip())
         except ValueError:

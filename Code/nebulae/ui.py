@@ -22,7 +22,8 @@ LED_DRAW_MS = 10
 
 BANKS = ["instr", "supercollider", "puredata", "programs", "configsettings"]
 
-PAGED_MODES = ("supercollider", "programs")
+# The banks on controlhandlerEncoders: the same encoders and LEDs in all.
+ENGINE_MODES = ("supercollider", "programs", "puredata")
 
 LED_DIM_STEP = 0.02
 
@@ -490,7 +491,7 @@ class UserInterface(object):
         self.controlhandler.setAltValue("speed_alt", self.alt_speed_amount)
     
     def pagedEncoder(self, name, mode):
-        if mode not in PAGED_MODES:
+        if mode not in ENGINE_MODES:
             return None
         get = getattr(self.controlhandler, "encoderPages", None)
         return get(name) if get is not None else None
@@ -558,9 +559,8 @@ class UserInterface(object):
         pages = self.pagedEncoder("speed", mode)
         if pages is not None:
             self.drawPageLeds("speed", pages)
-        elif mode == "programs":
-            get = getattr(self.controlhandler, "playbackSpeed", None)
-            speed = get() if get is not None else None
+        elif mode in ENGINE_MODES:
+            speed = self.controlhandler.playbackSpeed()
             if speed is None:
                 self.set_rgb("speed_neg", 0, 0, 0, 0.0)
                 self.set_rgb("speed_pos", 0, 0, 0, 0.0)
@@ -568,7 +568,7 @@ class UserInterface(object):
                 color_neg, speed_neg_bright, color_pos, speed_pos_bright = self.speedFactorLeds(speed)
                 self.set_rgb("speed_neg", color_neg.red(), color_neg.green(), color_neg.blue(), speed_neg_bright)
                 self.set_rgb("speed_pos", color_pos.red(), color_pos.green(), color_pos.blue(), speed_pos_bright)
-        elif mode in ("normal", "puredata", "supercollider"):
+        elif mode == "normal":
             red = libDriver.Color(4095, 0, 0) #octave 0 / record
             speed_amt = self.controlhandler.channeldict["speed"].curVal
             translated_speed = speed_amt * 8.0 - 4.0
@@ -704,7 +704,7 @@ class UserInterface(object):
                         self.reload_flag = True
         else:
             pass
-        if self.draw_leds and not (mode == "supercollider" and self.controlhandler.isRaw("speed")):
+        if self.draw_leds and not (mode in ENGINE_MODES and self.controlhandler.isRaw("speed")):
             self.set_speed_leds(mode)
 
     def updateLedDim(self):
@@ -1147,7 +1147,7 @@ class UserInterface(object):
                 #for name in l:
                 #    print name
                 self.controlhandler.enterNormalMode()
-        if self.draw_leds and not (mode in ("supercollider", "secondary controls") and self.controlhandler.isRaw("pitch")):
+        if self.draw_leds and not ((mode in ENGINE_MODES or mode == "secondary controls") and self.controlhandler.isRaw("pitch")):
             self.set_pitch_leds(mode)
 
     def set_rgb(self, name, r, g, b, bright=1.0):

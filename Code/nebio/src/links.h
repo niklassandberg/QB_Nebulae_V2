@@ -1,80 +1,51 @@
-// links.h - OSC over UDP (liblo): to sclang (ScLink), to scsynth's control
-// buses (ScsynthLink), and to the engine of the Pd or programs bank (OscLink).
-// Each has its own lock: none waits for another.
+// links.h - OSC over UDP (liblo) between nebio and the engines. Out: sclang
+// (3010), the Pd or program port, scsynth's control buses (57110). In: one
+// listener on 3011 for every engine. Each target has its own lock: none
+// waits for another.
 #pragma once
 
 #include <lo/lo.h>
 
 #include <atomic>
-#include <map>
 #include <mutex>
-#include <string>
 
 namespace nebio {
 
-class ScLink {
+class OscTarget {
 public:
-    static ScLink &instance();
-
-    bool openSender();
-    void closeSender();
-    bool senderOpen() const { return target_ != nullptr; }
-    bool startListener();
-    void stopListener();
-    bool listenerRunning() const { return server_ != nullptr; }
-
-    void sendPathInt(const char *path, int value);
-    void sendPathFloat(const char *path, double value);
-    void loadPatch(const char *file, const char *routes);
-
-    std::atomic<bool> synthIsUp{false};
-
-private:
-    ScLink() = default;
-
-    static int onSynthUp(const char *, const char *, lo_arg **, int, lo_message, void *);
-    static int onLed(const char *, const char *, lo_arg **, int, lo_message, void *);
-    static int onOther(const char *, const char *, lo_arg **, int, lo_message, void *);
-    static void onError(int num, const char *msg, const char *where);
-
-    std::mutex mutex_;
-    lo_address target_ = nullptr;
-    lo_server_thread server_ = nullptr;
-};
-
-// The engine of the Pd or programs bank: OSC to 127.0.0.1 (Pd on 3000, a
-// program on its .prog's oscport), a float to any path. No change check
-// here: Python sends only what changed.
-class OscLink {
-public:
-    static OscLink &instance();
-
-    bool open(int port);
+    bool open(int port);  // 127.0.0.1:port, replacing the old address
     void close();
-    bool isOpen() const { return target_ != nullptr; }
+    bool isOpen() const { return address_ != nullptr; }
+    // Nothing is sent while closed. Frees message.
+    void send(const char *path, lo_message message);
+    void sendInt(const char *path, int value);
     void sendFloat(const char *path, double value);
 
 private:
-    OscLink() = default;
-
     std::mutex mutex_;
-    lo_address target_ = nullptr;
+    lo_address address_ = nullptr;
 };
 
-// scsynth itself (127.0.0.1:57110): /c_set on a control bus, for the
-// "/scsynth/<name>" lines of an .scd's nebconfig block. Send only, so a
-// value takes no detour through sclang.
-class ScsynthLink {
-public:
-    static ScsynthLink &instance();
+OscTarget &sclang();
+bool openSclang();
+OscTarget &oscEngine();  // Pd or a program, nebio_osc_open's port
+OscTarget &scsynth();
+// The bank's engine (NEBIO_ENGINE_*), for the raw encoders.
+void setEngine(int target);
+OscTarget &engine();
 
-    void setBus(int bus, double value);
+// "/sclang/loadScFile <file> <routes>": the routes ride along with the load,
+// so sclang has them before the patch runs, and nothing is asked back.
+void loadPatch(const char *file, const char *routes);
 
-private:
-    ScsynthLink() = default;
+// The listener on 3011: /sc/up from sclang, /neb/led/... (raw encoders) from
+// any engine.
+bool startListener();
+void stopListener();
+bool listenerRunning();
+extern std::atomic<bool> synthIsUp;
 
-    std::mutex mutex_;
-    lo_address target_ = nullptr;
-};
+// OSC number argument i as double (an engine sends f, i, d or h).
+bool oscNumber(const char *types, lo_arg **argv, int argc, int i, double &out);
 
 }  // namespace nebio

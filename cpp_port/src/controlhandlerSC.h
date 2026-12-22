@@ -1,6 +1,6 @@
-// controlhandlerSC.py: the SuperCollider bank. A channel with osc: lines goes
-// to their paths (/scsynth/<name> straight onto a control bus), a channel
-// without is not sent; encoder pages go to their own paths.
+// controlhandlerSC.py: the SuperCollider bank. The engine is sclang, which
+// loads the patches (/sclang/loadScFile) and answers /sc/up; /scsynth/ routes
+// go straight onto scsynth's control buses.
 #pragma once
 
 #include <string>
@@ -18,40 +18,29 @@ public:
                      HandlerEnv env = HandlerEnv());
 
     void closeSockets() override;
-    // sclang writes the patch's own values (<patch>.state) 1 s after a change:
-    // /sclang/save writes them now.
-    void saveInstrument() override;
     // /scsynth/<name>: straight onto its control bus; anything else (also
     // /sclang/<name>) to sclang.
     void sendPath(const std::string &path, double value) override;
-    const std::set<std::string> &reservedPaths() const override { return SCLANG_RESERVED_PATHS; }
-    std::vector<ControlChannel *> rawChannels() const;
+    std::string enginePrefix() const override { return "/sclang"; }
+    std::set<std::string> reservedPaths() const override { return SCLANG_RESERVED_PATHS; }
+    std::string engineMode() const override { return "supercollider"; }
+    std::string engineTarget() const override { return "sclang"; }
     void setConfig(const NebConfig &config, const std::string &pages_path) override;
-    bool isRaw(const std::string &name) override;
-    void setRawActive(bool state);  // also routes the clicks of both encoders to sclang
-    void startRawEncoders();
-    void enterSuperColliderMode();
-    void enterNormalMode() override { enterSuperColliderMode(); }
-    void enterSecondaryMode() override;
-    void enterInstrSelMode() override;
+    void enterNormalMode() override;
     void startScOscServer();
     void synthIsUpStatus();
     // A loadScFile sent before sclang listens is lost: the bank stays silent.
     bool waitForSclangPort(double timeout = 30.0);
-    // A patch that routes to a reserved name is not loaded: sclang frees the
-    // old one, so the bank stays silent.
+    // A refused patch is not loaded: sclang frees the old one, so the bank
+    // stays silent.
     void loadScSynth(const Value &patch);
     void closeScSynthProcess();
 
     ScSend scSock;
-    bool rawReady = false;
     std::vector<std::pair<std::string, int>> scsynth_buses;  // name -> control bus of its "/scsynth/<name>" lines
     std::string sc_routes;                                   // for sclang, with /sclang/loadScFile
     // Where waitForSclangPort() looks for sclang's UDP port.
     std::vector<std::string> udpTables = {"/proc/net/udp", "/proc/net/udp6"};
-
-private:
-    std::vector<std::unique_ptr<ControlChannel>> rawOwned_;
 };
 
 }  // namespace neb

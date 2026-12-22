@@ -84,6 +84,22 @@ void encoder_set_click(const std::string &name, bool on) {
     l.encoder_set_click(encoderIndex(name), on ? 1 : 0);
 }
 
+namespace {
+int engineTarget(const std::string &target) {
+    if (target == "sclang") return 1;
+    if (target == "osc") return 2;
+    throw PyError("KeyError", target);
+}
+}  // namespace
+
+void engine_set(const std::string &target, const std::string &prefix) {
+    nebioC().engine_set(engineTarget(target), prefix);
+}
+
+void engine_start_listener() {
+    if (nebioC().sc_start_listener() != 0) NLOG(log_, ERROR, "nebio: %s", last_error().c_str());
+}
+
 void set_eol(bool high) { inputs().set_eol(high ? 1 : 0); }
 
 std::tuple<int, int, int> set_input_rates(const Value &scan, const Value &digital, const Value &adcHz) {

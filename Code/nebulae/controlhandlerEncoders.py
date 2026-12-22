@@ -1,5 +1,7 @@
+import control
 import digitaldata
 import encoderpages
+import nebconfig
 import nebio
 import shiftregister as libSR
 from controlhandler import ControlHandler, DIGITAL_CONTROLS
@@ -11,20 +13,26 @@ HOLD_PINS = {"record": libSR.PIN_RECORD, "file": libSR.PIN_NEXT, "reset": libSR.
 # A hold: button reacts on release, so a hold is no press.
 HOLD_EDGE_MODES = ("latching", "triggered", "incremental")
 
-# Base for the SuperCollider and programs banks: the same nebconfig block for
-# both (encoder sources, button modes, encoder pages, osc: routes, reserved
-# paths). Only sendPath, how a value reaches the engine, is the bank's own.
+# Base for the SuperCollider, Pd and programs banks: the same nebconfig block
+# and the same behaviour for all (encoder sources, raw encoders, button modes,
+# encoder pages, osc: routes, reserved paths). The bank's own:
+# how a value reaches the engine (sendPath, ENGINE_TARGET) and how the engine
+# starts and stops.
 class EncoderControlHandler(ControlHandler):
 
-    # The bank's own messages to its engine: never a route of an instrument.
-    RESERVED_PATHS = frozenset()
+    ENGINE_MODE = None
+    # nebio.ENGINE_TARGETS: where nebio sends the raw encoders and the audio buffer.
+    ENGINE_TARGET = None
 
     def __init__(self, *args, **kwargs):
         super(EncoderControlHandler, self).__init__(*args, **kwargs)
+        self.reserved = frozenset()  # reservedPaths(), from setConfig on
         # encoders[name][source]. A paged encoder keeps its hybrid channel for the CV.
         self.encoders = dict()
         for name in ENCODERS:
-            self.encoders[name] = {"hybrid": self.channeldict[name]}
+            self.encoders[name] = {"hybrid": self.channeldict[name],
+                                   "rawencoder": control.ControlChannel(None, name, 0, "rawencoder")}
+        self.rawReady = False
         self.pages = {}
         self.holds = {}            # layer ("record", "record+file") -> {encoder: EncoderPages}
         self.hold_since = {}       # button -> ms it went down, while down
@@ -36,15 +44,16 @@ class EncoderControlHandler(ControlHandler):
         self.cv_assign = False
         self.bindings = {}  # control -> [(path, min, max, curve)], the osc: lines
         self.osc_sent = {}
-        self.speed_leds = False
-        self.refused = []   # the RESERVED_PATHS the instrument routes to: not loaded
+        self.speed_leds = None  # nebconfig.speedLeds
+        self.refused = []   # the reserved paths the instrument routes to: not loaded
 
     def setConfig(self, config, pages_path):  # nebconfig.NebConfig
-        bindings, errors = config.oscBindings()
-        for error in errors:
-            self.classlog.error("nebconfig: %s", error)
-        self.setBindings(bindings)
-        self.refused = config.reservedRoutes(self.RESERVED_PATHS)
+        self.setRawActive(False)
+        self.rawReady = False
+        nebio.led_clear_sc()  # the old instrument's LED colours
+        nebio.engine_set(self.ENGINE_TARGET, self.enginePrefix())
+        self.reserved = self.reservedPaths()
+        self.refused = config.reservedRoutes(self.reserved)
         for name in ENCODERS:
             source = config.encoderType(name)
             if source not in self.encoders[name] and source != "pages":
@@ -57,6 +66,10 @@ class EncoderControlHandler(ControlHandler):
                 self.channels[self.channels.index(old)] = new
                 self.channeldict[name] = new
             self.classlog.info("%s: %s", name, source)
+        bindings, errors = config.oscBindings()
+        for error in errors:
+            self.classlog.error("nebconfig: %s", error)
+        self.setBindings(bindings)
         self.setPages(config, pages_path)
         self.setButtonConfig(config)
         self.setSpeedLeds(config)
@@ -80,21 +93,30 @@ class EncoderControlHandler(ControlHandler):
             else:
                 chn.setOutputPeriod(digitaldata.DEFAULT_OUTPUT_PERIOD)
 
+    # A control without an osc: line goes to "/<name>" as it is. Encoder
+    # pages and raw encoders are never sent as a control (sendsControl,
+    # sendControls).
     def setBindings(self, bindings):
         self.bindings = {}
         for control, path, lo, hi, curve in bindings:
             self.bindings.setdefault(control, []).append((path, lo, hi, curve))
+        for chn in self.channels + self.altchannels:
+            if chn.name not in self.bindings:
+                self.bindings[chn.name] = [("/" + chn.name, 0.0, 1.0, "raw")]
         self.osc_sent = {}
 
     def setSpeedLeds(self, config):
-        self.speed_leds = config.speedLeds() == "playback" and "speed" in self.bindings
+        self.speed_leds = config.speedLeds()
 
-    # The playback speed sent for speed (speedleds,playback), else None.
+    # What the speed LEDs show as a playback speed (speedleds), None: dark.
     def playbackSpeed(self):
-        if not self.speed_leds or "speed" in self.pages:
+        speed = self.channeldict["speed"].getValue()
+        if self.speed_leds == "off" or "speed" in self.pages:
             return None
-        path, lo, hi, curve = self.bindings["speed"][0]
-        return encoderpages.scale(self.channeldict["speed"].getValue(), lo, hi, curve)
+        if self.speed_leds == "playback":
+            path, lo, hi, curve = self.bindings["speed"][0]
+            return encoderpages.scale(speed, lo, hi, curve)
+        return speed * 8.0 - 4.0
 
     # A bound control: each of its osc: paths, scaled; only what changed
     # unless full.
@@ -108,7 +130,7 @@ class EncoderControlHandler(ControlHandler):
 
     # Every value of a route goes through here: never to a reserved path.
     def routePath(self, path, value):
-        if path not in self.RESERVED_PATHS:
+        if path not in self.reserved:
             self.sendPath(path, value)
 
     # The bound controls of these channels (a raw encoder is the engine's
@@ -202,6 +224,8 @@ class EncoderControlHandler(ControlHandler):
     def saveInstrument(self):
         super(EncoderControlHandler, self).saveInstrument()
         self.savePages()
+        # Nebulae saves what it sends; this is for the engine's own values.
+        self.sendPath(self.enginePrefix() + "/save", 1)
 
     def savePages(self):
         if self.pageState is not None and self.pageState.dirty_time is not None:
@@ -326,7 +350,7 @@ class EncoderControlHandler(ControlHandler):
         if self.pageState is not None:
             self.pageState.saveIfDue(self.now, self.allPages())
 
-    # Only a control with osc: lines is sent: to those paths, scaled.
+    # A control, to its osc: paths (or "/<name>"), scaled.
     def sendControl(self, name, value):
         self.sendBound(name, value, full=True)
 
@@ -334,7 +358,58 @@ class EncoderControlHandler(ControlHandler):
     def sendPath(self, path, value):
         raise NotImplementedError
 
+    # Nebulae's own messages to the engine are "<prefix>/save", ...: the
+    # instrument's name (nebconfig.oscPrefix).
+    def enginePrefix(self):
+        return nebconfig.oscPrefix(self.currentInstr)
+
+    # Never a route of an instrument.
+    def reservedPaths(self):
+        return nebconfig.reservedPaths(self.enginePrefix())
+
+    def closeSockets(self):
+        self.setRawActive(False)
+        self.saveInstrument()
+        super(EncoderControlHandler, self).closeSockets()
+
+    def rawChannels(self):
+        return [chn for chn in self.channels if chn.source == "rawencoder"]
+
+    def isRaw(self, name):
+        chn = self.channeldict.get(name)
+        return chn is not None and chn.source == "rawencoder"
+
+    # Also routes the clicks of both encoders (raw or hybrid) to the engine.
+    def setRawActive(self, state):
+        for chn in self.rawChannels():
+            chn.input.setActive(state)
+        for name in ENCODERS:
+            nebio.encoder_set_click(name, state)
+
+    # Once the engine listens. Its LED colours come on nebio's port 3011.
+    def startRawEncoders(self):
+        self.rawReady = True
+        self.page_sent = {}
+        self.osc_sent = {}
+        nebio.engine_start_listener()
+        if self.control_mode == self.ENGINE_MODE:
+            self.setRawActive(True)
+
+    def enterEngineMode(self, mode):
+        super(EncoderControlHandler, self).enterEngineMode(mode)
+        self.altchanneldict["source_alt"].setValue(0)
+        if self.rawReady:
+            self.setRawActive(True)
+
+    def enterNormalMode(self):
+        self.enterEngineMode(self.ENGINE_MODE)
+
+    def enterSecondaryMode(self):
+        self.setRawActive(False)
+        super(EncoderControlHandler, self).enterSecondaryMode()
+
     def enterInstrSelMode(self):
+        self.setRawActive(False)
         if self.refused:
             nebio.led_animation_stop()  # the refused instrument's red pulse hides the selector
         super(EncoderControlHandler, self).enterInstrSelMode()

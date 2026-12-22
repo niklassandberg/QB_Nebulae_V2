@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -72,6 +73,7 @@ public:
     void setEncoderRaw(int id, bool on);
     bool encoderRaw(int id) const;
     void setEncoderClick(int id, bool on);
+    void setEnginePrefix(const std::string &prefix);  // the raw paths: <prefix>/enc/<name>
     void setEol(int high);
     void stats(char *buf, size_t len);
 
@@ -170,16 +172,17 @@ private:
 
     // Raw encoders, guarded by rawMutex_ (taken before mutex_, never after).
     struct RawState {
-        std::atomic<bool> on{false};     // steps and click to sclang
-        std::atomic<bool> click{false};  // click only to sclang
-        bool pressed = false;      // press sent to sclang, release not yet
+        std::atomic<bool> on{false};     // steps and click to the engine
+        std::atomic<bool> click{false};  // click only to the engine
+        bool pressed = false;      // press sent to the engine, release not yet
         bool waitRelease = false;  // held when the click was routed: skip until released
         int lastDir = 0;
+        std::string stepsPath, clickPath;
         bool sendsClick() const { return on || click; }
     };
     std::mutex rawMutex_;
     RawState raw_[2];
-    std::atomic<bool> anyRaw_{false};  // any steps or clicks routed to sclang
+    std::atomic<bool> anyRaw_{false};  // any steps or clicks routed to the engine
 
     // Stats
     std::atomic<uint64_t> scans_{0};

@@ -10,21 +10,15 @@ ProgControlHandler::ProgControlHandler(Csound *csound, const Value &numberFiles,
       oscPort(oscPort_) {}
 
 void ProgControlHandler::closeSockets() {
-    saveInstrument();
     EncoderControlHandler::closeSockets();
     nebio::osc_close();
 }
 
-void ProgControlHandler::saveInstrument() {
-    EncoderControlHandler::saveInstrument();
-    nebio::osc_send("/neb/save", 1);
-}
-
 void ProgControlHandler::sendPath(const std::string &path, double value) { nebio::osc_send(path, value); }
 
-void ProgControlHandler::enterProgramsMode() {
+void ProgControlHandler::enterNormalMode() {
     nebio::osc_open(oscPort);
-    enterEngineMode("programs");
+    EncoderControlHandler::enterNormalMode();
 }
 
 }  // namespace neb

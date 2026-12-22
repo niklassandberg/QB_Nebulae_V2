@@ -35,6 +35,8 @@ ADC_CV = 0
 ADC_POT = 1
 
 ENCODERS = {"pitch": 0, "speed": 1}
+# NEBIO_ENGINE_*: sclang, or the OSC port of nebio_osc_open.
+ENGINE_TARGETS = {"sclang": 1, "osc": 2}
 
 
 def lib():
@@ -59,6 +61,7 @@ def lib():
         "nebio_encoder_set_raw": (None, [c_int, c_int]),
         "nebio_encoder_raw": (c_int, [c_int]),
         "nebio_encoder_set_click": (None, [c_int, c_int]),
+        "nebio_engine_set": (None, [c_int, c_char_p]),
         "nebio_set_eol": (None, [c_int]),
         "nebio_set_input_rates": (c_int, [c_int, c_int, c_int]),
         "nebio_input_scan_hz": (c_int, []),
@@ -178,19 +181,31 @@ def encoder_steps(enc_id):
     return inputs().nebio_encoder_steps(enc_id)
 
 
-# On: steps, clicks and the two LEDs belong to sclang.
+# On: steps, clicks and the two LEDs belong to the engine.
 def encoder_set_raw(name, on):
     inputs().nebio_encoder_set_raw(ENCODERS[name], 1 if on else 0)
-    _rgb_last.clear()  # nebio showed sclang's colours meanwhile
+    _rgb_last.clear()  # nebio showed the engine's colours meanwhile
 
 
 def encoder_raw(name):
     return bool(inputs().nebio_encoder_raw(ENCODERS[name]))
 
 
-# The click only goes to sclang (/sclang/enc/<name>/click).
+# The click only goes to the engine (<prefix>/enc/<name>/click).
 def encoder_set_click(name, on):
     inputs().nebio_encoder_set_click(ENCODERS[name], 1 if on else 0)
+
+
+# The bank's engine (ENGINE_TARGETS): where the raw encoders go, as
+# "<prefix>/enc/<name>".
+def engine_set(target, prefix):
+    lib().nebio_engine_set(ENGINE_TARGETS[target], _b(prefix))
+
+
+# The engine's LED colours (/neb/led/...) and sclang's /sc/up, on 3011.
+def engine_start_listener():
+    if lib().nebio_sc_start_listener() != 0:
+        _log.error("nebio: %s", last_error())
 
 
 def set_eol(high):
@@ -369,6 +384,7 @@ def osc_send(path, value):
 # /c_set on scsynth's control bus (the "/scsynth/<name>" lines of an .scd).
 def scsynth_set(bus, value):
     lib().nebio_scsynth_set(int(bus), float(value))
+
 
 
 # -1: the card driver has no counter.

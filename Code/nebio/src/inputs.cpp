@@ -22,10 +22,9 @@ constexpr unsigned kSrClock = 14;
 constexpr unsigned kEolPin = 16;   // control.py EOL_OUT_PIN
 constexpr unsigned kClickPitch = 22;  // ui.py
 constexpr unsigned kClickSpeed = 26;
-// Per encoder id (0 = pitch, 1 = speed): click pin and OSC paths for raw mode.
+// Per encoder id (0 = pitch, 1 = speed).
 constexpr unsigned kEncClick[2] = {kClickPitch, kClickSpeed};
-constexpr const char *kEncStepsPath[2] = {"/sclang/enc/pitch", "/sclang/enc/speed"};
-constexpr const char *kEncClickPath[2] = {"/sclang/enc/pitch/click", "/sclang/enc/speed/click"};
+constexpr const char *kEncName[2] = {"pitch", "speed"};
 const std::vector<unsigned> kGates = {4, 25, 23, 24};  // freeze, reset, next, record
 // NOTE: GPIO 7/8 (POT/CV select in control.py) are the SPI chip selects and
 // are owned by the spidev driver, so they are deliberately not touched here.
@@ -683,7 +682,7 @@ int Inputs::encoderId(int pinA, int pinB) const {
 
 int Inputs::encoderSteps(int id) {
     if (id < 0 || id > 1) return 0;
-    if (raw_[id].on) return 0;  // the input thread sends them to sclang
+    if (raw_[id].on) return 0;  // the input thread sends them to the engine
     return enc_[id].steps.exchange(0);
 }
 
@@ -703,7 +702,7 @@ void Inputs::setEncoderRaw(int id, bool on) {
     bool clickBefore = r.sendsClick();
     r.on = on;
     routeChanged(id, clickBefore);
-    logInfo("encoder %s: %s", id == 0 ? "pitch" : "speed", on ? "raw (sclang)" : "hybrid (python)");
+    logInfo("encoder %s: %s", id == 0 ? "pitch" : "speed", on ? "raw (engine)" : "hybrid (python)");
 }
 
 void Inputs::setEncoderClick(int id, bool on) {
@@ -716,6 +715,14 @@ void Inputs::setEncoderClick(int id, bool on) {
     routeChanged(id, clickBefore);
 }
 
+void Inputs::setEnginePrefix(const std::string &prefix) {
+    std::lock_guard<std::mutex> lock(rawMutex_);
+    for (int id = 0; id < 2; ++id) {
+        raw_[id].stepsPath = prefix + "/enc/" + kEncName[id];
+        raw_[id].clickPath = raw_[id].stepsPath + "/click";
+    }
+}
+
 // rawMutex_ held. Click routing started: a click held now is skipped until it
 // is released. Stopped: a press already sent gets its release.
 void Inputs::routeChanged(int id, bool clickBefore) {
@@ -725,7 +732,7 @@ void Inputs::routeChanged(int id, bool clickBefore) {
         r.pressed = false;
         r.waitRelease = clickPressed(id);
     } else if (clickBefore && !clickNow && r.pressed) {
-        ScLink::instance().sendPathInt(kEncClickPath[id], 0);
+        engine().sendInt(raw_[id].clickPath.c_str(), 0);
         r.pressed = false;
     }
     anyRaw_ = raw_[0].sendsClick() || raw_[1].sendsClick();
@@ -736,7 +743,7 @@ bool Inputs::encoderRaw(int id) const {
     return raw_[id].on;
 }
 
-// Input thread, every scan while an encoder's steps or click go to sclang.
+// Input thread, every scan while an encoder's steps or click go to the engine.
 void Inputs::sendRawEncoders(const int clickLevel[2]) {
     std::lock_guard<std::mutex> lock(rawMutex_);
     for (int id = 0; id < 2; ++id) {
@@ -744,11 +751,11 @@ void Inputs::sendRawEncoders(const int clickLevel[2]) {
         if (!r.sendsClick()) continue;
         if (r.on) {
             // The first steps after a direction change are dropped: a glitch
-            // step backwards never reaches sclang.
+            // step backwards never reaches the engine.
             int steps = enc_[id].steps.exchange(0);
             if (steps != 0) {
                 int dir = steps > 0 ? 1 : -1;
-                if (dir == r.lastDir) ScLink::instance().sendPathInt(kEncStepsPath[id], steps);
+                if (dir == r.lastDir) engine().sendInt(r.stepsPath.c_str(), steps);
                 r.lastDir = dir;
             }
         }
@@ -758,7 +765,7 @@ void Inputs::sendRawEncoders(const int clickLevel[2]) {
             if (!pressed) r.waitRelease = false;
         } else if (pressed != r.pressed) {
             r.pressed = pressed;
-            ScLink::instance().sendPathInt(kEncClickPath[id], pressed ? 1 : 0);
+            engine().sendInt(raw_[id].clickPath.c_str(), pressed ? 1 : 0);
         }
     }
 }

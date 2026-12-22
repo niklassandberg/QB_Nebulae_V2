@@ -41,14 +41,20 @@ int holdPin(const std::string &button) {
 EncoderControlHandler::EncoderControlHandler(Csound *csound, const Value &numberFiles, const OrderedDict *configData,
                                              std::string instr, std::string bank, HandlerEnv env)
     : ControlHandler(csound, numberFiles, configData, std::move(instr), std::move(bank), std::move(env)) {
-    for (auto &name : ENCODERS) encoders[name]["hybrid"] = &channel(name);
+    for (auto &name : ENCODERS) {
+        rawOwned_.push_back(std::make_unique<ControlChannel>(nullptr, name, I(0), "rawencoder"));
+        encoders[name]["hybrid"] = &channel(name);
+        encoders[name]["rawencoder"] = rawOwned_.back().get();
+    }
 }
 
 void EncoderControlHandler::setConfig(const NebConfig &config, const std::string &pages_path) {
-    auto [oscBindings, errors] = config.oscBindings();
-    for (auto &error : errors) NLOG(log_, ERROR, "nebconfig: %s", error.c_str());
-    setBindings(oscBindings);
-    refused = config.reservedRoutes(reservedPaths());
+    setRawActive(false);
+    rawReady = false;
+    nebio::led_clear_sc();  // the old instrument's LED colours
+    nebio::engine_set(engineTarget(), enginePrefix());
+    reserved = reservedPaths();
+    refused = config.reservedRoutes(reserved);
     for (auto &name : ENCODERS) {
         std::string source = config.encoderType(name);
         if (!encoders[name].count(source) && source != "pages") {
@@ -64,18 +70,16 @@ void EncoderControlHandler::setConfig(const NebConfig &config, const std::string
         }
         NLOG(log_, INFO, "%s: %s", name.c_str(), source.c_str());
     }
+    auto [oscBindings, errors] = config.oscBindings();
+    for (auto &error : errors) NLOG(log_, ERROR, "nebconfig: %s", error.c_str());
+    setBindings(oscBindings);
     setPages(config, pages_path);
     setButtonConfig(config);
     setSpeedLeds(config);
 }
 
-const std::set<std::string> &EncoderControlHandler::reservedPaths() const {
-    static const std::set<std::string> none;
-    return none;
-}
-
 void EncoderControlHandler::routePath(const std::string &path, double value) {
-    if (!reservedPaths().count(path)) sendPath(path, value);
+    if (!reserved.count(path)) sendPath(path, value);
 }
 
 void EncoderControlHandler::sendControls(const std::vector<ControlChannel *> &chans) {
@@ -115,6 +119,7 @@ void EncoderControlHandler::updateAll() {
 }
 
 void EncoderControlHandler::enterInstrSelMode() {
+    setRawActive(false);
     if (!refused.empty()) nebio::led_animation_stop();  // the refused instrument's red pulse hides the selector
     ControlHandler::enterInstrSelMode();
 }
@@ -147,19 +152,28 @@ void EncoderControlHandler::setButtonConfig(const NebConfig &nebConfig) {
 void EncoderControlHandler::setBindings(const std::vector<OscBinding> &oscBindings) {
     bindings.clear();
     for (auto &b : oscBindings) bindings[b.control].push_back(Target{b.path, b.lo, b.hi, b.curve});
+    std::vector<ControlChannel *> all(channels);
+    all.insert(all.end(), altchannels.begin(), altchannels.end());
+    for (auto *chn : all)
+        if (!bindings.count(chn->name))
+            bindings[chn->name] = {Target{"/" + chn->name, 0.0, 1.0, "raw"}};
     osc_sent.clear();
 }
 
 void EncoderControlHandler::setSpeedLeds(const NebConfig &config) {
-    speed_leds = config.speedLeds() == std::optional<std::string>("playback") && bindings.count("speed");
+    speed_leds = config.speedLeds();
 }
 
 std::optional<double> EncoderControlHandler::playbackSpeed() {
-    if (!speed_leds) return std::nullopt;
+    Value speed = channel("speed").getValue();
+    if (speed_leds == std::optional<std::string>("off")) return std::nullopt;
     for (auto &kv : pages)
         if (kv.first == "speed") return std::nullopt;
-    const Target &t = bindings.at("speed").front();
-    return scale(channel("speed").getValue(), F(t.lo), F(t.hi), t.curve);
+    if (speed_leds == std::optional<std::string>("playback")) {
+        const Target &t = bindings.at("speed").front();
+        return scale(speed, F(t.lo), F(t.hi), t.curve);
+    }
+    return speed.number() * 8.0 - 4.0;
 }
 
 void EncoderControlHandler::sendBound(const std::string &name, const Value &value, bool full) {
@@ -252,6 +266,50 @@ std::set<std::string> EncoderControlHandler::holdButtons() const {
 void EncoderControlHandler::saveInstrument() {
     ControlHandler::saveInstrument();
     savePages();
+    // Nebulae saves what it sends; this is for the engine's own values.
+    sendPath(enginePrefix() + "/save", 1);
+}
+
+void EncoderControlHandler::closeSockets() {
+    setRawActive(false);
+    saveInstrument();
+    ControlHandler::closeSockets();
+}
+
+std::vector<ControlChannel *> EncoderControlHandler::rawChannels() const {
+    std::vector<ControlChannel *> out;
+    for (auto *chn : channels)
+        if (chn->source == "rawencoder") out.push_back(chn);
+    return out;
+}
+
+bool EncoderControlHandler::isRaw(const std::string &name) {
+    auto it = channeldict.find(name);
+    return it != channeldict.end() && it->second->source == "rawencoder";
+}
+
+void EncoderControlHandler::setRawActive(bool state) {
+    for (auto *chn : rawChannels()) chn->raw()->setActive(state);
+    for (auto &name : ENCODERS) nebio::encoder_set_click(name, state);
+}
+
+void EncoderControlHandler::startRawEncoders() {
+    rawReady = true;
+    page_sent.clear();
+    osc_sent.clear();
+    nebio::engine_start_listener();
+    if (control_mode == engineMode()) setRawActive(true);
+}
+
+void EncoderControlHandler::enterEngineMode(const std::string &mode) {
+    ControlHandler::enterEngineMode(mode);
+    altChannel("source_alt").setValue(I(0));
+    if (rawReady) setRawActive(true);
+}
+
+void EncoderControlHandler::enterSecondaryMode() {
+    setRawActive(false);
+    ControlHandler::enterSecondaryMode();
 }
 
 void EncoderControlHandler::savePages() {

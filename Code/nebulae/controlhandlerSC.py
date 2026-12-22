@@ -1,37 +1,28 @@
 import time
 
-import control
 import nebconfig
 import nebio
 import scsender
-from controlhandlerEncoders import EncoderControlHandler, ENCODERS
+from controlhandlerEncoders import EncoderControlHandler
 
+# The engine is sclang, which loads the patches (/sclang/loadScFile) and
+# answers /sc/up; /scsynth/ routes go straight onto scsynth's control buses.
 class SCControlHandler(EncoderControlHandler):
 
-    RESERVED_PATHS = nebconfig.SCLANG_RESERVED_PATHS
+    ENGINE_MODE = "supercollider"
+    ENGINE_TARGET = "sclang"
 
     def __init__(self, *args, **kwargs):
         super(SCControlHandler, self).__init__(*args, **kwargs)
         self.scSock = scsender.ScSend()
-        self.rawReady = False
         self.scsynth_buses = {}  # name -> control bus of its "/scsynth/<name>" lines
         self.sc_routes = ""      # for sclang, with /sclang/loadScFile
-        for name in ENCODERS:
-            self.encoders[name]["rawencoder"] = control.ControlChannel(None, name, 0, "rawencoder")
 
     def closeSockets(self):
-        self.setRawActive(False)
-        self.saveInstrument()
+        self.closeScSynthProcess()
         super(SCControlHandler, self).closeSockets()
         if self.scSock.is_connected():
             self.scSock.close()
-
-    # sclang writes the patch's own values (<patch>.state) 1 s after a change:
-    # /sclang/save writes them now.
-    def saveInstrument(self):
-        super(SCControlHandler, self).saveInstrument()
-        if self.scSock.is_connected():
-            self.scSock.sendSclang("save", 1)
 
     # /scsynth/<name>: straight onto its control bus; anything else (also
     # /sclang/<name>) to sclang.
@@ -43,66 +34,23 @@ class SCControlHandler(EncoderControlHandler):
         else:
             nebio.sc_send_path_float(path, value)
 
-    def rawChannels(self):
-        return [chn for chn in self.channels if chn.source == "rawencoder"]
+    def enginePrefix(self):
+        return "/sclang"
+
+    def reservedPaths(self):
+        return nebconfig.SCLANG_RESERVED_PATHS
 
     def setConfig(self, config, pages_path):
-        self.setRawActive(False)
-        self.rawReady = False
-        nebio.led_clear_sc()  # the old patch's LED colours
         self.scsynth_buses = config.scsynthBuses()
         self.sc_routes = config.scRoutes()
         super(SCControlHandler, self).setConfig(config, pages_path)
 
-    def isRaw(self, name):
-        chn = self.channeldict.get(name)
-        return chn is not None and chn.source == "rawencoder"
-
-    # Also routes the clicks of both encoders (raw or hybrid) to sclang.
-    def setRawActive(self, state):
-        for chn in self.rawChannels():
-            chn.input.setActive(state)
-        for name in ENCODERS:
-            nebio.encoder_set_click(name, state)
-
-    def startRawEncoders(self):
-        self.rawReady = True
-        self.page_sent = {}  # the patch's buses exist now
-        self.osc_sent = {}
-        if self.control_mode == "supercollider":
-            self.setRawActive(True)
-
-    def enterSuperColliderMode(self):
-        self.enterEngineMode("supercollider")
-        self.altchanneldict["source_alt"].setValue(0)
+    def enterNormalMode(self):
         #TODO: HERE ADD ALL SUPERCOLLIDER INITS!!!
         if not self.scSock.is_connected():
-            self.classlog.info("def enterSuperColliderMode: Connecting to SC Socket")
+            self.classlog.info("Connecting to SC Socket")
             self.scSock.connectSender()
-        for chn in self.channels:
-            self.classlog.info("def enterSuperColliderMode: initializin %s value %s", chn.name, str(chn.getValue()))
-        if self.rawReady:
-            self.setRawActive(True)
-
-    def enterNormalMode(self):
-        self.enterSuperColliderMode()
-
-    def enterSecondaryMode(self):
-        if not self.scSock.is_connected() and self.control_mode == "supercollider" :
-            self.classlog.info("def enterSecondaryMode: Connecting to SC Socket")
-            #TODO: why call this???!!
-            self.scSock.connectSender()
-        self.setRawActive(False)
-        super(SCControlHandler, self).enterSecondaryMode()
-
-    def enterInstrSelMode(self):
-        self.setRawActive(False)
-        super(SCControlHandler, self).enterInstrSelMode()
-
-    # specific supercollider things
-
-
-
+        super(SCControlHandler, self).enterNormalMode()
 
     def startScOscServer(self):
         self.classlog.info("startScOscServer")
@@ -145,14 +93,12 @@ class SCControlHandler(EncoderControlHandler):
                               scsender.ScSend.rPort, timeout)
         return False
 
-    # A patch that routes to a reserved path is not loaded: sclang frees the
-    # old one, so the bank stays silent.
+    # A refused patch is not loaded: sclang frees the old one, so the bank
+    # stays silent.
     def loadScSynth(self, patch):
         self.scSock.setSynthIsDown()
         self.waitForSclangPort()
         if self.refused:
-            self.classlog.error("%s not loaded: its nebconfig block routes to %s, reserved for Nebulae",
-                                patch, ", ".join(self.refused))
             self.scSock.sendSclang("free")
             return
         nebio.sc_load(patch, self.sc_routes)
@@ -163,4 +109,3 @@ class SCControlHandler(EncoderControlHandler):
             self.scSock.sendSclang("quit")
         except Exception as e:
             self.classlog.error("Error in closeScSynthProcess(): %s", e)
-

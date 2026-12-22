@@ -183,6 +183,7 @@ class Runner(object):
         controlhandler.settings = types.SimpleNamespace(SettingManager=Settings)
         controlhandler.wavewriter = types.SimpleNamespace(WaveWriter=make_writer)
         controlhandler.threading = types.SimpleNamespace(Thread=InPlaceThread)
+        controlhandlerEncoders.threading = types.SimpleNamespace(Thread=InPlaceThread)
         controlhandler.time = clock
         controlhandlerSC.time = clock
         controlhandlerPD.time = clock
@@ -522,7 +523,7 @@ class Runner(object):
         elif op == "nc.reservedSC":
             self.put(o[a[0]].reservedRoutes(nebconfig.SCLANG_RESERVED_PATHS))
         elif op == "nc.reservedProg":
-            self.put(o[a[0]].reservedRoutes(nebconfig.PROG_RESERVED_PATHS))
+            self.put(o[a[0]].reservedRoutes(nebconfig.reservedPaths(a[1])))
         elif op == "nc.cv":
             self.put([[k, v] for k, v in o[a[0]].cvTargets().items()])
         elif op == "nc.entry":
@@ -532,22 +533,23 @@ class Runner(object):
             self.put([list(b) for b in bindings])
             self.put(errors)
         # --- controlhandler*.py ------------------------------------------
-        elif op == "h.new" and a[1] == "prog":
-            # As nebulae.py's start_programs(): no configData, the port from
-            # the block (the bindings come with setConfig).
-            config = o[a[5]]
-            try:
-                port = config.oscPort()
-            except ValueError:
-                port = nebconfig.DEFAULT_OSC_PORT
-            o[a[0]] = controlhandlerProg.ProgControlHandler(
-                self.cs, val(a[2]), None, a[3], bank=a[4], oscPort=port)
         elif op == "h.new":
             cls = {"base": controlhandler.ControlHandler,
                    "sc": controlhandlerSC.SCControlHandler,
-                   "pd": controlhandlerPD.PDControlHandler}[a[1]]
-            cfg = None if a[5] == "None" else o[a[5]].asDict()
-            o[a[0]] = cls(self.cs, val(a[2]), cfg, a[3], bank=a[4])
+                   "pd": controlhandlerPD.PDControlHandler,
+                   "prog": controlhandlerProg.ProgControlHandler}[a[1]]
+            config = None if a[5] == "None" else o[a[5]]
+            kwargs = {"bank": a[4]}
+            if a[1] in ("prog", "pd"):
+                # As nebulae.py's oscPort(): the block's oscport, else the bank's default.
+                port = controlhandlerPD.PD_PORT if a[1] == "pd" else nebconfig.DEFAULT_OSC_PORT
+                if config is not None:
+                    try:
+                        port = config.oscPort(port)
+                    except ValueError:
+                        pass
+                kwargs["oscPort"] = port
+            o[a[0]] = cls(self.cs, val(a[2]), None if config is None else config.asDict(), a[3], **kwargs)
         elif op == "h.setConfig":
             o[a[0]].setConfig(o[a[1]], self.path(a[2]))
         elif op == "h.state":
@@ -559,7 +561,7 @@ class Runner(object):
             h = o[a[0]]
             self.put([h.hold_active, h.hold_used, sorted(h.hold_blocked),
                       [[k, h.hold_since[k]] for k in sorted(h.hold_since)], h.cv_assign,
-                      [[k, h.page_sent[k]] for k in sorted(h.page_sent)], getattr(h, "rawReady", None),
+                      [[k, h.page_sent[k]] for k in sorted(h.page_sent)], h.rawReady,
                       sorted(h.holdFirstButtons()), sorted(h.holdButtons())])
         elif op == "h.chans":
             h = o[a[0]]
@@ -581,7 +583,7 @@ class Runner(object):
                       [[k, [list(t) for t in h.bindings[k]]] for k in sorted(h.bindings)]])
         elif op == "h.pd":
             h = o[a[0]]
-            self.put([[k, h.pd_sent[k]] for k in sorted(h.pd_sent)])
+            self.put([[k, h.osc_sent[k]] for k in sorted(h.osc_sent)])
         elif op == "h.rawChannels":
             self.put([c.name for c in o[a[0]].rawChannels()])
         # --- any method of an object -------------------------------------

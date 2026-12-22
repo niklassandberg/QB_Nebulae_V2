@@ -37,6 +37,10 @@ ctcsound.csoundInitialize(ctcsound.CSOUNDINIT_NO_SIGNAL_HANDLER)
 
 cfg_path = "/home/alarm/QB_Nebulae_V2/Code/config/"
 
+ENGINE_HANDLERS = {"supercollider": chSC.SCControlHandler,
+                   "puredata": chPD.PDControlHandler,
+                   "programs": chProg.ProgControlHandler}
+
 debug = False 
 debug_controls = False
 
@@ -57,11 +61,10 @@ class Nebulae(object):
             #self.currentInstr = "a_granularlooper"
             self.c = None
             self.pt = None 
-            self.st = None
             self.ui = None
             self.c_handle = None
             self.led_process = None
-            self.prog = None
+            self.engine_proc = None  # Pd or a program
             # Check the config file for last instr
             self.new_bank = None
             self.new_instr = None
@@ -257,19 +260,9 @@ class Nebulae(object):
                 # Store bank/instr to config
                 self.writeBootInstr()
                 # Get bank/instr from factory
-                if self.new_bank == "puredata":
-                    self.start_puredata(self.new_instr)
-                    self.run_puredata()
-                elif self.new_bank == "supercollider":
-                    self.start_supercollider(self.new_instr)
-                    self.run_supercollider()
-                elif self.new_bank == "programs":
-                    self.start_programs(self.new_instr)
-                    self.run_programs()
-                else:
+                if self.new_bank not in ENGINE_HANDLERS:
                     self.c.reset()
-                    self.start(self.new_instr, self.new_bank)
-                    self.run()
+                self.start_and_run(self.new_bank, self.new_instr)
             else:
                 self.classlog.info("Run Loop Ending.")
                 self.cleanup()
@@ -444,120 +437,122 @@ class Nebulae(object):
         except Exception as e:
             self.classlog.error("Error in wait_for_jack_to_die(): %s", e)
 
-    def start_supercollider(self, patch, fromSC=False):
+    # A bank on controlhandlerEncoders: the same steps for all of them; only
+    # how the engine starts (start_bank_engine) is the bank's own.
+    def start_engine(self, bank, name):
         try:
-            self.classlog.info("start_supercollider!!!!!")
+            self.log.spill_basic_info()
             self.launch_bootled()
-            
-            ##if csound is still alive
             if self.c is not None:
-                self.c.cleanup()
+                self.c.cleanup()  # Csound's instance is used up: start() makes a new one
                 self.c = None
+            self.currentInstr = name
+            self.newInstr = name
+            self.reloadKeeping(bank, name)
+            self.orc_handle.refreshFileHandler()
+            try:
+                config = nebconfig.NebConfig.read(bank, name)
+            except (OSError, ValueError) as e:
+                self.classlog.warning("No nebconfig from %s: %s", name, e)
+                config = nebconfig.NebConfig([])
 
-            self.currentInstr = patch
-            self.newInstr = patch
-
-            fullPathTmp = nebconfig.instrumentPath("supercollider", patch)
-            floader = fileloader.FileLoader()
-            fullPath = floader.copyFileInternaly(fullPathTmp,"/tmp/") #this remove bug if patch will be removed with floader.reload()
-            self.kill_bootled()
-            floader.reload()
-            self.launch_bootled()
-            if not os.path.exists(fullPathTmp):
-                fullPath = floader.copyFileInternaly(fullPath, nebconfig.instrumentDir("supercollider")) #if no new file, copy it back
-            else:
-                fullPath = fullPathTmp
-
-            self.orc_handle.refreshFileHandler() #also the audio files
-
-            reuseResources = fromSC and isinstance(self.c_handle, chSC.SCControlHandler)
-            scConfig = nebconfig.NebConfig.read("supercollider", patch)
-            self.kernelSwitch(patch, scConfig)
-            jack = self.jackSettings(patch, scConfig)
-            if reuseResources and self.runningJack() not in (None, jack):
-                self.classlog.info("%s wants %s: restarting scsynth", patch, self.jackUnit(jack))
-                self.close_sc()
-                reuseResources = False
+            # sclang and its scsynth stay from one patch to the next, unless
+            # the JACK settings change.
+            reuse = bank == "supercollider" and isinstance(self.c_handle, chSC.SCControlHandler)
+            self.kernelSwitch(name, config)
+            jack = self.jackSettings(name, config)
+            if reuse and self.runningJack() not in (None, jack):
+                self.classlog.info("%s wants %s: restarting scsynth", name, self.jackUnit(jack))
+                self.close_engine()
+                reuse = False
             self.writeBootInstr(jack)
+            if bank != "supercollider":
+                self.quit_scsynth()
             self.start_jack(jack)
             self.wait_for_jack_to_start()
-            scConfigData = scConfig.asDict()
-            scConfigData['output_period'] = [scConfig.outputPeriod()]
-            scConfigData['holdwithtrigg_combos'] = scConfig.holdWithTriggCombos()
-            if not reuseResources:
-                self.classlog.info("init SuperCollider handle")
-                self.c_handle = chSC.SCControlHandler(None, self.orc_handle.numFiles(), scConfigData, self.new_instr, bank="supercollider")
-                self.c_handle.startScOscServer()
-                self.c_handle.setCsoundPerformanceThread(None)
-                self.st = None #just to be sertain.
-            self.c_handle.setConfig(scConfig, self.pagesPath("supercollider", patch))
 
-            self.c_handle.enterSuperColliderMode()
-            self.classlog.info("Load patch!")
-            #self.kill_bootled() #maybe warning is because scsynth starts??? Moved here
-            self.c_handle.loadScSynth(fullPath)
+            if not reuse:
+                configData = config.asDict()
+                configData['output_period'] = [config.outputPeriod()]
+                configData['holdwithtrigg_combos'] = config.holdWithTriggCombos()
+                kwargs = {"bank": bank}
+                if bank != "supercollider":
+                    kwargs["oscPort"] = self.oscPort(bank, name, config)
+                self.c_handle = ENGINE_HANDLERS[bank](None, self.orc_handle.numFiles(), configData,
+                                                      self.new_instr, **kwargs)
+            self.c_handle.setConfig(config, self.pagesPath(bank, name))
+            self.c_handle.setCsoundPerformanceThread(None)
+            self.c_handle.enterNormalMode()
+            if self.c_handle.refused:
+                self.classlog.error("%s not started: its nebconfig block uses %s, reserved for Nebulae",
+                                    nebconfig.instrumentPath(bank, name), ", ".join(self.c_handle.refused))
+            self.start_bank_engine(bank, name, config)
             self.c_handle.startRawEncoders()
 
             self.kill_bootled()
             if self.c_handle.refused:
                 nebio.led_animation("error", "pulse")
-
-            
             self.loadUI()
             self.c_handle.sendAll()
-            self.c_handle.updateAll() # Update all values to ensure their at their initial state.
+            self.c_handle.updateAll()
             nebmixer.init()
             nebmixer.enable()
-
         except Exception as e:
-            self.classlog.error("Error in start_supercollider(): %s", e)
+            self.classlog.error("Error in start_engine(%s): %s", bank, e)
 
-    def start_puredata(self, patch):
+    # The stick's copy of the instruments replaces the device's: the one just
+    # chosen stays even when the stick no longer has it.
+    def reloadKeeping(self, bank, name):
+        path = nebconfig.instrumentPath(bank, name)
+        floader = fileloader.FileLoader()
+        kept = floader.copyFileInternaly(path, "/tmp/")
+        self.kill_bootled()
+        floader.reload()
+        self.launch_bootled()
+        if not os.path.exists(path):
+            floader.copyFileInternaly(kept, nebconfig.instrumentDir(bank))
+
+    def oscPort(self, bank, name, config):
+        default = chPD.PD_PORT if bank == "puredata" else nebconfig.DEFAULT_OSC_PORT
         try:
-            self.log.spill_basic_info()
-            # Csound's instance is used up: start() makes a new one when it comes back.
-            if self.c is not None:
-                self.c.cleanup()
-                self.c = None
-            self.c_handle = None
-            self.currentInstr = patch
-            self.newInstr = patch
-            floader = fileloader.FileLoader()
-            floader.reload()
-            try:
-                config = nebconfig.NebConfig.read("puredata", patch)
-            except (OSError, ValueError) as e:
-                self.classlog.warning("No nebconfig from %s: %s", patch, e)
-                config = nebconfig.NebConfig([])
-            self.kernelSwitch(patch, config)
-            jack = self.jackSettings(patch, config)
-            self.writeBootInstr(jack)
-            self.quit_scsynth()
-            self.start_jack(jack)
-            self.orc_handle.refreshFileHandler()
-            fullPath = nebconfig.instrumentPath("puredata", patch)
+            return config.oscPort(default)
+        except ValueError as e:
+            self.classlog.error("%s: %s", name, e)
+            return default
+
+    # sclang loads the patch (or frees the old one: refused); Pd and a program
+    # are started, unless refused.
+    def start_bank_engine(self, bank, name, config):
+        path = nebconfig.instrumentPath(bank, name)
+        if bank == "supercollider":
+            self.c_handle.startScOscServer()
+            self.c_handle.loadScSynth(path)
+            return
+        if self.c_handle.refused:
+            return
+        if bank == "puredata":
             cmd = "pd -jack -rt -callback -nogui -verbose".split() if debug else "pd -jack -rt -callback -nogui".split()
             for lib in ("else", "cyclone"):
                 libDir = "/usr/lib/pd/extra/" + lib
                 if os.path.isdir(libDir):
                     cmd += ["-path", libDir, "-lib", lib]
-            cmd.append(pdconvert.forNebulae(fullPath))
-            
-            self.wait_for_jack_to_start()
-            
-            self.pt = subprocess.Popen(cmd)
+            cmd.append(pdconvert.forNebulae(path))
+        else:
+            program = config.run()
+            if program is None:
+                self.classlog.error("%s has no run entry: nothing started", path)
+                return
+            cmd = [program, "--port", str(self.c_handle.oscPort), path]
+            if program.endswith(".sh"):
+                cmd.insert(0, "sh")
+            elif program.endswith(".py"):
+                cmd.insert(0, "python3")
+            elif os.path.isfile(program) and not os.access(program, os.X_OK):
+                os.chmod(program, 0o755)
+        self.classlog.info("Starting %s", " ".join(cmd))
+        self.engine_proc = subprocess.Popen(cmd)
+        self.wait_for_port(self.engine_proc, self.c_handle.oscPort, name)
 
-            self.wait_for_port(self.pt, chPD.PD_PORT, "PureData")
-            self.c_handle = chPD.PDControlHandler(None, self.orc_handle.numFiles(), None, self.new_instr, bank="puredata")
-            self.c_handle.setCsoundPerformanceThread(None)
-            self.c_handle.enterPureDataMode()
-            self.loadUI()
-            nebmixer.init()
-            nebmixer.enable()
-        except Exception as e:
-            self.classlog.error("Error in start_puredata(): %s", e)
-
-    # Until Pd listens on its netreceive port 3000 (the patch is loaded).
     # Until Pd or the program listens on its OSC port: what is sent before is
     # lost (UDP), what comes after waits in the socket until it is read.
     def wait_for_port(self, proc, port, what, timeout=5.0):
@@ -580,11 +575,9 @@ class Nebulae(object):
             time.sleep(0.02)
         self.classlog.warning("%s not listening on port %d after %.1f s", what, port, timeout)
 
-    def run_puredata(self):
+    def run_engine(self):
         try:
-            new_instr = None
             request = False
-            self.c_handle.enterPureDataMode()
             profile = loopprofile.LoopProfile(self.classlog)
             while(request != True):
                 self.c_handle.updateAll()
@@ -594,230 +587,45 @@ class Nebulae(object):
                 profile.tick()
                 request = self.ui.getReloadRequest()
             nebmixer.disable()
-            if request == True:
-                self.classlog.info("Received Reload Request from UI")
-                self.classlog.info("index of new instr is: %s", str(self.c_handle.instr_sel_idx))
-                self.new_instr = self.ui.getNewInstr()
-                self.new_bank = self.c_handle.getInstrSelBank()
-                self.ui.reload_flag = False
-                self.classlog.info("Reloading %s from %s", self.new_instr, self.new_bank)
-                self.writeBootInstr()
-                if self.new_bank == "puredata":
-                    self.close_puredata()
-                    self.start_puredata(self.new_instr)
-                    self.run_puredata()
-                elif self.new_bank == "supercollider":
-                    self.close_puredata()
-                    self.start_supercollider(self.new_instr)
-                    self.run_supercollider()
-                elif self.new_bank == "programs":
-                    self.close_puredata()
-                    self.start_programs(self.new_instr)
-                    self.run_programs()
-                else:
-                    self.close_puredata()
-                    self.start(self.new_instr, self.new_bank)
-                    self.run()
-            else:
-                self.classlog.info("Run Loop Ending.")
-                self.close_puredata()
-                self.classlog.info("Goodbye!")
-                sys.exit()
+            self.first_run = False
+            self.classlog.info("Received Reload Request from UI")
+            self.new_instr = self.ui.getNewInstr()
+            self.new_bank = self.c_handle.getInstrSelBank()
+            self.ui.reload_flag = False
+            self.classlog.info("Reloading %s from %s", self.new_instr, self.new_bank)
+            self.writeBootInstr()
+            if not (self.new_bank == "supercollider" and isinstance(self.c_handle, chSC.SCControlHandler)):
+                self.close_engine()
+            self.start_and_run(self.new_bank, self.new_instr)
         except Exception as e:
-            self.classlog.error("Error in run_puredata(): %s", e)
+            self.classlog.error("Error in run_engine(): %s", e)
 
-    def run_supercollider(self):
+    def close_engine(self):
         try:
-            request = False
-            profile = loopprofile.LoopProfile(self.classlog)
-            while(request != True):
-                self.c_handle.updateAll()
-                self.ui.update()
-                profile.tick()
-                request = self.ui.getReloadRequest()
-            nebmixer.disable()
-            if isinstance(self.c_handle, chSC.SCControlHandler):
-                self.c_handle.setRawActive(False)
-            if request == True:
-                self.first_run = False
-                self.classlog.info("Received Reload Request from UI")
-                self.classlog.info("index of new instr is: %s", str(self.c_handle.instr_sel_idx))
-                self.new_instr = self.ui.getNewInstr()
-                self.classlog.info("new instr: %s", self.new_instr)
-                self.new_bank = self.c_handle.getInstrSelBank()
-                self.classlog.info("new bank: %s", self.new_bank)
-                self.ui.reload_flag = False
-                self.classlog.info("Reloading %s from %s", self.new_instr, self.new_bank)
-                self.writeBootInstr()
-                if self.new_bank == "puredata":
-                    self.close_sc()
-                    self.start_puredata(self.new_instr)
-                    self.run_puredata()
-                elif self.new_bank == "supercollider":
-                    self.start_supercollider(self.new_instr,True)
-                    self.run_supercollider()
-                elif self.new_bank == "programs":
-                    self.close_sc()
-                    self.start_programs(self.new_instr)
-                    self.run_programs()
-                else:
-                    time.sleep(0.5)
-                    self.close_sc()
-                    self.start(self.new_instr, self.new_bank)
-                    self.run()
-            else:
-                self.classlog.info("Run Loop Ending.")
-                self.close_sc()
-                self.classlog.info("Goodbye!")
-                sys.exit()
-        except Exception as e:
-            self.classlog.error("Error in run_supercollider(): %s", e)
-
-    def close_sc(self):
-        #os.system("sudo killall sclang")
-        #os.system("sudo killall jackd") #chould not be needed but just to be sure
-        if isinstance(self.c_handle, chSC.SCControlHandler):
-            self.c_handle.closeScSynthProcess()
-        self.c_handle.closeSockets()
-        self.st = None
-
-    def close_puredata(self):
-        try:
-            if self.pt is not None:
-                self.classlog.info("Terminating PureData process")
-                self.pt.terminate()
-                self.classlog.info("wait on terminating PureData...")
-                timeout = 4.0
-                start = time.time()
-                while self.pt.poll() is None:
-                    if time.time() - start > timeout:
-                        self.classlog.error(
-                            "PureData did not terminate in time, killing"
-                        )
-                        self.pt.kill()
-                        break
-                    time.sleep(0.1)
-        except Exception as e:
-            self.classlog.error("Error in cleanup_puredata(): %s", e)
-        os.system("killall pt")
-        # The engine's OSC channel; the next engine opens its own.
-        if isinstance(self.c_handle, chPD.PDControlHandler):
             self.c_handle.closeSockets()
-        self.pt = None
+            if self.engine_proc is not None:
+                self.classlog.info("Stopping %s", self.currentInstr)
+                self.engine_proc.terminate()
+                try:
+                    self.engine_proc.wait(timeout=4.0)
+                except subprocess.TimeoutExpired:
+                    self.classlog.error("%s did not stop in time, killing it", self.currentInstr)
+                    self.engine_proc.kill()
+                    self.engine_proc.wait()
+        except Exception as e:
+            self.classlog.error("Error in close_engine(): %s", e)
+        self.engine_proc = None
+
+    def start_and_run(self, bank, instr):
+        if bank in ENGINE_HANDLERS:
+            self.start_engine(bank, instr)
+            self.run_engine()
+        else:
+            self.start(instr, bank)
+            self.run()
 
     def pagesPath(self, bank, name):
         return nebconfig.instrumentDir(bank) + name + encoderpages.PAGES_EXT
-
-    def start_programs(self, name):
-        try:
-            self.log.spill_basic_info()
-            if self.c is not None:
-                self.c.cleanup()
-                self.c = None
-            self.c_handle = None
-            self.currentInstr = name
-            self.newInstr = name
-            floader = fileloader.FileLoader()
-            floader.reload()
-            config = nebconfig.NebConfig.read("programs", name)
-            self.kernelSwitch(name, config)
-            jack = self.jackSettings(name, config)
-            self.writeBootInstr(jack)
-            self.quit_scsynth()
-            self.start_jack(jack)
-            self.orc_handle.refreshFileHandler()
-            try:
-                port = config.oscPort()
-            except ValueError as e:
-                self.classlog.error("%s.prog: %s", name, e)
-                port = nebconfig.DEFAULT_OSC_PORT
-            self.wait_for_jack_to_start()
-            program = config.run()
-            refused = config.reservedRoutes(chProg.ProgControlHandler.RESERVED_PATHS)
-            if refused:
-                self.classlog.error("%s.prog not started: its nebconfig block routes to %s, reserved for Nebulae",
-                                    name, ", ".join(refused))
-            elif program is None:
-                self.classlog.error("%s.prog has no run entry: nothing started", name)
-            else:
-                cmd = [program, "--port", str(port), nebconfig.instrumentPath("programs", name)]
-                if program.endswith(".sh"):
-                    cmd.insert(0, "sh")
-                elif program.endswith(".py"):
-                    cmd.insert(0, "python3")
-                elif os.path.isfile(program) and not os.access(program, os.X_OK):
-                    os.chmod(program, 0o755)
-                self.classlog.info("Starting %s", " ".join(cmd))
-                self.prog = subprocess.Popen(cmd)
-                self.wait_for_port(self.prog, port, "The program")
-            self.c_handle = chProg.ProgControlHandler(None, self.orc_handle.numFiles(), None, self.new_instr,
-                                                      bank="programs", oscPort=port)
-            self.c_handle.setConfig(config, self.pagesPath("programs", name))
-            self.c_handle.setCsoundPerformanceThread(None)
-            self.c_handle.enterProgramsMode()
-            if refused:
-                nebio.led_animation("error", "pulse")
-            self.loadUI()
-            nebmixer.init()
-            nebmixer.enable()
-        except Exception as e:
-            self.classlog.error("Error in start_programs(): %s", e)
-
-    def run_programs(self):
-        try:
-            request = False
-            self.c_handle.enterProgramsMode()
-            profile = loopprofile.LoopProfile(self.classlog)
-            while(request != True):
-                self.c_handle.updateAll()
-                self.ui.update()
-                profile.tick()
-                request = self.ui.getReloadRequest()
-            nebmixer.disable()
-            if request == True:
-                self.classlog.info("Received Reload Request from UI")
-                self.new_instr = self.ui.getNewInstr()
-                self.new_bank = self.c_handle.getInstrSelBank()
-                self.ui.reload_flag = False
-                self.classlog.info("Reloading %s from %s", self.new_instr, self.new_bank)
-                self.writeBootInstr()
-                self.close_programs()
-                if self.new_bank == "puredata":
-                    self.start_puredata(self.new_instr)
-                    self.run_puredata()
-                elif self.new_bank == "supercollider":
-                    self.start_supercollider(self.new_instr)
-                    self.run_supercollider()
-                elif self.new_bank == "programs":
-                    self.start_programs(self.new_instr)
-                    self.run_programs()
-                else:
-                    self.start(self.new_instr, self.new_bank)
-                    self.run()
-            else:
-                self.classlog.info("Run Loop Ending.")
-                self.close_programs()
-                self.classlog.info("Goodbye!")
-                sys.exit()
-        except Exception as e:
-            self.classlog.error("Error in run_programs(): %s", e)
-
-    def close_programs(self):
-        try:
-            if self.prog is not None:
-                self.classlog.info("Stopping the program")
-                self.prog.terminate()
-                try:
-                    self.prog.wait(timeout=4.0)
-                except subprocess.TimeoutExpired:
-                    self.classlog.error("The program did not stop in time, killing it")
-                    self.prog.kill()
-                    self.prog.wait()
-        except Exception as e:
-            self.classlog.error("Error in close_programs(): %s", e)
-        if isinstance(self.c_handle, chProg.ProgControlHandler):
-            self.c_handle.closeSockets()
-        self.prog = None
 
     def loadUI(self):
         try:
@@ -852,17 +660,6 @@ class Nebulae(object):
 ### NEBULAE ###
 try:
     app = Nebulae()
-    if app.new_bank == "puredata":
-        app.start_puredata(app.new_instr)
-        app.run_puredata()
-    elif app.new_bank == "supercollider":
-        app.start_supercollider(app.new_instr)
-        app.run_supercollider()
-    elif app.new_bank == "programs":
-        app.start_programs(app.new_instr)
-        app.run_programs()
-    else:
-        app.start(app.new_instr, app.new_bank)
-        app.run()
+    app.start_and_run(app.new_bank, app.new_instr)
 except Exception:
     ClassLogger.logCrash("Unhandled error in main execution")

@@ -11,7 +11,7 @@ nc.new ch h.scd
 h.new h sc 5 p supercollider cp
 h.setConfig h cp p.pages
 h.startScOscServer h
-h.enterSuperColliderMode h
+h.enterNormalMode h
 h.startRawEncoders h
 time 5000
 calls

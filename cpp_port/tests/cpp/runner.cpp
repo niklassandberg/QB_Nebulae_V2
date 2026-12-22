@@ -197,6 +197,7 @@ public:
     void encoder_set_raw(int id, int on) override { call("encoder_set_raw", {I(id), I(on)}); }
     int encoder_raw(int id) override { return call("encoder_raw", {I(id)}); }
     void encoder_set_click(int id, int on) override { call("encoder_set_click", {I(id), I(on)}); }
+    void engine_set(int target, const std::string &prefix) override { call("engine_set", {I(target), S(prefix)}); }
     void set_eol(int h) override { call("set_eol", {I(h)}); }
     int set_input_rates(int s, int d, int a) override { return call("set_input_rates", {I(s), I(d), I(a)}); }
     int input_scan_hz() override { return call("input_scan_hz"); }
@@ -987,7 +988,7 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
         put(strs(errors));
     }
     else if (op == "nc.reservedSC") { put(strs(o(a.at(0)).nc->reservedRoutes(SCLANG_RESERVED_PATHS))); }
-    else if (op == "nc.reservedProg") { put(strs(o(a.at(0)).nc->reservedRoutes(PROG_RESERVED_PATHS))); }
+    else if (op == "nc.reservedProg") { put(strs(o(a.at(0)).nc->reservedRoutes(reservedPaths(a.at(1))))); }
     else if (op == "nc.cv") {
         std::vector<Value> l;
         for (auto &[e, t] : o(a.at(0)).nc->cvTargets()) l.push_back(L({S(e), t ? S(*t) : Value()}));
@@ -1025,18 +1026,20 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
         };
         Csound *cs = cs_.get();
         try {
-            if (a.at(1) == "prog") {
-                // As nebulae.py's start_programs(): no configData, the port and bindings from the block.
-                NebConfig &config = *o(a.at(5)).nc;
-                int port;
-                try {
-                    port = config.oscPort();
-                } catch (const PyError &) {
-                    port = DEFAULT_OSC_PORT;
+            if (a.at(1) == "prog" || a.at(1) == "pd") {
+                // As nebulae.py's oscPort(): the block's oscport, else the bank's default.
+                int port = a.at(1) == "pd" ? PD_PORT : DEFAULT_OSC_PORT;
+                if (a.at(5) != "None") {
+                    try {
+                        port = o(a[5]).nc->oscPort(port);
+                    } catch (const PyError &) {
+                    }
                 }
-                ob.h = std::make_unique<ProgControlHandler>(cs, val(a.at(2)), nullptr, a.at(3), a.at(4), port, env);
-            } else if (a.at(1) == "pd")
-                ob.h = std::make_unique<PDControlHandler>(cs, val(a.at(2)), ob.ncDict.get(), a.at(3), a.at(4), env);
+                if (a.at(1) == "pd")
+                    ob.h = std::make_unique<PDControlHandler>(cs, val(a.at(2)), ob.ncDict.get(), a.at(3), a.at(4), port, env);
+                else
+                    ob.h = std::make_unique<ProgControlHandler>(cs, val(a.at(2)), ob.ncDict.get(), a.at(3), a.at(4), port, env);
+            }
             else if (a.at(1) == "base")
                 ob.h = std::make_unique<ControlHandler>(cs, val(a.at(2)), ob.ncDict.get(), a.at(3), a.at(4), env);
             else if (a.at(1) == "sc") {
@@ -1067,9 +1070,8 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
         for (auto &[k, v] : h.page_sent) sent.push_back(L({S(k), F(v)}));
         for (auto &b : h.holdFirstButtons()) first.push_back(S(b));
         for (auto &b : h.holdButtons()) buttons.push_back(S(b));
-        auto *scH = dynamic_cast<SCControlHandler *>(&h);
         put(L({h.hold_active ? S(*h.hold_active) : Value(), B(h.hold_used), L(blocked), L(since), B(h.cv_assign),
-               L(sent), scH ? B(scH->rawReady) : Value(), L(first), L(buttons)}));
+               L(sent), B(h.rawReady), L(first), L(buttons)}));
     }
     else if (op == "h.chans") {
         ControlHandler &h = *o(a.at(0)).h;
@@ -1093,7 +1095,7 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
     else if (op == "h.prog") {
         auto *h = dynamic_cast<ProgControlHandler *>(o(a.at(0)).h.get());
         if (!h) throw PyError("AttributeError", a[0]);
-        put(L({I(h->oscPort), B(h->speed_leds), strs(h->refused), oscSent(*h), oscBindings(*h)}));
+        put(L({I(h->oscPort), h->speed_leds ? S(*h->speed_leds) : Value(), strs(h->refused), oscSent(*h), oscBindings(*h)}));
     }
     else if (op == "h.sc") {
         SCControlHandler &h = sc(a.at(0));
@@ -1101,18 +1103,16 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
         std::sort(buses.begin(), buses.end());
         std::vector<Value> busList;
         for (auto &[k, bus] : buses) busList.push_back(L({S(k), I(bus)}));
-        put(L({L(busList), S(h.sc_routes), strs(h.refused), B(h.speed_leds), oscSent(h), oscBindings(h)}));
+        put(L({L(busList), S(h.sc_routes), strs(h.refused), h.speed_leds ? S(*h.speed_leds) : Value(), oscSent(h), oscBindings(h)}));
     }
     else if (op == "h.pd") {
         auto *h = dynamic_cast<PDControlHandler *>(o(a.at(0)).h.get());
         if (!h) throw PyError("AttributeError", a[0]);
-        std::vector<Value> sent;
-        for (auto &[k, v] : h->pd_sent) sent.push_back(L({S(k), v}));
-        put(L(sent));
+        put(oscSent(*h));
     }
     else if (op == "h.rawChannels") {
         std::vector<Value> l;
-        for (auto *chn : sc(a.at(0)).rawChannels()) l.push_back(S(chn->name));
+        for (auto *chn : enc(a.at(0)).rawChannels()) l.push_back(S(chn->name));
         put(L(l));
     }
     // --- any method of an object ----------------------------------------------------
@@ -1153,6 +1153,8 @@ void Runner::nebioOp(const std::string &name, const std::vector<std::string> &a)
     else if (name == "encoder_set_raw") { nebio::encoder_set_raw(str(0), arg(1).truthy()); put(Value()); }
     else if (name == "encoder_raw") put(B(nebio::encoder_raw(str(0))));
     else if (name == "encoder_set_click") { nebio::encoder_set_click(str(0), arg(1).truthy()); put(Value()); }
+    else if (name == "engine_set") { nebio::engine_set(str(0), str(1)); put(Value()); }
+    else if (name == "engine_start_listener") { nebio::engine_start_listener(); put(Value()); }
     else if (name == "set_eol") { nebio::set_eol(arg(0).truthy()); put(Value()); }
     else if (name == "set_input_rates") put(tuple3(nebio::set_input_rates(arg(0), arg(1), arg(2))));
     else if (name == "input_rates") put(tuple3(nebio::input_rates()));
@@ -1444,24 +1446,13 @@ void Runner::handlerMethod(ControlHandler &h, const std::string &m, const std::v
     else if (m == "sendPath") { needE().sendPath(str(0), arg(1).number()); none(); }
     else if (m == "routePath") { needE().routePath(str(0), arg(1).number()); none(); }
     else if (m == "sendControl") { needE().sendControl(str(0), arg(1)); none(); }
-    // controlhandlerProg
-    else if (m == "playbackSpeed" || m == "enterProgramsMode") {
-        auto *p = dynamic_cast<ProgControlHandler *>(&h);
-        if (!p) throw PyError("AttributeError", m);
-        if (m == "enterProgramsMode") { p->enterProgramsMode(); none(); }
-        else put(p->playbackSpeed() ? F(*p->playbackSpeed()) : Value());
+    else if (m == "playbackSpeed") {
+        auto speed = needE().playbackSpeed();
+        put(speed ? F(*speed) : Value());
     }
-    // controlhandlerPD
-    else if (m == "enterPureDataMode") {
-        auto *p = dynamic_cast<PDControlHandler *>(&h);
-        if (!p) throw PyError("AttributeError", m);
-        p->enterPureDataMode();
-        none();
-    }
+    else if (m == "startRawEncoders") { needE().startRawEncoders(); none(); }
+    else if (m == "setRawActive") { needE().setRawActive(arg(0).truthy()); none(); }
     // controlhandlerSC
-    else if (m == "startRawEncoders") { needS().startRawEncoders(); none(); }
-    else if (m == "setRawActive") { needS().setRawActive(arg(0).truthy()); none(); }
-    else if (m == "enterSuperColliderMode") { needS().enterSuperColliderMode(); none(); }
     else if (m == "startScOscServer") { needS().startScOscServer(); none(); }
     else if (m == "synthIsUpStatus") { needS().synthIsUpStatus(); none(); }
     else if (m == "waitForSclangPort") put(B(v.empty() ? needS().waitForSclangPort() : needS().waitForSclangPort(arg(0).number())));

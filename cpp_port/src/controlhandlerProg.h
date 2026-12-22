@@ -1,8 +1,8 @@
 // controlhandlerProg.py: the programs bank. Every route of the .prog goes to
-// the program as OSC.
+// the program as OSC on its port. Base of the Pd bank too, whose engine is OSC
+// on a port as well.
 #pragma once
 
-#include <set>
 #include <string>
 
 #include "controlhandlerEncoders.h"
@@ -15,12 +15,10 @@ public:
                        std::string bank, int oscPort, HandlerEnv env = HandlerEnv());
 
     void closeSockets() override;
-    // Nebulae saves what it sends; /neb/save is for a program's own values.
-    void saveInstrument() override;
+    std::string engineMode() const override { return "programs"; }
+    std::string engineTarget() const override { return "osc"; }
     void sendPath(const std::string &path, double value) override;
-    const std::set<std::string> &reservedPaths() const override { return PROG_RESERVED_PATHS; }
-    void enterProgramsMode();
-    void enterNormalMode() override { enterProgramsMode(); }
+    void enterNormalMode() override;
 
     int oscPort;
 };

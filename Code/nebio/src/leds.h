@@ -50,7 +50,7 @@ public:
     // Remembered always, shown while sclang owns the LED.
     void setScRgb(int id, double r, double g, double b);
     void setScOwned(int id, bool owned);
-    void clearSc();  // new patch: forget sclang's colours
+    void clearSc();  // new instrument: forget the engine's colours
 
 private:
     Leds() = default;

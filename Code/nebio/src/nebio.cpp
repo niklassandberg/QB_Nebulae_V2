@@ -28,9 +28,6 @@ const char *lastError() { return errorText; }
 using nebio::CardClip;
 using nebio::Inputs;
 using nebio::Leds;
-using nebio::OscLink;
-using nebio::ScsynthLink;
-using nebio::ScLink;
 
 extern "C" {
 
@@ -40,8 +37,8 @@ int nebio_inputs_init(void) { return Inputs::instance().init(); }
 int nebio_leds_init(void) { return Leds::instance().init(); }
 
 void nebio_shutdown(void) {
-    ScLink::instance().stopListener();
-    ScLink::instance().closeSender();
+    nebio::stopListener();
+    nebio::sclang().close();
     Leds::instance().shutdown();
     Inputs::instance().shutdown();
 }
@@ -67,6 +64,10 @@ void nebio_encoder_set_raw(int id, int on) {
 }
 int nebio_encoder_raw(int id) { return Inputs::instance().encoderRaw(id) ? 1 : 0; }
 void nebio_encoder_set_click(int id, int on) { Inputs::instance().setEncoderClick(id, on != 0); }
+void nebio_engine_set(int target, const char *prefix) {
+    nebio::setEngine(target);
+    Inputs::instance().setEnginePrefix(prefix ? prefix : "");
+}
 void nebio_set_eol(int high) { Inputs::instance().setEol(high); }
 int nebio_set_input_rates(int scan_hz, int digital_hz, int adc_hz) {
     return Inputs::instance().setRates(scan_hz, digital_hz, adc_hz);
@@ -102,28 +103,32 @@ void nebio_led_set_stagger(int on) { Leds::instance().setStagger(on != 0); }
 
 // ---- SuperCollider ---------------------------------------------------------
 
-int nebio_sc_open_sender(void) { return ScLink::instance().openSender() ? 0 : -1; }
-void nebio_sc_close_sender(void) { ScLink::instance().closeSender(); }
-int nebio_sc_sender_open(void) { return ScLink::instance().senderOpen(); }
-int nebio_sc_start_listener(void) { return ScLink::instance().startListener() ? 0 : -1; }
-void nebio_sc_stop_listener(void) { ScLink::instance().stopListener(); }
-int nebio_sc_listener_running(void) { return ScLink::instance().listenerRunning(); }
+int nebio_sc_open_sender(void) { return nebio::openSclang() ? 0 : -1; }
+void nebio_sc_close_sender(void) { nebio::sclang().close(); }
+int nebio_sc_sender_open(void) { return nebio::sclang().isOpen(); }
+int nebio_sc_start_listener(void) { return nebio::startListener() ? 0 : -1; }
+void nebio_sc_stop_listener(void) { nebio::stopListener(); }
+int nebio_sc_listener_running(void) { return nebio::listenerRunning(); }
 
-void nebio_sc_send_path_int(const char *path, int value) { ScLink::instance().sendPathInt(path, value); }
-void nebio_sc_send_path_float(const char *path, double value) {
-    ScLink::instance().sendPathFloat(path, value);
-}
-void nebio_sc_load(const char *file, const char *routes) { ScLink::instance().loadPatch(file, routes); }
+void nebio_sc_send_path_int(const char *path, int value) { nebio::sclang().sendInt(path, value); }
+void nebio_sc_send_path_float(const char *path, double value) { nebio::sclang().sendFloat(path, value); }
+void nebio_sc_load(const char *file, const char *routes) { nebio::loadPatch(file, routes); }
 
-int nebio_sc_synth_is_up(void) { return ScLink::instance().synthIsUp; }
-void nebio_sc_set_synth_down(void) { ScLink::instance().synthIsUp = false; }
+int nebio_sc_synth_is_up(void) { return nebio::synthIsUp; }
+void nebio_sc_set_synth_down(void) { nebio::synthIsUp = false; }
 
 // ---- Programs bank ---------------------------------------------------------
 
-int nebio_osc_open(int port) { return OscLink::instance().open(port) ? 0 : -1; }
-void nebio_osc_close(void) { OscLink::instance().close(); }
-void nebio_osc_send_float(const char *path, double value) { OscLink::instance().sendFloat(path, value); }
-void nebio_scsynth_set(int bus, double value) { ScsynthLink::instance().setBus(bus, value); }
+int nebio_osc_open(int port) { return nebio::oscEngine().open(port) ? 0 : -1; }
+void nebio_osc_close(void) { nebio::oscEngine().close(); }
+void nebio_osc_send_float(const char *path, double value) { nebio::oscEngine().sendFloat(path, value); }
+
+void nebio_scsynth_set(int bus, double value) {
+    lo_message m = lo_message_new();
+    lo_message_add_int32(m, bus);
+    lo_message_add_float(m, static_cast<float>(value));
+    nebio::scsynth().send("/c_set", m);
+}
 
 // ---- Codec card ------------------------------------------------------------
 

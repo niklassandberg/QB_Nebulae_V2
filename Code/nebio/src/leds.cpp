@@ -201,7 +201,7 @@ void Leds::setButton(int id, double brightness) {
 void Leds::setRgb(int id, double r, double g, double b, double brightness) {
     if (id < 0 || id > 3) return;
     std::lock_guard<std::mutex> lock(mutex_);
-    if (scOwned_[id]) return;  // sclang drives this LED
+    if (scOwned_[id]) return;  // the engine drives this LED (raw encoder)
     staged_[kRgbChannel[id][0]] = rgbOff(r, brightness);
     staged_[kRgbChannel[id][1]] = rgbOff(g, brightness);
     staged_[kRgbChannel[id][2]] = rgbOff(b, brightness);

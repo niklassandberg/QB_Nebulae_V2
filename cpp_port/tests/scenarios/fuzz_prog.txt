@@ -8,7 +8,7 @@ file.write m.prog nebconfigbegin|oscport,3020|osc:pitch,/rings/note,24,84|osc:sp
 nc.new cm m.prog
 h.new h prog 5 a programs ca
 h.setConfig h ca a.pages
-h.enterProgramsMode h
+h.enterNormalMode h
 time 5000
 calls
 advance 0.0025

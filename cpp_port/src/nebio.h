@@ -3,8 +3,10 @@
 #pragma once
 
 #include <map>
+#include <optional>
 #include <string>
 #include <tuple>
+#include <vector>
 
 #include "nebio_api.h"
 #include "pyvalue.h"
@@ -28,6 +30,11 @@ int encoder_steps(int id);
 void encoder_set_raw(const std::string &name, bool on);  // PyError KeyError: unknown name
 bool encoder_raw(const std::string &name);
 void encoder_set_click(const std::string &name, bool on);
+// The bank's engine, "sclang" or "osc" (ENGINE_TARGETS): where the raw
+// encoders go, as "<prefix>/enc/<name>".
+void engine_set(const std::string &target, const std::string &prefix);  // PyError KeyError: unknown target
+// The engine's LED colours (/neb/led/...) and sclang's /sc/up, on 3011.
+void engine_start_listener();
 void set_eol(bool high);
 std::tuple<int, int, int> set_input_rates(const Value &scan, const Value &digital, const Value &adc);
 std::tuple<int, int, int> input_rates();

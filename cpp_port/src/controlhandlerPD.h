@@ -1,33 +1,21 @@
-// controlhandlerPD.py: the Pure Data bank. Every channel goes to Pd as OSC on
-// UDP port 3000 ("/start 0.5", read by [netreceive -u -b 3000] -> [oscparse]
-// -> [list trim]).
+// controlhandlerPD.py: the Pure Data bank, OSC on a port as the programs bank
+// (3000 unless its block has an oscport entry: [netreceive -u -b 3000] ->
+// [oscparse] -> [list trim]); the same nebconfig block, as comment boxes.
 #pragma once
 
-#include <map>
 #include <string>
-#include <vector>
 
-#include "controlhandler.h"
+#include "controlhandlerProg.h"
 
 namespace neb {
 
 constexpr int PD_PORT = 3000;
 
-class PDControlHandler : public ControlHandler {
+class PDControlHandler : public ProgControlHandler {
 public:
-    PDControlHandler(Csound *csound, const Value &numberFiles, const OrderedDict *configData,
-                     std::string instr = "a_granularlooper", std::string bank = "instr",
-                     HandlerEnv env = HandlerEnv());
+    using ProgControlHandler::ProgControlHandler;
 
-    void closeSockets() override;
-    void enterPureDataMode();
-    void enterNormalMode() override { enterPureDataMode(); }
-    // nebulae.py starts the handler once Pd listens: everything goes on the
-    // first pass, then only changes.
-    void sendPdMessages(const std::vector<ControlChannel *> &chans);
-    void updateAll() override;
-
-    std::map<std::string, Value> pd_sent;  // a change is as Python sees it: 1 == 1.0
+    std::string engineMode() const override { return "puredata"; }
 };
 
 }  // namespace neb

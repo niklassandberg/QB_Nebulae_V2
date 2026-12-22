@@ -11,16 +11,30 @@ namespace neb {
 
 const std::string SCSYNTH_PREFIX = "/scsynth/";
 const std::string SCLANG_PREFIX = "/sclang/";
-const std::vector<std::string> SCLANG_RESERVED = {"loadScFile", "hasbeenloaded", "save", "quit", "free",
-                                                  "enc/pitch", "enc/speed", "enc/pitch/click", "enc/speed/click"};
+const std::vector<std::string> NEB_MESSAGES = {"save", "enc/pitch", "enc/speed", "enc/pitch/click", "enc/speed/click"};
+const std::vector<std::string> SCLANG_RESERVED = {"loadScFile", "hasbeenloaded", "quit", "free"};
 
 const std::set<std::string> SCLANG_RESERVED_PATHS = [] {
     std::set<std::string> paths;
+    for (auto &name : NEB_MESSAGES) paths.insert(SCLANG_PREFIX + name);
     for (auto &name : SCLANG_RESERVED) paths.insert(SCLANG_PREFIX + name);
     return paths;
 }();
 
-const std::set<std::string> PROG_RESERVED_PATHS = {"/neb/save"};
+std::set<std::string> reservedPaths(const std::string &prefix) {
+    std::set<std::string> paths;
+    for (auto &name : NEB_MESSAGES) paths.insert(prefix + "/" + name);
+    return paths;
+}
+
+std::string oscPrefix(const std::string &name) {
+    std::string out = "/";
+    for (unsigned char c : name) {
+        if (c >= 0x80 && c < 0xC0) continue;  // UTF-8: one "_" per character, as Python
+        out += (std::isalnum(c) || c == '_' || c == '.' || c == '-') ? static_cast<char>(c) : '_';
+    }
+    return out;
+}
 
 namespace {
 
@@ -306,13 +320,13 @@ double NebConfig::outputPeriod() const {
 
 std::optional<std::string> NebConfig::speedLeds() const {
     std::string v = lower(strip(value("speedleds", "")));
-    if (v == "playback") return v;
+    if (v == "playback" || v == "off") return v;
     return std::nullopt;
 }
 
-int NebConfig::oscPort() const {
+int NebConfig::oscPort(int def) const {
     auto v = value("oscport");
-    if (!v) return DEFAULT_OSC_PORT;
+    if (!v) return def;
     long long port = pyInt(*v).value_or(0);
     if (!(1024 <= port && port <= 65535))
         throw PyError("ValueError", "oscport " + repr(*v) + ": a UDP port, 1024..65535");

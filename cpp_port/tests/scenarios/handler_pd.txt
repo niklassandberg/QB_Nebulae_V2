@@ -1,6 +1,7 @@
-# controlhandlerPD.py: the Pure Data bank: OSC "/name value" on port 3000,
-# everything on the first pass, then only changes; the 1 ms sleep per pass;
-# modes. nebconfig.py's .pd comment boxes.
+# controlhandlerPD.py: the Pure Data bank: OSC "/name value" on port 3000 for
+# a control without an osc: line, everything on the first pass, then only
+# changes; modes; the programs bank's nebconfig block (osc:, page:, button
+# modes). nebconfig.py's .pd comment boxes.
 cs.none
 mx.reset lib
 # CV inputs at 0 V
@@ -16,8 +17,12 @@ file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|d
 adc 1 0 1000
 adc 1 2 3000
 h.new h pd 4 mypatch puredata None
+file.write mypatch.pd #N\_canvas\_0\_50\_450\_300\_12;
+nc.new cp mypatch.pd
+h.setConfig h cp mypatch.pages
 calls
-h.enterPureDataMode h
+h.prog h
+h.enterNormalMode h
 h.state h
 calls
 # the first pass: everything
@@ -118,3 +123,37 @@ file.write p.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_obj\_10\_10\_netreceive\_30
 nc.new c p.pd
 nc.entries c
 nc.encoderType c s:speed
+# a patch with its own lines: osc: replaces /<name>, a page, a button mode, a reserved path (refused)
+file.write q.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_text\_20\_40\_nebconfig\_osc:density\,\_/fb\,\_0\,\_2;|#X\_text\_20\_60\_nebconfig\_page:pitch:note\,\_/note\,\_16\,\_76\,\_lin\,\_0.5;|#X\_text\_20\_80\_nebconfig\_freeze\,\_momentary\,\_rising;|#X\_text\_20\_100\_nebconfig\_osc:x\,\_/q/save\,\_0\,\_1;
+nc.new cq q.pd
+h.new g pd 4 q puredata None
+h.setConfig g cq q.pages
+h.enterNormalMode g
+time 9000
+h.updateAll g
+h.prog g
+h.pages g
+calls
+h.saveInstrument g
+h.closeSockets g
+calls
+# what the other banks have: its own oscport, a raw encoder (steps and clicks to
+# the OSC port, /r/enc/speed), dark speed LEDs; the default: the knob as speed
+file.write r.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_text\_20\_40\_nebconfig\_oscport\,\_3005;|#X\_text\_20\_60\_nebconfig\_speed\,\_rawencoder;|#X\_text\_20\_80\_nebconfig\_speedleds\,\_off;
+nc.new cr r.pd
+h.new r pd 4 r puredata cr
+h.setConfig r cr r.pages
+h.prog r
+h.rawChannels r
+h.isRaw r s:speed
+h.enterNormalMode r
+h.startRawEncoders r
+h.enc r
+calls
+h.playbackSpeed r
+h.enterSecondaryMode r
+h.enterNormalMode r
+calls
+h.playbackSpeed g
+h.closeSockets r
+calls

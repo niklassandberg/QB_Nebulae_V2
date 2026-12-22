@@ -323,7 +323,7 @@ NebInterface {
 	}
 
 	/* Press/release of the speed or pitch encoder, raw or not: nebio sends it
-	   for both encoders in a SuperCollider patch (not in secondary controls or
+	   for both encoders (not in secondary controls or
 	   the instr selector). For a hybrid encoder Python still does its own
 	   thing with the click too (speed jumps between 0.625 and 0.375, pitch
 	   goes back to 0.6).
@@ -341,7 +341,7 @@ NebInterface {
 	/* Colour of an encoder LED owned by the patch (rawencoder):
 	   \speed_pos, \speed_neg, \pitch_pos or \pitch_neg, r g b 0-4095. */
 	*led { |name, r, g, b|
-		remote.sendMsg("/sc/led/%".format(name), r.asInteger, g.asInteger, b.asInteger);
+		remote.sendMsg("/neb/led/%".format(name), r.asInteger, g.asInteger, b.asInteger);
 	}
     
     *ready { |s|

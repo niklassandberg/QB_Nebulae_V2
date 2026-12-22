@@ -18,7 +18,7 @@ h.setConfig h ca audrey.pages
 h.prog h
 h.enc h
 h.pages h
-h.enterProgramsMode h
+h.enterNormalMode h
 h.state h
 calls
 # passes: everything sent once, then only changes, all again after 1 s
@@ -119,7 +119,7 @@ file.write miRings.prog nebconfigbegin|run,miRings|oscport,3020|osc:pitch,/rings
 nc.new cm miRings.prog
 h.new m prog 5 miRings programs cm
 h.setConfig m cm miRings.pages
-h.enterProgramsMode m
+h.enterNormalMode m
 time 3000
 adc 1 7 4095
 adc 1 6 2600
@@ -144,7 +144,7 @@ nc.speedLeds cp
 h.new p prog 2 pb programs cp
 h.setConfig p cp pb.pages
 h.prog p
-h.enterProgramsMode p
+h.enterNormalMode p
 h.updateAll p
 h.playbackSpeed p
 h.setValue p s:speed f:0.25
@@ -157,15 +157,15 @@ h.new p2 prog 2 pb programs cp2
 h.setConfig p2 cp2 pb2.pages
 h.prog p2
 h.playbackSpeed p2
-# the same rules as SC: a route to Nebulae's own /neb/save is refused and never sent
-file.write rp.prog nebconfigbegin|oscport,3021|osc:blend,/neb/save,0,1|osc:density,/p/dens,0,1|page:speed:x,/neb/save,0,1|nebconfigend
+# the same rules as SC: a route to Nebulae's own /rp/save is refused and never sent
+file.write rp.prog nebconfigbegin|oscport,3021|osc:blend,/rp/save,0,1|osc:density,/p/dens,0,1|page:speed:x,/rp/save,0,1|nebconfigend
 nc.new crp rp.prog
-nc.reservedProg crp
+nc.reservedProg crp /rp
 nc.reservedSC crp
 h.new rp prog 2 rp programs crp
 h.setConfig rp crp rp.pages
 h.prog rp
-h.enterProgramsMode rp
+h.enterNormalMode rp
 calls
 h.sendControl rp s:blend f:0.5
 h.sendControl rp s:density f:0.5

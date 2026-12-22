@@ -3,8 +3,7 @@
 Any program that makes sound through JACK and listens for OSC can be a
 Nebulae instrument. It is chosen in the instr selector like the Csound, SC
 and Pd instruments: the programs page comes after Pure Data, before the
-config page, and has both speed LEDs dark. While a program plays, the speed
-LEDs stay dark too (unless the program gives speed pages).
+config page, and has both speed LEDs dark.
 
 The programs are not part of the firmware: like the SuperCollider patches,
 they come from the USB stick. This folder holds one folder per program, with
@@ -31,26 +30,40 @@ nebconfigend
 | Entry | Meaning |
 |---|---|
 | `run,<program>` | What to start. A bare name is in `/home/alarm/prog/` (copied from the USB stick together with the `.prog`). `.sh` runs with `sh`, `.py` with `python3`, anything else as a binary. |
-| `oscport,<port>` | The UDP port the program listens on (127.0.0.1), default 3020. |
+| `oscport,<port>` | The UDP port the program listens on (127.0.0.1), default 3020 (a Pd patch: 3000). |
 | `osc:<control>,<path>,<min>,<max>[,<curve>]` | Control `<control>` is sent to `<path>` as one float, scaled from 0..1 to min..max. Curve `lin` (default), `exp` (min and max > 0), `int` (rounded) or `raw` (the value as it is, not clamped: a counter such as `file,incremental`; min and max unused). min > max turns the control around. Several lines for one control: the value goes to each path. No comment after an entry. |
 | `kernel`, `blocksize`, `-n`, `-r` | As for .scd/.pd: kernel, JACK period, periods, sample rate. |
-| `speedleds,playback` | The `osc:speed` value is a playback speed (1 = normal, negative = backward): the speed LEDs show it as the granular looper shows its speed (right = forward, left = backward; white 1/8, orange 1/4, yellow 1/2, blue 1, green 2, purple 4, bright on those speeds). Without it the speed LEDs stay dark (unless speed has pages). |
+| `speedleds,playback` | The `osc:speed` value is a playback speed (1 = normal, negative = backward): the speed LEDs show it as the granular looper shows its speed (right = forward, left = backward; white 1/8, orange 1/4, yellow 1/2, blue 1, green 2, purple 4, bright on those speeds). Without it they show the speed knob that way (as the granular looper's speed); `speedleds,off`: dark. Speed pages show their pages. |
+| `speed,rawencoder` / `pitch,rawencoder` | The program reads the encoder itself (below). |
 
 Controls: `pitch speed start size blend density overlap window` (0..1, knob and
 CV), `reset freeze record source file` (buttons and gates, 0/1; `file` counts
-up), and in secondary controls the same names with `_alt`. Only bound controls
-are sent: every value once as soon as the program listens on its OSC port
-(Nebulae waits for it), then when a value changes. Button modes
-as for the other banks, e.g. `reset,momentary,rising` (a gate: 1 while held).
+up), and in secondary controls the same names with `_alt`. A control with
+`osc:` lines goes to those paths; one without goes to `/<name>` with its value
+as it is (`/start 0.25`), so a program without a block still gets everything.
+Every value once as soon as the program listens on its OSC port (Nebulae waits
+for it), then when a value changes. Button modes as for the other banks, e.g.
+`reset,momentary,rising` (a gate: 1 while held).
 
-The block is the same as in a SuperCollider `.scd` and is read by the same
-code (`Code/nebulae/nebconfig.py`, `controlhandlerEncoders.py`): `osc:`,
-`page:`, `hold:`, `cv:`, curves and button modes work the same in both banks.
-Only where a path goes differs: in a `.prog` every path goes to the program's
-`oscport`. `/neb/save` is Nebulae's own message to the program (below) and
-cannot be a route: a `.prog` that routes to it is not started (red pulse until
-the instr selector, an error in the journal), as a `.scd` that routes to one of
-sclang's reserved paths is not loaded.
+The block is the same in a SuperCollider `.scd`, a Pd patch and a `.prog`, and
+is read by the same code (`Code/nebulae/nebconfig.py`,
+`controlhandlerEncoders.py`): every entry works the same in all three banks.
+Only where a path goes differs: in a `.prog` (and a Pd patch) every path goes
+to the `oscport`. Nebulae's own messages go under the instrument's name
+(`/miRings/save`, `/miRings/enc/...`, below; a character an OSC address
+cannot hold becomes `_`) and cannot be a route: an instrument that routes to one is not started
+(red pulse until the instr selector, an error in the journal). sclang has a
+few more (`Supercollider/README.md`).
+
+## Raw encoders
+
+With `speed,rawencoder` (or `pitch,`) the program gets the encoder instead of
+a value: `/<name>/enc/speed i` (`<name>` = the `.prog` name; the steps: -1 / 1, or -n / n when turned fast)
+and `/<name>/enc/speed/click i` (1 pressed, 0 released), and it owns the two
+LEDs: it sends `/neb/led/speed_pos r g b` and `/neb/led/speed_neg r g b`
+(0..4095) to 127.0.0.1:3011. The clicks of both encoders, raw or not, come as
+`/<name>/enc/<encoder>/click`. In secondary controls and the instr selector Nebulae
+takes the encoder back.
 
 ## Encoder pages (more parameters than knobs)
 
@@ -87,14 +100,13 @@ cv:pitch,note                                    the page the encoder's CV goes 
   firmware update and the USB stick leave it) and come back at the next
   load. The page always starts at page 1.
 - Before Nebulae restarts (Restart on the settings page) the program gets
-  `/neb/save 1` on its port. Nebulae already saves everything it sends; a
+  `/<name>/save 1` on its port. Nebulae already saves everything it sends; a
   program that keeps values of its own can save them then, quickly: it is
   stopped right after.
 - A pitch page over 60 semitones keeps the pitch CV at 1V/oct.
 - An encoder with pages is not sent as the control `speed`/`pitch`.
 - The same `page:`/`cv:` lines work in a SuperCollider `.scd` (read with
-  `NebCtl.kr(\name)` from a `/scsynth/<name>` path, example `Supercollider/Pages/pages.scd`). Both banks use
-  `Code/nebulae/controlhandlerEncoders.py`.
+  `NebCtl.kr(\name)` from a `/scsynth/<name>` path, example `Supercollider/Pages/pages.scd`) and a Pd patch.
 
 ## Held buttons (more parameters on the encoders)
 
