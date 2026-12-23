@@ -1,7 +1,7 @@
 #include "wavewriter.h"
 
 #include <sys/stat.h>
-#include <sys/statvfs.h>
+#include "posix_compat.h"
 
 #include <cerrno>
 #include <cmath>

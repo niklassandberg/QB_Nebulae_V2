@@ -34,6 +34,8 @@ safety net.
 | `controlhandlerProg.py`: `ProgControlHandler` | `src/controlhandlerProg.h` | only its mode name |
 | `controlhandlerPD.py`: `PDControlHandler` | `src/controlhandlerPD.h` | its mode name and `/pd` |
 | `textfile.py`: UTF-8 (BOM, any line end) or `fatal` | `src/textfile.*` | Python's strict decoder rejects the same bytes |
+| `filehandler.py`: `FileHandler` | `src/filehandler.*` | |
+| `conductor.py`: `Conductor` | `src/conductor.*` | the csd log path in `logPath` |
 | `fatal.py`: stop on a file that is not UTF-8 | `src/fatal.*` | LEDs, stick, journal, exit behind `fatal::Backend` |
 | Python semantics: `round`, `repr(float)`, `float()`/`int()` of a text, `str.strip()` with Unicode spaces, int/float types | `src/pyvalue.*` | |
 

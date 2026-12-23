@@ -21,6 +21,27 @@ const std::set<std::string> SCLANG_RESERVED_PATHS = [] {
     return paths;
 }();
 
+std::vector<std::pair<std::string, std::pair<std::string, std::string>>> INSTR_DIRS = {
+    {"instr", {"/home/alarm/instr/", ".instr"}},
+    {"supercollider", {"/home/alarm/sc/", ".scd"}},
+    {"puredata", {"/home/alarm/pd/", ".pd"}},
+    {"programs", {"/home/alarm/prog/", ".prog"}}};
+
+namespace {
+const std::pair<std::string, std::string> &instrDir(const std::string &bank) {
+    for (auto &kv : INSTR_DIRS)
+        if (kv.first == bank) return kv.second;
+    return INSTR_DIRS.front().second;
+}
+}  // namespace
+
+std::string instrumentDir(const std::string &bank) { return instrDir(bank).first; }
+
+std::string instrumentPath(const std::string &bank, const std::string &instr) {
+    auto &d = instrDir(bank);
+    return d.first + instr + d.second;
+}
+
 std::set<std::string> reservedPaths(const std::string &prefix) {
     std::set<std::string> paths;
     for (auto &name : NEB_MESSAGES) paths.insert(prefix + "/" + name);

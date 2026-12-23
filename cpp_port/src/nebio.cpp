@@ -1,5 +1,6 @@
 #include "nebio.h"
 
+#include <array>
 #include <cmath>
 #include <cstdlib>
 
@@ -69,9 +70,18 @@ const int *adc_codes() {
 int encoder_id(int pin_a, int pin_b) { return inputs().encoder_id(pin_a, pin_b); }
 int encoder_steps(int id) { return inputs().encoder_steps(id); }
 
+namespace {
+const std::map<std::string, int> BUTTON_LEDS = {{"record", 0}, {"next", 1}, {"source", 2}, {"freeze", 3}, {"reset", 4}};
+const std::map<std::string, int> RGB_LEDS = {{"pitch_pos", 0}, {"pitch_neg", 1}, {"speed_pos", 2}, {"speed_neg", 3}};
+std::map<std::string, double> buttonLast;
+std::map<std::string, std::array<double, 4>> rgbLast;
+}  // namespace
+
 void encoder_set_raw(const std::string &name, bool on) {
     NebioC &l = inputs();
     l.encoder_set_raw(encoderIndex(name), on ? 1 : 0);
+    // nebio showed the engine's colours meanwhile.
+    rgbLast.clear();
 }
 
 bool encoder_raw(const std::string &name) {
@@ -150,7 +160,41 @@ NebioC &leds() {
     return nebioC();
 }
 
+void led_animation(const std::string &color, const std::string &behavior) { leds().led_animation(color, behavior); }
 void led_animation_stop() { leds().led_animation_stop(); }
+void led_set_dim(double dim) { leds().led_set_dim(dim); }
+void led_set_no_pwm(bool on) { leds().led_set_no_pwm(on ? 1 : 0); }
+void led_set_stagger(bool on) { leds().led_set_stagger(on ? 1 : 0); }
+
+LedDriver::LedDriver() : lib_(&leds()) {}
+
+void LedDriver::update() {
+    if (staged_) {
+        staged_ = false;
+        lib_->led_commit();
+    }
+}
+
+void LedDriver::set_button_led(const std::string &name, double value) {
+    auto it = BUTTON_LEDS.find(name);
+    if (it == BUTTON_LEDS.end()) return;
+    auto last = buttonLast.find(name);
+    if (last != buttonLast.end() && last->second == value) return;
+    buttonLast[name] = value;
+    staged_ = true;
+    lib_->led_set_button(it->second, value);
+}
+
+void LedDriver::set_rgb(const std::string &name, double r, double g, double b, double bright) {
+    auto it = RGB_LEDS.find(name);
+    if (it == RGB_LEDS.end()) return;
+    std::array<double, 4> v{r, g, b, bright};
+    auto last = rgbLast.find(name);
+    if (last != rgbLast.end() && last->second == v) return;
+    rgbLast[name] = v;
+    staged_ = true;
+    lib_->led_set_rgb(it->second, r, g, b, bright);
+}
 bool sc_open() {
     if (nebioC().sc_sender_open()) return true;
     if (nebioC().sc_open_sender() != 0) {
@@ -201,6 +245,8 @@ void resetForTests() {
     lastSnapshot = 0.0;
     for (int &v : adc) v = 0;
     for (int &v : gpio) v = 0;
+    buttonLast.clear();
+    rgbLast.clear();
 }
 
 }  // namespace neb::nebio

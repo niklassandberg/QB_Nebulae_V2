@@ -19,6 +19,7 @@ public:
 class SystemRandom : public Random {
 public:
     int randint(int a, int b) override { return std::uniform_int_distribution<int>(a, b)(gen_); }
+    double random() override { return std::uniform_real_distribution<double>(0.0, 1.0)(gen_); }
 
 private:
     std::mt19937 gen_{std::random_device{}()};

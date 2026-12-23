@@ -39,6 +39,11 @@ struct OscBinding {
     std::string curve;
 };
 
+// Where each bank's instruments are and their extension (INSTR_DIRS).
+extern std::vector<std::pair<std::string, std::pair<std::string, std::string>>> INSTR_DIRS;
+std::string instrumentDir(const std::string &bank);  // an unknown bank: instr's
+std::string instrumentPath(const std::string &bank, const std::string &instr);
+
 // The engines' OSC ports on 127.0.0.1. Pd and a program: their oscport entry
 // overrides the default.
 constexpr int SCLANG_PORT = 3010;

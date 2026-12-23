@@ -45,6 +45,15 @@ public:
     void led_clear_sc() override { nebio_led_clear_sc(); }
     int leds_init() override { return nebio_leds_init(); }
     void led_animation_stop() override { nebio_led_animation_stop(); }
+    void led_set_button(int id, double b) override { nebio_led_set_button(id, b); }
+    void led_set_rgb(int id, double r, double g, double b, double br) override { nebio_led_set_rgb(id, r, g, b, br); }
+    void led_commit() override { nebio_led_commit(); }
+    void led_animation(const std::string &c, const std::string &b) override {
+        nebio_led_animation(c.c_str(), b.c_str());
+    }
+    void led_set_dim(double d) override { nebio_led_set_dim(d); }
+    void led_set_no_pwm(int on) override { nebio_led_set_no_pwm(on); }
+    void led_set_stagger(int on) override { nebio_led_set_stagger(on); }
     void shutdown() override { nebio_shutdown(); }
     int sc_open_sender() override { return nebio_sc_open_sender(); }
     void sc_close_sender() override { nebio_sc_close_sender(); }

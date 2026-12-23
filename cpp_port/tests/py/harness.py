@@ -48,12 +48,17 @@ class FakeRandom(object):
 
     def __init__(self):
         self.queue = []
+        self.floats = []
 
     def randint(self, a, b):
         if not isinstance(a, int) or not isinstance(b, int):
             raise TypeError("'float' object cannot be interpreted as an integer")
         v = self.queue.pop(0) if self.queue else a
         return min(b, max(a, v))
+
+    def random(self):
+        """random.random() from its own queue (scenario "randf")."""
+        return self.floats.pop(0) if self.floats else 0.0
 
 
 class FakeCLib(object):
@@ -101,12 +106,18 @@ class FakeCLib(object):
     def nebio_stats(self):
         return b"fake stats"
 
+    # ctypes makes these arguments C doubles (nebio.py's argtypes).
+    DOUBLES = {"nebio_led_set_button": (1,), "nebio_led_set_rgb": (1, 2, 3, 4), "nebio_led_set_dim": (0,)}
+
     def __getattr__(self, name):
         if not name.startswith("nebio_"):
             raise AttributeError(name)
         short = name[len("nebio_"):]
 
+        doubles = self.DOUBLES.get(name, ())
+
         def call(*args):
+            args = [float(a) if i in doubles else a for i, a in enumerate(args)]
             self.log(short, *[a.value if hasattr(a, "value") else a for a in args])
             return self.r(short)
         return call

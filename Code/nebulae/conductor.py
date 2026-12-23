@@ -8,6 +8,8 @@ class Conductor(object):
         self.source = "instr"
         self.instr = "granular_test"
         self.dir = "/home/alarm/audio/"
+        # The generated csd, for reading it later.
+        self.logPath = "/home/alarm/QB_Nebulae_V2/Code/log/formattedcsd.txt"
 
     # config: the instrument's nebconfig.NebConfig (read once by nebulae.py)
     def generate_orc(self, instr, instr_bank, config):
@@ -85,9 +87,9 @@ gipeak[] init 100
         try:
             if neb_globals.remount_fs is True:
                 os.system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw")
-            if os.path.isdir("/home/alarm/QB_Nebulae_V2/Code/log") != True:
-                os.system("mkdir -p /home/alarm/QB_Nebulae_V2/Code/log")
-            with open('/home/alarm/QB_Nebulae_V2/Code/log/formattedcsd.txt', 'w') as f:
+            if os.path.isdir(os.path.dirname(self.logPath)) != True:
+                os.system("mkdir -p " + os.path.dirname(self.logPath))
+            with open(self.logPath, 'w') as f:
                 f.write("Beginning of generated CSOUND Score/Orchestra")
                 f.write(self.curSco + self.curOrc)
                 f.write("End of generated CSOUND Score/Orchestra")

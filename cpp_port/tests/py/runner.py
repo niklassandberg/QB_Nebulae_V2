@@ -17,6 +17,7 @@ import importlib
 import logging
 
 import classlogger
+import conductor
 import configsettings
 import control
 import controlhandler
@@ -27,6 +28,7 @@ import controlhandlerSC
 import digitaldata
 import encoderpages
 import fatal
+import filehandler
 import nebconfig
 import nconfig
 import nebio
@@ -503,6 +505,31 @@ class Runner(object):
         elif op == "ini.get":
             self.put(o[a[0]].getValue(a[1], a[2], val(a[3])))
         # --- nebconfig.py ------------------------------------------------
+        # --- conductor.py, filehandler.py --------------------------------
+        elif op == "fh.new":
+            o[a[0]] = filehandler.FileHandler(self.path(a[1]) + "/", a[2:])
+        elif op == "fh.q":
+            h = o[a[0]]
+            self.put([[os.path.basename(f) for f in h.files], h.fileCount, h.getFileNames(),
+                      float(round(h.totalsize, 6))])
+        elif op == "fh.name":
+            self.put(o[a[0]].getFilename(val(a[1])))
+        elif op == "fh.index":
+            self.put(o[a[0]].getIndex(a[1]))
+        elif op == "cd.new":
+            c = conductor.Conductor()
+            c.dir = self.path(a[1]) + "/"
+            c.logPath = self.path(a[2])
+            o[a[0]] = c
+        elif op == "cd.gen":
+            o[a[0]].generate_orc(a[1], a[2], o[a[3]])
+        elif op == "cd.q":
+            c = o[a[0]]
+            d = self.dir
+            with open(c.logPath) as f:
+                logged = f.read()
+            self.put([c.curOrc.replace(d, "<dir>"), c.curSco.replace(d, "<dir>"), c.numFiles(),
+                      [[k, v] for k, v in c.getConfigDict().items()], logged.replace(d, "<dir>")])
         elif op == "nc.new":
             o[a[0]] = nebconfig.NebConfig.readFile(self.path(a[1]))
         elif op == "nc.entries":
