@@ -343,6 +343,46 @@ NebInterface {
 	*led { |name, r, g, b|
 		remote.sendMsg("/neb/led/%".format(name), r.asInteger, g.asInteger, b.asInteger);
 	}
+
+	/* A bar on the five button LEDs (record, file, source, reset, freeze),
+	   0-1: 0.3 = record full, file half. It takes the LEDs over from
+	   Nebulae until progressOff (also at the next patch), or with seconds
+	   (1-10) that long after the last call. E.g. how far a sample has played.
+
+	   NebInterface.progress(0.5);
+	   NebInterface.progress(0.5, 3);   // gone 3 s after the last call
+	   NebInterface.progressOff;
+	*/
+	*progress { |fraction, seconds|
+		if (seconds.isNil) {
+			remote.sendMsg("/neb/led/progress", fraction.asFloat.clip(0, 1));
+		} {
+			remote.sendMsg("/neb/led/progress", fraction.asFloat.clip(0, 1), seconds.asFloat.clip(1, 10));
+		}
+	}
+
+	*progressOff {
+		remote.sendMsg("/neb/led/progress", -1.0);
+	}
+
+	/* One point on the same five LEDs instead of a bar: position 0-1
+	   (0 = record, 1 = freeze), spread 0-1 how far it fades to the
+	   neighbours (0: only between the two nearest LEDs, 0.5: the neighbours
+	   half, 1: wider still). It takes the bar's place, seconds as there.
+
+	   NebInterface.point(0.5, 0.5);      // source full, file + reset half
+	   NebInterface.point(0.5, 0.5, 3);   // gone 3 s after the last call
+	   NebInterface.pointOff;             // same as progressOff
+	*/
+	*point { |position, spread = 0, seconds|
+		var args = [position.asFloat.clip(0, 1), spread.asFloat.clip(0, 1)];
+		if (seconds.notNil) { args = args.add(seconds.asFloat.clip(1, 10)) };
+		remote.sendMsg("/neb/led/point", *args);
+	}
+
+	*pointOff {
+		remote.sendMsg("/neb/led/point", -1.0);
+	}
     
     *ready { |s|
 		storedBuffers = IdentityDictionary.new;
@@ -404,6 +444,8 @@ NebInterface {
 		s.sync;
 		
 		onReset.value;
+		// The old patch's progress bar: the LEDs back to Nebulae.
+		this.progressOff;
 		"Soft reset complete".postln;
     }
 	
