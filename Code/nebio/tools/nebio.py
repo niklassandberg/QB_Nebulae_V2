@@ -9,7 +9,7 @@ from classlogger import ClassLogger
 
 _here = os.path.dirname(os.path.abspath(__file__))
 _lib_path = os.environ.get(
-    "NEBIO_LIB", os.path.join(_here, "..", "nebio", "build", "libnebio.so"))
+    "NEBIO_LIB", os.path.join(_here, "..", "build", "libnebio.so"))
 
 class Nebio(object):
     pass

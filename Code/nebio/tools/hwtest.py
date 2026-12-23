@@ -462,8 +462,8 @@ def main():
         missing = [f for f in args.files if not os.path.isfile(f)]
         if missing:
             sys.exit("audio file not found: %s" % missing[0])
-    if subprocess.call(["pgrep", "-f", "nebulae.py"], stdout=subprocess.DEVNULL) == 0:
-        sys.exit("nebulae.py is running, stop it first: sudo systemctl stop nebulae")
+    if subprocess.call(["pgrep", "-f", "cpp_port/build/nebulae"], stdout=subprocess.DEVNULL) == 0:
+        sys.exit("Nebulae is running, stop it first: sudo systemctl stop nebulae")
     if args.headless:
         sys.exit(headless(args))
     curses.wrapper(run, args)

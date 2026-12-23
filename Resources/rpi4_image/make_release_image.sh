@@ -191,7 +191,7 @@ if [ -n "$FIRMWARE" ]; then
     step "firmware from $FIRMWARE"
     fw=$T/fw; mkdir -p "$fw"
     tar -xzf "$FIRMWARE" -C "$fw" 2>/dev/null || unzip -q "$FIRMWARE" -d "$fw" || die "unpack firmware"
-    [ -d "$fw/QB_Nebulae_V2/Code/nebulae" ] || die "no QB_Nebulae_V2/Code in $FIRMWARE"
+    [ -d "$fw/QB_Nebulae_V2/cpp_port/src" ] || die "no QB_Nebulae_V2/cpp_port in $FIRMWARE"
     old=$R/home/alarm/QB_Nebulae_V2
     # nebio's build: kept, build_nebio.sh rebuilds it when the sources differ.
     [ -d "$old/Code/nebio/build" ] && cp -a "$old/Code/nebio/build" "$fw/QB_Nebulae_V2/Code/nebio/"

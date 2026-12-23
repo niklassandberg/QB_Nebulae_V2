@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Writes the random scenarios tests/scenarios/fuzz_*.txt (fixed seeds, so the
-# same files every time): long mixed op sequences for compare.py.
+# same files every time): long mixed op sequences.
 import os
 import random
 

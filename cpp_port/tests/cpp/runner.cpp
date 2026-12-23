@@ -1,6 +1,6 @@
 // Runs a scenario (tests/scenarios/*.txt) against the C++ port and prints the
-// trace: "L<line> <result>". The same ops and fakes as tests/py/runner.py;
-// compare.py checks both traces are identical.
+// trace: "L<line> <result>". The same ops and fakes as the Python originals'
+// runner had (tests/py/runner.py in git history), which recorded tests/expected/.
 #include <dirent.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -133,7 +133,7 @@ std::vector<std::string> tokens(const std::string &line) {
     return out;
 }
 
-// ---- fakes (as tests/py/harness.py) -------------------------------------
+// ---- fakes ------------------------------------------------------------------
 
 class FakeClock : public Clock {
 public:
@@ -553,7 +553,7 @@ private:
     void methodOp(const std::string &prefix, const std::string &method, const std::vector<std::string> &a);
     void handlerMethod(ControlHandler &h, const std::string &method, const std::vector<Value> &args);
 
-    // As Runner.passes in tests/py/runner.py: returns the timed seconds.
+    // Returns the timed seconds.
     double passes(long long first, long long n, ShiftRegister &srg, const std::vector<ControlChannel *> &chans,
                   std::vector<Value> &last, std::vector<long long> &changes, bool send) {
         double total = 0.0;
@@ -694,7 +694,6 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
     }
     else if (op == "file.rm") { std::remove(path(a.at(0)).c_str()); }
     else if (op == "bench" || op == "soak") {
-        // As Runner.bench / Runner.soak in tests/py/runner.py.
         bool soak = op == "soak";
         size_t at = soak ? 4 : 2;
         long long chunks = soak ? ival(a.at(0)) : 1, n = ival(a.at(soak ? 1 : 0));

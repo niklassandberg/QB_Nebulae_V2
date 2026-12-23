@@ -47,7 +47,7 @@ target_link_libraries(nebport PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 option(NEB_TESTS "Build the tests" ON)
 if(NEB_TESTS)
 
-# Runs a scenario against the port (tests/compare.py runs it beside the Python one).
+# Runs a scenario against the port and writes or checks its trace.
 add_executable(scenario_runner tests/cpp/runner.cpp)
 target_link_libraries(scenario_runner PRIVATE nebport)
 
@@ -55,8 +55,8 @@ target_link_libraries(scenario_runner PRIVATE nebport)
 add_executable(unit_tests tests/cpp/unit_tests.cpp)
 target_link_libraries(unit_tests PRIVATE nebport)
 
-# ctest: the unit tests, and every scenario against its expected trace (the
-# one the Python originals give, tests/expected/).
+# ctest: the unit tests, and every scenario against its expected trace
+# (tests/expected/, recorded from the Python originals).
 enable_testing()
 add_test(NAME unit_tests COMMAND unit_tests)
 file(GLOB SCENARIOS ${CMAKE_CURRENT_SOURCE_DIR}/tests/scenarios/*.txt)

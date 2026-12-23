@@ -34,9 +34,8 @@ void CalibrationCollector::collect(const std::string &path) {
 
 namespace {
 
-// The boot animation of startup.sh, Python's or the C++ one.
+// The boot animation of startup.sh.
 void killBootLeds() {
-    std::system("pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py");
     std::system("pkill -1 -x bootleds");
 }
 

@@ -14,6 +14,12 @@ safety net.
 
 ## B → W
 
+The Python files are removed from `Code/nebulae` (git history), except the
+ones the web pages (`Code/web/NebFile`) import: `configsettings.py`,
+`textfile.py`, `fatal.py`, `nebconfig.py`, `classlogger.py`,
+`neb_globals.py`. `nebio.py` and `nebmixer.py` are in `Code/nebio/tools` for
+the Python tools (`hwtest.py`, `ledwalk.py`, the noise scripts).
+
 | Python (B) | C++ (W) | |
 |---|---|---|
 | `control.py`: `addHysteresis`, `AdcData`, `StaticData`, `HybridData`, `RawEncoderData`, `CommChannel`, `ControlChannel` | `src/control.*` | |
@@ -65,29 +71,22 @@ Not ported, as nothing calls it: `DigitalData.ogGetValue`, `averageInput`,
 
 A scenario (`tests/scenarios/*.txt`) is a list of operations, one per line:
 set an ADC code or a GPIO level, move the clock, make an object, call a
-method. Two runners play it, each printing a trace with every result and its
-Python type (`i:0` is not `f:0.0`):
+method. `tests/cpp/runner.cpp` plays it against the port and prints a trace
+with every result and its Python type (`i:0` is not `f:0.0`). Only the
+outermost layer is faked: nebio's C functions, Csound's channels, the clock,
+random numbers, file paths. The fakes log every call to nebio, Csound and
+libasound into the trace, so a call made in a different order or with another
+type is a difference too.
 
-- `tests/py/runner.py` runs the **original Python files from `Code/nebulae`**,
-  unchanged. Only the outermost layer is faked (`tests/py/harness.py`):
-  nebio's C functions, Csound's channels, `time`, `random`, file paths.
-- `tests/cpp/runner.cpp` runs the port with the same fakes.
+`ctest` (`run_tests.sh`) runs the C++ unit tests (`tests/cpp/unit_tests.cpp`,
+the Python semantics) and every scenario against `tests/expected/<name>.txt`.
 
-The fakes log every call to nebio, Csound and libasound into the trace, so a
-call made in a different order or with another type is a difference too.
-
-Three checks, all in `run_tests.sh`:
-
-1. `ctest`: the C++ unit tests (`tests/cpp/unit_tests.cpp`, the Python
-   semantics) and every scenario against `tests/expected/<name>.txt`.
-2. `tests/py/test_originals.py` (unittest): the originals against the same
-   expected traces.
-3. `tests/compare.py`: both runners side by side; prints a diff on any
-   difference.
-
-The expected traces are the originals' output. If an original changes on
-purpose, run `compare.py` (it writes `tests/traces/`) and copy the new
-`*.py.txt` traces to `tests/expected/`.
+The expected traces were recorded from the original Python files, which ran
+with the same fakes, before they were removed from `Code/nebulae` (git history:
+`tests/py/`, `tests/compare.py`); the port gave identical traces. If the
+behaviour changes on purpose, write the new trace with `scenario_runner
+<scenario>` and check the difference by hand before copying it to
+`tests/expected/`.
 
 `tests/gen_scenarios.py` writes the `fuzz_*` scenarios: about 20 000 random
 operations (knob and CV moves, button and gate edges in every mode, page
@@ -96,9 +95,8 @@ steps, number texts), fixed seeds.
 ### Running
 
 ```
-# WSL archlinux: g++, cmake; a Python 3 with numpy (wavewriter imports it)
-python3 -m venv ~/cpp_port_venv && ~/cpp_port_venv/bin/pip install numpy
-PYTHON=~/cpp_port_venv/bin/python ./run_tests.sh ~/cpp_port_build
+# WSL archlinux: g++, cmake
+./run_tests.sh ~/cpp_port_build
 ```
 
 ### Result (2026-11-13)
@@ -185,9 +183,9 @@ port makes is the same, so the traces are unchanged.
 
 ## Threads, speed and long runs
 
-`tests/py/test_threads.py` (unittest, runs with the others) and
-`tests/cpp/thread_tests.cpp` (ctest; build it with `-fsanitize=thread` too)
-put `configsettings` under the threads it has on the device. Against the
+`tests/cpp/thread_tests.cpp` (ctest; build it with `-fsanitize=thread` too;
+until the Python was removed also `tests/py/test_threads.py`) puts
+`configsettings` under the threads it has on the device. Against the
 originals (2026-11-13) three failed, now fixed in both:
 
 - the job thread's `_syncCmdline` (applyAtStart) beside `setPowerRegulator`:
@@ -203,8 +201,10 @@ originals (2026-11-13) three failed, now fixed in both:
 `tests/bench/` (not in ctest, they take minutes):
 
 ```
-./scenario_runner tests/bench/main_loop.txt  ;  python tests/py/runner.py tests/bench/main_loop.txt
+./scenario_runner tests/bench/main_loop.txt
 ```
+
+The Python numbers below are from `tests/py/runner.py` (git history).
 
 - `main_loop.txt`: the granular looper's 15 controls, `bench` = passes of
   snapshot, shift register, update() and getValue() of every channel, time

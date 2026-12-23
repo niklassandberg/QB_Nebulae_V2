@@ -87,7 +87,7 @@ printf 'SUBSYSTEM=="vchiq|input", MODE="0777"\nKERNEL=="mouse*|mice|event*",  MO
 
 echo "== Nebulae boot files"
 install -m 755 -o alarm -g alarm "$HERE/checkfirmware.sh" /home/alarm/checkfirmware.sh
-install -m 644 -o alarm -g alarm "$HERE/mandatory_files.txt" /home/alarm/mandatory_files.txt
+install -m 644 -o alarm -g alarm $LF/mandatory_files.txt /home/alarm/mandatory_files.txt
 cat $LF/config.txt > /boot/config.txt
 cat $LF/environment > /etc/environment
 cat $LF/jackdrc > /etc/jackdrc
@@ -107,13 +107,9 @@ systemctl daemon-reload
 systemctl enable nebulae.service >/dev/null 2>&1
 # sclang is enabled once SuperCollider is installed (setup builds it later).
 if command -v sclang >/dev/null; then systemctl enable sclang.service >/dev/null 2>&1; fi
-# Never at boot: jack is started by nebulae.py for the SC/PD banks, the access
+# Never at boot: jack is started by Nebulae for the SC/PD banks, the access
 # point by the scripts page (1_wifi.ui -> Code/scripts/wifi.sh), NebFile by start_wifi.sh.
 systemctl disable nebwifi.service NebFile.service >/dev/null 2>&1 || true
-
-echo "== Python packages for bootleds.py (leddriver.py)"
-pip install --break-system-packages --root-user-action=ignore -q \
-    Adafruit-PCA9685 Adafruit-GPIO Adafruit-PureIO RPi.GPIO
 
 chown -R alarm:alarm $NEB
 echo "== done"

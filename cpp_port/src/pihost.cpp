@@ -262,7 +262,6 @@ void PiHost::kernelSwitch(const std::string &instr, const NebConfig &config) {
 
 void PiHost::killBootLedProgram() {
     NLOG(log_, INFO, "Killing LED program");
-    std::system("pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py");
     std::system("pkill -1 -x bootleds");
 }
 

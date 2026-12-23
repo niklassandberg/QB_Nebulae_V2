@@ -156,7 +156,7 @@ void led_clear_sc() { nebioC().led_clear_sc(); }
 NebioC &leds() {
     if (!ledsReady && clock().time() >= nextLedTry) {
         if (!ledsTried) {
-            std::system("pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py");
+            std::system("pkill -1 -x bootleds");
             clock().sleep(0.05);
         }
         if (nebioC().leds_init() == 0) {

@@ -6,9 +6,8 @@ The 64-bit system for the Nebulae (first made 2026-10-22), replacing the old
 | File | What |
 |---|---|
 | `setup_system.sh` | packages + all system configuration (run as root on the Pi; safe to run again) |
-| `checkfirmware.sh` | `/home/alarm/checkfirmware.sh`, started by nebulae.service (checks the firmware, runs startup.sh) |
+| `checkfirmware.sh` | `/home/alarm/checkfirmware.sh`, started by nebulae.service (checks the firmware against Code/localfiles/mandatory_files.txt, installed as /home/alarm/mandatory_files.txt; runs startup.sh) |
 | `make_release_image.sh`, `firstboot/` | an image to hand out, from an image of a working card (see below) |
-| `mandatory_files.txt` | `/home/alarm/mandatory_files.txt`, the files checkfirmware.sh requires |
 
 ## Making a card
 1. **Write the base image** (done here from Windows, nothing needed on the Pi):
@@ -79,7 +78,6 @@ defaults; change them with `passwd` if the Nebulae is on a shared network).
   quiet.sh and noise_test.sh handle both.
 - Ethernet is `end0` as before. `alarmpi.local` works through systemd-resolved's
   mDNS (`MulticastDNS=yes`).
-- Adafruit_GPIO cannot detect the I2C bus on this platform: leddriver.py passes `busnum=1`.
 - checkfirmware.sh: a revert goes back to the previous firmware in
   `/home/alarm/backup/old` (the old script unpacked `neb_factory_fw.zip`, a Python 2
   firmware that cannot run here).

@@ -1,5 +1,5 @@
-// ConfigSettings under threads, as tests/py/test_threads.py does with the
-// original: the job thread's syncCmdline beside setPowerRegulator, NebFile's
+// ConfigSettings under threads (tests/py/test_threads.py did the same with the
+// originals): the job thread's syncCmdline beside setPowerRegulator, NebFile's
 // threads writing requests, Nebulae taking them, setters beside getters.
 // Build with -fsanitize=thread as well: the getters must not race the setters.
 #include <unistd.h>

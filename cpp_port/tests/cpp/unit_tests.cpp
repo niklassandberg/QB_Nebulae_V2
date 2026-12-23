@@ -1,5 +1,5 @@
 // Unit tests of the port's Python-semantics helpers (pyvalue.h) against
-// values taken from CPython 3.14. Scenario tests (compare.py) cover the classes.
+// values taken from CPython 3.14. Scenario tests cover the classes.
 #include <cmath>
 #include <cstdio>
 #include <string>

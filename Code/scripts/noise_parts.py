@@ -138,7 +138,8 @@ def bg_stop(name):
 # brightness) until it is killed; without it the LEDs are static off.
 LED_HELPER = r"""
 import sys, time
-sys.path.insert(0, "/home/alarm/QB_Nebulae_V2/Code/nebulae")
+sys.path[:0] = ["/home/alarm/QB_Nebulae_V2/Code/nebio/tools",
+                "/home/alarm/QB_Nebulae_V2/Code/nebulae"]
 import nebio
 stagger, nopwm = sys.argv[1] == "on", sys.argv[2] == "on"
 driver = nebio.LedDriver()

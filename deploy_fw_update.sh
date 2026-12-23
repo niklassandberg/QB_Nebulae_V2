@@ -70,8 +70,8 @@ echo "=== 3/4 Putting it on the USB stick"
 # "the USB disk" (lsblk TRAN=usb) in one shared lookup, and clear a dead
 # /mnt/memory mount (umount -l) before mounting. /dev/sda1 is hard-coded here,
 # in Code/scripts (update.sh, startup.sh, start_wifi.sh, usb_power.sh,
-# usb_detection.sh, testrun.sh, engines_build.sh, eeprom_update.sh), in
-# Code/nebulae (fileloader.py, logger.py) and Code/web/NebFile/file_operations.py.
+# usb_detection.sh, engines_build.sh, eeprom_update.sh), in cpp_port/src
+# (fileloader.cpp, logger.cpp) and Code/web/NebFile/file_operations.py.
 neb "echo '$NEB_ROOT_PW' | sudo -S -p '' bash -c '
     set -e
     # Quiet mode unbinds the USB controller: no /dev/sda1 until it is on again.

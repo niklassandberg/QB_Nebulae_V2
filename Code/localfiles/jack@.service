@@ -1,6 +1,6 @@
 [Unit]
 # jack@<period>-<periods>-<rate>, e.g. jack@128-3-48000, started by
-# nebulae.py. Never enabled at boot (no [Install] on purpose).
+# Nebulae. Never enabled at boot (no [Install] on purpose).
 Description=JACK Audio Connection Kit, %i (period-periods-rate)
 After=sound.target
 

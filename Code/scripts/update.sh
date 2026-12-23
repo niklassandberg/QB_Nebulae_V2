@@ -44,9 +44,9 @@ then
     cp "$ZIP" /home/alarm/backup/new/neb_update.zip
     echo "Extracting Contents of neb_update.zip"
     tar -xvf /home/alarm/backup/new/neb_update.zip -C /home/alarm/backup/new/
-    if [ -d /home/alarm/backup/new/QB_Nebulae_V2/Code/nebulae/ ]; then
+    if [ -d /home/alarm/backup/new/QB_Nebulae_V2/cpp_port/src/ ]; then
         # TODO: This can be built upon to check for a list of directories, etc.
-        target="/home/alarm/backup/new/QB_Nebulae_V2/Code/nebulae/"
+        target="/home/alarm/backup/new/QB_Nebulae_V2/cpp_port/src/"
         if find "$target" -mindepth 1 -print -quit | grep -q .; then
             echo "Verified Primary Code Dir has Content."
             echo "Erasing Previous backup with current firmware."
@@ -57,8 +57,12 @@ then
             mv /home/alarm/backup/new/QB_Nebulae_V2/ /home/alarm/
             echo "Changing owner of entire directory from root to alarm"
             chown -R alarm:alarm QB_Nebulae_V2/
+            # checkfirmware.sh's list must match this firmware, else the next
+            # boot reverts it.
+            LIST=/home/alarm/QB_Nebulae_V2/Code/localfiles/mandatory_files.txt
+            [ -s $LIST ] && install -m 644 -o alarm -g alarm $LIST /home/alarm/mandatory_files.txt
         else
-            echo "There are no contents within QB_Nebulae_V2/Code/nebulae/"
+            echo "There are no contents within QB_Nebulae_V2/cpp_port/src/"
             echo "The update was improperly prepared."
             echo "Keeping Current Firmware In Place."
         fi

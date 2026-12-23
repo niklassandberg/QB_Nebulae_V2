@@ -702,7 +702,8 @@ void Inputs::setEncoderRaw(int id, bool on) {
     bool clickBefore = r.sendsClick();
     r.on = on;
     routeChanged(id, clickBefore);
-    logInfo("encoder %s: %s", id == 0 ? "pitch" : "speed", on ? "raw (engine)" : "hybrid (python)");
+    logInfo("encoder %s: %s", id == 0 ? "pitch" : "speed",
+            on ? "raw (engine)" : "hybrid (Nebulae)");
 }
 
 void Inputs::setEncoderClick(int id, bool on) {
