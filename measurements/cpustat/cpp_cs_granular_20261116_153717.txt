@@ -1,0 +1,51 @@
+==== cpustat 2026-11-16 15:37:17
+label:      Csound a_granularlooper, C++ Nebulae, no user input
+host:       alarmpi 6.18.57-1-rpi aarch64, 4 cores
+cpu freq:   performance 1200 MHz
+window:     300 s, sample every 1 s
+nebio:      no (original hardware handling)
+nebulae:    md5 7de20fbedd29
+running:
+      150 /bin/bash -c exec tail -f /dev/null | /usr/bin/sclang
+      154 /usr/bin/sclang
+      178 /home/alarm/QB_Nebulae_V2/cpp_port/build/nebulae
+
+measured:   277 intervals, 299 s
+
+program       min %   mean %    p95 %    max %   mean Pi%   max RSS
+           (of one core, like top)                                                
+nebulae        90.7     93.3     94.5     94.6       23.3   354.4 MB
+sclang          0.0      0.1      0.9      0.9        0.0    56.5 MB
+scsynth    not running
+pd         not running
+csound     not running
+jackd      not running
+total Pi       22.5     25.4     26.3     27.0   (whole Pi, all 4 cores = 100 %)
+temp           73.0     74.4     75.5     76.0   (deg C)
+
+whole Pi split (% of all 4 cores): user 21.1, system 3.9, irq 0.4, idle 74.6
+The programs above use 23.4 % of the Pi. The rest is other processes and kernel/interrupt
+work; this kernel counts interrupts during idle as system time without any process.
+
+nebulae processes (mean % of one core):
+     178   93.3 %  /home/alarm/QB_Nebulae_V2/cpp_port/build/nebulae 
+
+nebulae threads, busiest first (mean / max % of one core).
+nebio and Csound threads run inside Nebulae; the first thread is its main loop.
+  pid    178 tid    513 nebulae            74.8 % /   77.5 %
+  pid    178 tid    381 nebulae            13.3 % /   14.8 %
+  pid    178 tid    178 nebulae             4.3 % /    5.6 %   (main thread)
+  pid    178 tid    512 nebulae             0.9 % /    1.9 %
+  pid    178 tid    396 nebulae             0.1 % /    0.9 %
+  pid    178 tid    427 nebulae             0.0 % /    0.9 %
+  pid    178 tid    382 nebulae             0.0 % /    0.9 %
+  pid    178 tid    385 nebulae             0.0 % /    0.0 %
+  pid    178 tid    395 nebulae             0.0 % /    0.0 %
+
+interrupts per second (all cores), busiest first:
+      5764 /s  IPI1:  Function call interrupts
+      5591 /s  41:    GICv2 150 Level fe204000.spi
+      3361 /s  11:    GICv2 30 Level arch_timer
+        94 /s  19:    GICv2 119 Level DMA IRQ
+        94 /s  18:    GICv2 118 Level DMA IRQ
+        21 /s  IPI0:  Rescheduling interrupts
