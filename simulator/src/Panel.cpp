@@ -187,7 +187,7 @@ Panel::Panel(juce::File repoDir, juce::File dataDir) {
     logFile_ = dataDir.getChildFile("sim.log");
     logFile_.replaceWithText({});
 
-    nebulae_ = std::make_unique<Nebulae>(nebio_, repoDir, dataDir, [this](const juce::String &l) { addLog(l); });
+    nebulae_ = std::make_unique<NebulaeThread>(nebio_, repoDir, dataDir, [this](const juce::String &l) { addLog(l); });
 
     for (int ch : {kStart, kSize, kDensity, kOverlap, kBlend, kWindow})
         addAndMakeVisible(knobs_.add(new Knob(nebio_, ch)));

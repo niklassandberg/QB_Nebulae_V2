@@ -7,7 +7,7 @@
 #include <array>
 #include <memory>
 
-#include "Nebulae.h"
+#include "NebulaeThread.h"
 #include "SimNebio.h"
 
 namespace sim {
@@ -44,7 +44,7 @@ private:
 
     SimNebio nebio_;
     std::unique_ptr<juce::PropertiesFile> settings_;
-    std::unique_ptr<Nebulae> nebulae_;
+    std::unique_ptr<NebulaeThread> nebulae_;
     std::unique_ptr<juce::FileChooser> chooser_;
 
     juce::OwnedArray<Knob> knobs_;

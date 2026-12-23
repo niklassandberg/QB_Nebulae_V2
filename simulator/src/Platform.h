@@ -4,6 +4,9 @@
 
 #include <juce_core/juce_core.h>
 
+#include <string>
+#include <vector>
+
 namespace sim::platform {
 
 // The first installed one found, else the usual place (shown for editing).
@@ -17,6 +20,9 @@ juce::File scUserExtensions();
 // Before starting sclang: on Windows it starts a bare "scsynth.exe" through
 // cmd, which must find it on the PATH.
 void prepareSclang(const juce::File &sclang);
+
+// Csound's audio options: its default devices.
+std::vector<std::string> csoundAudioOptions();
 
 }  // namespace sim::platform
 

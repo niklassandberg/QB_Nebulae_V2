@@ -80,6 +80,16 @@ void prepareSclang([[maybe_unused]] const juce::File &sclang) {
 #endif
 }
 
+std::vector<std::string> csoundAudioOptions() {
+#if JUCE_WINDOWS
+    // PortAudio loads every ASIO driver; one of them (MOTU here) stopped mouse
+    // and keyboard input to the panel. MME and no MIDI load none.
+    return {"-iadc", "-odac", "-+rtaudio=winmm", "-+rtmidi=null"};
+#else
+    return {"-iadc", "-odac"};
+#endif
+}
+
 }  // namespace sim::platform
 
 #if JUCE_WINDOWS

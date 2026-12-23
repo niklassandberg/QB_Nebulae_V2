@@ -1,9 +1,8 @@
-// The production backends: nebio's C functions and libasound. Not used by
-// the tests (they pass fakes), compiled to check they match the interfaces.
+// The production backends: nebio's C functions and libasound, for the Pi
+// programs. The tests pass fakes.
 #include <alsa/asoundlib.h>
 
-#include "nebio_api.h"
-#include "nebmixer.h"
+#include "real_backends.h"
 #include "../../Code/nebio/include/nebio.h"
 
 namespace neb {

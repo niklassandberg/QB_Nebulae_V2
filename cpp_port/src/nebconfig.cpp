@@ -355,6 +355,47 @@ int NebConfig::oscPort(int def) const {
     return static_cast<int>(port);
 }
 
+const std::vector<std::string> KERNELS = {"rt", "normal", "any"};
+const std::vector<int> BLOCK_SIZES = {32, 64, 128, 256, 512, 1024};
+const std::vector<int> NPERIODS = {2, 3, 4};
+
+std::string NebConfig::kernel() const {
+    auto v = value("kernel");
+    return v ? lower(strip(*v)) : "normal";
+}
+
+int NebConfig::choice(const std::string &key, const std::vector<int> &choices, int def) const {
+    auto v = value(key);
+    if (!v) return def;
+    auto number = pyInt(*v);
+    if (!number || std::find(choices.begin(), choices.end(), *number) == choices.end()) {
+        std::string list;
+        for (int c : choices) list += (list.empty() ? "" : ", ") + std::to_string(c);
+        throw PyError("ValueError", key + " " + repr(*v) + ": one of (" + list + ")");
+    }
+    return static_cast<int>(*number);
+}
+
+int NebConfig::blockSize() const { return choice("blocksize", BLOCK_SIZES, DEFAULT_BLOCK_SIZE); }
+
+int NebConfig::nPeriods() const { return choice("-n", NPERIODS, DEFAULT_NPERIODS); }
+
+int NebConfig::sampleRate() const {
+    auto v = value("-r");
+    if (!v) return DEFAULT_SAMPLE_RATE;
+    long long rate = pyInt(*v).value_or(0);
+    if (rate <= 0) throw PyError("ValueError", "-r " + repr(*v) + ": a sample rate in Hz, e.g. 48000");
+    return static_cast<int>(rate);
+}
+
+std::optional<std::string> NebConfig::run() const {
+    auto v = value("run");
+    if (!v || strip(*v).empty()) return std::nullopt;
+    std::string program = strip(*v);
+    if (!program.empty() && program[0] == '/') return program;
+    return instrumentDir("programs") + program;
+}
+
 std::pair<std::vector<OscBinding>, std::vector<std::string>> NebConfig::oscBindings() const {
     std::vector<OscBinding> bindings;
     std::vector<std::string> errors;

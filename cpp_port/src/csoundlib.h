@@ -1,48 +1,51 @@
 // Csound for the Csound bank, as nebulae.py drives it through ctcsound: the
 // Csound 6 library loaded at run time (no headers or import library at build
-// time), performing on a thread of its own.
+// time), performing on a thread of its own (CsoundPerformanceThread).
 #pragma once
-
-#include <juce_core/juce_core.h>
 
 #include <atomic>
 #include <functional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "nebio_api.h"
 
-namespace sim {
+namespace neb {
 
-class CsoundEngine : public neb::Csound, private juce::Thread {
+class CsoundLib : public Csound {
 public:
-    using Log = std::function<void(const juce::String &)>;
+    using Log = std::function<void(const std::string &)>;
 
-    explicit CsoundEngine(Log log);
-    ~CsoundEngine() override;
+    explicit CsoundLib(Log log);
+    ~CsoundLib() override;
 
     // The library at path; false (and a log line) when it or a function is missing.
-    bool load(const juce::File &library);
+    bool load(const std::string &library);
     // Compiles and starts the performance; false on a Csound error.
     bool start(const std::vector<std::string> &options, const std::string &orc, const std::string &sco);
     void stop();
-    bool performing() const { return isThreadRunning(); }
+    bool performing() const { return performing_; }
+    // Runs first on the performance thread: the Pi gives it real-time priority.
+    std::function<void()> onPerformanceThread;
 
     double *channelPtr(const std::string &name, int flags) override;
-    void setControlChannel(const std::string &name, const neb::Value &value) override;
+    void setControlChannel(const std::string &name, const Value &value) override;
     std::vector<double> table(int number) override;
 
 private:
-    void run() override;
+    void perform();
     void pumpMessages();
 
     template <typename F>
     bool bind(F &fn, const char *name);
 
     Log log_;
-    juce::DynamicLibrary library_;
-    juce::String loaded_;
+    void *library_ = nullptr;
+    std::string loaded_;
     void *csound_ = nullptr;
+    std::thread thread_;
+    std::atomic<bool> stop_{false}, performing_{false};
 
     int (*initialize_)(int) = nullptr;
     void *(*create_)(void *) = nullptr;
@@ -52,7 +55,6 @@ private:
     int (*readScore_)(void *, const char *) = nullptr;
     int (*start_)(void *) = nullptr;
     int (*performKsmps_)(void *) = nullptr;
-    void (*stopPerf_)(void *) = nullptr;
     int (*cleanup_)(void *) = nullptr;
     int (*getChannelPtr_)(void *, double **, const char *, int) = nullptr;
     void (*setControlChannel_)(void *, const char *, double) = nullptr;
@@ -63,4 +65,4 @@ private:
     int (*getMessageCnt_)(void *) = nullptr;
 };
 
-}  // namespace sim
+}  // namespace neb

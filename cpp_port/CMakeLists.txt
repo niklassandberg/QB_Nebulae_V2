@@ -30,14 +30,18 @@ add_library(nebport STATIC
     src/controlhandlerEncoders.cpp
     src/conductor.cpp
     src/filehandler.cpp
+    src/scripts.cpp
+    src/ui.cpp
+    src/nebulae.cpp
+    src/loopprofile.cpp
+    src/calibration.cpp
+    src/pdconvert.cpp
+    src/csoundlib.cpp
+    src/logger.cpp
     src/controlhandlerSC.cpp)
 target_include_directories(nebport PUBLIC src)
 find_package(Threads REQUIRED)
-target_link_libraries(nebport PUBLIC Threads::Threads)
-
-# The real backends (nebio C functions, libasound): compiled to check they fit.
-add_library(nebport_real OBJECT src/real_backends.cpp)
-target_include_directories(nebport_real PRIVATE src)
+target_link_libraries(nebport PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 
 # Runs a scenario against the port (tests/compare.py runs it beside the Python one).
 add_executable(scenario_runner tests/cpp/runner.cpp)
@@ -63,3 +67,24 @@ endforeach()
 add_executable(thread_tests tests/cpp/thread_tests.cpp)
 target_link_libraries(thread_tests PRIVATE nebport)
 add_test(NAME thread_tests COMMAND thread_tests)
+
+# The programs of the Pi: nebulae (nebulae.py), bootleds and check_calibration,
+# on nebio (Code/nebio: libgpiod, liblo) and libasound. Skipped where those
+# are missing.
+find_package(PkgConfig)
+if(PkgConfig_FOUND)
+    pkg_check_modules(GPIOD IMPORTED_TARGET libgpiod>=2.0)
+    pkg_check_modules(LIBLO IMPORTED_TARGET liblo)
+    pkg_check_modules(ALSA IMPORTED_TARGET alsa)
+endif()
+if(GPIOD_FOUND AND LIBLO_FOUND AND ALSA_FOUND)
+    add_subdirectory(../Code/nebio nebio)
+    add_library(nebport_pi STATIC src/real_backends.cpp src/pihost.cpp src/fileloader.cpp src/kernelswitch.cpp)
+    target_link_libraries(nebport_pi PUBLIC nebport nebio PkgConfig::ALSA)
+    foreach(program nebulae bootleds check_calibration)
+        add_executable(${program} src/main_${program}.cpp)
+        target_link_libraries(${program} PRIVATE nebport_pi)
+    endforeach()
+else()
+    message(STATUS "No libgpiod, liblo or alsa: the Pi programs are not built")
+endif()

@@ -69,6 +69,15 @@ std::string oscPrefix(const std::string &name);
 constexpr int SCSYNTH_BUS_BASE = 16000;
 constexpr int SCSYNTH_BUSES = 384;
 
+// JACK of an SC or Pd instrument: blocksize, -n and -r lines.
+// What a kernel line may ask for.
+extern const std::vector<std::string> KERNELS;
+extern const std::vector<int> BLOCK_SIZES;
+constexpr int DEFAULT_BLOCK_SIZE = 128;
+extern const std::vector<int> NPERIODS;
+constexpr int DEFAULT_NPERIODS = 3;
+constexpr int DEFAULT_SAMPLE_RATE = 48000;
+
 // In the order the encoders first appear in the block.
 using EncoderPageSpecs = std::vector<std::pair<std::string, PageList>>;
 // Layer ("record", "record+file") -> its encoders, in block order.
@@ -88,6 +97,16 @@ public:
 
     std::string encoderType(const std::string &name) const;  // rawencoder, pages or hybrid
     double outputPeriod() const;                              // PyError ValueError: ksmps/sr not an int
+    // Always empty, as in nebconfig.py.
+    std::vector<std::string> holdWithTriggCombos() const { return {}; }
+    std::string kernel() const;  // "normal" without a kernel line
+    // PyError ValueError: not one of BLOCK_SIZES, NPERIODS, a positive rate.
+    int blockSize() const;
+    int nPeriods() const;
+    int sampleRate() const;
+    // The program a programs instrument runs, in the programs folder unless
+    // absolute; nullopt: no run line.
+    std::optional<std::string> run() const;
     // "playback": speed's osc: value is a playback speed, shown on the speed LEDs.
     std::optional<std::string> speedLeds() const;
     int oscPort(int def = PROG_PORT) const;  // PyError ValueError: not 1024..65535
@@ -111,6 +130,8 @@ public:
     std::string body;
 
 private:
+    int choice(const std::string &key, const std::vector<int> &choices, int def) const;
+
     std::vector<std::pair<std::string, std::vector<std::string>>> entries_;
     std::vector<std::pair<std::string, std::vector<std::string>>> lines_;  // every entry in block order
 };

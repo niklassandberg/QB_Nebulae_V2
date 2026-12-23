@@ -40,6 +40,11 @@ add_library(nebport_sim STATIC
     ${PORT}/filehandler.cpp
     ${PORT}/scripts.cpp
     ${PORT}/ui.cpp
+    ${PORT}/nebulae.cpp
+    ${PORT}/loopprofile.cpp
+    ${PORT}/calibration.cpp
+    ${PORT}/pdconvert.cpp
+    ${PORT}/csoundlib.cpp
     ${PORT}/posix_compat_win.cpp)
 target_include_directories(nebport_sim PUBLIC ${PORT})
 
@@ -48,9 +53,9 @@ target_sources(NebulaeSim PRIVATE
     src/Main.cpp
     src/SimNebio.cpp
     src/Panel.cpp
-    src/Nebulae.cpp
-    src/Platform.cpp
-    src/CsoundEngine.cpp)
+    src/NebulaeThread.cpp
+    src/SimHost.cpp
+    src/Platform.cpp)
 target_compile_definitions(NebulaeSim PRIVATE
     JUCE_WEB_BROWSER=0
     NEB_REPO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/.."
