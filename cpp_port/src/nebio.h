@@ -51,6 +51,14 @@ void led_animation_stop();
 void led_set_dim(double dim);
 void led_set_no_pwm(bool on);
 void led_set_stagger(bool on);
+// The button LEDs as a bar, 0..1 (nebio_led_progress); < 0: off; seconds > 0:
+// off by itself that long after the call.
+void led_progress(double fraction, double seconds = 0);
+// One point instead of a bar (nebio_led_point): position 0..1, spread 0..1.
+void led_point(double position, double spread, double seconds = 0);
+// false while Nebulae needs the button LEDs itself: the bar or point is kept,
+// not shown (nebio_led_progress_shown).
+void led_progress_shown(bool on);
 
 // Color(r, g, b), 0-4095 each, white without arguments.
 struct Color {

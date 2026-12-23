@@ -49,6 +49,9 @@ public:
     virtual void led_set_dim(double dim) = 0;
     virtual void led_set_no_pwm(int on) = 0;
     virtual void led_set_stagger(int on) = 0;
+    virtual void led_progress(double fraction, double seconds) = 0;
+    virtual void led_point(double position, double spread, double seconds) = 0;
+    virtual void led_progress_shown(int on) = 0;
     virtual void shutdown() = 0;
     virtual int sc_open_sender() = 0;
     virtual void sc_close_sender() = 0;

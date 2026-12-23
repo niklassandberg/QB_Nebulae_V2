@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include "log.h"
+#include "nebio_bar.h"
 
 namespace nebio {
 
@@ -66,6 +67,10 @@ int resetDuty(double brightness) {
     int d = static_cast<int>((1.0 - brightness) * 100);
     return d < 0 ? 0 : (d > 100 ? 100 : d);
 }
+
+// kButtonChannel order (record, next, source, freeze) on the panel.
+constexpr int kButtonPos[4] = {0, 1, 2, 4};
+constexpr int kResetPos = 3;
 
 void hsvToRgb(double h, double &r, double &g, double &b) {  // s = v = 1, colorsys
     int i = static_cast<int>(h * 6.0);
@@ -271,11 +276,52 @@ void Leds::animation(const std::string &color, const std::string &behavior) {
     else if (color == "error") { c[0] = 4095; c[1] = 0; c[2] = 0; }
     else if (color == "calibration") { c[0] = 4095; c[1] = 3395; c[2] = 0; }
     else if (color == "wifi") { c[0] = 511; c[1] = 0; c[2] = 4095; }
+    else if (color == "compiling") { c[0] = 4095; c[1] = 0; c[2] = 2600; }
     {
         std::lock_guard<std::mutex> lock(mutex_);
         std::memcpy(animColor_, c, sizeof(c));
         animBehavior_ = behavior == "pulse" ? 1 : (behavior == "rainbow" ? 2 : 0);
         animating_ = true;
+        dirty_ = true;
+    }
+    cv_.notify_all();
+    pwmCv_.notify_all();
+}
+
+void Leds::setPoint(double position, double spread, double seconds) {
+    if (spread > 1) spread = 1;
+    // Also NaN.
+    if (!(spread >= 0)) spread = 0;
+    setBar(position, spread, seconds);
+}
+
+void Leds::setProgress(double fraction, double seconds) { setBar(fraction, -1, seconds); }
+
+void Leds::setBar(double fraction, double spread, double seconds) {
+    if (fraction > 1) fraction = 1;
+    // Tenths of a second.
+    seconds = std::floor(seconds * 10.0) / 10.0;
+    // Also NaN: off.
+    if (!(fraction >= 0)) fraction = -1;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        progress_ = fraction;
+        pointSpread_ = spread;
+        progressTimed_ = fraction >= 0 && seconds > 0;
+        if (progressTimed_)
+            progressUntil_ = std::chrono::steady_clock::now() +
+                             std::chrono::microseconds(static_cast<long long>(seconds * 1e6));
+        dirty_ = true;
+    }
+    cv_.notify_all();
+    pwmCv_.notify_all();
+}
+
+void Leds::setProgressShown(bool shown) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (progressShown_ == shown) return;
+        progressShown_ = shown;
         dirty_ = true;
     }
     cv_.notify_all();
@@ -369,14 +415,25 @@ void Leds::run() {
             else if (!pcaOpen_)
                 cv_.wait_for(lock, std::chrono::milliseconds(kReopenMs),
                              [&] { return dirty_ || animating_ || stop_; });
+            else if (progressTimed_)
+                cv_.wait_until(lock, progressUntil_, [&] { return dirty_ || animating_ || stop_; });
             else
                 cv_.wait(lock, [&] { return dirty_ || animating_ || stop_; });
             if (stop_) break;
+            if (progressTimed_ && std::chrono::steady_clock::now() >= progressUntil_) {
+                progress_ = -1;
+                progressTimed_ = false;
+            }
             animating = animating_;
             if (animating)
                 renderAnimation(out, animDuty);
             else
                 std::memcpy(out, committed_, sizeof(out));
+            if (progress_ >= 0 && progressShown_) {
+                for (int id = 0; id < 4; ++id)
+                    out[kButtonChannel[id]] =
+                        buttonOff(nebioBarBrightness(progress_, pointSpread_, kButtonPos[id]));
+            }
             dirty_ = false;
         }
         if (animating) {
@@ -440,7 +497,10 @@ void Leds::runResetPwm() {
         int duty;
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            duty = animating_ ? animResetDuty_.load() : uiResetDuty_.load();
+            if (progress_ >= 0 && progressShown_)
+                duty = resetDuty(nebioBarBrightness(progress_, pointSpread_, kResetPos));
+            else
+                duty = animating_ ? animResetDuty_.load() : uiResetDuty_.load();
         }
         // Dim: duty is the off (HIGH) part, so the on part is scaled.
         double dim = dim_.load();

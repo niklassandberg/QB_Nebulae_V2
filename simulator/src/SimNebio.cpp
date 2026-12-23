@@ -5,6 +5,7 @@
 #include <map>
 
 #include "nebconfig.h"
+#include "../../Code/nebio/include/nebio_bar.h"
 
 namespace sim {
 
@@ -82,7 +83,33 @@ float SimNebio::buttonLed(int id) {
     std::lock_guard<std::mutex> lock(ledMutex_);
     float b = std::max(button_[id], buttonPeak_[id]);
     buttonPeak_[id] = button_[id];
+    if (progressUntil_ > 0 && juce::Time::getMillisecondCounterHiRes() >= progressUntil_) {
+        progress_ = -1.0f;
+        progressUntil_ = 0;
+    }
+    if (progress_ >= 0 && progressShown_) {
+        // NEBIO_LED_* id -> panel position (record, file, source, reset, freeze).
+        const int kPos[5] = {0, 1, 2, 4, 3};
+        b = (float) nebioBarBrightness(progress_, pointSpread_, kPos[id]);
+    }
     return b * dim_;
+}
+
+void SimNebio::led_progress(double fraction, double seconds) { setBar(fraction, -1, seconds); }
+
+void SimNebio::led_point(double position, double spread, double seconds) {
+    setBar(position, spread >= 0 ? std::min(spread, 1.0) : 0.0, seconds);
+}
+
+void SimNebio::setBar(double fraction, double spread, double seconds) {
+    std::lock_guard<std::mutex> lock(ledMutex_);
+    progress_ = fraction >= 0 ? (float) std::min(fraction, 1.0) : -1.0f;
+    pointSpread_ = spread;
+    progressUntil_ = 0;
+    // Tenths of a second, as nebio.
+    seconds = std::floor(seconds * 10.0) / 10.0;
+    if (progress_ >= 0 && seconds > 0)
+        progressUntil_ = juce::Time::getMillisecondCounterHiRes() + seconds * 1000.0;
 }
 
 void SimNebio::led_set_button(int id, double brightness) {
@@ -119,6 +146,7 @@ void SimNebio::led_animation(const std::string &color, const std::string &behavi
     static const std::map<std::string, std::array<float, 3>> kColors = {
         {"booting", {1, 1, 1}},   {"loading", {0, 0, 1}},          {"loadingusb", {0, 0.5f, 0.5f}},
         {"updating", {0, 1, 0}},  {"error", {1, 0, 0}},            {"calibration", {1, 0.83f, 0}},
+        {"compiling", {1, 0, 0.63f}},
         {"wifi", {0.125f, 0, 1}}};
     std::lock_guard<std::mutex> lock(ledMutex_);
     auto it = kColors.find(color);
@@ -259,6 +287,29 @@ void SimNebio::oscMessageReceived(const juce::OSCMessage &message) {
     auto path = message.getAddressPattern().toString();
     if (path == "/neb/sc/up") {
         synthIsUp_ = true;
+        return;
+    }
+    if (path == "/neb/led/point" && message.size() >= 1) {
+        auto number = [&](int i) {
+            auto &arg = message[i];
+            if (arg.isFloat32()) return (double) arg.getFloat32();
+            return arg.isInt32() ? (double) arg.getInt32() : -1.0;
+        };
+        // nebio's links.cpp: optional spread, optional seconds 1..10.
+        double spread = message.size() > 1 ? number(1) : 0.0;
+        double seconds = message.size() > 2 ? juce::jlimit(1.0, 10.0, number(2)) : 0.0;
+        led_point(number(0), spread, seconds);
+        return;
+    }
+    if (path == "/neb/led/progress" && message.size() >= 1) {
+        auto number = [&](int i) {
+            auto &arg = message[i];
+            if (arg.isFloat32()) return (double) arg.getFloat32();
+            return arg.isInt32() ? (double) arg.getInt32() : -1.0;
+        };
+        // nebio's links.cpp: optional seconds 1..10.
+        double seconds = message.size() > 1 ? juce::jlimit(1.0, 10.0, number(1)) : 0.0;
+        led_progress(number(0), seconds);
         return;
     }
     for (int id = 0; id < 4; ++id) {

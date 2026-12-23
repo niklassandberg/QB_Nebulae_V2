@@ -71,8 +71,24 @@ then
     rm -f "$ZIP"
     # check_calibration reads the knobs through nebio.
     echo "building nebulae for the new firmware"
-    leds compiling pulse
+    # The old firmware's Nebulae (now in backup/old) shows the progress on the
+    # button LEDs when it can; its nebio is next to it there.
+    OLD=/home/alarm/backup/old/QB_Nebulae_V2/cpp_port/build
+    BUILDER=
+    if [ -f $OLD/.building_mode ] && [ -x $OLD/nebulae ]
+    then
+        pkill -1 -x bootleds
+        LD_LIBRARY_PATH=$OLD/nebio $OLD/nebulae --building /tmp/nebulae_build_progress &
+        BUILDER=$!
+    else
+        leds compiling pulse
+    fi
     sh /home/alarm/QB_Nebulae_V2/Code/scripts/build_nebulae.sh
+    if [ -n "$BUILDER" ]
+    then
+        for i in $(seq 50); do kill -0 $BUILDER 2>/dev/null || break; sleep 0.1; done
+        kill $BUILDER 2>/dev/null
+    fi
     leds updating
     bash /home/alarm/QB_Nebulae_V2/Code/scripts/engines_check.sh
     /home/alarm/QB_Nebulae_V2/cpp_port/build/check_calibration force

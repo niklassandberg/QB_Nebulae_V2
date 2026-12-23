@@ -119,6 +119,8 @@ void Nebulae::startBank(const std::string &bank, const std::string &instr) {
 
 void Nebulae::load(const std::string &bank, const std::string &instr) {
     nebmixer::disable();
+    // An engine's progress bar (/neb/led/progress): the LEDs back to the UI.
+    nebio::led_progress(-1);
     if (c_handle) first_run = false;
     if (csound_running) {
         cleanup();

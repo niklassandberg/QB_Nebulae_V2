@@ -232,6 +232,15 @@ public:
     void led_set_dim(double d) override { call("led_set_dim", {F(d)}); }
     void led_set_no_pwm(int on) override { call("led_set_no_pwm", {I(on)}); }
     void led_set_stagger(int on) override { call("led_set_stagger", {I(on)}); }
+    void led_progress(double fraction, double seconds) override {
+        call("led_progress", {F(fraction), F(seconds)});
+    }
+    void led_point(double position, double spread, double seconds) override {
+        call("led_point", {F(position), F(spread), F(seconds)});
+    }
+    // Not in the trace: C++ only (the Python originals have no bar), and
+    // every mode change calls it.
+    void led_progress_shown(int) override {}
     void shutdown() override { call("shutdown"); }
     int sc_open_sender() override { return call("sc_open_sender"); }
     void sc_close_sender() override { call("sc_close_sender"); }

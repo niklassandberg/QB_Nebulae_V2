@@ -177,6 +177,12 @@ void led_animation_stop() { leds().led_animation_stop(); }
 void led_set_dim(double dim) { leds().led_set_dim(dim); }
 void led_set_no_pwm(bool on) { leds().led_set_no_pwm(on ? 1 : 0); }
 void led_set_stagger(bool on) { leds().led_set_stagger(on ? 1 : 0); }
+void led_progress(double fraction, double seconds) { leds().led_progress(fraction, seconds); }
+void led_point(double position, double spread, double seconds) {
+    leds().led_point(position, spread, seconds);
+}
+// Only a flag: no reason to start the LEDs (leds()) for it.
+void led_progress_shown(bool on) { nebioC().led_progress_shown(on ? 1 : 0); }
 
 LedDriver::LedDriver() : lib_(&leds()) {}
 

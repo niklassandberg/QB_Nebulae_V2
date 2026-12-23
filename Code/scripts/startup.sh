@@ -28,10 +28,40 @@ bash /home/alarm/QB_Nebulae_V2/Code/scripts/eeprom_update.sh
 echo "building nebulae (only if changed)"
 if ! sh $NEB/Code/scripts/build_nebulae.sh check
 then
-    leds compiling pulse
+    # The previous build shows the progress on the button LEDs when it can
+    # (nebulae --building, no engine), else the compiling animation.
+    BUILDER=
+    if [ -f $BIN/.building_mode ] && [ -x $BIN/nebulae ]
+    then
+        pkill -1 -x bootleds
+        $BIN/nebulae --building /tmp/nebulae_build_progress &
+        BUILDER=$!
+    else
+        leds compiling pulse
+    fi
     sh $NEB/Code/scripts/mountfs.sh rw
     sh $NEB/Code/scripts/build_nebulae.sh
+    BUILT=$?
     sh $NEB/Code/scripts/mountfs.sh ro
+    if [ -n "$BUILDER" ]
+    then
+        # It ends at "done", or after 3 s of red at "failed".
+        for i in $(seq 50); do kill -0 $BUILDER 2>/dev/null || break; sleep 0.1; done
+        kill $BUILDER 2>/dev/null
+    fi
+    # Failed with nothing to start: red LEDs (nebulae_leds.sh) and no restart
+    # loop (exit 3). With a previous Nebulae, that one starts.
+    if [ $BUILT -ne 0 ] && [ ! -x $BIN/nebulae ]
+    then
+        echo "nebulae build failed, nothing to start"
+        touch /run/nebulae-fatal
+        exit 3
+    fi
+    if [ $BUILT -ne 0 ] && [ -z "$BUILDER" ]
+    then
+        leds error pulse
+        sleep 3
+    fi
     leds booting
 fi
 

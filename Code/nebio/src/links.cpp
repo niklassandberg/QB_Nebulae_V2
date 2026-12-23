@@ -45,6 +45,33 @@ int onLed(const char *path, const char *types, lo_arg **argv, int argc, lo_messa
     return 0;
 }
 
+int onProgress(const char *path, const char *types, lo_arg **argv, int argc, lo_message, void *) {
+    double fraction, seconds = 0;
+    if (!oscNumber(types, argv, argc, 0, fraction)) {
+        logError("%s: expected a fraction 0-1 (< 0: off) [and seconds 1-10]", path);
+        return 0;
+    }
+    // Optional: shown that long after this message.
+    if (argc > 1 && oscNumber(types, argv, argc, 1, seconds))
+        seconds = seconds < 1 ? 1 : (seconds > 10 ? 10 : seconds);
+    Leds::instance().setProgress(fraction, seconds);
+    return 0;
+}
+
+int onPoint(const char *path, const char *types, lo_arg **argv, int argc, lo_message, void *) {
+    double position, spread = 0, seconds = 0;
+    if (!oscNumber(types, argv, argc, 0, position)) {
+        logError("%s: expected a position 0-1 (< 0: off) [spread 0-1] [seconds 1-10]", path);
+        return 0;
+    }
+    if (argc > 1) oscNumber(types, argv, argc, 1, spread);
+    // Optional: shown that long after this message.
+    if (argc > 2 && oscNumber(types, argv, argc, 2, seconds))
+        seconds = seconds < 1 ? 1 : (seconds > 10 ? 10 : seconds);
+    Leds::instance().setPoint(position, spread, seconds);
+    return 0;
+}
+
 int onOther(const char *path, const char *, lo_arg **, int, lo_message, void *) {
     logError("OSC message not handled: %s", path ? path : "?");
     return 0;
@@ -142,6 +169,8 @@ bool startListener() {
         return false;
     }
     lo_server_thread_add_method(server, "/neb/sc/up", nullptr, &onSynthUp, nullptr);
+    lo_server_thread_add_method(server, "/neb/led/progress", nullptr, &onProgress, nullptr);
+    lo_server_thread_add_method(server, "/neb/led/point", nullptr, &onPoint, nullptr);
     for (intptr_t id = 0; id < 4; ++id)
         lo_server_thread_add_method(server, kLedPath[id], nullptr, &onLed, reinterpret_cast<void *>(id));
     lo_server_thread_add_method(server, nullptr, nullptr, &onOther, nullptr);

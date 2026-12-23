@@ -78,6 +78,12 @@ public:
     void led_set_dim(double dim) override;
     void led_set_no_pwm(int) override {}
     void led_set_stagger(int) override {}
+    void led_progress(double fraction, double seconds) override;
+    void led_point(double position, double spread, double seconds) override;
+    void led_progress_shown(int on) override {
+        std::lock_guard<std::mutex> lock(ledMutex_);
+        progressShown_ = on != 0;
+    }
     void shutdown() override {}
     int sc_open_sender() override;
     void sc_close_sender() override;
@@ -120,6 +126,12 @@ private:
     std::array<std::array<float, 3>, 4> engineRgb_{}, stagedRgb_{}, rgb_{};
     std::array<float, 5> stagedButton_{}, button_{}, buttonPeak_{};
     float dim_ = 1.0f;
+    void setBar(double fraction, double spread, double seconds);
+
+    float progress_ = -1.0f;
+    double pointSpread_ = -1.0;  // < 0: a bar, else a point
+    bool progressShown_ = true;
+    double progressUntil_ = 0;  // ms counter; 0: no time limit
     bool animating_ = false;
     std::array<float, 3> animColor_{};
     std::string animBehavior_;

@@ -53,6 +53,13 @@ public:
     void led_set_dim(double d) override { nebio_led_set_dim(d); }
     void led_set_no_pwm(int on) override { nebio_led_set_no_pwm(on); }
     void led_set_stagger(int on) override { nebio_led_set_stagger(on); }
+    void led_progress(double fraction, double seconds) override {
+        nebio_led_progress(fraction, seconds);
+    }
+    void led_point(double position, double spread, double seconds) override {
+        nebio_led_point(position, spread, seconds);
+    }
+    void led_progress_shown(int on) override { nebio_led_progress_shown(on); }
     void shutdown() override { nebio_shutdown(); }
     int sc_open_sender() override { return nebio_sc_open_sender(); }
     void sc_close_sender() override { nebio_sc_close_sender(); }

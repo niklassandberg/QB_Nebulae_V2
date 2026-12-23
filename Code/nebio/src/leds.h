@@ -3,6 +3,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
@@ -47,6 +48,18 @@ public:
     // File and freeze LEDs: on from half brightness, else off.
     void setNoPwm(bool on);
     void setStagger(bool on);
+    // A bar on the five button LEDs (record, file, source, reset, freeze):
+    // 0..1, the LED at the bar's end dimmed in between; < 0: off, the LEDs
+    // back to whoever drives them. Over the UI's values and an animation.
+    // seconds > 0: off by itself that long after the last call.
+    void setProgress(double fraction, double seconds = 0);
+    // One point on the same five LEDs instead of a bar: position 0..1 (0 =
+    // record, 1 = freeze), spread 0..1 how far it fades to the neighbours.
+    // Shares the bar's takeover: either one is shown.
+    void setPoint(double position, double spread, double seconds = 0);
+    // Off while Nebulae needs the button LEDs itself (instr selector,
+    // secondary controls): the bar or point is kept, not shown.
+    void setProgressShown(bool shown);
 
     // Remembered always, shown while sclang owns the LED.
     void setScRgb(int id, double r, double g, double b);
@@ -93,6 +106,13 @@ private:
     std::atomic<double> dim_{1.0};
     std::atomic<bool> noPwm_{false};
     std::atomic<bool> stagger_{false};
+    void setBar(double fraction, double spread, double seconds);
+
+    double progress_ = -1.0;  // mutex_
+    double pointSpread_ = -1.0;  // mutex_; < 0: a bar, else a point
+    bool progressShown_ = true;  // mutex_
+    bool progressTimed_ = false;  // mutex_
+    std::chrono::steady_clock::time_point progressUntil_;  // mutex_
     bool staggered_ = false;  // LED thread only: channels written staggered
     std::mutex pwmMutex_;
     std::condition_variable pwmCv_;

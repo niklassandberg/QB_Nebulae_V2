@@ -305,9 +305,13 @@ bool EncoderControlHandler::isRaw(const std::string &name) {
     return it != channeldict.end() && it->second->source == "rawencoder";
 }
 
+// The engine has the encoders (raw) and its button LED bar or point
+// (/neb/led/progress, /neb/led/point) only in normal mode: the instr
+// selector and the secondary controls need them.
 void EncoderControlHandler::setRawActive(bool state) {
     for (auto *chn : rawChannels()) chn->raw()->setActive(state);
     for (auto &name : ENCODERS) nebio::encoder_set_click(name, state);
+    nebio::led_progress_shown(state);
 }
 
 void EncoderControlHandler::startRawEncoders() {

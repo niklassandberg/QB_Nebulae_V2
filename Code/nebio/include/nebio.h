@@ -103,7 +103,7 @@ NEBIO_API void nebio_led_set_rgb(int id, double r, double g, double b, double br
 NEBIO_API void nebio_led_commit(void);
 
 /* Drawn over everything until stopped. color: "booting", "loading",
- * "loadingusb", "updating", "error", "calibration", "wifi".
+ * "loadingusb", "updating", "error", "calibration", "wifi", "compiling".
  * behavior: "cycle", "pulse", "rainbow". */
 NEBIO_API void nebio_led_animation(const char *color, const char *behavior);
 NEBIO_API void nebio_led_animation_stop(void);
@@ -114,6 +114,21 @@ NEBIO_API void nebio_led_set_dim(double dim);
 NEBIO_API void nebio_led_set_no_pwm(int on);
 /* The LED channels start their PWM pulses at different points. */
 NEBIO_API void nebio_led_set_stagger(int on);
+/* A bar on the five button LEDs (record, file, source, reset, freeze),
+ * 0 .. 1: 0.3 = record full, file half. Over the UI and an animation until
+ * a value < 0 gives the LEDs back, or, with seconds > 0 (tenths, the rest
+ * cut off), that long after the last call. Also "/neb/led/progress <0..1>
+ * [<1..10 s>]" on 3011. */
+NEBIO_API void nebio_led_progress(double fraction, double seconds);
+/* One point on the same five LEDs instead of a bar: position 0..1 (0 =
+ * record, 1 = freeze), spread 0..1 (0: fades only between the two nearest
+ * LEDs, 0.5: the neighbours half, 1: wider still). Takes the bar's place;
+ * < 0 and seconds as there. Also "/neb/led/point <0..1> [<spread>] [<1..10 s>]". */
+NEBIO_API void nebio_led_point(double position, double spread, double seconds);
+/* 0 while Nebulae needs the button LEDs itself (instr selector, secondary
+ * controls): the engine's bar or point is kept, not shown. 1 (the default):
+ * shown. */
+NEBIO_API void nebio_led_progress_shown(int on);
 
 /* ---- SuperCollider (OSC) ----------------------------------------------- */
 

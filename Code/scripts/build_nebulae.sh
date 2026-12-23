@@ -5,12 +5,19 @@
 # Needs: pacman -S cmake gcc libgpiod liblo alsa-lib
 #   build_nebulae.sh         build unless up to date
 #   build_nebulae.sh check   only test: exit 0 if up to date, 1 if a build is needed
+# While building, PROGRESS holds make's percentage, then "done" or "failed"
+# (nebulae --building shows it on the LEDs).
 
 ROOT=/home/alarm/QB_Nebulae_V2
 SRC=$ROOT/cpp_port
 NEBIO=$ROOT/Code/nebio
 BUILD=$SRC/build
 STAMP=$BUILD/.src_stamp
+PROGRESS=/tmp/nebulae_build_progress
+RESULT=/tmp/nebulae_build_result
+# The programs in BUILD can show a build (nebulae --building): written by a
+# build of this script's version, which has that mode.
+BUILDING_MODE=$BUILD/.building_mode
 
 stamp() {
     cat "$SRC/CMakeLists.txt" "$SRC"/src/* "$NEBIO/CMakeLists.txt" "$NEBIO"/include/* "$NEBIO"/src/* | md5sum
@@ -25,7 +32,23 @@ then
 fi
 [ "$1" = "check" ] && exit 1
 
-rm -f "$STAMP"
-cmake -S "$SRC" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DNEB_TESTS=OFF \
-    && cmake --build "$BUILD" -- -j3 || exit 1
+rm -f "$STAMP" "$BUILDING_MODE" $RESULT
+echo 0 > $PROGRESS
+{
+    cmake -S "$SRC" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DNEB_TESTS=OFF \
+        && cmake --build "$BUILD" -- -j3
+    echo $? > $RESULT
+} 2>&1 | while IFS= read -r line
+do
+    echo "$line"
+    percent=$(echo "$line" | sed -n 's/^\[ *\([0-9]*\)%\].*/\1/p')
+    [ -n "$percent" ] && echo "$percent" > $PROGRESS
+done
+if [ "$(cat $RESULT 2>/dev/null)" != 0 ]
+then
+    echo failed > $PROGRESS
+    exit 1
+fi
 stamp > "$STAMP"
+touch "$BUILDING_MODE"
+echo done > $PROGRESS

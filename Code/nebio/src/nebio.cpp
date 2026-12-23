@@ -100,6 +100,13 @@ void nebio_led_clear_sc(void) { Leds::instance().clearSc(); }
 void nebio_led_set_dim(double dim) { Leds::instance().setDim(dim); }
 void nebio_led_set_no_pwm(int on) { Leds::instance().setNoPwm(on != 0); }
 void nebio_led_set_stagger(int on) { Leds::instance().setStagger(on != 0); }
+void nebio_led_progress(double fraction, double seconds) {
+    Leds::instance().setProgress(fraction, seconds);
+}
+void nebio_led_point(double position, double spread, double seconds) {
+    Leds::instance().setPoint(position, spread, seconds);
+}
+void nebio_led_progress_shown(int on) { Leds::instance().setProgressShown(on != 0); }
 
 // ---- SuperCollider ---------------------------------------------------------
 
