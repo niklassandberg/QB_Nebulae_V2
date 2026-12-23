@@ -11,6 +11,11 @@ namespace neb {
 
 bool remountFs = false;
 
+void mountFs(const char *mode) {
+    if (remountFs)
+        std::system((std::string("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh ") + mode).c_str());
+}
+
 bool OrderedDict::has(const std::string &k) const {
     for (auto &kv : items_)
         if (kv.first == k) return true;
@@ -84,7 +89,7 @@ void SettingManager::read() {
 }
 
 void SettingManager::write() {
-    if (remountFs) std::system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw");
+    mountFs("rw");
     std::ofstream f(filepath + filename, std::ios::binary | std::ios::trunc);
     if (!f) {
         NLOG(log_, ERROR, "Could not write .nebsettings file");
@@ -92,7 +97,7 @@ void SettingManager::write() {
     }
     for (auto &line : lines) f << line;
     f.close();
-    if (remountFs) std::system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh ro");
+    mountFs("ro");
 }
 
 void SettingManager::update(const Value &now) {

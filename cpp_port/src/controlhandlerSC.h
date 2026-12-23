@@ -10,6 +10,10 @@
 
 namespace neb {
 
+// A /proc/net/udp(6) table (or a file like it) lists port (":0BC2") as a
+// local address.
+bool udpTableHasPort(const std::string &table, const std::string &port);
+
 class SCControlHandler : public EncoderControlHandler {
 public:
     SCControlHandler(Csound *csound, const Value &numberFiles, const OrderedDict *configData,

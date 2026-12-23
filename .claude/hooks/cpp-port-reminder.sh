@@ -15,7 +15,11 @@ if [ -z "$cpp" ]; then
     name=$(basename "$path" .py)
     case "$name" in
         switch|shiftregister) cpp="cpp_port/src/inputs.*" ;;
-        control|digitaldata|nebio|encoderpages|settings|wavewriter|nebmixer|configsettings|classlogger|nconfig|nebconfig|textfile|fatal|controlhandler|controlhandlerEncoders|controlhandlerSC|controlhandlerProg|controlhandlerPD)
+        leddriver) cpp="cpp_port/src/nebio.* (LedDriver)" ;;
+        calibration_collector|check_calibration) cpp="cpp_port/src/calibration.*" ;;
+        bootleds) cpp="cpp_port/src/main_bootleds.cpp" ;;
+        nebulae) cpp="cpp_port/src/nebulae.* (and pihost.* for the Pi-only parts)" ;;
+        control|digitaldata|nebio|encoderpages|settings|wavewriter|nebmixer|configsettings|classlogger|nconfig|nebconfig|textfile|fatal|conductor|filehandler|controlhandler|controlhandlerEncoders|controlhandlerSC|controlhandlerProg|controlhandlerPD|ui|scripts|encoder|fileloader|kernelswitch|pdconvert|logger|loopprofile|endtimer)
             cpp="cpp_port/src/$name.*" ;;
         *) exit 0 ;;
     esac

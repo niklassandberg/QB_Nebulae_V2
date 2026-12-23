@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "classlogger.h"
+#include "conductor.h"
 #include "configsettings.h"
 #include "control.h"
 #include "controlhandler.h"
@@ -33,6 +34,7 @@
 #include "digitaldata.h"
 #include "encoderpages.h"
 #include "fatal.h"
+#include "filehandler.h"
 #include "inputs.h"
 #include "nconfig.h"
 #include "nebconfig.h"
@@ -151,6 +153,13 @@ public:
         }
         return std::min(b, std::max(a, v));
     }
+    std::deque<double> floats;
+    double random() override {
+        if (floats.empty()) return 0.0;
+        double v = floats.front();
+        floats.pop_front();
+        return v;
+    }
 };
 
 class FakeNebioC : public NebioC {
@@ -214,6 +223,15 @@ public:
     void led_clear_sc() override { call("led_clear_sc"); }
     int leds_init() override { return call("leds_init"); }
     void led_animation_stop() override { call("led_animation_stop"); }
+    void led_set_button(int id, double b) override { call("led_set_button", {I(id), F(b)}); }
+    void led_set_rgb(int id, double r, double g, double b, double br) override {
+        call("led_set_rgb", {I(id), F(r), F(g), F(b), F(br)});
+    }
+    void led_commit() override { call("led_commit"); }
+    void led_animation(const std::string &c, const std::string &b) override { call("led_animation", {S(c), S(b)}); }
+    void led_set_dim(double d) override { call("led_set_dim", {F(d)}); }
+    void led_set_no_pwm(int on) override { call("led_set_no_pwm", {I(on)}); }
+    void led_set_stagger(int on) override { call("led_set_stagger", {I(on)}); }
     void shutdown() override { call("shutdown"); }
     int sc_open_sender() override { return call("sc_open_sender"); }
     void sc_close_sender() override { call("sc_close_sender"); }
@@ -319,6 +337,8 @@ struct Obj {
     std::unique_ptr<ConfigSettings> cfg;
     std::unique_ptr<NConfig> ini;
     std::unique_ptr<NebConfig> nc;
+    std::unique_ptr<FileHandler> fh;
+    std::unique_ptr<Conductor> cd;
     std::unique_ptr<OrderedDict> ncDict;  // the handler's configData lives as long as it
     std::unique_ptr<WaveWriter> hWriter;
     std::unique_ptr<ControlHandler> h;
@@ -965,6 +985,44 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
     else if (op == "ini.new") { objs_[a.at(0)].ini = std::make_unique<NConfig>(); }
     else if (op == "ini.get") { put(o(a.at(0)).ini->getValue(a.at(1), a.at(2), val(a.at(3)))); }
     // --- nebconfig.py -------------------------------------------------------------
+    // --- conductor.py, filehandler.py ------------------------------------------------
+    else if (op == "fh.new") {
+        objs_[a.at(0)].fh = std::make_unique<FileHandler>(path(a.at(1)) + "/", std::vector<std::string>(a.begin() + 2, a.end()));
+    }
+    else if (op == "fh.q") {
+        FileHandler &h = *o(a.at(0)).fh;
+        std::vector<Value> names;
+        for (auto &f : h.files) names.push_back(S(f.substr(f.find_last_of('/') + 1)));
+        put(L({L(names), I(h.fileCount), strs(h.getFileNames()), roundTo(F(h.totalsize), 6)}));
+    }
+    else if (op == "fh.name") {
+        auto n = o(a.at(0)).fh->getFilename(toInt(val(a.at(1))));
+        put(n.empty() ? Value() : S(n));
+    }
+    else if (op == "fh.index") {
+        auto i = o(a.at(0)).fh->getIndex(a.at(1));
+        put(i < 0 ? Value() : I(i));
+    }
+    else if (op == "cd.new") {
+        auto c = std::make_unique<Conductor>();
+        c->dir = path(a.at(1)) + "/";
+        c->logPath = path(a.at(2));
+        objs_[a.at(0)].cd = std::move(c);
+    }
+    else if (op == "cd.gen") { o(a.at(0)).cd->generate_orc(a.at(1), a.at(2), *o(a.at(3)).nc); }
+    else if (op == "cd.q") {
+        Conductor &c = *o(a.at(0)).cd;
+        auto hide = [this](std::string s) {
+            for (size_t at; (at = s.find(dir_)) != std::string::npos;) s.replace(at, dir_.size(), "<dir>");
+            return s;
+        };
+        std::ifstream f(c.logPath, std::ios::binary);
+        std::string logged((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        std::vector<Value> dict;
+        OrderedDict d = c.getConfigDict();
+        for (auto &kv : d.items()) dict.push_back(L({S(kv.first), kv.second}));
+        put(L({S(hide(c.curOrc)), S(hide(c.curSco)), I(c.numFiles()), L(dict), S(hide(logged))}));
+    }
     else if (op == "nc.new") { objs_[a.at(0)].nc = std::make_unique<NebConfig>(NebConfig::readFile(path(a.at(1)))); }
     else if (op == "nc.entries") {
         std::vector<Value> l;

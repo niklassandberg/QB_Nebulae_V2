@@ -4,6 +4,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "posix_compat.h"
+
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>

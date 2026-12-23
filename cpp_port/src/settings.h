@@ -24,6 +24,8 @@ private:
 };
 
 extern bool remountFs;  // neb_globals.remount_fs
+// mountfs.sh rw or ro: the Pi's root file system, when remountFs.
+void mountFs(const char *mode);
 
 class SettingManager {
 public:

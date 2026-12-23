@@ -1,0 +1,38 @@
+# filehandler.py: the files of a folder with given extensions, sorted (upper
+# case first by name), no hidden files; an "audio" folder only up to 75 MB.
+mkdir samples
+file.write samples/b.wav x
+file.write samples/A.wav xx
+file.write samples/c.aif xxx
+file.write samples/.hidden.wav x
+file.write samples/notes.txt x
+file.write samples/d.WAV x
+file.write samples/e.f.wav x
+fh.new f samples .wav .aif
+fh.q f
+fh.name f i:0
+fh.name f i:-1
+fh.name f i:9
+fh.index f b
+fh.index f e.f
+fh.index f none
+mkdir myaudio
+file.write myaudio/one.wav x
+file.write myaudio/two.flac xx
+fh.new g myaudio .wav .flac
+fh.q g
+# conductor.py: the orchestra (ksmps and sr of the block, else 128 and 48000)
+# and the score, one table per audio file
+mkdir audio
+file.write audio/loop.wav x
+file.write audio/beat.flac x
+file.write audio/skip.mp3 x
+file.write g.instr nebconfigbegin|ksmps,64|sr,96000|nebconfigend|instr 1|endin
+nc.new c g.instr
+cd.new k audio csd.txt
+cd.gen k g instr c
+cd.q k
+file.write h.instr instr 1|  out 0|endin
+nc.new c2 h.instr
+cd.gen k h instr c2
+cd.q k

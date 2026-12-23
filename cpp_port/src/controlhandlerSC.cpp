@@ -65,11 +65,9 @@ void SCControlHandler::synthIsUpStatus() {
     }
 }
 
-namespace {
-
 // A row's local address (second field) ends in the port; a row with fewer
 // fields ends the table, as Python's IndexError leaves its loop.
-bool tableHasPort(const std::string &table, const std::string &port) {
+bool udpTableHasPort(const std::string &table, const std::string &port) {
     std::ifstream f(table);
     if (!f) return false;
     std::string line;
@@ -84,8 +82,6 @@ bool tableHasPort(const std::string &table, const std::string &port) {
     return false;
 }
 
-}  // namespace
-
 bool SCControlHandler::waitForSclangPort(double timeout) {
     NLOG(log_, INFO, "wait until sclang listens on port %d", SCLANG_PORT);
     char port[16];
@@ -93,7 +89,7 @@ bool SCControlHandler::waitForSclangPort(double timeout) {
     double start = clock().time();
     while (clock().time() - start < timeout) {
         for (auto &table : udpTables)
-            if (tableHasPort(table, port)) return true;
+            if (udpTableHasPort(table, port)) return true;
         clock().sleep(0.1);
     }
     NLOG(log_, WARNING, "sclang does not listen on %d after %.0f s, loading anyway", SCLANG_PORT, timeout);

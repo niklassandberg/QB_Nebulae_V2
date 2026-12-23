@@ -116,6 +116,8 @@ public:
     long long instr_sel_idx = 0, instr_sel_offset = 0, instr_sel_numfiles = 5;
     std::string instr_sel_bank = "instr";
     bool eol_state = false;
+    CommChannel &eolComm() { return *eol_comm_; }
+    CommChannel &sizeStatusComm() { return *size_status_comm_; }
     std::atomic<bool> writing_buffer{false}, buffer_failure{false};
 
 protected:

@@ -42,6 +42,13 @@ public:
     virtual void led_clear_sc() = 0;
     virtual int leds_init() = 0;
     virtual void led_animation_stop() = 0;
+    virtual void led_set_button(int id, double brightness) = 0;
+    virtual void led_set_rgb(int id, double r, double g, double b, double brightness) = 0;
+    virtual void led_commit() = 0;
+    virtual void led_animation(const std::string &color, const std::string &behavior) = 0;
+    virtual void led_set_dim(double dim) = 0;
+    virtual void led_set_no_pwm(int on) = 0;
+    virtual void led_set_stagger(int on) = 0;
     virtual void shutdown() = 0;
     virtual int sc_open_sender() = 0;
     virtual void sc_close_sender() = 0;
@@ -69,11 +76,12 @@ public:
     virtual void sleep(double seconds) = 0;
 };
 
-// random.randint(a, b).
+// random.randint(a, b) and random.random().
 class Random {
 public:
     virtual ~Random() = default;
     virtual int randint(int a, int b) = 0;
+    virtual double random() = 0;
 };
 
 // Csound's control channels (ctcsound channelPtr / setControlChannel) and

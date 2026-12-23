@@ -46,7 +46,34 @@ bool fast_gpio();
 bool set_gate_interrupts(bool on, double holdoff_ms);
 std::string stats();
 void led_clear_sc();
+void led_animation(const std::string &color, const std::string &behavior = "cycle");
 void led_animation_stop();
+void led_set_dim(double dim);
+void led_set_no_pwm(bool on);
+void led_set_stagger(bool on);
+
+// Color(r, g, b), 0-4095 each, white without arguments.
+struct Color {
+    double r = 4095, g = 4095, b = 4095;
+    double red() const { return r; }
+    double green() const { return g; }
+    double blue() const { return b; }
+};
+
+// Staged values become visible on update(); a value only goes to nebio
+// when it changed (the last ones are shared by every LedDriver).
+class LedDriver {
+public:
+    LedDriver();
+    void update();
+    void set_button_led(const std::string &name, double value);  // record next source freeze reset
+    void set_rgb(const std::string &name, double r, double g, double b, double bright);  // pitch_pos ...
+    void cleanup() {}
+
+private:
+    NebioC *lib_;
+    bool staged_ = true;
+};
 bool sc_open();
 void sc_close();
 bool sc_is_open();
