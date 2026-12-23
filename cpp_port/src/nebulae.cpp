@@ -157,7 +157,15 @@ void Nebulae::start(const std::string &instr, const std::string &instr_bank) {
         options.push_back("--realtime");
         options.push_back("-m0");
         options.push_back("-d");
-        if (!host.startCsound(options, orc_handle.curOrc, orc_handle.curSco)) {
+        bool started = host.startCsound(options, orc_handle.curOrc, orc_handle.curSco);
+        if (!started) {
+            // A jackd that came up after leave_jack() (startup.sh starts one
+            // early) can hold the card.
+            NLOG(log_, WARNING, "Csound did not start %s: leaving JACK, once more", instr.c_str());
+            leave_jack();
+            started = host.startCsound(options, orc_handle.curOrc, orc_handle.curSco);
+        }
+        if (!started) {
             NLOG(log_, ERROR, "Csound did not start %s", instr.c_str());
             return;
         }

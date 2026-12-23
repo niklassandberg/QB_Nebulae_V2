@@ -110,11 +110,11 @@ start=$(date +%s)
 while :; do
     # Done when update.sh has taken this zip (its copy in backup/new), the
     # second stage has run (Code/packages is gone: SC extensions installed)
-    # and nebulae.py (or hwtest.py) runs, i.e. startup.sh is through.
+    # and Nebulae (or hwtest.py) runs, i.e. startup.sh is through.
     state=$(neb "
         [ \"\$(md5sum /home/alarm/backup/new/neb_update.zip 2>/dev/null | cut -d' ' -f1)\" = $md5 ] || { echo copying; exit; }
         [ -d /home/alarm/QB_Nebulae_V2/Code/packages ] && { echo stage2; exit; }
-        pgrep -f 'nebulae/nebulae.py|nebio/tools/hwtest.py' > /dev/null && echo done || echo booting
+        pgrep -f 'cpp_port/build/nebulae|nebio/tools/hwtest.py' > /dev/null && echo done || echo booting
     " 2>/dev/null)
     if [ "$state" = "done" ]; then
         break
