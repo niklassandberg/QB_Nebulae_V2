@@ -139,7 +139,7 @@ def bg_stop(name):
 LED_HELPER = r"""
 import sys, time
 sys.path[:0] = ["/home/alarm/QB_Nebulae_V2/Code/nebio/tools",
-                "/home/alarm/QB_Nebulae_V2/Code/nebulae"]
+                "/home/alarm/QB_Nebulae_V2/Code/web/NebFile"]
 import nebio
 stagger, nopwm = sys.argv[1] == "on", sys.argv[2] == "on"
 driver = nebio.LedDriver()

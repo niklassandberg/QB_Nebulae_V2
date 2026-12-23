@@ -1,4 +1,4 @@
-// The main program (cpp_port nebulae.cpp) on a thread of its own, as the Pi
+// The main program (Code/nebulae nebulae.cpp) on a thread of its own, as the Pi
 // runs it, with the simulator as its host; Load and Stop come from the panel.
 #pragma once
 

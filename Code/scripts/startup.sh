@@ -10,7 +10,7 @@ systemctl -q is-active nebwifi.service || rfkill block wifi
 #sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw
 
 NEB=/home/alarm/QB_Nebulae_V2
-BIN=$NEB/cpp_port/build
+BIN=$NEB/Code/nebulae/build
 # The boot animation (bootleds), once Nebulae is built.
 leds() {
     pkill -1 -x bootleds

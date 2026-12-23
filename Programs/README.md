@@ -46,7 +46,7 @@ for it), then when a value changes. Button modes as for the other banks, e.g.
 `reset,momentary,rising` (a gate: 1 while held).
 
 The block is the same in a SuperCollider `.scd`, a Pd patch and a `.prog`, and
-is read by the same code (`Code/nebulae/nebconfig.py`,
+is read by the same code (`Code/nebulae/src/nebconfig.cpp`,
 `controlhandlerEncoders.py`): every entry works the same in all three banks.
 Only where a path goes differs: in a `.prog` (and a Pd patch) every path goes
 to the `oscport`. Nebulae's own messages go under the program's name

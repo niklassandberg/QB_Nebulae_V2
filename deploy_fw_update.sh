@@ -70,7 +70,7 @@ echo "=== 3/4 Putting it on the USB stick"
 # "the USB disk" (lsblk TRAN=usb) in one shared lookup, and clear a dead
 # /mnt/memory mount (umount -l) before mounting. /dev/sda1 is hard-coded here,
 # in Code/scripts (update.sh, startup.sh, start_wifi.sh, usb_power.sh,
-# usb_detection.sh, engines_build.sh, eeprom_update.sh), in cpp_port/src
+# usb_detection.sh, engines_build.sh, eeprom_update.sh), in Code/nebulae/src
 # (fileloader.cpp, logger.cpp) and Code/web/NebFile/file_operations.py.
 neb "echo '$NEB_ROOT_PW' | sudo -S -p '' bash -c '
     set -e
@@ -114,7 +114,7 @@ while :; do
     state=$(neb "
         [ \"\$(md5sum /home/alarm/backup/new/neb_update.zip 2>/dev/null | cut -d' ' -f1)\" = $md5 ] || { echo copying; exit; }
         [ -d /home/alarm/QB_Nebulae_V2/Code/packages ] && { echo stage2; exit; }
-        pgrep -f 'cpp_port/build/nebulae|nebio/tools/hwtest.py' > /dev/null && echo done || echo booting
+        pgrep -f 'nebulae/build/nebulae|nebio/tools/hwtest.py' > /dev/null && echo done || echo booting
     " 2>/dev/null)
     if [ "$state" = "done" ]; then
         break

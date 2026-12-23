@@ -8,7 +8,7 @@ ZIP="${1:-/mnt/memory/neb_update.zip}"
 # The LED animation (bootleds), once Nebulae is built.
 leds() {
     pkill -1 -x bootleds
-    BOOTLEDS=/home/alarm/QB_Nebulae_V2/cpp_port/build/bootleds
+    BOOTLEDS=/home/alarm/QB_Nebulae_V2/Code/nebulae/build/bootleds
     [ -x $BOOTLEDS ] && $BOOTLEDS "$@" &
 }
 mount /dev/sda1 /mnt/memory 2>/dev/null
@@ -44,9 +44,9 @@ then
     cp "$ZIP" /home/alarm/backup/new/neb_update.zip
     echo "Extracting Contents of neb_update.zip"
     tar -xvf /home/alarm/backup/new/neb_update.zip -C /home/alarm/backup/new/
-    if [ -d /home/alarm/backup/new/QB_Nebulae_V2/cpp_port/src/ ]; then
+    if [ -d /home/alarm/backup/new/QB_Nebulae_V2/Code/nebulae/src/ ]; then
         # TODO: This can be built upon to check for a list of directories, etc.
-        target="/home/alarm/backup/new/QB_Nebulae_V2/cpp_port/src/"
+        target="/home/alarm/backup/new/QB_Nebulae_V2/Code/nebulae/src/"
         if find "$target" -mindepth 1 -print -quit | grep -q .; then
             echo "Verified Primary Code Dir has Content."
             echo "Erasing Previous backup with current firmware."
@@ -62,7 +62,7 @@ then
             LIST=/home/alarm/QB_Nebulae_V2/Code/localfiles/mandatory_files.txt
             [ -s $LIST ] && install -m 644 -o alarm -g alarm $LIST /home/alarm/mandatory_files.txt
         else
-            echo "There are no contents within QB_Nebulae_V2/cpp_port/src/"
+            echo "There are no contents within QB_Nebulae_V2/Code/nebulae/src/"
             echo "The update was improperly prepared."
             echo "Keeping Current Firmware In Place."
         fi
@@ -77,7 +77,7 @@ then
     echo "building nebulae for the new firmware"
     # The old firmware's Nebulae (now in backup/old) shows the progress on the
     # button LEDs when it can; its nebio is next to it there.
-    OLD=/home/alarm/backup/old/QB_Nebulae_V2/cpp_port/build
+    OLD=/home/alarm/backup/old/QB_Nebulae_V2/Code/nebulae/build
     BUILDER=
     if [ -f $OLD/.building_mode ] && [ -x $OLD/nebulae ]
     then
@@ -95,7 +95,7 @@ then
     fi
     leds updating
     bash /home/alarm/QB_Nebulae_V2/Code/scripts/engines_check.sh
-    /home/alarm/QB_Nebulae_V2/cpp_port/build/check_calibration force
+    /home/alarm/QB_Nebulae_V2/Code/nebulae/build/check_calibration force
     if [ -f /home/alarm/QB_Nebulae_V2/Code/localfiles/nebulae.service ]
     then
         echo "updating /etc/systemd/system/nebulae.service for next boot up."

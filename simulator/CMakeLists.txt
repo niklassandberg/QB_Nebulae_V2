@@ -14,8 +14,8 @@ FetchContent_Declare(juce
     GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(juce)
 
-# The C++ port of Nebulae (cpp_port), without its Linux backends.
-set(PORT ${CMAKE_CURRENT_SOURCE_DIR}/../cpp_port/src)
+# Nebulae (Code/nebulae), without its Linux backends.
+set(PORT ${CMAKE_CURRENT_SOURCE_DIR}/../Code/nebulae/src)
 add_library(nebport_sim STATIC
     ${PORT}/pyvalue.cpp
     ${PORT}/textfile.cpp

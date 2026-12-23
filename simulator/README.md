@@ -1,7 +1,7 @@
 # Nebulae Sim
 
 Nebulae on the desktop: the front panel on screen, the C++ port of Nebulae
-(`cpp_port/src`) and the real engines on this computer. The panel takes the
+(`Code/nebulae/src`) and the real engines on this computer. The panel takes the
 place of nebio's hardware; everything else is the same code as on the Pi.
 
 ## Build (Windows, MSYS2 UCRT64)

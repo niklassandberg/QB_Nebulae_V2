@@ -58,7 +58,7 @@ HZ=$(getconf CLK_TCK)
 
 [ "$(id -u)" = 0 ] || { echo "run as root: sudo bash $0 $*"; exit 1; }
 
-nebulae_pid() { pgrep -f "nebulae/nebulae.py" | head -1; }
+nebulae_pid() { pgrep -f "nebulae/nebulae.py|nebulae/build/nebulae" | head -1; }
 
 # The original image keeps / read-only between its own writes: open it for
 # ours and close it again if it was closed.

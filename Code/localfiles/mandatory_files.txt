@@ -1,10 +1,10 @@
-../cpp_port/CMakeLists.txt
-../cpp_port/src/conductor.cpp
-../cpp_port/src/controlhandler.cpp
-../cpp_port/src/main_bootleds.cpp
-../cpp_port/src/main_nebulae.cpp
-../cpp_port/src/nebulae.cpp
-../cpp_port/src/ui.cpp
+nebulae/CMakeLists.txt
+nebulae/src/conductor.cpp
+nebulae/src/controlhandler.cpp
+nebulae/src/main_bootleds.cpp
+nebulae/src/main_nebulae.cpp
+nebulae/src/nebulae.cpp
+nebulae/src/ui.cpp
 scripts/build_nebulae.sh
 scripts/enable_inputs.sh
 scripts/mountfs.sh

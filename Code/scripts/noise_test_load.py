@@ -53,7 +53,7 @@ if "--wake" in sys.argv:
             wakes, last = 0, time.monotonic()
 
 sys.path[:0] = ["/home/alarm/QB_Nebulae_V2/Code/nebio/tools",
-                "/home/alarm/QB_Nebulae_V2/Code/nebulae"]
+                "/home/alarm/QB_Nebulae_V2/Code/web/NebFile"]
 import nebio
 
 LOCK_FRAMES = 64     # smallest period of the audio chip: 48000 / 64 = 750 Hz

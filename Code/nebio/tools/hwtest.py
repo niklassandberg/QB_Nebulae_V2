@@ -28,7 +28,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
-sys.path.insert(0, os.path.join(REPO, "Code", "nebulae"))
+sys.path.insert(0, os.path.join(REPO, "Code", "web", "NebFile"))
 
 import nebio  # noqa: E402
 import nebmixer  # noqa: E402
@@ -462,7 +462,7 @@ def main():
         missing = [f for f in args.files if not os.path.isfile(f)]
         if missing:
             sys.exit("audio file not found: %s" % missing[0])
-    if subprocess.call(["pgrep", "-f", "cpp_port/build/nebulae"], stdout=subprocess.DEVNULL) == 0:
+    if subprocess.call(["pgrep", "-f", "nebulae/build/nebulae"], stdout=subprocess.DEVNULL) == 0:
         sys.exit("Nebulae is running, stop it first: sudo systemctl stop nebulae")
     if args.headless:
         sys.exit(headless(args))

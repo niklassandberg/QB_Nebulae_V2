@@ -3,7 +3,7 @@
 #include <alsa/asoundlib.h>
 
 #include "real_backends.h"
-#include "../../Code/nebio/include/nebio.h"
+#include "../../nebio/include/nebio.h"
 
 namespace neb {
 

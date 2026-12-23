@@ -268,7 +268,7 @@ def stats():
 def leds():
     global _leds_ready
     if not _leds_ready:
-        os.system("pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py")
+        os.system("pkill -1 -x bootleds")
         time.sleep(0.05)
         if lib().nebio_leds_init() != 0:
             _log.error("nebio LED init failed: %s", last_error())

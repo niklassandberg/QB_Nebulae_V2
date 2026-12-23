@@ -15,7 +15,6 @@ import sys
 current_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, current_dir)
 import file_operations
-sys.path.insert(0, os.path.join(current_dir, "..", "..", "nebulae"))
 import configsettings
 
 def get_immediate_subdirectories(dir) :

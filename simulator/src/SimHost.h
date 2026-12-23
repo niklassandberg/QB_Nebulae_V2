@@ -1,4 +1,4 @@
-// The simulator's answers to what the main program (cpp_port nebulae.cpp)
+// The simulator's answers to what the main program (Code/nebulae nebulae.cpp)
 // asks the machine: Csound from the chosen library, sclang and Pd from the
 // chosen programs, the panel's folders; no JACK, stick or kernel switch.
 #pragma once

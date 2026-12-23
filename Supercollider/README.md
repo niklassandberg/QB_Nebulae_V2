@@ -12,7 +12,7 @@ nebconfigend
 */
 ```
 
-The keys are the same as for every instrument (`Code/nebulae/nebconfig.py`). The speed and pitch encoders can each be one of three kinds:
+The keys are the same as for every instrument (`Code/nebulae/src/nebconfig.cpp`). The speed and pitch encoders can each be one of three kinds:
 
 | Kind | Declared with | Who handles the encoder |
 |---|---|---|

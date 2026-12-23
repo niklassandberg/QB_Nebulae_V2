@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds Nebulae (cpp_port: the programs nebulae, bootleds, check_calibration,
-# with nebio from Code/nebio) into cpp_port/build; a stamp skips cmake when
+# Builds Nebulae (Code/nebulae: the programs nebulae, bootleds, check_calibration,
+# with nebio from Code/nebio) into Code/nebulae/build; a stamp skips cmake when
 # no .h, .cpp or CMake file changed.
 # Needs: pacman -S cmake gcc libgpiod liblo alsa-lib
 #   build_nebulae.sh         build unless up to date
@@ -9,7 +9,7 @@
 # (nebulae --building shows it on the LEDs).
 
 ROOT=/home/alarm/QB_Nebulae_V2
-SRC=$ROOT/cpp_port
+SRC=$ROOT/Code/nebulae
 NEBIO=$ROOT/Code/nebio
 BUILD=$SRC/build
 STAMP=$BUILD/.src_stamp

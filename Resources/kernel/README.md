@@ -42,13 +42,13 @@ throughput. Gain: steadier, lower latency, i.e. smaller audio buffers and
 tighter CV/gate timing. Check it with `uname -v` (shows `PREEMPT_RT`) and
 `ps -eLo rtprio,comm | grep irq/`.
 
-### Per instrument (`Code/nebulae/kernelswitch.py`)
+### Per instrument (`Code/nebulae/src/kernelswitch.cpp`)
 An instrument can ask for the RT kernel; Nebulae restarts the Pi into it
 when it loads that instrument, and back when an instrument asks for the
 normal one:
 - `.instr`, `.scd`: `kernel,rt` in the nebconfig block
 - `.pd`: a comment box with the text `nebconfig kernel,rt`
-  (all instrument settings are read by `Code/nebulae/nebconfig.py`)
+  (all instrument settings are read by `Code/nebulae/src/nebconfig.cpp`)
 - values `rt`, `normal`, `any`; no line (or an unknown value) = `normal`:
   an instrument that does not ask for RT plays on the normal kernel, so
   loading it while RT runs restarts the Pi back. `any` = either kernel, never

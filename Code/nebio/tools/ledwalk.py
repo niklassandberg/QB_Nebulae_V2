@@ -13,7 +13,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..", "nebulae")))
+sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..", "web", "NebFile")))
 
 import nebio  # noqa: E402
 

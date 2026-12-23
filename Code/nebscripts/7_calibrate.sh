@@ -10,6 +10,6 @@
 
 systemd-run --unit=nebulae-calibrate --collect --no-block --quiet /bin/bash -c '
 systemctl stop nebulae.service
-/home/alarm/QB_Nebulae_V2/cpp_port/build/check_calibration only
+/home/alarm/QB_Nebulae_V2/Code/nebulae/build/check_calibration only
 systemctl start nebulae.service
 '

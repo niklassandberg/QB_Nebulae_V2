@@ -58,7 +58,7 @@ fi
 say "bootloader update: $(day $current) -> $(day $kit), flashing at the next boot"
 sync
 pkill -1 -x bootleds
-[ -x /home/alarm/QB_Nebulae_V2/cpp_port/build/bootleds ] && /home/alarm/QB_Nebulae_V2/cpp_port/build/bootleds updating &
+[ -x /home/alarm/QB_Nebulae_V2/Code/nebulae/build/bootleds ] && /home/alarm/QB_Nebulae_V2/Code/nebulae/build/bootleds updating &
 sh $MOUNTFS rw
 cp $KIT/pieeprom.upd $KIT/pieeprom.sig $KIT/recovery.bin /boot/ || { sh $MOUNTFS ro; exit 0; }
 echo "$kit" > $MARK

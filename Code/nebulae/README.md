@@ -1,10 +1,10 @@
-# C++ port of the control handlers and the classes they use
+# Nebulae (C++)
 
 All Python control handlers (`controlhandler.py`, `controlhandlerEncoders.py`,
 `controlhandlerSC.py`, `controlhandlerProg.py`, `controlhandlerPD.py`) and
 the classes they use (here called **B**), translated to C++ (**W**),
 with tests that run both on the same scenarios and require identical
-results. Outside the Nebulae code: nothing in `Code/` is changed or used by it.
+results. The Python originals are removed now; this is Nebulae.
 
 The port is faithful first: where Python is dynamic (int or float values, a
 dict's order) the C++ copies it, mostly through `neb::Value` (`src/pyvalue.h`).
@@ -14,10 +14,10 @@ safety net.
 
 ## B → W
 
-The Python files are removed from `Code/nebulae` (git history), except the
-ones the web pages (`Code/web/NebFile`) import: `configsettings.py`,
-`textfile.py`, `fatal.py`, `nebconfig.py`, `classlogger.py`,
-`neb_globals.py`. `nebio.py` and `nebmixer.py` are in `Code/nebio/tools` for
+The Python files are removed (git history: `Code/nebulae/*.py`; this folder
+was `cpp_port/`), except the ones the web pages import, now in
+`Code/web/NebFile`: `configsettings.py`, `textfile.py`, `fatal.py`,
+`nebconfig.py`, `classlogger.py`, `neb_globals.py`. `nebio.py` and `nebmixer.py` are in `Code/nebio/tools` for
 the Python tools (`hwtest.py`, `ledwalk.py`, the noise scripts).
 
 | Python (B) | C++ (W) | |
@@ -82,8 +82,8 @@ type is a difference too.
 the Python semantics) and every scenario against `tests/expected/<name>.txt`.
 
 The expected traces were recorded from the original Python files, which ran
-with the same fakes, before they were removed from `Code/nebulae` (git history:
-`tests/py/`, `tests/compare.py`); the port gave identical traces. If the
+with the same fakes, before they were removed (git history:
+`cpp_port/tests/py/`, `cpp_port/tests/compare.py`); the port gave identical traces. If the
 behaviour changes on purpose, write the new trace with `scenario_runner
 <scenario>` and check the difference by hand before copying it to
 `tests/expected/`.
@@ -96,7 +96,7 @@ steps, number texts), fixed seeds.
 
 ```
 # WSL archlinux: g++, cmake
-./run_tests.sh ~/cpp_port_build
+./run_tests.sh ~/nebulae_build
 ```
 
 ### Result (2026-11-13)

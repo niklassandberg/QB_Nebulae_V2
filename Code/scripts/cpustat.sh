@@ -95,7 +95,7 @@ sample() {
     else
         echo "nebio:      no (original hardware handling)"
     fi
-    echo "nebulae:    md5 $(md5sum $NEB/../cpp_port/build/nebulae 2>/dev/null | cut -c1-12)"
+    echo "nebulae:    md5 $(md5sum $NEB/nebulae/build/nebulae 2>/dev/null | cut -c1-12)"
     echo "running:"
     ps -eo pid,args | awk 'NR > 1 && /build\/nebulae|python|sclang|scsynth|supernova|[ \/]pd |pd-watchdog|csound|jackd/ \
         && !/awk|cpustat/ { printf "  %s\n", substr($0, 1, 150) }'
