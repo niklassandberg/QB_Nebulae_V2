@@ -479,9 +479,12 @@ void ControlHandler::writeBufferToAudioFile() {
             NLOG(log_, INFO, "Getting tables from Csound");
             std::vector<double> left = csound_->table(200), right = csound_->table(201);
             NLOG(log_, INFO, "Jumping to WaveWriter");
-            if (!env_.writer) throw PyError("AttributeError", "no WaveWriter");
-            success = env_.writer->WriteStereoWaveFile(left, right, length);
-            NLOG(log_, INFO, "Finished Writing Buffer");
+            if (env_.writer) {
+                success = env_.writer->WriteStereoWaveFile(left, right, length);
+                NLOG(log_, INFO, "Finished Writing Buffer");
+            } else {
+                NLOG(log_, ERROR, "No WaveWriter: the buffer is not written");
+            }
         } else {
             NLOG(log_, INFO, "Buffer is currently empty");
         }

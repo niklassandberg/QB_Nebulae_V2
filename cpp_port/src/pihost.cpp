@@ -266,6 +266,13 @@ void PiHost::killBootLedProgram() {
     std::system("pkill -1 -x bootleds");
 }
 
+HandlerEnv PiHost::handlerEnv() {
+    if (!writer_) writer_ = std::make_unique<WaveWriter>(stick_);
+    HandlerEnv env;
+    env.writer = writer_.get();
+    return env;
+}
+
 void PiHost::writeSystemFile(const std::string &path, const std::string &text) {
     mountFs("rw");
     try {

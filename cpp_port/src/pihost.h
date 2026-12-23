@@ -5,12 +5,27 @@
 
 #include <sys/types.h>
 
+#include <memory>
+
 #include "classlogger.h"
 #include "csoundlib.h"
+#include "fileloader.h"
 #include "logger.h"
 #include "nebulae.h"
+#include "wavewriter.h"
 
 namespace neb {
+
+// wavewriter.py's stick: fileloader.FileLoader.
+class FileLoaderStick : public UsbStick {
+public:
+    void mount() override { loader_.mount(); }
+    void umount() override { loader_.umount(); }
+    bool isUSBMounted() override { return loader_.isUSBMounted(); }
+
+private:
+    FileLoader loader_;
+};
 
 class PiHost : public NebulaeHost {
 public:
@@ -45,6 +60,8 @@ public:
 
     std::string bootInstrPath() override { return "/home/alarm/QB_Nebulae_V2/Code/config/bootinstr.txt"; }
     void writeSystemFile(const std::string &path, const std::string &text) override;
+    // The record buffer's WAV writer, as controlhandler.py makes its own.
+    HandlerEnv handlerEnv() override;
 
 private:
     void setRealtime();
@@ -52,6 +69,8 @@ private:
     void waitForJackToDie();
 
     CsoundLib csound_;
+    FileLoaderStick stick_;
+    std::unique_ptr<WaveWriter> writer_;
     NebLogger logger_;
     pid_t engine_ = -1;
     Logger log_{"Nebulae"};

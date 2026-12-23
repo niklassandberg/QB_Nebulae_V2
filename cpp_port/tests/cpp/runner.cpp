@@ -1517,10 +1517,16 @@ int main(int argc, char **argv) {
         return 2;
     }
     Logger::setRootLevel(CRITICAL);
+    // A git checkout with core.autocrlf gives CRLF lines.
+    auto readLine = [](std::istream &in, std::string &line) {
+        if (!std::getline(in, line)) return false;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        return true;
+    };
     std::ifstream f(argv[1]);
     std::vector<std::string> lines;
     std::string l;
-    while (std::getline(f, l)) lines.push_back(l);
+    while (readLine(f, l)) lines.push_back(l);
     char tmpl[] = "/tmp/nebport_cpp_XXXXXX";
     std::string dir = ::mkdtemp(tmpl);
     setNebioC(&clib);
@@ -1536,7 +1542,7 @@ int main(int argc, char **argv) {
     if (argc == 4) {
         std::ifstream e(argv[3]);
         std::vector<std::string> want;
-        while (std::getline(e, l)) want.push_back(l);
+        while (readLine(e, l)) want.push_back(l);
         for (size_t k = 0; k < std::max(want.size(), out.size()); ++k) {
             std::string w = k < want.size() ? want[k] : "<end>", g = k < out.size() ? out[k] : "<end>";
             if (w != g) {
