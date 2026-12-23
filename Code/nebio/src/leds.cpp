@@ -33,6 +33,8 @@ constexpr int kLedOff = 4095;          // LEDs are active low
 constexpr unsigned kResetLedPin = 12;  // leddriver.py RESET_LED_PIN
 constexpr int kResetPwmHz = 150;       // leddriver.py GPIOLed
 constexpr int kAnimFrameMs = 15;
+// The PCA9685's I2C bus can come after nebio at boot: opened again this often.
+constexpr int kReopenMs = 500;
 
 // leddriver.py addresses
 constexpr int kButtonChannel[4] = {9, 10, 11, 12};  // record, next, source, freeze
@@ -96,11 +98,11 @@ bool Pca9685::readReg(uint8_t reg, uint8_t &value) {
     return ::write(fd_, &reg, 1) == 1 && ::read(fd_, &value, 1) == 1;
 }
 
-bool Pca9685::open(const char *bus, int address, double pwmFreqHz) {
+bool Pca9685::open(const char *bus, int address, double pwmFreqHz, bool quiet) {
     close();
     fd_ = ::open(bus, O_RDWR);
     if (fd_ < 0 || ioctl(fd_, I2C_SLAVE, address) < 0) {
-        logError("could not open PCA9685 at %s 0x%02x", bus, address);
+        if (!quiet) logError("could not open PCA9685 at %s 0x%02x", bus, address);
         close();
         return false;
     }
@@ -157,13 +159,14 @@ Leds &Leds::instance() {
 }
 
 int Leds::init() {
-    if (running_) return 0;
+    if (running_) return pcaOpen_ ? 0 : -1;
     for (int i = 0; i < 16; ++i) staged_[i] = committed_[i] = written_[i] = kLedOff;
     writtenValid_ = false;
     animating_ = false;
     uiResetDuty_ = 100;
 
     pca_.open("/dev/i2c-1", 0x40, 250.0);  // leddriver.py set_pwm_freq(250)
+    pcaOpen_ = pca_.ok();
     resetLed_.requestOutputs({kResetLedPin}, 1);
 
     stop_ = false;
@@ -183,6 +186,7 @@ void Leds::shutdown() {
     if (thread_.joinable()) thread_.join();
     if (pwmThread_.joinable()) pwmThread_.join();
     pca_.close();
+    pcaOpen_ = false;
     resetLed_.release();
     running_ = false;
 }
@@ -354,6 +358,7 @@ void Leds::renderAnimation(int out[16], int &resetDutyOut) {
 
 void Leds::run() {
     int out[16];
+    auto nextOpen = std::chrono::steady_clock::now();
     while (!stop_) {
         int animDuty = 100;
         bool animating;
@@ -361,6 +366,9 @@ void Leds::run() {
             std::unique_lock<std::mutex> lock(mutex_);
             if (animating_)
                 cv_.wait_for(lock, std::chrono::milliseconds(kAnimFrameMs), [&] { return stop_.load(); });
+            else if (!pcaOpen_)
+                cv_.wait_for(lock, std::chrono::milliseconds(kReopenMs),
+                             [&] { return dirty_ || animating_ || stop_; });
             else
                 cv_.wait(lock, [&] { return dirty_ || animating_ || stop_; });
             if (stop_) break;
@@ -374,6 +382,15 @@ void Leds::run() {
         if (animating) {
             animResetDuty_ = animDuty;
             pwmCv_.notify_all();
+        }
+        if (!pcaOpen_) {
+            auto now = std::chrono::steady_clock::now();
+            if (now < nextOpen) continue;
+            nextOpen = now + std::chrono::milliseconds(kReopenMs);
+            if (!pca_.open("/dev/i2c-1", 0x40, 250.0, true)) continue;
+            pcaOpen_ = true;
+            writtenValid_ = false;
+            logInfo("PCA9685 opened");
         }
 
         // LEDs are active low, 4095 = off.

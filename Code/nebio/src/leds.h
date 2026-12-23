@@ -16,7 +16,8 @@ namespace nebio {
 class Pca9685 {
 public:
     ~Pca9685();
-    bool open(const char *bus, int address, double pwmFreqHz);
+    // quiet: no error log (the LED thread's retries).
+    bool open(const char *bus, int address, double pwmFreqHz, bool quiet = false);
     void close();
     bool ok() const { return fd_ >= 0; }
     // Writes OFF values for channels [first, last] in one transaction (pulses
@@ -64,6 +65,8 @@ private:
     std::thread thread_;
     std::thread pwmThread_;
     std::atomic<bool> running_{false};
+    // The PCA9685 is open (pca_ is the LED thread's once it runs).
+    std::atomic<bool> pcaOpen_{false};
     std::atomic<bool> stop_{false};
 
     std::mutex mutex_;

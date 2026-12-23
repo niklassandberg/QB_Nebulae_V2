@@ -164,7 +164,7 @@ NebioC &leds() {
             if (ledsTried) NLOG(log_, INFO, "nebio LEDs ready");
         } else {
             if (!ledsTried)
-                NLOG(log_, ERROR, "nebio LED init failed (trying again): %s", last_error().c_str());
+                NLOG(log_, WARNING, "nebio LED init failed (trying again): %s", last_error().c_str());
             nextLedTry = clock().time() + 0.5;
         }
         ledsTried = true;
