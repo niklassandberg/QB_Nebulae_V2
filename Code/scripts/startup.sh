@@ -9,24 +9,30 @@ systemctl -q is-active nebwifi.service || rfkill block wifi
 
 #sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw
 
+NEB=/home/alarm/QB_Nebulae_V2
+BIN=$NEB/cpp_port/build
+# The boot animation (bootleds), once Nebulae is built.
+leds() {
+    pkill -1 -x bootleds
+    [ -x $BIN/bootleds ] && $BIN/bootleds "$@" &
+}
+
 echo "enable i2c"
 modprobe i2c-dev
 echo "starting bootup LEDs"
-python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py booting &
+leds booting
 
 bash /home/alarm/QB_Nebulae_V2/Code/scripts/eeprom_update.sh
 
-# Before any Python script that reads buttons or knobs.
-echo "building nebio (only if changed)"
-if ! sh /home/alarm/QB_Nebulae_V2/Code/scripts/build_nebio.sh check
+# Before anything that reads buttons or knobs.
+echo "building nebulae (only if changed)"
+if ! sh $NEB/Code/scripts/build_nebulae.sh check
 then
-    pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py
-    python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py compiling pulse &
-    sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw
-    sh /home/alarm/QB_Nebulae_V2/Code/scripts/build_nebio.sh
-    sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh ro
-    pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py
-    python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py booting &
+    leds compiling pulse
+    sh $NEB/Code/scripts/mountfs.sh rw
+    sh $NEB/Code/scripts/build_nebulae.sh
+    sh $NEB/Code/scripts/mountfs.sh ro
+    leds booting
 fi
 
 echo "optimizing system."
@@ -90,18 +96,17 @@ then
         HWLOG=/mnt/memory/hwtest_log.txt
     fi
     # update.sh may just have installed libgpiod/liblo.
-    pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py
-    python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py compiling pulse &
+    leds compiling pulse
     sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw
     sh /home/alarm/QB_Nebulae_V2/Code/scripts/build_nebio.sh > /tmp/nebio_build.log 2>&1
     BUILD=$?
     sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh ro
-    pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py
+    pkill -1 -x bootleds
     if [ $BUILD -ne 0 ]
     then
         echo "hardware test: nebio build failed"
         bash -c "{ echo '==== nebio build FAILED' \$(date); pkg-config --modversion libgpiod liblo; cat /tmp/nebio_build.log; } >> $HWLOG 2>&1"
-        python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py error &
+        leds error
     else
         python3 /home/alarm/QB_Nebulae_V2/Code/nebio/tools/hwtest.py --headless --log $HWLOG
     fi
@@ -111,21 +116,18 @@ fi
 
 #sudo systemctl start sclang.service
 
-# Pitch encoder held at boot (GPIO22 = 0): calibration. Read here, as
-# starting Python only for it takes ~1.2 s.
+# Pitch encoder held at boot (GPIO22 = 0): calibration. Read here, so
+# check_calibration only starts when it is needed.
 if [ "$(gpioget -c gpiochip0 --bias=pull-up --numeric 22 2>/dev/null)" != 1 ]
 then
-    sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw
-    python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/check_calibration.py
-    sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh ro
+    sh $NEB/Code/scripts/mountfs.sh rw
+    $BIN/check_calibration
+    sh $NEB/Code/scripts/mountfs.sh ro
 fi
 
-pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py
+pkill -1 -x bootleds
 
 echo "Running Nebulae"
 
-#dont do this, you cannot run sudo systemctl stop nebulae.service then.
-#just run: journalctl -u nebulae.service -f for full history, add -n 100 for instance to see last 100 lines
-#sudo python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/nebulae.py &> /tmp/nebulae_stdout.log
-
-python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/nebulae.py
+# Log: journalctl -u nebulae.service -f (add -n 100 for the last 100 lines)
+exec $BIN/nebulae

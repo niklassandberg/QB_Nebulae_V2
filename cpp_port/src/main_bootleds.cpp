@@ -1,6 +1,9 @@
 // bootleds.py: an LED animation until the program is stopped (pkill -1 -x
 // bootleds). Usage: bootleds <booting|loading|loadingusb|updating|error|
 // calibration|wifi|compiling> [cycle|pulse|rainbow]
+#include <fcntl.h>
+#include <unistd.h>
+
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -84,6 +87,15 @@ int main(int argc, char **argv) {
                            : argc > 2 && std::string(argv[2]) == "rainbow" ? "rainbow"
                                                                            : "cycle";
 
+    // Started early at boot: the I2C bus of the LED chip may not be there yet.
+    for (int i = 0; i < 50; ++i) {
+        int fd = open("/dev/i2c-1", O_RDWR);
+        if (fd >= 0) {
+            close(fd);
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
     neb::setNebioC(&neb::realNebioC());
     neb::nebio::LedDriver ledDriver;
     const double dur = 1000.0;

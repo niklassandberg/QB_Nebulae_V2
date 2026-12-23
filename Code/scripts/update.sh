@@ -5,6 +5,12 @@
 #                              (deploy_fw_net.sh); no stick needed
 [ "$(id -u)" = 0 ] || exec sudo bash "$0" "$@"
 ZIP="${1:-/mnt/memory/neb_update.zip}"
+# The LED animation (bootleds), once Nebulae is built.
+leds() {
+    pkill -1 -x bootleds
+    BOOTLEDS=/home/alarm/QB_Nebulae_V2/cpp_port/build/bootleds
+    [ -x $BOOTLEDS ] && $BOOTLEDS "$@" &
+}
 mount /dev/sda1 /mnt/memory 2>/dev/null
 # "update_bootloader" on the stick: flash the EEPROM once.
 if [ -f /mnt/memory/update_bootloader ]
@@ -25,8 +31,7 @@ fi
 sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw
 if [ -f "$ZIP" ]
 then
-    pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py
-    python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py updating &
+    leds updating
     echo "neb_update.zip detected."
     rm -f /mnt/memory/neb_engines_report.txt /mnt/memory/neb_engines_build.log.gz
     echo "Commencing Firmware Update Procedure"
@@ -64,15 +69,13 @@ then
     now=$(date +"%a %D - %T")
     mountpoint -q /mnt/memory && echo "$now - Firmware updated to: $VERSION" >> /mnt/memory/neb_log.txt
     rm -f "$ZIP"
-    # check_calibration.py reads the knobs through nebio.
-    echo "building nebio for the new firmware"
-    pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py
-    python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py compiling pulse &
-    sh /home/alarm/QB_Nebulae_V2/Code/scripts/build_nebio.sh
-    pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py
-    python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py updating &
+    # check_calibration reads the knobs through nebio.
+    echo "building nebulae for the new firmware"
+    leds compiling pulse
+    sh /home/alarm/QB_Nebulae_V2/Code/scripts/build_nebulae.sh
+    leds updating
     bash /home/alarm/QB_Nebulae_V2/Code/scripts/engines_check.sh
-    python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/check_calibration.py force
+    /home/alarm/QB_Nebulae_V2/cpp_port/build/check_calibration force
     if [ -f /home/alarm/QB_Nebulae_V2/Code/localfiles/nebulae.service ]
     then
         echo "updating /etc/systemd/system/nebulae.service for next boot up."
@@ -86,7 +89,7 @@ then
         systemctl --system daemon-reload
         systemctl enable sclang.service
     fi
-    # Started by nebulae.py, never at boot.
+    # Started by Nebulae, never at boot.
     if [ -f /home/alarm/QB_Nebulae_V2/Code/localfiles/jack@.service ]
     then
         echo "updating /etc/systemd/system/jack@.service for next boot up."
@@ -111,8 +114,7 @@ then
 elif [ -d /home/alarm/QB_Nebulae_V2/Code/packages ]
 then
     echo "detected firmware pacakges to install" 
-    pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py
-    python3 /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py updating &
+    leds updating
 
     echo "install web services"
     cp /home/alarm/QB_Nebulae_V2/Code/web/NebFile/NebFile.service /etc/systemd/system

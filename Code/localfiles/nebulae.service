@@ -11,13 +11,12 @@ Before=shutdown.target
 [Service]
 #ExecStart=/home/alarm/QB_Nebulae_V2/Code/scripts/startup.sh
 ExecStartPre=-/usr/bin/rm -f /run/nebulae-fatal
-# A fatal stop (fatal.py) also stopped sclang; it is otherwise only started at boot.
+# A fatal stop (fatal.cpp) also stopped sclang; it is otherwise only started at boot.
 ExecStartPre=-/usr/bin/systemctl start --no-block sclang.service
 ExecStart=/home/alarm/checkfirmware.sh
 WorkingDirectory=/
-Environment=PYTHONUTF8=1
 Restart=on-failure
-# 3: fatal.py stopped Nebulae (a file that is not UTF-8); a restart stops again.
+# 3: fatal.cpp stopped Nebulae (a file that is not UTF-8); a restart stops again.
 RestartPreventExitStatus=3
 RemainAfterExit=true
 # LEDs dark while restarting, red after a fatal stop.

@@ -28,6 +28,11 @@ cp -R ../Code QB_Nebulae_V2/
 # nebio is built on the Nebulae itself; a local build dir would be for the wrong
 # machine and its CMake cache for the wrong path.
 rm -rf QB_Nebulae_V2/Code/nebio/build
+# Nebulae itself (cpp_port), built on the Nebulae too (build_nebulae.sh):
+# the sources only, not the tests.
+mkdir -p QB_Nebulae_V2/cpp_port
+cp ../cpp_port/CMakeLists.txt QB_Nebulae_V2/cpp_port/
+cp -R ../cpp_port/src QB_Nebulae_V2/cpp_port/
 cp -R ../Resources/SuperCollider/Extensions QB_Nebulae_V2/SuperColliderExtensions
 # The engine recipes next to their packages (Code/engine_packages/): a Nebulae builds
 # a package itself when the firmware has a recipe but no package for it
@@ -35,7 +40,7 @@ cp -R ../Resources/SuperCollider/Extensions QB_Nebulae_V2/SuperColliderExtension
 cp -R ../Resources/engine_build/. QB_Nebulae_V2/Code/engine_packages/
 if [ "$1" = "--hwtest" ]
 then
-    echo "Hardware test firmware: startup.sh will run hwtest.py instead of nebulae"
+    echo "Hardware test firmware: startup.sh will run hwtest.py instead of Nebulae"
     touch QB_Nebulae_V2/Code/hwtest_mode
 fi
 

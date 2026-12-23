@@ -1,9 +1,10 @@
 #!/bin/sh
 # cpustat.sh
 # Measures CPU use per program over a time window and writes a report with
-# min / max / mean / p95 for: python (nebulae.py, incl. nebio and Csound which
+# min / max / mean / p95 for: nebulae (the program, or nebulae.py of older
+# firmware, incl. nebio and Csound which
 # run inside it), sclang, scsynth, pd, csound (standalone), jackd and the
-# whole Pi. Python processes are also split per thread.
+# whole Pi. Nebulae's processes are also split per thread.
 #
 # Only uses sh, awk and /proc, so the same script runs on the original
 # firmware for comparison (copy it to /tmp there).
@@ -40,8 +41,8 @@ CSV=$OUT/cpustat_$STAMP.csv
 : > "$RAW" || exit 1
 
 # One sample: time, /proc/stat cpu line, temperature, one P line per process of
-# interest (pid group ticks rss), one H line per python thread, N lines with
-# the python command lines.
+# interest (pid group ticks rss), one H line per Nebulae thread, N lines with
+# Nebulae's command lines.
 sample() {
     echo "T $(date +%s.%N)"
     head -n 1 /proc/stat
@@ -54,7 +55,7 @@ sample() {
         comm = substr(s, l + 1, r - l - 1)
         split(substr(s, r + 2), f, " ")   # f[k] = stat field k+2
         g = ""
-        if (comm ~ /^python/) g = "python"
+        if (comm == "nebulae" || comm ~ /^python/) g = "nebulae"
         else if (comm == "sclang") g = "sclang"
         else if (comm == "scsynth" || comm == "supernova") g = "scsynth"
         else if (comm == "pd" || comm == "pd-watchdog") g = "pd"
@@ -63,7 +64,7 @@ sample() {
         if (g != "") print "P", $1, g, f[12] + f[13], f[22]
     }' /proc/[0-9]*/stat 2>/dev/null)
     echo "$PROCS"
-    for p in $(echo "$PROCS" | awk '$3 == "python" { print $2 }')
+    for p in $(echo "$PROCS" | awk '$3 == "nebulae" { print $2 }')
     do
         echo "N $p $(tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null)"
         awk -v pid=$p '
@@ -94,9 +95,9 @@ sample() {
     else
         echo "nebio:      no (original hardware handling)"
     fi
-    echo "nebulae.py: md5 $(md5sum $NEB/nebulae/nebulae.py 2>/dev/null | cut -c1-12)"
+    echo "nebulae:    md5 $(md5sum $NEB/../cpp_port/build/nebulae 2>/dev/null | cut -c1-12)"
     echo "running:"
-    ps -eo pid,args | awk 'NR > 1 && /python|sclang|scsynth|supernova|[ \/]pd |pd-watchdog|csound|jackd/ \
+    ps -eo pid,args | awk 'NR > 1 && /build\/nebulae|python|sclang|scsynth|supernova|[ \/]pd |pd-watchdog|csound|jackd/ \
         && !/awk|cpustat/ { printf "  %s\n", substr($0, 1, 150) }'
 } > "$REPORT"
 
@@ -179,7 +180,7 @@ function endSample(    pid, g, d, tid, total, idle, i) {
     tPrev = t; pTotal = cpuTotal; pIdle = cpuIdle
 }
 BEGIN {
-    ng = split("python sclang scsynth pd csound jackd", groups, " ")
+    ng = split("nebulae sclang scsynth pd csound jackd", groups, " ")
     printf "time_s,pi_total_pct" > CSV
     for (i = 1; i <= ng; i++) printf ",%s_pct_of_core", groups[i] > CSV
     printf ",temp_c\n" > CSV
@@ -229,12 +230,12 @@ END {
         printf "work; this kernel counts interrupts during idle as system time without any process.\n"
     }
 
-    printf "\npython processes (mean %% of one core):\n"
-    for (pid in pidTicks) if (pidGroup[pid] == "python")
+    printf "\nnebulae processes (mean %% of one core):\n"
+    for (pid in pidTicks) if (pidGroup[pid] == "nebulae")
         printf "  %6d %6.1f %%  %s\n", pid, pidTicks[pid] / HZ / dur * 100, substr(cmd[pid], 1, 100)
 
-    printf "\npython threads, busiest first (mean / max %% of one core).\n"
-    printf "nebio and Csound threads run inside nebulae.py; the first thread is the python main loop.\n"
+    printf "\nnebulae threads, busiest first (mean / max %% of one core).\n"
+    printf "nebio and Csound threads run inside Nebulae; the first thread is its main loop.\n"
     m = 0
     for (tid in tTicks) { m++; order[m] = tid }
     for (i = 2; i <= m; i++) {

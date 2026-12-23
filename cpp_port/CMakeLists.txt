@@ -43,6 +43,10 @@ target_include_directories(nebport PUBLIC src)
 find_package(Threads REQUIRED)
 target_link_libraries(nebport PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 
+# The tests: not on the Pi (build_nebulae.sh), where only the programs are built.
+option(NEB_TESTS "Build the tests" ON)
+if(NEB_TESTS)
+
 # Runs a scenario against the port (tests/compare.py runs it beside the Python one).
 add_executable(scenario_runner tests/cpp/runner.cpp)
 target_link_libraries(scenario_runner PRIVATE nebport)
@@ -67,6 +71,7 @@ endforeach()
 add_executable(thread_tests tests/cpp/thread_tests.cpp)
 target_link_libraries(thread_tests PRIVATE nebport)
 add_test(NAME thread_tests COMMAND thread_tests)
+endif()
 
 # The programs of the Pi: nebulae (nebulae.py), bootleds and check_calibration,
 # on nebio (Code/nebio: libgpiod, liblo) and libasound. Skipped where those
