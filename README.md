@@ -67,3 +67,7 @@ Result:
 D:\nebulae_work\sim_build\NebulaeSim_artefacts\RelWithDebInfo\Nebulae Sim.exe
 
 Close the tester before you build. Windows locks a running .exe, so the link step fails while it's open.
+
+To run MSYS2:
+Press Win + R, type D:\msys64\ucrt64.exe
+cmake --build /d/nebulae_work/sim_build
