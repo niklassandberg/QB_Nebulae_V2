@@ -12,6 +12,9 @@ namespace {
 Logger log_("Nebio");
 bool inputsReady = false;
 bool ledsReady = false;
+// The LED chip's I2C bus can come after the program at boot: tried again.
+bool ledsTried = false;
+double nextLedTry = 0.0;
 double lastSnapshot = 0.0;
 int adc[16] = {};
 int gpio[GPIO_PINS] = {};
@@ -151,11 +154,20 @@ std::string stats() { return nebioC().stats(); }
 void led_clear_sc() { nebioC().led_clear_sc(); }
 
 NebioC &leds() {
-    if (!ledsReady) {
-        std::system("pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py");
-        clock().sleep(0.05);
-        if (nebioC().leds_init() != 0) NLOG(log_, ERROR, "nebio LED init failed: %s", last_error().c_str());
-        ledsReady = true;
+    if (!ledsReady && clock().time() >= nextLedTry) {
+        if (!ledsTried) {
+            std::system("pkill -1 -f /home/alarm/QB_Nebulae_V2/Code/nebulae/bootleds.py");
+            clock().sleep(0.05);
+        }
+        if (nebioC().leds_init() == 0) {
+            ledsReady = true;
+            if (ledsTried) NLOG(log_, INFO, "nebio LEDs ready");
+        } else {
+            if (!ledsTried)
+                NLOG(log_, ERROR, "nebio LED init failed (trying again): %s", last_error().c_str());
+            nextLedTry = clock().time() + 0.5;
+        }
+        ledsTried = true;
     }
     return nebioC();
 }
@@ -169,6 +181,7 @@ void led_set_stagger(bool on) { leds().led_set_stagger(on ? 1 : 0); }
 LedDriver::LedDriver() : lib_(&leds()) {}
 
 void LedDriver::update() {
+    leds();
     if (staged_) {
         staged_ = false;
         lib_->led_commit();
@@ -242,6 +255,8 @@ std::string last_error() { return nebioC().last_error(); }
 void resetForTests() {
     inputsReady = false;
     ledsReady = false;
+    ledsTried = false;
+    nextLedTry = 0.0;
     lastSnapshot = 0.0;
     for (int &v : adc) v = 0;
     for (int &v : gpio) v = 0;

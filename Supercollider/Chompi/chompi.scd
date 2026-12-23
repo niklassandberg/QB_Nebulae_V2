@@ -130,9 +130,13 @@ s.waitForBoot {
 		sig = LPF.ar(sig, tape.linexp(0, 1, 18000, 5000));
 
 		window = NebCtl.kr(\filter);
-		sig = RLPF.ar(sig, window.linexp(0, 0.45, 120, 20000), 0.7);
+		// Not up to 20 kHz: near the top of the band RLPF becomes unstable,
+		// gives NaN, and the reverb keeps it (silence until reloaded).
+		sig = RLPF.ar(sig, window.linexp(0, 0.45, 120, SampleRate.ir * 0.4), 0.7);
 		sig = RHPF.ar(sig, window.linexp(0.55, 1, 20, 5000), 0.7);
 
+		// A NaN or inf would stay in the reverb for good.
+		sig = Sanitize.ar(sig);
 		sig = FreeVerb2.ar(sig[0], sig[1], rev, 0.6 + (rev * 0.35), 0.4);
 
 		Out.ar(wet, sig);  // to the recorder
