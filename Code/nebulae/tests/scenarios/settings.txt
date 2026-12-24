@@ -39,7 +39,7 @@ set.load s2 s:speed
 set.write s2
 file.read nebsettings.txt
 # configData sets the _alt defaults
-cfgdata speed_alt=L:2.5 pitch_alt=s:0.25 reset_alt=L:x file_alt=L:1 speed=L:9
+cfgdata speed_alt=L:2.5 pitch_alt=L:0.25 reset_alt=L:x file_alt=L:1 speed=L:9
 file.rm nebsettings.txt
 set.new s3
 set.read s3
@@ -53,9 +53,6 @@ cfgdata reset_alt=L:x
 set.new s4
 set.read s4
 set.dicts s4
-cfgdata speed_alt=i:3
-set.new s5
-set.read s5
 cfgdata speed_alt=L:
 set.new s6
 set.read s6

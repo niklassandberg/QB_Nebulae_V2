@@ -22,13 +22,13 @@ bool OrderedDict::has(const std::string &k) const {
     return false;
 }
 
-const Value &OrderedDict::at(const std::string &k) const {
+const std::string &OrderedDict::at(const std::string &k) const {
     for (auto &kv : items_)
         if (kv.first == k) return kv.second;
     throw PyError("KeyError", k);
 }
 
-void OrderedDict::set(const std::string &k, const Value &v) {
+void OrderedDict::set(const std::string &k, const std::string &v) {
     for (auto &kv : items_)
         if (kv.first == k) {
             kv.second = v;
@@ -54,17 +54,16 @@ bool isFileWithData(const std::string &path) {
     return ::stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0;
 }
 
-// float(x), or x itself when it is not a number text.
-Value floatOrSelf(const Value &item) {
-    if (item.type == Value::Str) {
-        auto f = pyFloat(item.s);
-        return f ? F(*f) : item;
-    }
-    return F(toFloat(item));
+// A setting's number; its text is not one: ValueError (Python failed on it
+// a little later, making the channel).
+double number(const std::string &key, const std::string &text) {
+    auto f = pyFloat(text);
+    if (!f) throw PyError("ValueError", key + ": not a number: " + text);
+    return *f;
 }
 }  // namespace
 
-SettingManager::SettingManager(const OrderedDict *config) : configData(config) {}
+SettingManager::SettingManager(const ConfigBlock *config) : configData(config) {}
 
 void SettingManager::read() {
     std::vector<std::string> defaultList = textfile::lines(filepath + defaultsfilename);
@@ -100,70 +99,60 @@ void SettingManager::write() {
     mountFs("ro");
 }
 
-void SettingManager::update(const Value &now) {
+void SettingManager::update(double now) {
     lastUpdate = now;
     lines.clear();
     for (auto &kv : settingDict.items()) {
-        Value v = mutable_().at(kv.first);
+        std::string v = mutable_().at(kv.first);
         settingDict.set(kv.first, v);
-        lines.push_back(kv.first + "," + pyStr(v) + "\n");
+        lines.push_back(kv.first + "," + v + "\n");
     }
 }
 
-Value SettingManager::getDefault(const std::string &key) const {
-    if (!defaultDict.has(key)) return Value::none();
-    Value out = floatOrSelf(defaultDict.at(key));
-    return out.isNone() ? I(0) : out;
+std::optional<double> SettingManager::getDefault(const std::string &key) const {
+    if (!defaultDict.has(key)) return std::nullopt;
+    return number(key, defaultDict.at(key));
 }
 
-Value SettingManager::load(const std::string &key) const {
-    if (!settingDict.has(key)) return Value::none();
-    Value out = floatOrSelf(settingDict.at(key));
-    if (out.isNone()) out = defaultDict.at(key);
-    if (out.isNone()) out = I(0);
-    NLOG(log_, DEBUG, "Loading %s value: %s", key.c_str(), pyStr(out).c_str());
-    return out;
+std::optional<double> SettingManager::load(const std::string &key) const {
+    if (!settingDict.has(key)) return std::nullopt;
+    NLOG(log_, DEBUG, "Loading %s value: %s", key.c_str(), settingDict.at(key).c_str());
+    return number(key, settingDict.at(key));
 }
 
 void SettingManager::populateDict(const std::vector<std::string> &list, OrderedDict &dict) {
     for (auto &line : list) {
         auto kv = keyValue(line);
-        dict.set(kv.first, Value::str(kv.second));
+        dict.set(kv.first, kv.second);
     }
 }
 
 void SettingManager::populateDefaultDict(const std::vector<std::string> &list, OrderedDict &dict) {
     bool haveNewVal = false;  // new_val is one local for the whole loop
-    Value new_val;
+    std::optional<double> new_val;
     for (auto &line : list) {
         std::string s = rstrip(line);
         size_t comma = s.find(',');
         std::string newKey = s.substr(0, comma);
         auto field = [&]() { return keyValue(line).second; };
-        if (configData && configData->has(newKey) && newKey.find("_alt") != std::string::npos) {
-            const Value &c = configData->at(newKey);
-            if (c.type == Value::Str) {
-                dict.set(newKey, c);
+        auto c = configData ? configData->find(newKey) : ConfigBlock::const_iterator();
+        if (configData && c != configData->end() && newKey.find("_alt") != std::string::npos) {
+            if (c->second.empty()) throw PyError("IndexError", "list index out of range");
+            auto f = pyFloat(c->second[0]);
+            if (f) {
+                new_val = *f;
+                haveNewVal = true;
+                std::string text = numText(*f);
+                NLOG(log_, DEBUG, "setting %s to: %s", newKey.c_str(), text.c_str());
+                dict.set(newKey, text);
             } else {
-                if (c.type != Value::List && c.type != Value::Str)
-                    throw PyError("TypeError", "object is not subscriptable");
-                if (c.list.empty()) throw PyError("IndexError", "list index out of range");
-                const Value &first = c.list[0];
-                auto f = first.type == Value::Str ? pyFloat(first.s) : std::optional<double>(toFloat(first));
-                if (f) {
-                    new_val = F(*f);
-                    haveNewVal = true;
-                    NLOG(log_, DEBUG, "setting %s to: %s", newKey.c_str(), pyStr(new_val).c_str());
-                    dict.set(newKey, new_val);
-                } else {
-                    dict.set(newKey, Value::str(field()));
-                    NLOG(log_, WARNING, "complex alt settings are not yet supported.");
-                }
-                if (!haveNewVal) throw PyError("UnboundLocalError", "new_val");
-                if (new_val.isNone()) dict.set(newKey, Value::str(field()));
+                dict.set(newKey, field());
+                NLOG(log_, WARNING, "complex alt settings are not yet supported.");
             }
+            if (!haveNewVal) throw PyError("UnboundLocalError", "new_val");
+            if (!new_val) dict.set(newKey, field());
         } else {
-            dict.set(newKey, Value::str(field()));
+            dict.set(newKey, field());
         }
     }
 }

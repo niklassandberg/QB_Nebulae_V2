@@ -119,12 +119,12 @@ bool NConfig::interpolate(const std::string &section, const std::string &raw, st
     return true;
 }
 
-Value NConfig::getValue(const std::string &section, const std::string &var, const Value &defvalue) const {
-    if (section != "DEFAULT" && !sections_.count(section)) return defvalue;  // NoSectionError
+std::optional<std::string> NConfig::getValue(const std::string &section, const std::string &var) const {
+    if (section != "DEFAULT" && !sections_.count(section)) return std::nullopt;  // NoSectionError
     std::string raw, value;
-    if (!lookup(section, lower(var), raw)) return defvalue;
-    if (!interpolate(section, raw, value, 1)) return defvalue;
-    return Value::str(value);
+    if (!lookup(section, lower(var), raw)) return std::nullopt;
+    if (!interpolate(section, raw, value, 1)) return std::nullopt;
+    return value;
 }
 
 }  // namespace neb

@@ -1,311 +1,311 @@
 L13 call inputs_init()
-L13 call set_input_rates(i:1200,i:400,i:400)
+L13 call set_input_rates(n:1200,n:400,n:400)
 L13 call input_scan_hz()
 L13 call input_digital_hz()
 L13 call input_adc_hz()
-L13 call set_gate_holdoff_us(i:5000)
-L13 call set_gate_interrupts(i:0)
+L13 call set_gate_holdoff_us(n:5000)
+L13 call set_gate_interrupts(n:0)
 L13 call gate_interrupts()
-L14 [s:normal,s:normal,i:0,b:False,i:0,i:23,b:False,b:False,[[s:freeze,b:False],[s:record,b:False],[s:reset,b:False],[s:source,b:False],[s:sourcegate,b:False]]]
-L15 [None,b:False,[],[],b:False,[],b:False,[],[]]
-L16 [[s:speed,s:hybrid,f:0.625],[s:pitch,s:hybrid,f:0.6],[s:start,s:analog,f:0.0],[s:size,s:analog,f:0.0],[s:blend,s:analog,f:0.0],[s:density,s:analog,f:0.0],[s:overlap,s:analog,f:0.0],[s:window,s:analog,f:0.0],[s:reset,s:digital,i:0],[s:freeze,s:digital,f:0.0],[s:record,s:digital,f:0.0],[s:file,s:digital,f:0.0],[s:source,s:digital,f:0.0],[s:filestate,s:digital,i:0],[s:sourcegate,s:digital,i:0]]
-L16 [[s:speed_alt,f:23.0],[s:pitch_alt,f:0.0],[s:start_alt,f:0.0],[s:size_alt,f:0.0],[s:blend_alt,f:0.0],[s:density_alt,f:0.0],[s:overlap_alt,f:0.0],[s:window_alt,f:0.0],[s:reset_alt,f:0.0],[s:freeze_alt,f:0.0],[s:source_alt,f:0.0],[s:record_alt,f:0.0],[s:file_alt,f:0.0]]
-L17 b:False
-L19 call encoder_set_click(i:1,i:0)
-L19 call encoder_set_click(i:0,i:0)
+L14 [s:normal,s:normal,n:0,n:0,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
+L15 [None,n:0,[],[],n:0,[],n:0,[],[]]
+L16 [[s:speed,s:hybrid,n:0.625],[s:pitch,s:hybrid,n:0.6],[s:start,s:analog,n:0],[s:size,s:analog,n:0],[s:blend,s:analog,n:0],[s:density,s:analog,n:0],[s:overlap,s:analog,n:0],[s:window,s:analog,n:0],[s:reset,s:digital,n:0],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:0],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
+L16 [[s:speed_alt,n:23],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
+L17 n:0
+L19 call encoder_set_click(n:1,n:0)
+L19 call encoder_set_click(n:0,n:0)
 L19 call led_clear_sc()
-L19 call engine_set(i:1,s:/sclang)
-L20 [None,b:False,[],[],b:False,[],b:False,[s:record],[s:file,s:record]]
-L21 [[s:speed,i:0,s:cut,None,[f:0.5,f:0.2],None],[s:record:pitch,i:0,None,None,[f:0.3],[i:0,i:4095,i:4095]],[s:record:speed,i:0,None,None,[f:0.0],[i:0,i:4095,i:4095]],[s:record+file:pitch,i:0,None,None,[f:0.5],[i:4095,i:2000,i:0]]]
-L22 [[s:speed,s:hybrid,f:0.625],[s:pitch,s:hybrid,f:0.6],[s:start,s:analog,f:0.0],[s:size,s:analog,f:0.0],[s:blend,s:analog,f:0.0],[s:density,s:analog,f:0.0],[s:overlap,s:analog,f:0.0],[s:window,s:analog,f:0.0],[s:reset,s:digital,i:0],[s:freeze,s:digital,f:0.0],[s:record,s:digital,f:0.0],[s:file,s:digital,f:0.0],[s:source,s:digital,f:0.0],[s:filestate,s:digital,i:0],[s:sourcegate,s:digital,i:0]]
-L22 [[s:speed_alt,f:23.0],[s:pitch_alt,f:0.0],[s:start_alt,f:0.0],[s:size_alt,f:0.0],[s:blend_alt,f:0.0],[s:density_alt,f:0.0],[s:overlap_alt,f:0.0],[s:window_alt,f:0.0],[s:reset_alt,f:0.0],[s:freeze_alt,f:0.0],[s:source_alt,f:0.0],[s:record_alt,f:0.0],[s:file_alt,f:0.0]]
-L23 b:False
+L19 call engine_set(n:1,s:/sclang)
+L20 [None,n:0,[],[],n:0,[],n:0,[s:record],[s:file,s:record]]
+L21 [[s:speed,n:0,s:cut,None,[n:0.5,n:0.2],None],[s:record:pitch,n:0,None,None,[n:0.3],[n:0,n:4095,n:4095]],[s:record:speed,n:0,None,None,[n:0],[n:0,n:4095,n:4095]],[s:record+file:pitch,n:0,None,None,[n:0.5],[n:4095,n:2000,n:0]]]
+L22 [[s:speed,s:hybrid,n:0.625],[s:pitch,s:hybrid,n:0.6],[s:start,s:analog,n:0],[s:size,s:analog,n:0],[s:blend,s:analog,n:0],[s:density,s:analog,n:0],[s:overlap,s:analog,n:0],[s:window,s:analog,n:0],[s:reset,s:digital,n:0],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:0],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
+L22 [[s:speed_alt,n:23],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
+L23 n:0
 L24 []
 L25 None
 L26 None
-L27 [s:supercollider,s:normal,i:0,b:False,i:0,i:23,b:False,b:False,[[s:freeze,b:False],[s:record,b:False],[s:reset,b:False],[s:source,b:False],[s:sourcegate,b:False]]]
+L27 [s:supercollider,s:normal,n:0,n:0,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
 L28 call sc_sender_open()
 L28 call sc_open_sender()
-L28 call sc_send_path_float(s:/sclang/save,f:1.0)
+L28 call sc_send_path_float(s:/sclang/save,n:1)
 L28 call sc_start_listener()
-L28 call encoder_set_click(i:1,i:1)
-L28 call encoder_set_click(i:0,i:1)
+L28 call encoder_set_click(n:1,n:1)
+L28 call encoder_set_click(n:0,n:1)
 L31 None
-L32 call sc_send_path_float(s:/pitch,f:0.6)
-L32 call scsynth_set(i:16001,f:0.6)
-L32 call sc_send_path_float(s:/start,f:0.0)
-L32 call scsynth_set(i:16002,f:0.0)
-L32 call sc_send_path_float(s:/size,f:0.0)
-L32 call scsynth_set(i:16003,f:0.0)
-L32 call sc_send_path_float(s:/blend,f:0.0)
-L32 call scsynth_set(i:16004,f:0.0)
-L32 call sc_send_path_float(s:/density,f:0.0)
-L32 call scsynth_set(i:16005,f:0.0)
-L32 call sc_send_path_float(s:/overlap,f:0.0)
-L32 call scsynth_set(i:16006,f:0.0)
-L32 call sc_send_path_float(s:/window,f:0.0)
-L32 call scsynth_set(i:16007,f:0.0)
-L32 call sc_send_path_float(s:/reset,f:0.0)
-L32 call scsynth_set(i:16008,f:0.0)
-L32 call sc_send_path_float(s:/freeze,f:0.0)
-L32 call scsynth_set(i:16009,f:0.0)
-L32 call sc_send_path_float(s:/record,f:0.0)
-L32 call scsynth_set(i:16010,f:0.0)
-L32 call sc_send_path_float(s:/file,f:0.0)
-L32 call scsynth_set(i:16011,f:0.0)
-L32 call sc_send_path_float(s:/source,f:0.0)
-L32 call scsynth_set(i:16012,f:0.0)
-L32 call sc_send_path_float(s:/filestate,f:0.0)
-L32 call scsynth_set(i:16013,f:0.0)
-L32 call sc_send_path_float(s:/sourcegate,f:0.0)
-L32 call scsynth_set(i:16014,f:0.0)
-L32 call sc_send_path_float(s:/p/cut,f:894.4271909999159)
-L32 call sc_send_path_float(s:/p/res,f:0.2)
-L32 call sc_send_path_float(s:/p/echo,f:0.3)
-L32 call sc_send_path_float(s:/p/fb,f:0.0)
-L32 call sc_send_path_float(s:/p/vol,f:5.0)
+L32 call sc_send_path_float(s:/pitch,n:0.6)
+L32 call scsynth_set(n:16001,n:0.6)
+L32 call sc_send_path_float(s:/start,n:0)
+L32 call scsynth_set(n:16002,n:0)
+L32 call sc_send_path_float(s:/size,n:0)
+L32 call scsynth_set(n:16003,n:0)
+L32 call sc_send_path_float(s:/blend,n:0)
+L32 call scsynth_set(n:16004,n:0)
+L32 call sc_send_path_float(s:/density,n:0)
+L32 call scsynth_set(n:16005,n:0)
+L32 call sc_send_path_float(s:/overlap,n:0)
+L32 call scsynth_set(n:16006,n:0)
+L32 call sc_send_path_float(s:/window,n:0)
+L32 call scsynth_set(n:16007,n:0)
+L32 call sc_send_path_float(s:/reset,n:0)
+L32 call scsynth_set(n:16008,n:0)
+L32 call sc_send_path_float(s:/freeze,n:0)
+L32 call scsynth_set(n:16009,n:0)
+L32 call sc_send_path_float(s:/record,n:0)
+L32 call scsynth_set(n:16010,n:0)
+L32 call sc_send_path_float(s:/file,n:0)
+L32 call scsynth_set(n:16011,n:0)
+L32 call sc_send_path_float(s:/source,n:0)
+L32 call scsynth_set(n:16012,n:0)
+L32 call sc_send_path_float(s:/filestate,n:0)
+L32 call scsynth_set(n:16013,n:0)
+L32 call sc_send_path_float(s:/sourcegate,n:0)
+L32 call scsynth_set(n:16014,n:0)
+L32 call sc_send_path_float(s:/p/cut,n:894.4271909999159)
+L32 call sc_send_path_float(s:/p/res,n:0.2)
+L32 call sc_send_path_float(s:/p/echo,n:0.3)
+L32 call sc_send_path_float(s:/p/fb,n:0)
+L32 call sc_send_path_float(s:/p/vol,n:5)
 L36 None
 L38 None
-L39 call sc_send_path_float(s:/pitch,f:1.033)
-L39 call scsynth_set(i:16001,f:1.033)
-L39 call sc_send_path_float(s:/start,f:1.0)
-L39 call scsynth_set(i:16002,f:1.0)
-L39 call sc_send_path_float(s:/size,f:0.5514)
-L39 call scsynth_set(i:16003,f:0.5514)
-L39 call sc_send_path_float(s:/blend,f:0.821)
-L39 call scsynth_set(i:16004,f:0.821)
-L39 call sc_send_path_float(s:/density,f:0.5514)
-L39 call scsynth_set(i:16005,f:0.5514)
-L39 call sc_send_path_float(s:/overlap,f:0.5514)
-L39 call scsynth_set(i:16006,f:0.5514)
-L39 call sc_send_path_float(s:/window,f:0.5514)
-L39 call scsynth_set(i:16007,f:0.5514)
-L39 call sc_send_path_float(s:/pitch,f:1.034)
-L39 call scsynth_set(i:16001,f:1.034)
-L39 call sc_send_path_float(s:/size,f:0.6996)
-L39 call scsynth_set(i:16003,f:0.6996)
-L39 call sc_send_path_float(s:/blend,f:1.0)
-L39 call scsynth_set(i:16004,f:1.0)
-L39 call sc_send_path_float(s:/density,f:0.6996)
-L39 call scsynth_set(i:16005,f:0.6996)
-L39 call sc_send_path_float(s:/overlap,f:0.6996)
-L39 call scsynth_set(i:16006,f:0.6996)
-L39 call sc_send_path_float(s:/window,f:0.6996)
-L39 call scsynth_set(i:16007,f:0.6996)
-L39 call sc_send_path_float(s:/p/cut,f:4061.457995318767)
-L41 f:0.34530000000000005
+L39 call sc_send_path_float(s:/pitch,n:1.033)
+L39 call scsynth_set(n:16001,n:1.033)
+L39 call sc_send_path_float(s:/start,n:1)
+L39 call scsynth_set(n:16002,n:1)
+L39 call sc_send_path_float(s:/size,n:0.5514)
+L39 call scsynth_set(n:16003,n:0.5514)
+L39 call sc_send_path_float(s:/blend,n:0.821)
+L39 call scsynth_set(n:16004,n:0.821)
+L39 call sc_send_path_float(s:/density,n:0.5514)
+L39 call scsynth_set(n:16005,n:0.5514)
+L39 call sc_send_path_float(s:/overlap,n:0.5514)
+L39 call scsynth_set(n:16006,n:0.5514)
+L39 call sc_send_path_float(s:/window,n:0.5514)
+L39 call scsynth_set(n:16007,n:0.5514)
+L39 call sc_send_path_float(s:/pitch,n:1.034)
+L39 call scsynth_set(n:16001,n:1.034)
+L39 call sc_send_path_float(s:/size,n:0.6996)
+L39 call scsynth_set(n:16003,n:0.6996)
+L39 call sc_send_path_float(s:/blend,n:1)
+L39 call scsynth_set(n:16004,n:1)
+L39 call sc_send_path_float(s:/density,n:0.6996)
+L39 call scsynth_set(n:16005,n:0.6996)
+L39 call sc_send_path_float(s:/overlap,n:0.6996)
+L39 call scsynth_set(n:16006,n:0.6996)
+L39 call sc_send_path_float(s:/window,n:0.6996)
+L39 call scsynth_set(n:16007,n:0.6996)
+L39 call sc_send_path_float(s:/p/cut,n:4061.457995318767)
+L41 n:0.34530000000000005
 L42 None
 L43 None
 L44 None
 L45 None
-L46 [[s:speed,i:1,s:cut,None,[f:0.35,f:0.325],None],[s:record:pitch,i:0,None,None,[f:0.3],[i:0,i:4095,i:4095]],[s:record:speed,i:0,None,None,[f:0.0],[i:0,i:4095,i:4095]],[s:record+file:pitch,i:0,None,None,[f:0.5],[i:4095,i:2000,i:0]]]
+L46 [[s:speed,n:1,s:cut,None,[n:0.35,n:0.325],None],[s:record:pitch,n:0,None,None,[n:0.3],[n:0,n:4095,n:4095]],[s:record:speed,n:0,None,None,[n:0],[n:0,n:4095,n:4095]],[s:record+file:pitch,n:0,None,None,[n:0.5],[n:4095,n:2000,n:0]]]
 L48 None
-L49 call sc_send_path_float(s:/size,f:0.7989)
-L49 call scsynth_set(i:16003,f:0.7989)
-L49 call sc_send_path_float(s:/density,f:0.7989)
-L49 call scsynth_set(i:16005,f:0.7989)
-L49 call sc_send_path_float(s:/overlap,f:0.7989)
-L49 call scsynth_set(i:16006,f:0.7989)
-L49 call sc_send_path_float(s:/window,f:0.7989)
-L49 call scsynth_set(i:16007,f:0.7989)
-L49 call sc_send_path_float(s:/p/cut,f:2397.3985624082857)
-L49 call sc_send_path_float(s:/p/res,f:0.325)
-L50 [None,b:False,[],[],b:False,[[s:/p/cut,f:2397.3985624082857],[s:/p/echo,f:0.3],[s:/p/fb,f:0.0],[s:/p/res,f:0.325],[s:/p/vol,f:5.0]],b:True,[s:record],[s:file,s:record]]
+L49 call sc_send_path_float(s:/size,n:0.7989)
+L49 call scsynth_set(n:16003,n:0.7989)
+L49 call sc_send_path_float(s:/density,n:0.7989)
+L49 call scsynth_set(n:16005,n:0.7989)
+L49 call sc_send_path_float(s:/overlap,n:0.7989)
+L49 call scsynth_set(n:16006,n:0.7989)
+L49 call sc_send_path_float(s:/window,n:0.7989)
+L49 call scsynth_set(n:16007,n:0.7989)
+L49 call sc_send_path_float(s:/p/cut,n:2397.3985624082857)
+L49 call sc_send_path_float(s:/p/res,n:0.325)
+L50 [None,n:0,[],[],n:0,[[s:/p/cut,n:2397.3985624082857],[s:/p/echo,n:0.3],[s:/p/fb,n:0],[s:/p/res,n:0.325],[s:/p/vol,n:5]],n:1,[s:record],[s:file,s:record]]
 L54 None
-L55 [s:record,b:False,[],[[s:record,i:2000008]],b:False,[[s:/p/cut,f:2397.3985624082857],[s:/p/echo,f:0.3],[s:/p/fb,f:0.0],[s:/p/res,f:0.325],[s:/p/vol,f:5.0]],b:True,[s:record],[s:file,s:record]]
+L55 [s:record,n:0,[],[[s:record,n:2000008]],n:0,[[s:/p/cut,n:2397.3985624082857],[s:/p/echo,n:0.3],[s:/p/fb,n:0],[s:/p/res,n:0.325],[s:/p/vol,n:5]],n:1,[s:record],[s:file,s:record]]
 L56 None
 L57 None
-L58 [[s:speed,i:1,s:cut,None,[f:0.35,f:0.325],None],[s:record:pitch,i:0,None,None,[f:0.33],[i:0,i:4095,i:4095]],[s:record:speed,i:0,None,None,[f:0.01],[i:0,i:4095,i:4095]],[s:record+file:pitch,i:0,None,None,[f:0.5],[i:4095,i:2000,i:0]]]
+L58 [[s:speed,n:1,s:cut,None,[n:0.35,n:0.325],None],[s:record:pitch,n:0,None,None,[n:0.33],[n:0,n:4095,n:4095]],[s:record:speed,n:0,None,None,[n:0.01],[n:0,n:4095,n:4095]],[s:record+file:pitch,n:0,None,None,[n:0.5],[n:4095,n:2000,n:0]]]
 L60 None
-L61 call sc_send_path_float(s:/size,f:0.8654)
-L61 call scsynth_set(i:16003,f:0.8654)
-L61 call sc_send_path_float(s:/density,f:0.8654)
-L61 call scsynth_set(i:16005,f:0.8654)
-L61 call sc_send_path_float(s:/overlap,f:0.8654)
-L61 call scsynth_set(i:16006,f:0.8654)
-L61 call sc_send_path_float(s:/window,f:0.8654)
-L61 call scsynth_set(i:16007,f:0.8654)
-L61 call sc_send_path_float(s:/record,f:1.0)
-L61 call scsynth_set(i:16010,f:1.0)
-L61 call sc_send_path_float(s:/size,f:0.91)
-L61 call scsynth_set(i:16003,f:0.91)
-L61 call sc_send_path_float(s:/density,f:0.91)
-L61 call scsynth_set(i:16005,f:0.91)
-L61 call sc_send_path_float(s:/overlap,f:0.91)
-L61 call scsynth_set(i:16006,f:0.91)
-L61 call sc_send_path_float(s:/window,f:0.91)
-L61 call scsynth_set(i:16007,f:0.91)
-L61 call sc_send_path_float(s:/p/echo,f:0.33)
-L61 call sc_send_path_float(s:/p/fb,f:0.02)
+L61 call sc_send_path_float(s:/size,n:0.8654)
+L61 call scsynth_set(n:16003,n:0.8654)
+L61 call sc_send_path_float(s:/density,n:0.8654)
+L61 call scsynth_set(n:16005,n:0.8654)
+L61 call sc_send_path_float(s:/overlap,n:0.8654)
+L61 call scsynth_set(n:16006,n:0.8654)
+L61 call sc_send_path_float(s:/window,n:0.8654)
+L61 call scsynth_set(n:16007,n:0.8654)
+L61 call sc_send_path_float(s:/record,n:1)
+L61 call scsynth_set(n:16010,n:1)
+L61 call sc_send_path_float(s:/size,n:0.91)
+L61 call scsynth_set(n:16003,n:0.91)
+L61 call sc_send_path_float(s:/density,n:0.91)
+L61 call scsynth_set(n:16005,n:0.91)
+L61 call sc_send_path_float(s:/overlap,n:0.91)
+L61 call scsynth_set(n:16006,n:0.91)
+L61 call sc_send_path_float(s:/window,n:0.91)
+L61 call scsynth_set(n:16007,n:0.91)
+L61 call sc_send_path_float(s:/p/echo,n:0.33)
+L61 call sc_send_path_float(s:/p/fb,n:0.02)
 L64 None
-L65 [None,b:True,[],[],b:False,[[s:/p/cut,f:2397.3985624082857],[s:/p/echo,f:0.33],[s:/p/fb,f:0.02],[s:/p/res,f:0.325],[s:/p/vol,f:5.0]],b:True,[s:record],[s:file,s:record]]
-L66 call sc_send_path_float(s:/size,f:0.9399)
-L66 call scsynth_set(i:16003,f:0.9399)
-L66 call sc_send_path_float(s:/density,f:0.9399)
-L66 call scsynth_set(i:16005,f:0.9399)
-L66 call sc_send_path_float(s:/overlap,f:0.9399)
-L66 call scsynth_set(i:16006,f:0.9399)
-L66 call sc_send_path_float(s:/window,f:0.9399)
-L66 call scsynth_set(i:16007,f:0.9399)
-L66 call sc_send_path_float(s:/record,f:0.0)
-L66 call scsynth_set(i:16010,f:0.0)
+L65 [None,n:1,[],[],n:0,[[s:/p/cut,n:2397.3985624082857],[s:/p/echo,n:0.33],[s:/p/fb,n:0.02],[s:/p/res,n:0.325],[s:/p/vol,n:5]],n:1,[s:record],[s:file,s:record]]
+L66 call sc_send_path_float(s:/size,n:0.9399)
+L66 call scsynth_set(n:16003,n:0.9399)
+L66 call sc_send_path_float(s:/density,n:0.9399)
+L66 call scsynth_set(n:16005,n:0.9399)
+L66 call sc_send_path_float(s:/overlap,n:0.9399)
+L66 call scsynth_set(n:16006,n:0.9399)
+L66 call sc_send_path_float(s:/window,n:0.9399)
+L66 call scsynth_set(n:16007,n:0.9399)
+L66 call sc_send_path_float(s:/record,n:0)
+L66 call scsynth_set(n:16010,n:0)
 L70 None
 L72 None
 L75 None
-L76 [None,b:False,[],[],b:False,[[s:/p/cut,f:2397.3985624082857],[s:/p/echo,f:0.33],[s:/p/fb,f:0.02],[s:/p/res,f:0.325],[s:/p/vol,f:5.0]],b:True,[s:record],[s:file,s:record]]
-L77 call sc_send_path_float(s:/size,f:0.9599)
-L77 call scsynth_set(i:16003,f:0.9599)
-L77 call sc_send_path_float(s:/density,f:0.9599)
-L77 call scsynth_set(i:16005,f:0.9599)
-L77 call sc_send_path_float(s:/overlap,f:0.9599)
-L77 call scsynth_set(i:16006,f:0.9599)
-L77 call sc_send_path_float(s:/window,f:0.9599)
-L77 call scsynth_set(i:16007,f:0.9599)
-L77 call sc_send_path_float(s:/record,f:1.0)
-L77 call scsynth_set(i:16010,f:1.0)
-L77 call sc_send_path_float(s:/size,f:0.9733)
-L77 call scsynth_set(i:16003,f:0.9733)
-L77 call sc_send_path_float(s:/density,f:0.9733)
-L77 call scsynth_set(i:16005,f:0.9733)
-L77 call sc_send_path_float(s:/overlap,f:0.9733)
-L77 call scsynth_set(i:16006,f:0.9733)
-L77 call sc_send_path_float(s:/window,f:0.9733)
-L77 call scsynth_set(i:16007,f:0.9733)
-L77 call sc_send_path_float(s:/size,f:0.9823)
-L77 call scsynth_set(i:16003,f:0.9823)
-L77 call sc_send_path_float(s:/density,f:0.9823)
-L77 call scsynth_set(i:16005,f:0.9823)
-L77 call sc_send_path_float(s:/overlap,f:0.9823)
-L77 call scsynth_set(i:16006,f:0.9823)
-L77 call sc_send_path_float(s:/window,f:0.9823)
-L77 call scsynth_set(i:16007,f:0.9823)
-L77 call sc_send_path_float(s:/record,f:0.0)
-L77 call scsynth_set(i:16010,f:0.0)
+L76 [None,n:0,[],[],n:0,[[s:/p/cut,n:2397.3985624082857],[s:/p/echo,n:0.33],[s:/p/fb,n:0.02],[s:/p/res,n:0.325],[s:/p/vol,n:5]],n:1,[s:record],[s:file,s:record]]
+L77 call sc_send_path_float(s:/size,n:0.9599)
+L77 call scsynth_set(n:16003,n:0.9599)
+L77 call sc_send_path_float(s:/density,n:0.9599)
+L77 call scsynth_set(n:16005,n:0.9599)
+L77 call sc_send_path_float(s:/overlap,n:0.9599)
+L77 call scsynth_set(n:16006,n:0.9599)
+L77 call sc_send_path_float(s:/window,n:0.9599)
+L77 call scsynth_set(n:16007,n:0.9599)
+L77 call sc_send_path_float(s:/record,n:1)
+L77 call scsynth_set(n:16010,n:1)
+L77 call sc_send_path_float(s:/size,n:0.9733)
+L77 call scsynth_set(n:16003,n:0.9733)
+L77 call sc_send_path_float(s:/density,n:0.9733)
+L77 call scsynth_set(n:16005,n:0.9733)
+L77 call sc_send_path_float(s:/overlap,n:0.9733)
+L77 call scsynth_set(n:16006,n:0.9733)
+L77 call sc_send_path_float(s:/window,n:0.9733)
+L77 call scsynth_set(n:16007,n:0.9733)
+L77 call sc_send_path_float(s:/size,n:0.9823)
+L77 call scsynth_set(n:16003,n:0.9823)
+L77 call sc_send_path_float(s:/density,n:0.9823)
+L77 call scsynth_set(n:16005,n:0.9823)
+L77 call sc_send_path_float(s:/overlap,n:0.9823)
+L77 call scsynth_set(n:16006,n:0.9823)
+L77 call sc_send_path_float(s:/window,n:0.9823)
+L77 call scsynth_set(n:16007,n:0.9823)
+L77 call sc_send_path_float(s:/record,n:0)
+L77 call scsynth_set(n:16010,n:0)
 L81 None
 L84 None
-L85 [s:record+file,b:True,[s:file],[[s:file,i:2000718],[s:record,i:2000716]],b:False,[[s:/p/cut,f:2397.3985624082857],[s:/p/echo,f:0.33],[s:/p/fb,f:0.02],[s:/p/res,f:0.325],[s:/p/vol,f:5.0]],b:True,[s:record],[s:file,s:record]]
-L86 b:True
+L85 [s:record+file,n:1,[s:file],[[s:file,n:2000718],[s:record,n:2000716]],n:0,[[s:/p/cut,n:2397.3985624082857],[s:/p/echo,n:0.33],[s:/p/fb,n:0.02],[s:/p/res,n:0.325],[s:/p/vol,n:5]],n:1,[s:record],[s:file,s:record]]
+L86 n:1
 L87 None
-L88 [[s:speed,i:1,s:cut,None,[f:0.35,f:0.325],None],[s:record:pitch,i:0,None,None,[f:0.33],[i:0,i:4095,i:4095]],[s:record:speed,i:0,None,None,[f:0.01],[i:0,i:4095,i:4095]],[s:record+file:pitch,i:0,None,None,[f:0.54],[i:4095,i:2000,i:0]]]
+L88 [[s:speed,n:1,s:cut,None,[n:0.35,n:0.325],None],[s:record:pitch,n:0,None,None,[n:0.33],[n:0,n:4095,n:4095]],[s:record:speed,n:0,None,None,[n:0.01],[n:0,n:4095,n:4095]],[s:record+file:pitch,n:0,None,None,[n:0.54],[n:4095,n:2000,n:0]]]
 L91 None
-L92 [s:record,b:True,[],[[s:record,i:2000716]],b:False,[[s:/p/cut,f:2397.3985624082857],[s:/p/echo,f:0.33],[s:/p/fb,f:0.02],[s:/p/res,f:0.325],[s:/p/vol,f:5.0]],b:True,[s:record],[s:file,s:record]]
+L92 [s:record,n:1,[],[[s:record,n:2000716]],n:0,[[s:/p/cut,n:2397.3985624082857],[s:/p/echo,n:0.33],[s:/p/fb,n:0.02],[s:/p/res,n:0.325],[s:/p/vol,n:5]],n:1,[s:record],[s:file,s:record]]
 L95 None
-L96 [None,b:True,[],[],b:False,[[s:/p/cut,f:2397.3985624082857],[s:/p/echo,f:0.33],[s:/p/fb,f:0.02],[s:/p/res,f:0.325],[s:/p/vol,f:5.0]],b:True,[s:record],[s:file,s:record]]
-L97 call sc_send_path_float(s:/size,f:0.9883)
-L97 call scsynth_set(i:16003,f:0.9883)
-L97 call sc_send_path_float(s:/density,f:0.9883)
-L97 call scsynth_set(i:16005,f:0.9883)
-L97 call sc_send_path_float(s:/overlap,f:0.9883)
-L97 call scsynth_set(i:16006,f:0.9883)
-L97 call sc_send_path_float(s:/window,f:0.9883)
-L97 call scsynth_set(i:16007,f:0.9883)
-L97 call sc_send_path_float(s:/record,f:1.0)
-L97 call scsynth_set(i:16010,f:1.0)
-L97 call sc_send_path_float(s:/size,f:1.0)
-L97 call scsynth_set(i:16003,f:1.0)
-L97 call sc_send_path_float(s:/density,f:1.0)
-L97 call scsynth_set(i:16005,f:1.0)
-L97 call sc_send_path_float(s:/overlap,f:1.0)
-L97 call scsynth_set(i:16006,f:1.0)
-L97 call sc_send_path_float(s:/window,f:1.0)
-L97 call scsynth_set(i:16007,f:1.0)
-L97 call sc_send_path_float(s:/filestate,f:1.0)
-L97 call scsynth_set(i:16013,f:1.0)
-L97 call sc_send_path_float(s:/filestate,f:0.0)
-L97 call scsynth_set(i:16013,f:0.0)
-L97 call sc_send_path_float(s:/record,f:0.0)
-L97 call scsynth_set(i:16010,f:0.0)
+L96 [None,n:1,[],[],n:0,[[s:/p/cut,n:2397.3985624082857],[s:/p/echo,n:0.33],[s:/p/fb,n:0.02],[s:/p/res,n:0.325],[s:/p/vol,n:5]],n:1,[s:record],[s:file,s:record]]
+L97 call sc_send_path_float(s:/size,n:0.9883)
+L97 call scsynth_set(n:16003,n:0.9883)
+L97 call sc_send_path_float(s:/density,n:0.9883)
+L97 call scsynth_set(n:16005,n:0.9883)
+L97 call sc_send_path_float(s:/overlap,n:0.9883)
+L97 call scsynth_set(n:16006,n:0.9883)
+L97 call sc_send_path_float(s:/window,n:0.9883)
+L97 call scsynth_set(n:16007,n:0.9883)
+L97 call sc_send_path_float(s:/record,n:1)
+L97 call scsynth_set(n:16010,n:1)
+L97 call sc_send_path_float(s:/size,n:1)
+L97 call scsynth_set(n:16003,n:1)
+L97 call sc_send_path_float(s:/density,n:1)
+L97 call scsynth_set(n:16005,n:1)
+L97 call sc_send_path_float(s:/overlap,n:1)
+L97 call scsynth_set(n:16006,n:1)
+L97 call sc_send_path_float(s:/window,n:1)
+L97 call scsynth_set(n:16007,n:1)
+L97 call sc_send_path_float(s:/filestate,n:1)
+L97 call scsynth_set(n:16013,n:1)
+L97 call sc_send_path_float(s:/filestate,n:0)
+L97 call scsynth_set(n:16013,n:0)
+L97 call sc_send_path_float(s:/record,n:0)
+L97 call scsynth_set(n:16010,n:0)
 L101 None
 L104 None
-L105 [None,b:True,[],[[s:file,i:2000724]],b:True,[[s:/p/cut,f:2397.3985624082857],[s:/p/echo,f:0.33],[s:/p/fb,f:0.02],[s:/p/res,f:0.325],[s:/p/vol,f:5.0]],b:True,[s:record],[s:file,s:record]]
-L106 b:True
-L107 b:False
-L108 b:False
-L109 b:False
-L110 b:True
+L105 [None,n:1,[],[[s:file,n:2000724]],n:1,[[s:/p/cut,n:2397.3985624082857],[s:/p/echo,n:0.33],[s:/p/fb,n:0.02],[s:/p/res,n:0.325],[s:/p/vol,n:5]],n:1,[s:record],[s:file,s:record]]
+L106 n:1
+L107 n:0
+L108 n:0
+L109 n:0
+L110 n:1
 L111 None
 L112 None
 L113 None
-L114 E:KeyError
-L115 [[s:speed,i:0,s:cut,s:cut,[f:0.35,f:0.375],None],[s:record:pitch,i:0,None,None,[f:0.33],[i:0,i:4095,i:4095]],[s:record:speed,i:0,None,None,[f:0.01],[i:0,i:4095,i:4095]],[s:record+file:pitch,i:0,None,None,[f:0.54],[i:4095,i:2000,i:0]]]
-L116 call sc_send_path_float(s:/filestate,f:1.0)
-L116 call scsynth_set(i:16013,f:1.0)
-L116 call sc_send_path_float(s:/file,f:0.0)
-L116 call scsynth_set(i:16011,f:0.0)
-L116 call sc_send_path_float(s:/reset,f:0.0)
-L116 call scsynth_set(i:16008,f:0.0)
+L114 E
+L115 [[s:speed,n:0,s:cut,s:cut,[n:0.35,n:0.375],None],[s:record:pitch,n:0,None,None,[n:0.33],[n:0,n:4095,n:4095]],[s:record:speed,n:0,None,None,[n:0.01],[n:0,n:4095,n:4095]],[s:record+file:pitch,n:0,None,None,[n:0.54],[n:4095,n:2000,n:0]]]
+L116 call sc_send_path_float(s:/filestate,n:1)
+L116 call scsynth_set(n:16013,n:1)
+L116 call sc_send_path_float(s:/file,n:0)
+L116 call scsynth_set(n:16011,n:0)
+L116 call sc_send_path_float(s:/reset,n:0)
+L116 call scsynth_set(n:16008,n:0)
 L119 None
 L122 None
-L123 [None,b:True,[],[],b:False,[[s:/p/cut,f:2397.3985624082857],[s:/p/echo,f:0.33],[s:/p/fb,f:0.02],[s:/p/res,f:0.375],[s:/p/vol,f:5.0]],b:True,[s:record],[s:file,s:record]]
-L124 [[s:speed,i:0,s:cut,s:cut,[f:0.35,f:0.375],None],[s:record:pitch,i:0,None,None,[f:0.33],[i:0,i:4095,i:4095]],[s:record:speed,i:0,None,None,[f:0.01],[i:0,i:4095,i:4095]],[s:record+file:pitch,i:0,None,None,[f:0.54],[i:4095,i:2000,i:0]]]
-L125 call sc_send_path_float(s:/filestate,f:0.0)
-L125 call scsynth_set(i:16013,f:0.0)
-L125 call sc_send_path_float(s:/p/res,f:0.375)
+L123 [None,n:1,[],[],n:0,[[s:/p/cut,n:2397.3985624082857],[s:/p/echo,n:0.33],[s:/p/fb,n:0.02],[s:/p/res,n:0.375],[s:/p/vol,n:5]],n:1,[s:record],[s:file,s:record]]
+L124 [[s:speed,n:0,s:cut,s:cut,[n:0.35,n:0.375],None],[s:record:pitch,n:0,None,None,[n:0.33],[n:0,n:4095,n:4095]],[s:record:speed,n:0,None,None,[n:0.01],[n:0,n:4095,n:4095]],[s:record+file:pitch,n:0,None,None,[n:0.54],[n:4095,n:2000,n:0]]]
+L125 call sc_send_path_float(s:/filestate,n:0)
+L125 call scsynth_set(n:16013,n:0)
+L125 call sc_send_path_float(s:/p/res,n:0.375)
 L128 None
 L129 file p.pages value,speed,cut,0.35|value,speed,res,0.375|cv,speed,cut|value,record:pitch,echo,0.33|cv,record:pitch,none|value,record:speed,fb,0.01|cv,record:speed,none|value,record+file:pitch,vol,0.54|cv,record+file:pitch,none|
 L133 None
 L135 None
-L136 [s:secondary controls,s:supercollider,i:0,b:False,i:0,i:23,b:False,b:False,[[s:freeze,b:False],[s:record,b:False],[s:reset,b:False],[s:source,b:False],[s:sourcegate,b:False]]]
-L137 call encoder_set_click(i:1,i:0)
-L137 call encoder_set_click(i:0,i:0)
-L137 call sc_send_path_float(s:/sclang/save,f:1.0)
-L137 call sc_send_path_float(s:/speed_alt,f:23.0)
-L137 call scsynth_set(i:16015,f:23.0)
-L137 call sc_send_path_float(s:/pitch_alt,f:0.0)
-L137 call scsynth_set(i:16016,f:0.0)
-L137 call sc_send_path_float(s:/start_alt,f:0.0)
-L137 call scsynth_set(i:16017,f:0.0)
-L137 call sc_send_path_float(s:/size_alt,f:0.0)
-L137 call scsynth_set(i:16018,f:0.0)
-L137 call sc_send_path_float(s:/blend_alt,f:0.0)
-L137 call scsynth_set(i:16019,f:0.0)
-L137 call sc_send_path_float(s:/density_alt,f:0.0)
-L137 call scsynth_set(i:16020,f:0.0)
-L137 call sc_send_path_float(s:/overlap_alt,f:0.0)
-L137 call scsynth_set(i:16021,f:0.0)
-L137 call sc_send_path_float(s:/window_alt,f:0.0)
-L137 call scsynth_set(i:16022,f:0.0)
-L137 call sc_send_path_float(s:/reset_alt,f:0.0)
-L137 call scsynth_set(i:16023,f:0.0)
-L137 call sc_send_path_float(s:/freeze_alt,f:0.0)
-L137 call scsynth_set(i:16024,f:0.0)
-L137 call sc_send_path_float(s:/source_alt,f:0.0)
-L137 call scsynth_set(i:16025,f:0.0)
-L137 call sc_send_path_float(s:/record_alt,f:0.0)
-L137 call scsynth_set(i:16026,f:0.0)
-L137 call sc_send_path_float(s:/file_alt,f:0.0)
-L137 call scsynth_set(i:16027,f:0.0)
+L136 [s:secondary controls,s:supercollider,n:0,n:0,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
+L137 call encoder_set_click(n:1,n:0)
+L137 call encoder_set_click(n:0,n:0)
+L137 call sc_send_path_float(s:/sclang/save,n:1)
+L137 call sc_send_path_float(s:/speed_alt,n:23)
+L137 call scsynth_set(n:16015,n:23)
+L137 call sc_send_path_float(s:/pitch_alt,n:0)
+L137 call scsynth_set(n:16016,n:0)
+L137 call sc_send_path_float(s:/start_alt,n:0)
+L137 call scsynth_set(n:16017,n:0)
+L137 call sc_send_path_float(s:/size_alt,n:0)
+L137 call scsynth_set(n:16018,n:0)
+L137 call sc_send_path_float(s:/blend_alt,n:0)
+L137 call scsynth_set(n:16019,n:0)
+L137 call sc_send_path_float(s:/density_alt,n:0)
+L137 call scsynth_set(n:16020,n:0)
+L137 call sc_send_path_float(s:/overlap_alt,n:0)
+L137 call scsynth_set(n:16021,n:0)
+L137 call sc_send_path_float(s:/window_alt,n:0)
+L137 call scsynth_set(n:16022,n:0)
+L137 call sc_send_path_float(s:/reset_alt,n:0)
+L137 call scsynth_set(n:16023,n:0)
+L137 call sc_send_path_float(s:/freeze_alt,n:0)
+L137 call scsynth_set(n:16024,n:0)
+L137 call sc_send_path_float(s:/source_alt,n:0)
+L137 call scsynth_set(n:16025,n:0)
+L137 call sc_send_path_float(s:/record_alt,n:0)
+L137 call scsynth_set(n:16026,n:0)
+L137 call sc_send_path_float(s:/file_alt,n:0)
+L137 call scsynth_set(n:16027,n:0)
 L140 None
 L144 None
-L145 [s:supercollider,s:secondary controls,i:0,b:False,i:0,i:23,b:False,b:False,[[s:freeze,b:False],[s:record,b:False],[s:reset,b:False],[s:source,b:False],[s:sourcegate,b:False]]]
+L145 [s:supercollider,s:secondary controls,n:0,n:0,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
 L146 call sc_sender_open()
 L146 call sc_open_sender()
-L146 call sc_send_path_float(s:/sclang/save,f:1.0)
-L146 call encoder_set_click(i:1,i:1)
-L146 call encoder_set_click(i:0,i:1)
+L146 call sc_send_path_float(s:/sclang/save,n:1)
+L146 call encoder_set_click(n:1,n:1)
+L146 call encoder_set_click(n:0,n:1)
 L148 None
 L149 None
 L150 None
 L153 None
 L156 None
-L157 i:0
-L158 [s:instr selector,s:secondary controls,i:0,b:False,i:0,i:23,b:False,b:False,[[s:freeze,b:False],[s:record,b:False],[s:reset,b:False],[s:source,b:False],[s:sourcegate,b:False]]]
-L159 call encoder_set_click(i:1,i:0)
-L159 call encoder_set_click(i:0,i:0)
-L159 call sc_send_path_float(s:/sclang/save,f:1.0)
+L157 n:0
+L158 [s:instr selector,s:secondary controls,n:0,n:0,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
+L159 call encoder_set_click(n:1,n:0)
+L159 call encoder_set_click(n:0,n:0)
+L159 call sc_send_path_float(s:/sclang/save,n:1)
 L160 None
-L161 [s:supercollider,s:instr selector,i:0,b:False,i:0,i:23,b:False,b:False,[[s:freeze,b:False],[s:record,b:False],[s:reset,b:False],[s:source,b:False],[s:sourcegate,b:False]]]
+L161 [s:supercollider,s:instr selector,n:0,n:0,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
 L162 call sc_sender_open()
 L162 call sc_open_sender()
-L162 call sc_send_path_float(s:/sclang/save,f:1.0)
-L162 call encoder_set_click(i:1,i:1)
-L162 call encoder_set_click(i:0,i:1)
+L162 call sc_send_path_float(s:/sclang/save,n:1)
+L162 call encoder_set_click(n:1,n:1)
+L162 call encoder_set_click(n:0,n:1)
 L166 None
 L167 call sc_synth_is_up()
-L169 b:False
-L171 b:True
-L174 b:True
-L176 b:True
+L169 n:0
+L171 n:1
+L174 n:1
+L176 n:1
 L178 None
 L179 call sc_sender_open()
 L179 call sc_start_listener()
@@ -316,138 +316,138 @@ L180 None
 L181 None
 L182 file nebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,23|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|
 L183 file p.pages value,speed,cut,0.35|value,speed,res,0.375|cv,speed,cut|value,record:pitch,echo,0.33|cv,record:pitch,none|value,record:speed,fb,0.01|cv,record:speed,none|value,record+file:pitch,vol,0.54|cv,record+file:pitch,none|
-L184 call sc_send_path_int(s:/sclang/quit,i:0)
-L184 call sc_send_path_float(s:/sclang/save,f:1.0)
-L189 [[s:speed,s:rawencoder,i:0],[s:pitch,s:hybrid,f:1.034],[s:start,s:analog,i:1],[s:size,s:analog,i:1],[s:blend,s:analog,i:1],[s:density,s:analog,i:1],[s:overlap,s:analog,i:1],[s:window,s:analog,i:1],[s:reset,s:digital,i:0],[s:freeze,s:digital,i:0],[s:record,s:digital,i:0],[s:file,s:digital,i:0],[s:source,s:digital,i:0],[s:filestate,s:digital,i:0],[s:sourcegate,s:digital,i:0]]
-L189 [[s:speed_alt,f:23.0],[s:pitch_alt,f:0.0],[s:start_alt,i:0],[s:size_alt,i:0],[s:blend_alt,i:0],[s:density_alt,i:0],[s:overlap_alt,i:0],[s:window_alt,i:0],[s:reset_alt,i:0],[s:freeze_alt,i:0],[s:source_alt,i:0],[s:record_alt,i:0],[s:file_alt,i:0]]
-L190 [None,b:False,[],[],b:False,[],b:False,[],[]]
+L184 call sc_send_path_int(s:/sclang/quit,n:0)
+L184 call sc_send_path_float(s:/sclang/save,n:1)
+L189 [[s:speed,s:rawencoder,n:0],[s:pitch,s:hybrid,n:1.034],[s:start,s:analog,n:1],[s:size,s:analog,n:1],[s:blend,s:analog,n:1],[s:density,s:analog,n:1],[s:overlap,s:analog,n:1],[s:window,s:analog,n:1],[s:reset,s:digital,n:0],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:0],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
+L189 [[s:speed_alt,n:23],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
+L190 [None,n:0,[],[],n:0,[],n:0,[],[]]
 L191 []
-L192 b:True
+L192 n:1
 L193 [s:speed]
 L194 None
 L195 None
 L196 None
-L197 call encoder_set_click(i:1,i:0)
-L197 call encoder_set_click(i:0,i:0)
+L197 call encoder_set_click(n:1,n:0)
+L197 call encoder_set_click(n:0,n:0)
 L197 call led_clear_sc()
-L197 call engine_set(i:1,s:/sclang)
+L197 call engine_set(n:1,s:/sclang)
 L197 call sc_start_listener()
-L197 call encoder_set_raw(i:1,i:1)
-L197 call encoder_set_click(i:1,i:1)
-L197 call encoder_set_click(i:0,i:1)
+L197 call encoder_set_raw(n:1,n:1)
+L197 call encoder_set_click(n:1,n:1)
+L197 call encoder_set_click(n:0,n:1)
 L197 call sc_sender_open()
-L197 call sc_send_path_float(s:/sclang/save,f:1.0)
-L197 call encoder_set_raw(i:1,i:1)
-L197 call encoder_set_click(i:1,i:1)
-L197 call encoder_set_click(i:0,i:1)
-L197 call sc_send_path_float(s:/pitch,f:1.034)
-L197 call scsynth_set(i:16001,f:1.034)
-L197 call sc_send_path_float(s:/start,f:1.0)
-L197 call scsynth_set(i:16002,f:1.0)
-L197 call sc_send_path_float(s:/size,f:1.0)
-L197 call scsynth_set(i:16003,f:1.0)
-L197 call sc_send_path_float(s:/blend,f:1.0)
-L197 call scsynth_set(i:16004,f:1.0)
-L197 call sc_send_path_float(s:/density,f:1.0)
-L197 call scsynth_set(i:16005,f:1.0)
-L197 call sc_send_path_float(s:/overlap,f:1.0)
-L197 call scsynth_set(i:16006,f:1.0)
-L197 call sc_send_path_float(s:/window,f:1.0)
-L197 call scsynth_set(i:16007,f:1.0)
-L197 call sc_send_path_float(s:/reset,f:0.0)
-L197 call scsynth_set(i:16008,f:0.0)
-L197 call sc_send_path_float(s:/freeze,f:0.0)
-L197 call scsynth_set(i:16009,f:0.0)
-L197 call sc_send_path_float(s:/record,f:0.0)
-L197 call scsynth_set(i:16010,f:0.0)
-L197 call sc_send_path_float(s:/file,f:0.0)
-L197 call scsynth_set(i:16011,f:0.0)
-L197 call sc_send_path_float(s:/source,f:0.0)
-L197 call scsynth_set(i:16012,f:0.0)
-L197 call sc_send_path_float(s:/filestate,f:0.0)
-L197 call scsynth_set(i:16013,f:0.0)
-L197 call sc_send_path_float(s:/sourcegate,f:0.0)
-L197 call scsynth_set(i:16014,f:0.0)
+L197 call sc_send_path_float(s:/sclang/save,n:1)
+L197 call encoder_set_raw(n:1,n:1)
+L197 call encoder_set_click(n:1,n:1)
+L197 call encoder_set_click(n:0,n:1)
+L197 call sc_send_path_float(s:/pitch,n:1.034)
+L197 call scsynth_set(n:16001,n:1.034)
+L197 call sc_send_path_float(s:/start,n:1)
+L197 call scsynth_set(n:16002,n:1)
+L197 call sc_send_path_float(s:/size,n:1)
+L197 call scsynth_set(n:16003,n:1)
+L197 call sc_send_path_float(s:/blend,n:1)
+L197 call scsynth_set(n:16004,n:1)
+L197 call sc_send_path_float(s:/density,n:1)
+L197 call scsynth_set(n:16005,n:1)
+L197 call sc_send_path_float(s:/overlap,n:1)
+L197 call scsynth_set(n:16006,n:1)
+L197 call sc_send_path_float(s:/window,n:1)
+L197 call scsynth_set(n:16007,n:1)
+L197 call sc_send_path_float(s:/reset,n:0)
+L197 call scsynth_set(n:16008,n:0)
+L197 call sc_send_path_float(s:/freeze,n:0)
+L197 call scsynth_set(n:16009,n:0)
+L197 call sc_send_path_float(s:/record,n:0)
+L197 call scsynth_set(n:16010,n:0)
+L197 call sc_send_path_float(s:/file,n:0)
+L197 call scsynth_set(n:16011,n:0)
+L197 call sc_send_path_float(s:/source,n:0)
+L197 call scsynth_set(n:16012,n:0)
+L197 call sc_send_path_float(s:/filestate,n:0)
+L197 call scsynth_set(n:16013,n:0)
+L197 call sc_send_path_float(s:/sourcegate,n:0)
+L197 call scsynth_set(n:16014,n:0)
 L198 None
-L199 call sc_send_path_int(s:/sclang/quit,i:0)
-L199 call encoder_set_raw(i:1,i:0)
-L199 call encoder_set_click(i:1,i:0)
-L199 call encoder_set_click(i:0,i:0)
-L199 call sc_send_path_float(s:/sclang/save,f:1.0)
+L199 call sc_send_path_int(s:/sclang/quit,n:0)
+L199 call encoder_set_raw(n:1,n:0)
+L199 call encoder_set_click(n:1,n:0)
+L199 call encoder_set_click(n:0,n:0)
+L199 call sc_send_path_float(s:/sclang/save,n:1)
 L199 call sc_close_sender()
-L204 [[s:speed,s:hybrid,i:1],[s:pitch,s:hybrid,f:1.034],[s:start,s:analog,i:1],[s:size,s:analog,i:1],[s:blend,s:analog,i:1],[s:density,s:analog,i:1],[s:overlap,s:analog,i:1],[s:window,s:analog,i:1],[s:reset,s:digital,i:0],[s:freeze,s:digital,i:0],[s:record,s:digital,i:0],[s:file,s:digital,i:0],[s:source,s:digital,i:0],[s:filestate,s:digital,i:0],[s:sourcegate,s:digital,i:0]]
-L204 [[s:speed_alt,f:23.0],[s:pitch_alt,f:0.0],[s:start_alt,i:0],[s:size_alt,i:0],[s:blend_alt,i:0],[s:density_alt,i:0],[s:overlap_alt,i:0],[s:window_alt,i:0],[s:reset_alt,i:0],[s:freeze_alt,i:0],[s:source_alt,i:0],[s:record_alt,i:0],[s:file_alt,i:0]]
-L205 E:AttributeError
-L206 E:KeyError
-L211 [[[s:blend,i:16006],[s:blend_alt,i:16018],[s:density_alt,i:16019],[s:file_alt,i:16026],[s:filestate,i:16012],[s:freeze,i:16009],[s:freeze_alt,i:16023],[s:level,i:16000],[s:note,i:16001],[s:overlap,i:16007],[s:overlap_alt,i:16020],[s:pitch,i:16003],[s:pitch_alt,i:16015],[s:rate,i:16002],[s:record,i:16010],[s:record_alt,i:16025],[s:reset_alt,i:16022],[s:size,i:16005],[s:size_alt,i:16017],[s:source,i:16011],[s:source_alt,i:16024],[s:sourcegate,i:16013],[s:speed_alt,i:16014],[s:start,i:16004],[s:start_alt,i:16016],[s:window,i:16008],[s:window_alt,i:16021]],s:scsynth:level=16000 scsynth:note=16001 scsynth:rate=16002 scsynth:pitch=16003 scsynth:start=16004 scsynth:size=16005 scsynth:blend=16006 scsynth:overlap=16007 scsynth:window=16008 scsynth:freeze=16009 scsynth:record=16010 scsynth:source=16011 scsynth:filestate=16012 scsynth:sourcegate=16013 scsynth:speed_alt=16014 scsynth:pitch_alt=16015 scsynth:start_alt=16016 scsynth:size_alt=16017 scsynth:blend_alt=16018 scsynth:density_alt=16019 scsynth:overlap_alt=16020 scsynth:window_alt=16021 scsynth:reset_alt=16022 scsynth:freeze_alt=16023 scsynth:source_alt=16024 scsynth:record_alt=16025 scsynth:file_alt=16026 sclang:file sclang:lvl sclang:note sclang:quit,[s:/sclang/quit],s:playback,[],[[s:blend,[[s:/blend,f:0.0,f:1.0,s:raw]]],[s:blend_alt,[[s:/blend_alt,f:0.0,f:1.0,s:raw]]],[s:density,[[s:/scsynth/level,f:0.0,f:1.0,s:lin],[s:/sclang/lvl,f:0.0,f:2.0,s:lin]]],[s:density_alt,[[s:/density_alt,f:0.0,f:1.0,s:raw]]],[s:file,[[s:/sclang/file,f:0.0,f:1.0,s:raw]]],[s:file_alt,[[s:/file_alt,f:0.0,f:1.0,s:raw]]],[s:filestate,[[s:/filestate,f:0.0,f:1.0,s:raw]]],[s:freeze,[[s:/freeze,f:0.0,f:1.0,s:raw]]],[s:freeze_alt,[[s:/freeze_alt,f:0.0,f:1.0,s:raw]]],[s:overlap,[[s:/overlap,f:0.0,f:1.0,s:raw]]],[s:overlap_alt,[[s:/overlap_alt,f:0.0,f:1.0,s:raw]]],[s:pitch,[[s:/pitch,f:0.0,f:1.0,s:raw]]],[s:pitch_alt,[[s:/pitch_alt,f:0.0,f:1.0,s:raw]]],[s:record,[[s:/record,f:0.0,f:1.0,s:raw]]],[s:record_alt,[[s:/record_alt,f:0.0,f:1.0,s:raw]]],[s:reset,[[s:/sclang/quit,f:0.0,f:1.0,s:lin]]],[s:reset_alt,[[s:/reset_alt,f:0.0,f:1.0,s:raw]]],[s:size,[[s:/size,f:0.0,f:1.0,s:raw]]],[s:size_alt,[[s:/size_alt,f:0.0,f:1.0,s:raw]]],[s:source,[[s:/source,f:0.0,f:1.0,s:raw]]],[s:source_alt,[[s:/source_alt,f:0.0,f:1.0,s:raw]]],[s:sourcegate,[[s:/sourcegate,f:0.0,f:1.0,s:raw]]],[s:speed,[[s:/scsynth/rate,f:-2.0,f:2.0,s:lin]]],[s:speed_alt,[[s:/speed_alt,f:0.0,f:1.0,s:raw]]],[s:start,[[s:/start,f:0.0,f:1.0,s:raw]]],[s:start_alt,[[s:/start_alt,f:0.0,f:1.0,s:raw]]],[s:window,[[s:/window,f:0.0,f:1.0,s:raw]]],[s:window_alt,[[s:/window_alt,f:0.0,f:1.0,s:raw]]]]]
-L212 call encoder_set_raw(i:1,i:0)
-L212 call encoder_set_click(i:1,i:0)
-L212 call encoder_set_click(i:0,i:0)
+L204 [[s:speed,s:hybrid,n:1],[s:pitch,s:hybrid,n:1.034],[s:start,s:analog,n:1],[s:size,s:analog,n:1],[s:blend,s:analog,n:1],[s:density,s:analog,n:1],[s:overlap,s:analog,n:1],[s:window,s:analog,n:1],[s:reset,s:digital,n:0],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:0],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
+L204 [[s:speed_alt,n:23],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
+L205 E
+L206 E
+L211 [[[s:blend,n:16006],[s:blend_alt,n:16018],[s:density_alt,n:16019],[s:file_alt,n:16026],[s:filestate,n:16012],[s:freeze,n:16009],[s:freeze_alt,n:16023],[s:level,n:16000],[s:note,n:16001],[s:overlap,n:16007],[s:overlap_alt,n:16020],[s:pitch,n:16003],[s:pitch_alt,n:16015],[s:rate,n:16002],[s:record,n:16010],[s:record_alt,n:16025],[s:reset_alt,n:16022],[s:size,n:16005],[s:size_alt,n:16017],[s:source,n:16011],[s:source_alt,n:16024],[s:sourcegate,n:16013],[s:speed_alt,n:16014],[s:start,n:16004],[s:start_alt,n:16016],[s:window,n:16008],[s:window_alt,n:16021]],s:scsynth:level=16000 scsynth:note=16001 scsynth:rate=16002 scsynth:pitch=16003 scsynth:start=16004 scsynth:size=16005 scsynth:blend=16006 scsynth:overlap=16007 scsynth:window=16008 scsynth:freeze=16009 scsynth:record=16010 scsynth:source=16011 scsynth:filestate=16012 scsynth:sourcegate=16013 scsynth:speed_alt=16014 scsynth:pitch_alt=16015 scsynth:start_alt=16016 scsynth:size_alt=16017 scsynth:blend_alt=16018 scsynth:density_alt=16019 scsynth:overlap_alt=16020 scsynth:window_alt=16021 scsynth:reset_alt=16022 scsynth:freeze_alt=16023 scsynth:source_alt=16024 scsynth:record_alt=16025 scsynth:file_alt=16026 sclang:file sclang:lvl sclang:note sclang:quit,[s:/sclang/quit],s:playback,[],[[s:blend,[[s:/blend,n:0,n:1,s:raw]]],[s:blend_alt,[[s:/blend_alt,n:0,n:1,s:raw]]],[s:density,[[s:/scsynth/level,n:0,n:1,s:lin],[s:/sclang/lvl,n:0,n:2,s:lin]]],[s:density_alt,[[s:/density_alt,n:0,n:1,s:raw]]],[s:file,[[s:/sclang/file,n:0,n:1,s:raw]]],[s:file_alt,[[s:/file_alt,n:0,n:1,s:raw]]],[s:filestate,[[s:/filestate,n:0,n:1,s:raw]]],[s:freeze,[[s:/freeze,n:0,n:1,s:raw]]],[s:freeze_alt,[[s:/freeze_alt,n:0,n:1,s:raw]]],[s:overlap,[[s:/overlap,n:0,n:1,s:raw]]],[s:overlap_alt,[[s:/overlap_alt,n:0,n:1,s:raw]]],[s:pitch,[[s:/pitch,n:0,n:1,s:raw]]],[s:pitch_alt,[[s:/pitch_alt,n:0,n:1,s:raw]]],[s:record,[[s:/record,n:0,n:1,s:raw]]],[s:record_alt,[[s:/record_alt,n:0,n:1,s:raw]]],[s:reset,[[s:/sclang/quit,n:0,n:1,s:lin]]],[s:reset_alt,[[s:/reset_alt,n:0,n:1,s:raw]]],[s:size,[[s:/size,n:0,n:1,s:raw]]],[s:size_alt,[[s:/size_alt,n:0,n:1,s:raw]]],[s:source,[[s:/source,n:0,n:1,s:raw]]],[s:source_alt,[[s:/source_alt,n:0,n:1,s:raw]]],[s:sourcegate,[[s:/sourcegate,n:0,n:1,s:raw]]],[s:speed,[[s:/scsynth/rate,n:-2,n:2,s:lin]]],[s:speed_alt,[[s:/speed_alt,n:0,n:1,s:raw]]],[s:start,[[s:/start,n:0,n:1,s:raw]]],[s:start_alt,[[s:/start_alt,n:0,n:1,s:raw]]],[s:window,[[s:/window,n:0,n:1,s:raw]]],[s:window_alt,[[s:/window_alt,n:0,n:1,s:raw]]]]]
+L212 call encoder_set_raw(n:1,n:0)
+L212 call encoder_set_click(n:1,n:0)
+L212 call encoder_set_click(n:0,n:0)
 L212 call led_clear_sc()
-L212 call engine_set(i:1,s:/sclang)
-L212 call encoder_set_click(i:1,i:0)
-L212 call encoder_set_click(i:0,i:0)
+L212 call engine_set(n:1,s:/sclang)
+L212 call encoder_set_click(n:1,n:0)
+L212 call encoder_set_click(n:0,n:0)
 L212 call led_clear_sc()
-L212 call engine_set(i:1,s:/sclang)
+L212 call engine_set(n:1,s:/sclang)
 L213 None
 L214 None
 L215 call sc_start_listener()
-L215 call encoder_set_click(i:1,i:1)
-L215 call encoder_set_click(i:0,i:1)
-L215 call sc_send_path_float(s:/pitch,f:1.034)
-L215 call scsynth_set(i:16003,f:1.034)
-L215 call sc_send_path_float(s:/start,f:1.0)
-L215 call scsynth_set(i:16004,f:1.0)
-L215 call sc_send_path_float(s:/size,f:1.0)
-L215 call scsynth_set(i:16005,f:1.0)
-L215 call sc_send_path_float(s:/blend,f:1.0)
-L215 call scsynth_set(i:16006,f:1.0)
-L215 call scsynth_set(i:16000,f:1.0)
-L215 call sc_send_path_float(s:/sclang/lvl,f:2.0)
-L215 call sc_send_path_float(s:/overlap,f:1.0)
-L215 call scsynth_set(i:16007,f:1.0)
-L215 call sc_send_path_float(s:/window,f:1.0)
-L215 call scsynth_set(i:16008,f:1.0)
-L215 call sc_send_path_float(s:/freeze,f:0.0)
-L215 call scsynth_set(i:16009,f:0.0)
-L215 call sc_send_path_float(s:/record,f:0.0)
-L215 call scsynth_set(i:16010,f:0.0)
-L215 call sc_send_path_float(s:/sclang/file,f:0.0)
-L215 call sc_send_path_float(s:/source,f:0.0)
-L215 call scsynth_set(i:16011,f:0.0)
-L215 call sc_send_path_float(s:/filestate,f:0.0)
-L215 call scsynth_set(i:16012,f:0.0)
-L215 call sc_send_path_float(s:/sourcegate,f:0.0)
-L215 call scsynth_set(i:16013,f:0.0)
-L215 call sc_send_path_float(s:/speed_alt,f:23.0)
-L215 call scsynth_set(i:16014,f:23.0)
-L215 call sc_send_path_float(s:/pitch_alt,f:0.0)
-L215 call scsynth_set(i:16015,f:0.0)
-L215 call sc_send_path_float(s:/start_alt,f:0.0)
-L215 call scsynth_set(i:16016,f:0.0)
-L215 call sc_send_path_float(s:/size_alt,f:0.0)
-L215 call scsynth_set(i:16017,f:0.0)
-L215 call sc_send_path_float(s:/blend_alt,f:0.0)
-L215 call scsynth_set(i:16018,f:0.0)
-L215 call sc_send_path_float(s:/density_alt,f:0.0)
-L215 call scsynth_set(i:16019,f:0.0)
-L215 call sc_send_path_float(s:/overlap_alt,f:0.0)
-L215 call scsynth_set(i:16020,f:0.0)
-L215 call sc_send_path_float(s:/window_alt,f:0.0)
-L215 call scsynth_set(i:16021,f:0.0)
-L215 call sc_send_path_float(s:/reset_alt,f:0.0)
-L215 call scsynth_set(i:16022,f:0.0)
-L215 call sc_send_path_float(s:/freeze_alt,f:0.0)
-L215 call scsynth_set(i:16023,f:0.0)
-L215 call sc_send_path_float(s:/source_alt,f:0.0)
-L215 call scsynth_set(i:16024,f:0.0)
-L215 call sc_send_path_float(s:/record_alt,f:0.0)
-L215 call scsynth_set(i:16025,f:0.0)
-L215 call sc_send_path_float(s:/file_alt,f:0.0)
-L215 call scsynth_set(i:16026,f:0.0)
-L215 call scsynth_set(i:16001,f:24.0)
-L215 call sc_send_path_float(s:/sclang/note,f:0.0)
-L216 [[[s:blend,i:16006],[s:blend_alt,i:16018],[s:density_alt,i:16019],[s:file_alt,i:16026],[s:filestate,i:16012],[s:freeze,i:16009],[s:freeze_alt,i:16023],[s:level,i:16000],[s:note,i:16001],[s:overlap,i:16007],[s:overlap_alt,i:16020],[s:pitch,i:16003],[s:pitch_alt,i:16015],[s:rate,i:16002],[s:record,i:16010],[s:record_alt,i:16025],[s:reset_alt,i:16022],[s:size,i:16005],[s:size_alt,i:16017],[s:source,i:16011],[s:source_alt,i:16024],[s:sourcegate,i:16013],[s:speed_alt,i:16014],[s:start,i:16004],[s:start_alt,i:16016],[s:window,i:16008],[s:window_alt,i:16021]],s:scsynth:level=16000 scsynth:note=16001 scsynth:rate=16002 scsynth:pitch=16003 scsynth:start=16004 scsynth:size=16005 scsynth:blend=16006 scsynth:overlap=16007 scsynth:window=16008 scsynth:freeze=16009 scsynth:record=16010 scsynth:source=16011 scsynth:filestate=16012 scsynth:sourcegate=16013 scsynth:speed_alt=16014 scsynth:pitch_alt=16015 scsynth:start_alt=16016 scsynth:size_alt=16017 scsynth:blend_alt=16018 scsynth:density_alt=16019 scsynth:overlap_alt=16020 scsynth:window_alt=16021 scsynth:reset_alt=16022 scsynth:freeze_alt=16023 scsynth:source_alt=16024 scsynth:record_alt=16025 scsynth:file_alt=16026 sclang:file sclang:lvl sclang:note sclang:quit,[s:/sclang/quit],s:playback,[[s:/blend,f:1.0],[s:/blend_alt,f:0.0],[s:/density_alt,f:0.0],[s:/file_alt,f:0.0],[s:/filestate,f:0.0],[s:/freeze,f:0.0],[s:/freeze_alt,f:0.0],[s:/overlap,f:1.0],[s:/overlap_alt,f:0.0],[s:/pitch,f:1.034],[s:/pitch_alt,f:0.0],[s:/record,f:0.0],[s:/record_alt,f:0.0],[s:/reset_alt,f:0.0],[s:/sclang/file,f:0.0],[s:/sclang/lvl,f:2.0],[s:/sclang/quit,f:0.0],[s:/scsynth/level,f:1.0],[s:/size,f:1.0],[s:/size_alt,f:0.0],[s:/source,f:0.0],[s:/source_alt,f:0.0],[s:/sourcegate,f:0.0],[s:/speed_alt,f:23.0],[s:/start,f:1.0],[s:/start_alt,f:0.0],[s:/window,f:1.0],[s:/window_alt,f:0.0]],[[s:blend,[[s:/blend,f:0.0,f:1.0,s:raw]]],[s:blend_alt,[[s:/blend_alt,f:0.0,f:1.0,s:raw]]],[s:density,[[s:/scsynth/level,f:0.0,f:1.0,s:lin],[s:/sclang/lvl,f:0.0,f:2.0,s:lin]]],[s:density_alt,[[s:/density_alt,f:0.0,f:1.0,s:raw]]],[s:file,[[s:/sclang/file,f:0.0,f:1.0,s:raw]]],[s:file_alt,[[s:/file_alt,f:0.0,f:1.0,s:raw]]],[s:filestate,[[s:/filestate,f:0.0,f:1.0,s:raw]]],[s:freeze,[[s:/freeze,f:0.0,f:1.0,s:raw]]],[s:freeze_alt,[[s:/freeze_alt,f:0.0,f:1.0,s:raw]]],[s:overlap,[[s:/overlap,f:0.0,f:1.0,s:raw]]],[s:overlap_alt,[[s:/overlap_alt,f:0.0,f:1.0,s:raw]]],[s:pitch,[[s:/pitch,f:0.0,f:1.0,s:raw]]],[s:pitch_alt,[[s:/pitch_alt,f:0.0,f:1.0,s:raw]]],[s:record,[[s:/record,f:0.0,f:1.0,s:raw]]],[s:record_alt,[[s:/record_alt,f:0.0,f:1.0,s:raw]]],[s:reset,[[s:/sclang/quit,f:0.0,f:1.0,s:lin]]],[s:reset_alt,[[s:/reset_alt,f:0.0,f:1.0,s:raw]]],[s:size,[[s:/size,f:0.0,f:1.0,s:raw]]],[s:size_alt,[[s:/size_alt,f:0.0,f:1.0,s:raw]]],[s:source,[[s:/source,f:0.0,f:1.0,s:raw]]],[s:source_alt,[[s:/source_alt,f:0.0,f:1.0,s:raw]]],[s:sourcegate,[[s:/sourcegate,f:0.0,f:1.0,s:raw]]],[s:speed,[[s:/scsynth/rate,f:-2.0,f:2.0,s:lin]]],[s:speed_alt,[[s:/speed_alt,f:0.0,f:1.0,s:raw]]],[s:start,[[s:/start,f:0.0,f:1.0,s:raw]]],[s:start_alt,[[s:/start_alt,f:0.0,f:1.0,s:raw]]],[s:window,[[s:/window,f:0.0,f:1.0,s:raw]]],[s:window_alt,[[s:/window_alt,f:0.0,f:1.0,s:raw]]]]]
+L215 call encoder_set_click(n:1,n:1)
+L215 call encoder_set_click(n:0,n:1)
+L215 call sc_send_path_float(s:/pitch,n:1.034)
+L215 call scsynth_set(n:16003,n:1.034)
+L215 call sc_send_path_float(s:/start,n:1)
+L215 call scsynth_set(n:16004,n:1)
+L215 call sc_send_path_float(s:/size,n:1)
+L215 call scsynth_set(n:16005,n:1)
+L215 call sc_send_path_float(s:/blend,n:1)
+L215 call scsynth_set(n:16006,n:1)
+L215 call scsynth_set(n:16000,n:1)
+L215 call sc_send_path_float(s:/sclang/lvl,n:2)
+L215 call sc_send_path_float(s:/overlap,n:1)
+L215 call scsynth_set(n:16007,n:1)
+L215 call sc_send_path_float(s:/window,n:1)
+L215 call scsynth_set(n:16008,n:1)
+L215 call sc_send_path_float(s:/freeze,n:0)
+L215 call scsynth_set(n:16009,n:0)
+L215 call sc_send_path_float(s:/record,n:0)
+L215 call scsynth_set(n:16010,n:0)
+L215 call sc_send_path_float(s:/sclang/file,n:0)
+L215 call sc_send_path_float(s:/source,n:0)
+L215 call scsynth_set(n:16011,n:0)
+L215 call sc_send_path_float(s:/filestate,n:0)
+L215 call scsynth_set(n:16012,n:0)
+L215 call sc_send_path_float(s:/sourcegate,n:0)
+L215 call scsynth_set(n:16013,n:0)
+L215 call sc_send_path_float(s:/speed_alt,n:23)
+L215 call scsynth_set(n:16014,n:23)
+L215 call sc_send_path_float(s:/pitch_alt,n:0)
+L215 call scsynth_set(n:16015,n:0)
+L215 call sc_send_path_float(s:/start_alt,n:0)
+L215 call scsynth_set(n:16016,n:0)
+L215 call sc_send_path_float(s:/size_alt,n:0)
+L215 call scsynth_set(n:16017,n:0)
+L215 call sc_send_path_float(s:/blend_alt,n:0)
+L215 call scsynth_set(n:16018,n:0)
+L215 call sc_send_path_float(s:/density_alt,n:0)
+L215 call scsynth_set(n:16019,n:0)
+L215 call sc_send_path_float(s:/overlap_alt,n:0)
+L215 call scsynth_set(n:16020,n:0)
+L215 call sc_send_path_float(s:/window_alt,n:0)
+L215 call scsynth_set(n:16021,n:0)
+L215 call sc_send_path_float(s:/reset_alt,n:0)
+L215 call scsynth_set(n:16022,n:0)
+L215 call sc_send_path_float(s:/freeze_alt,n:0)
+L215 call scsynth_set(n:16023,n:0)
+L215 call sc_send_path_float(s:/source_alt,n:0)
+L215 call scsynth_set(n:16024,n:0)
+L215 call sc_send_path_float(s:/record_alt,n:0)
+L215 call scsynth_set(n:16025,n:0)
+L215 call sc_send_path_float(s:/file_alt,n:0)
+L215 call scsynth_set(n:16026,n:0)
+L215 call scsynth_set(n:16001,n:24)
+L215 call sc_send_path_float(s:/sclang/note,n:0)
+L216 [[[s:blend,n:16006],[s:blend_alt,n:16018],[s:density_alt,n:16019],[s:file_alt,n:16026],[s:filestate,n:16012],[s:freeze,n:16009],[s:freeze_alt,n:16023],[s:level,n:16000],[s:note,n:16001],[s:overlap,n:16007],[s:overlap_alt,n:16020],[s:pitch,n:16003],[s:pitch_alt,n:16015],[s:rate,n:16002],[s:record,n:16010],[s:record_alt,n:16025],[s:reset_alt,n:16022],[s:size,n:16005],[s:size_alt,n:16017],[s:source,n:16011],[s:source_alt,n:16024],[s:sourcegate,n:16013],[s:speed_alt,n:16014],[s:start,n:16004],[s:start_alt,n:16016],[s:window,n:16008],[s:window_alt,n:16021]],s:scsynth:level=16000 scsynth:note=16001 scsynth:rate=16002 scsynth:pitch=16003 scsynth:start=16004 scsynth:size=16005 scsynth:blend=16006 scsynth:overlap=16007 scsynth:window=16008 scsynth:freeze=16009 scsynth:record=16010 scsynth:source=16011 scsynth:filestate=16012 scsynth:sourcegate=16013 scsynth:speed_alt=16014 scsynth:pitch_alt=16015 scsynth:start_alt=16016 scsynth:size_alt=16017 scsynth:blend_alt=16018 scsynth:density_alt=16019 scsynth:overlap_alt=16020 scsynth:window_alt=16021 scsynth:reset_alt=16022 scsynth:freeze_alt=16023 scsynth:source_alt=16024 scsynth:record_alt=16025 scsynth:file_alt=16026 sclang:file sclang:lvl sclang:note sclang:quit,[s:/sclang/quit],s:playback,[[s:/blend,n:1],[s:/blend_alt,n:0],[s:/density_alt,n:0],[s:/file_alt,n:0],[s:/filestate,n:0],[s:/freeze,n:0],[s:/freeze_alt,n:0],[s:/overlap,n:1],[s:/overlap_alt,n:0],[s:/pitch,n:1.034],[s:/pitch_alt,n:0],[s:/record,n:0],[s:/record_alt,n:0],[s:/reset_alt,n:0],[s:/sclang/file,n:0],[s:/sclang/lvl,n:2],[s:/sclang/quit,n:0],[s:/scsynth/level,n:1],[s:/size,n:1],[s:/size_alt,n:0],[s:/source,n:0],[s:/source_alt,n:0],[s:/sourcegate,n:0],[s:/speed_alt,n:23],[s:/start,n:1],[s:/start_alt,n:0],[s:/window,n:1],[s:/window_alt,n:0]],[[s:blend,[[s:/blend,n:0,n:1,s:raw]]],[s:blend_alt,[[s:/blend_alt,n:0,n:1,s:raw]]],[s:density,[[s:/scsynth/level,n:0,n:1,s:lin],[s:/sclang/lvl,n:0,n:2,s:lin]]],[s:density_alt,[[s:/density_alt,n:0,n:1,s:raw]]],[s:file,[[s:/sclang/file,n:0,n:1,s:raw]]],[s:file_alt,[[s:/file_alt,n:0,n:1,s:raw]]],[s:filestate,[[s:/filestate,n:0,n:1,s:raw]]],[s:freeze,[[s:/freeze,n:0,n:1,s:raw]]],[s:freeze_alt,[[s:/freeze_alt,n:0,n:1,s:raw]]],[s:overlap,[[s:/overlap,n:0,n:1,s:raw]]],[s:overlap_alt,[[s:/overlap_alt,n:0,n:1,s:raw]]],[s:pitch,[[s:/pitch,n:0,n:1,s:raw]]],[s:pitch_alt,[[s:/pitch_alt,n:0,n:1,s:raw]]],[s:record,[[s:/record,n:0,n:1,s:raw]]],[s:record_alt,[[s:/record_alt,n:0,n:1,s:raw]]],[s:reset,[[s:/sclang/quit,n:0,n:1,s:lin]]],[s:reset_alt,[[s:/reset_alt,n:0,n:1,s:raw]]],[s:size,[[s:/size,n:0,n:1,s:raw]]],[s:size_alt,[[s:/size_alt,n:0,n:1,s:raw]]],[s:source,[[s:/source,n:0,n:1,s:raw]]],[s:source_alt,[[s:/source_alt,n:0,n:1,s:raw]]],[s:sourcegate,[[s:/sourcegate,n:0,n:1,s:raw]]],[s:speed,[[s:/scsynth/rate,n:-2,n:2,s:lin]]],[s:speed_alt,[[s:/speed_alt,n:0,n:1,s:raw]]],[s:start,[[s:/start,n:0,n:1,s:raw]]],[s:start_alt,[[s:/start_alt,n:0,n:1,s:raw]]],[s:window,[[s:/window,n:0,n:1,s:raw]]],[s:window_alt,[[s:/window_alt,n:0,n:1,s:raw]]]]]
 L217 None
 L218 None
 L219 None
@@ -455,40 +455,40 @@ L220 None
 L221 None
 L222 None
 L223 None
-L224 call scsynth_set(i:16000,f:0.5)
-L224 call sc_send_path_float(s:/sclang/lvl,f:0.25)
-L224 call scsynth_set(i:16000,f:0.5)
-L224 call sc_send_path_float(s:/sclang/lvl,f:1.0)
-L224 call sc_send_path_float(s:/window,f:0.5)
-L224 call scsynth_set(i:16008,f:0.5)
-L224 call sc_send_path_float(s:/sclang/file,f:3.0)
+L224 call scsynth_set(n:16000,n:0.5)
+L224 call sc_send_path_float(s:/sclang/lvl,n:0.25)
+L224 call scsynth_set(n:16000,n:0.5)
+L224 call sc_send_path_float(s:/sclang/lvl,n:1)
+L224 call sc_send_path_float(s:/window,n:0.5)
+L224 call scsynth_set(n:16008,n:0.5)
+L224 call sc_send_path_float(s:/sclang/file,n:3)
 L225 None
 L226 call sc_sender_open()
 L226 call sc_start_listener()
 L226 call sc_set_synth_down()
-L226 call sc_send_path_int(s:/sclang/free,i:0)
+L226 call sc_send_path_int(s:/sclang/free,n:0)
 L227 None
-L228 call encoder_set_click(i:1,i:0)
-L228 call encoder_set_click(i:0,i:0)
+L228 call encoder_set_click(n:1,n:0)
+L228 call encoder_set_click(n:0,n:0)
 L228 call leds_init()
 L228 call led_animation_stop()
-L228 call sc_send_path_float(s:/sclang/save,f:1.0)
+L228 call sc_send_path_float(s:/sclang/save,n:1)
 L229 None
 L230 None
-L231 call sc_send_path_int(s:/sclang/quit,i:0)
-L231 call sc_send_path_float(s:/sclang/save,f:1.0)
-L236 [[[s:blend,i:16005],[s:blend_alt,i:16019],[s:density_alt,i:16020],[s:file,i:16011],[s:file_alt,i:16027],[s:filestate,i:16013],[s:freeze,i:16009],[s:freeze_alt,i:16024],[s:level,i:16000],[s:overlap,i:16006],[s:overlap_alt,i:16021],[s:pitch,i:16002],[s:pitch_alt,i:16016],[s:record,i:16010],[s:record_alt,i:16026],[s:reset,i:16008],[s:reset_alt,i:16023],[s:size,i:16004],[s:size_alt,i:16018],[s:source,i:16012],[s:source_alt,i:16025],[s:sourcegate,i:16014],[s:speed,i:16001],[s:speed_alt,i:16015],[s:start,i:16003],[s:start_alt,i:16017],[s:window,i:16007],[s:window_alt,i:16022]],s:scsynth:level=16000 scsynth:speed=16001 scsynth:pitch=16002 scsynth:start=16003 scsynth:size=16004 scsynth:blend=16005 scsynth:overlap=16006 scsynth:window=16007 scsynth:reset=16008 scsynth:freeze=16009 scsynth:record=16010 scsynth:file=16011 scsynth:source=16012 scsynth:filestate=16013 scsynth:sourcegate=16014 scsynth:speed_alt=16015 scsynth:pitch_alt=16016 scsynth:start_alt=16017 scsynth:size_alt=16018 scsynth:blend_alt=16019 scsynth:density_alt=16020 scsynth:overlap_alt=16021 scsynth:window_alt=16022 scsynth:reset_alt=16023 scsynth:freeze_alt=16024 scsynth:source_alt=16025 scsynth:record_alt=16026 scsynth:file_alt=16027 sclang:note,[],None,[],[[s:blend,[[s:/blend,f:0.0,f:1.0,s:raw]]],[s:blend_alt,[[s:/blend_alt,f:0.0,f:1.0,s:raw]]],[s:density,[[s:/scsynth/level,f:0.0,f:1.0,s:lin]]],[s:density_alt,[[s:/density_alt,f:0.0,f:1.0,s:raw]]],[s:file,[[s:/file,f:0.0,f:1.0,s:raw]]],[s:file_alt,[[s:/file_alt,f:0.0,f:1.0,s:raw]]],[s:filestate,[[s:/filestate,f:0.0,f:1.0,s:raw]]],[s:freeze,[[s:/freeze,f:0.0,f:1.0,s:raw]]],[s:freeze_alt,[[s:/freeze_alt,f:0.0,f:1.0,s:raw]]],[s:overlap,[[s:/overlap,f:0.0,f:1.0,s:raw]]],[s:overlap_alt,[[s:/overlap_alt,f:0.0,f:1.0,s:raw]]],[s:pitch,[[s:/pitch,f:0.0,f:1.0,s:raw]]],[s:pitch_alt,[[s:/pitch_alt,f:0.0,f:1.0,s:raw]]],[s:record,[[s:/record,f:0.0,f:1.0,s:raw]]],[s:record_alt,[[s:/record_alt,f:0.0,f:1.0,s:raw]]],[s:reset,[[s:/reset,f:0.0,f:1.0,s:raw]]],[s:reset_alt,[[s:/reset_alt,f:0.0,f:1.0,s:raw]]],[s:size,[[s:/size,f:0.0,f:1.0,s:raw]]],[s:size_alt,[[s:/size_alt,f:0.0,f:1.0,s:raw]]],[s:source,[[s:/source,f:0.0,f:1.0,s:raw]]],[s:source_alt,[[s:/source_alt,f:0.0,f:1.0,s:raw]]],[s:sourcegate,[[s:/sourcegate,f:0.0,f:1.0,s:raw]]],[s:speed,[[s:/speed,f:0.0,f:1.0,s:raw]]],[s:speed_alt,[[s:/speed_alt,f:0.0,f:1.0,s:raw]]],[s:start,[[s:/start,f:0.0,f:1.0,s:raw]]],[s:start_alt,[[s:/start_alt,f:0.0,f:1.0,s:raw]]],[s:window,[[s:/window,f:0.0,f:1.0,s:raw]]],[s:window_alt,[[s:/window_alt,f:0.0,f:1.0,s:raw]]]]]
+L231 call sc_send_path_int(s:/sclang/quit,n:0)
+L231 call sc_send_path_float(s:/sclang/save,n:1)
+L236 [[[s:blend,n:16005],[s:blend_alt,n:16019],[s:density_alt,n:16020],[s:file,n:16011],[s:file_alt,n:16027],[s:filestate,n:16013],[s:freeze,n:16009],[s:freeze_alt,n:16024],[s:level,n:16000],[s:overlap,n:16006],[s:overlap_alt,n:16021],[s:pitch,n:16002],[s:pitch_alt,n:16016],[s:record,n:16010],[s:record_alt,n:16026],[s:reset,n:16008],[s:reset_alt,n:16023],[s:size,n:16004],[s:size_alt,n:16018],[s:source,n:16012],[s:source_alt,n:16025],[s:sourcegate,n:16014],[s:speed,n:16001],[s:speed_alt,n:16015],[s:start,n:16003],[s:start_alt,n:16017],[s:window,n:16007],[s:window_alt,n:16022]],s:scsynth:level=16000 scsynth:speed=16001 scsynth:pitch=16002 scsynth:start=16003 scsynth:size=16004 scsynth:blend=16005 scsynth:overlap=16006 scsynth:window=16007 scsynth:reset=16008 scsynth:freeze=16009 scsynth:record=16010 scsynth:file=16011 scsynth:source=16012 scsynth:filestate=16013 scsynth:sourcegate=16014 scsynth:speed_alt=16015 scsynth:pitch_alt=16016 scsynth:start_alt=16017 scsynth:size_alt=16018 scsynth:blend_alt=16019 scsynth:density_alt=16020 scsynth:overlap_alt=16021 scsynth:window_alt=16022 scsynth:reset_alt=16023 scsynth:freeze_alt=16024 scsynth:source_alt=16025 scsynth:record_alt=16026 scsynth:file_alt=16027 sclang:note,[],None,[],[[s:blend,[[s:/blend,n:0,n:1,s:raw]]],[s:blend_alt,[[s:/blend_alt,n:0,n:1,s:raw]]],[s:density,[[s:/scsynth/level,n:0,n:1,s:lin]]],[s:density_alt,[[s:/density_alt,n:0,n:1,s:raw]]],[s:file,[[s:/file,n:0,n:1,s:raw]]],[s:file_alt,[[s:/file_alt,n:0,n:1,s:raw]]],[s:filestate,[[s:/filestate,n:0,n:1,s:raw]]],[s:freeze,[[s:/freeze,n:0,n:1,s:raw]]],[s:freeze_alt,[[s:/freeze_alt,n:0,n:1,s:raw]]],[s:overlap,[[s:/overlap,n:0,n:1,s:raw]]],[s:overlap_alt,[[s:/overlap_alt,n:0,n:1,s:raw]]],[s:pitch,[[s:/pitch,n:0,n:1,s:raw]]],[s:pitch_alt,[[s:/pitch_alt,n:0,n:1,s:raw]]],[s:record,[[s:/record,n:0,n:1,s:raw]]],[s:record_alt,[[s:/record_alt,n:0,n:1,s:raw]]],[s:reset,[[s:/reset,n:0,n:1,s:raw]]],[s:reset_alt,[[s:/reset_alt,n:0,n:1,s:raw]]],[s:size,[[s:/size,n:0,n:1,s:raw]]],[s:size_alt,[[s:/size_alt,n:0,n:1,s:raw]]],[s:source,[[s:/source,n:0,n:1,s:raw]]],[s:source_alt,[[s:/source_alt,n:0,n:1,s:raw]]],[s:sourcegate,[[s:/sourcegate,n:0,n:1,s:raw]]],[s:speed,[[s:/speed,n:0,n:1,s:raw]]],[s:speed_alt,[[s:/speed_alt,n:0,n:1,s:raw]]],[s:start,[[s:/start,n:0,n:1,s:raw]]],[s:start_alt,[[s:/start_alt,n:0,n:1,s:raw]]],[s:window,[[s:/window,n:0,n:1,s:raw]]],[s:window_alt,[[s:/window_alt,n:0,n:1,s:raw]]]]]
 L237 None
-L238 call encoder_set_click(i:1,i:0)
-L238 call encoder_set_click(i:0,i:0)
+L238 call encoder_set_click(n:1,n:0)
+L238 call encoder_set_click(n:0,n:0)
 L238 call led_clear_sc()
-L238 call engine_set(i:1,s:/sclang)
+L238 call engine_set(n:1,s:/sclang)
 L238 call sc_sender_open()
 L238 call sc_start_listener()
 L238 call sc_set_synth_down()
 L238 call sc_load(s:/home/alarm/sc/rs.scd,s:scsynth:level=16000 scsynth:speed=16001 scsynth:pitch=16002 scsynth:start=16003 scsynth:size=16004 scsynth:blend=16005 scsynth:overlap=16006 scsynth:window=16007 scsynth:reset=16008 scsynth:freeze=16009 scsynth:record=16010 scsynth:file=16011 scsynth:source=16012 scsynth:filestate=16013 scsynth:sourcegate=16014 scsynth:speed_alt=16015 scsynth:pitch_alt=16016 scsynth:start_alt=16017 scsynth:size_alt=16018 scsynth:blend_alt=16019 scsynth:density_alt=16020 scsynth:overlap_alt=16021 scsynth:window_alt=16022 scsynth:reset_alt=16023 scsynth:freeze_alt=16024 scsynth:source_alt=16025 scsynth:record_alt=16026 scsynth:file_alt=16027 sclang:note)
 L238 call sc_synth_is_up()
 L239 None
-L240 call encoder_set_click(i:1,i:0)
-L240 call encoder_set_click(i:0,i:0)
-L240 call sc_send_path_float(s:/sclang/save,f:1.0)
+L240 call encoder_set_click(n:1,n:0)
+L240 call encoder_set_click(n:0,n:0)
+L240 call sc_send_path_float(s:/sclang/save,n:1)

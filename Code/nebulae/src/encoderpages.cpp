@@ -30,9 +30,9 @@ const Colour HOLD2_COLOUR = {4095, 2000, 0};
 
 namespace {
 // Python's max(0.0, v) and min(1.0, v): the first argument unless the other is bigger/smaller.
-Value clamp01(const Value &v) {
-    Value m = gt(v, F(0.0)) ? v : F(0.0);
-    return lt(m, F(1.0)) ? m : F(1.0);
+double clamp01(double v) {
+    double m = v > 0.0 ? v : 0.0;
+    return m < 1.0 ? m : 1.0;
 }
 
 double pyMod(double a, double b) {
@@ -87,20 +87,19 @@ const EncoderPages *find(const EncoderMap &m, const std::string &name) {
 }
 }  // namespace
 
-double scale(const Value &value, const Value &lo, const Value &hi, const std::string &curve) {
-    double f = toFloat(value);
-    if (curve == "raw") return f;
-    double v = f > 0.0 ? f : 0.0;
+double scale(double value, double lo, double hi, const std::string &curve) {
+    if (curve == "raw") return value;
+    double v = value > 0.0 ? value : 0.0;
     v = v < 1.0 ? v : 1.0;
     if (curve == "exp") {
-        if (lo.number() == 0.0) throw PyError("ZeroDivisionError", "division by zero");
-        double base = hi.number() / lo.number();
+        if (lo == 0.0) throw PyError("ZeroDivisionError", "division by zero");
+        double base = hi / lo;
         if (base < 0 && std::floor(v) != v) throw PyError("ValueError", "math domain error");
         double p = std::pow(base, v);
         if (std::isinf(p) && std::isfinite(base)) throw PyError("OverflowError", "math range error");
-        return lo.number() * p;
+        return lo * p;
     }
-    double out = add(lo, F(sub(hi, lo).number() * v)).number();
+    double out = lo + (hi - lo) * v;
     if (curve == "int") {
         if (std::isnan(out)) throw PyError("ValueError", "cannot convert float NaN to integer");
         if (std::isinf(out)) throw PyError("OverflowError", "cannot convert float infinity to integer");
@@ -109,8 +108,8 @@ double scale(const Value &value, const Value &lo, const Value &hi, const std::st
     return out;
 }
 
-double pulse(const Value &now_ms) {
-    double phase = pyMod(now_ms.number(), PAGE_PULSE_MS) / static_cast<double>(PAGE_PULSE_MS);
+double pulse(double now_ms) {
+    double phase = pyMod(now_ms, PAGE_PULSE_MS) / static_cast<double>(PAGE_PULSE_MS);
     return PAGE_DIM_LOW + (PAGE_DIM_HIGH - PAGE_DIM_LOW) * 0.5 * (1.0 - std::cos(2.0 * M_PI * phase));
 }
 
@@ -134,11 +133,11 @@ Page &EncoderPages::page() {
     return *pages[current];
 }
 
-void EncoderPages::step(const Value &steps) { move(mul(steps, page().step)); }
+void EncoderPages::step(double steps) { move(steps * page().step); }
 
-void EncoderPages::move(const Value &amount) {
+void EncoderPages::move(double amount) {
     Page &p = page();
-    p.value = clamp01(roundTo(add(p.value, amount), 6));
+    p.value = clamp01(pyRound(p.value + amount, 6));
 }
 
 void EncoderPages::nextPage() {
@@ -166,15 +165,14 @@ bool EncoderPages::commitCandidate() {
     return changed;
 }
 
-Value EncoderPages::withCV(const Page &p, const Value &cv) const {
-    Value v = (cv_target && p.name == *cv_target) ? add(p.value, cv) : p.value;
-    return clamp01(v);
+double EncoderPages::withCV(const Page &p, double cv) const {
+    return clamp01((cv_target && p.name == *cv_target) ? p.value + cv : p.value);
 }
 
-std::vector<std::pair<std::string, double>> EncoderPages::outputs(const Value &cv) const {
+std::vector<std::pair<std::string, double>> EncoderPages::outputs(double cv) const {
     std::vector<std::pair<std::string, double>> out;
     for (auto *p : pages) {
-        Value v = withCV(*p, cv);
+        double v = withCV(*p, cv);
         out.emplace_back(p->path, scale(v, p->lo, p->hi, p->curve));
         for (auto &t : p->more) out.emplace_back(t.path, scale(v, t.lo, t.hi, t.curve));
     }
@@ -186,12 +184,6 @@ Colour EncoderPages::colour(long long index) const {
     long long k = index % 5;
     if (k < 0) k += 5;
     return PAGE_COLOURS[k];
-}
-
-Value EncoderPages::marked(long long index) const {
-    if (index > 0) return Value::boolean(true);
-    if (!hold) return Value::none();
-    return Value::of({I((*hold)[0]), I((*hold)[1]), I((*hold)[2])});
 }
 
 void PageState::load(const EncoderMap &encoders) {
@@ -211,7 +203,7 @@ void PageState::load(const EncoderMap &encoders) {
         auto at = std::find(names.begin(), names.end(), parts[2]);
         if (parts[0] == "value" && parts.size() == 4 && at != names.end()) {
             auto v = pyFloat(parts[3]);
-            if (v) pages->pages[at - names.begin()]->value = clamp01(F(*v));
+            if (v) pages->pages[at - names.begin()]->value = clamp01(*v);
         } else if (parts[0] == "cv") {
             if (parts[2] == "none")
                 pages->cv_target.reset();
@@ -221,9 +213,9 @@ void PageState::load(const EncoderMap &encoders) {
     }
 }
 
-void PageState::saveIfDue(const Value &now, const EncoderMap &encoders) {
-    if (dirty_time.isNone() || lt(sub(now, dirty_time), I(SAVE_DELAY_MS))) return;
-    dirty_time = Value::none();
+void PageState::saveIfDue(double now, const EncoderMap &encoders) {
+    if (!dirty_time || now - *dirty_time < SAVE_DELAY_MS) return;
+    dirty_time.reset();
     save(encoders);
 }
 
@@ -255,8 +247,7 @@ void PageState::save(const EncoderMap &encoders) {
     std::string text;
     for (auto &kv : encoders) {
         for (auto *p : kv.second->pages) {
-            Value r = roundTo(p->value, 4);
-            text += "value," + kv.first + "," + p->name + "," + pyStr(r) + "\n";
+            text += "value," + kv.first + "," + p->name + "," + numText(pyRound(p->value, 4)) + "\n";
         }
         const auto &t = kv.second->cv_target;
         text += "cv," + kv.first + "," + (t && !t->empty() ? *t : std::string("none")) + "\n";

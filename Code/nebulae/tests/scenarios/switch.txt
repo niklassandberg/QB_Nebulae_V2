@@ -1,0 +1,108 @@
+# nebulae.py: starting and switching instruments and engines (Csound, SC, Pd,
+# programs, both ways) through Nebulae, with a fake host that writes every
+# call into the trace: what stops before what starts, JACK, sclang/scsynth,
+# the processes, the boot instrument file and nebio's calls.
+file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,23|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0
+mkdir instr
+mkdir sc
+mkdir pd
+mkdir prog
+mkdir fw
+mkdir fw/Code
+mkdir fw/Code/instr
+file.write fw/Code/instr/a_granularlooper.instr nebconfigbegin|ksmps,128|nebconfigend|instr 1|endin
+file.write instr/a.instr nebconfigbegin|ksmps,64|nebconfigend|instr 1|endin
+file.write instr/b.instr nebconfigbegin|-b,256|-B,1024|kernel,rt|nebconfigend|instr 1|endin
+file.write sc/s1.scd /*|nebconfigbegin|blocksize,64|nebconfigend|*/|s.boot;
+file.write sc/s2.scd /*|nebconfigbegin|blocksize,64|-r,44100|nebconfigend|*/
+file.write sc/s3.scd /*|nebconfigbegin|blocksize,256|nebconfigend|*/
+file.write pd/p.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_text\_20\_40\_nebconfig\_blocksize\_\,\_512;
+file.write prog/audrey.prog audrey|nebconfigbegin|run,audrey|oscport,3021|kernel,rt|blocksize,32|reset,momentary,rising|freeze,latching,rising|file,momentary,rising|osc:density,/audrey/feedback,0,1|osc:blend,/audrey/reverb_mix,0,1|osc:size,/audrey/reverb_size,0,1|osc:window,/audrey/lpf,0,1|osc:overlap,/audrey/hpf,0,1|osc:start,/audrey/body,0,1|osc:reset,/audrey/gate,0,1|osc:freeze,/audrey/drone,0,1|osc:source,/audrey/source,0,1|osc:record,/audrey/echo,0,1|osc:file,/audrey/echo_tap,0,1|page:pitch:note,/audrey/note,16,76,lin,0.4|page:pitch:shape,/audrey/shape,0,1,lin,0|page:speed:input,/audrey/input,0,1,lin,0.3|page:speed:lfo,/audrey/lfo,0,2,int,0|hold:record:speed:echo_cutoff,/audrey/echo_cutoff,100,8000,exp,0.4745|hold:record:pitch:echo_feedback,/audrey/echo_feedback,0,1.5,lin,0.5|hold:record+file:pitch:echo_volume,/audrey/echo_volume,0,1,lin,0.5|hold:record+file:speed:echo_wownflutter,/audrey/echo_wownflutter,0,1,lin,0.5|#default\_CV\_connections|cv:pitch,note|cv:speed,none|nebconfigend
+file.write prog/noport.prog nebconfigbegin|run,noport.sh|nebconfigend
+file.write prog/norun.prog nebconfigbegin|oscport,3025|nebconfigend
+calib speed,0.0|pitch,0.0|start,0.0|size,0.0|blend,0.0|density,0.0|overlap,0.0|window,0.0
+# The buttons and encoder clicks released; sclang listens and its synth is up.
+gpio 22 1
+gpio 26 1
+gpio 25 1
+gpio 4 1
+gpio 24 1
+gpio 23 1
+file.write proc_udp \_sl\_local_address\_rem_address|\_0:\_0100007F:0BC2\_00000000:0000
+ret sc_synth_is_up 1
+logs 1
+# No boot instrument: the first instrument of the first bank.
+neb.new
+neb.q
+neb.bank instr a
+neb.q
+neb.step 3
+calls
+# Csound -> Csound: the old Csound goes, the secondary settings are reset.
+neb.load instr b
+neb.q
+calls
+# Csound -> SC: JACK starts, sclang loads the patch.
+neb.load supercollider s1
+neb.q
+neb.step 2
+calls
+# SC -> SC, same JACK: sclang and its handler stay.
+host.rates 48000 44100
+neb.load supercollider s2
+neb.q
+calls
+# SC -> SC, another blocksize: scsynth restarts on a new JACK.
+neb.load supercollider s3
+neb.q
+calls
+# SC -> Pd: scsynth quits, Pd starts and is waited for on its port.
+neb.load puredata p
+neb.q
+calls
+# Pd -> program: Pd stops, the program starts on its port.
+neb.load programs audrey
+neb.q
+neb.step 2
+calls
+# A program that never listens, one that exits, one without run.
+host.port 0
+neb.load programs noport
+host.proc 0
+host.port 1
+neb.load programs noport
+neb.load programs norun
+neb.q
+calls
+# Program -> Csound: JACK goes before Csound opens the card.
+host.proc 1
+neb.load instr a
+neb.q
+calls
+# Csound fails once (retried after leaving JACK); then twice: the factory
+# granular looper from the firmware starts instead.
+host.csoundFails 1
+neb.load instr b
+neb.q
+host.csoundFails 2
+neb.load instr a
+neb.q
+neb.step
+calls
+# Even the factory one fails: no handler is left, the LEDs show the error.
+host.csoundFails 4
+neb.load instr b
+neb.q
+neb.step
+calls
+file.read bootinstr.txt
+# A new start reads the boot instrument.
+neb.new
+neb.q
+# Csound ends by itself: the run loop ends.
+neb.bank instr a
+host.playing 0
+neb.step 2
+neb.stop
+neb.q
+calls

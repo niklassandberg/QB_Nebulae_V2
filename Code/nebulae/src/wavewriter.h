@@ -30,7 +30,7 @@ public:
     WaveWriter(UsbStick &usb, std::string fpath = "/home/alarm/QB_Nebulae_V2/Code/config/buffer_cnt.txt",
                std::string outpath = "/mnt/memory/");
     bool WriteStereoWaveFile(const std::vector<double> &datal, const std::vector<double> &datar,
-                             const Value &length);
+                             double length);
 
     std::string fpath, outpath;
     std::optional<long long> num_written;  // unset: buffer_cnt.txt had only blank lines

@@ -58,8 +58,8 @@ UserInterface::UserInterface(ControlHandler *controlhandler_) : controlhandler(c
     encoder_speed.start();
     now = nowMs();
     pitch_blink_timer = now;
-    speed_amount = controlhandler->getStaticVal("speed");
-    pitch_amount = controlhandler->getStaticVal("pitch");
+    speed_amount = controlhandler->getStaticVal("speed").value_or(0);
+    pitch_amount = controlhandler->getStaticVal("pitch").value_or(0);
     refreshFileHandlers();
     controlhandler->setInstrSelNumFiles(instrSelHandle().numFiles());
     time_pressed_pitch = now;
@@ -112,22 +112,22 @@ void UserInterface::update() {
         } else if (controlhandler->getEditFunctionFlag("reset")) {
             animateEditFunction("reset");
         } else {
-            set_button_led("freeze", controlhandler->getAltLEDValue("freeze_alt").number());
-            set_button_led("source", controlhandler->getAltLEDValue("source_alt").number());
-            set_button_led("record", controlhandler->getAltLEDValue("record_alt").number());
-            set_button_led("reset", controlhandler->getAltLEDValue("reset_alt").number());
+            set_button_led("freeze", controlhandler->getAltLEDValue("freeze_alt"));
+            set_button_led("source", controlhandler->getAltLEDValue("source_alt"));
+            set_button_led("record", controlhandler->getAltLEDValue("record_alt"));
+            set_button_led("reset", controlhandler->getAltLEDValue("reset_alt"));
             if (currentInstr == std::optional<std::string>("a_granularlooper"))
                 setAltNextLed(controlhandler->getAltValue("file_alt"));
             else
-                set_button_led("next", controlhandler->getAltLEDValue("file_alt").number());
+                set_button_led("next", controlhandler->getAltLEDValue("file_alt"));
         }
     } else if (mode == "instr selector") {
         displayInstrSel();
     } else {
-        set_button_led("freeze", controlhandler->getLEDValue("freeze").number());
-        set_button_led("source", controlhandler->getLEDValue("source").number());
-        set_button_led("record", controlhandler->getLEDValue("record").number());
-        set_button_led("next", controlhandler->getLEDValue("file").number());
+        set_button_led("freeze", controlhandler->getLEDValue("freeze"));
+        set_button_led("source", controlhandler->getLEDValue("source"));
+        set_button_led("record", controlhandler->getLEDValue("record"));
+        set_button_led("next", controlhandler->getLEDValue("file"));
         if (controlhandler->getEditFunctionFlag("reset")) {
             animateEditFunction("reset");
         } else if (controlhandler->getEditFunctionFlag("record")) {
@@ -156,8 +156,8 @@ void UserInterface::update() {
             animateBufferFailure();
         } else {
             if (currentInstr == std::optional<std::string>("a_granularlooper")) {
-                if (controlhandler->sizeStatusComm().getState() == I(0)) {
-                    if (gt(controlhandler->eolComm().getState(), I(0)))
+                if (controlhandler->sizeStatusComm().getState() == 0) {
+                    if (controlhandler->eolComm().getState() > 0)
                         set_button_led("reset", 1.0);
                     else
                         set_button_led("reset", 0.0);
@@ -165,11 +165,7 @@ void UserInterface::update() {
                     set_button_led("reset", 1.0);
                 }
             } else {
-                Value state = controlhandler->getLEDValue("reset");
-                if (state == Value::boolean(true) || state == I(1))
-                    set_button_led("reset", 1.0);
-                else
-                    set_button_led("reset", 0.0);
+                set_button_led("reset", controlhandler->getLEDValue("reset") == 1 ? 1.0 : 0.0);
             }
         }
     }
@@ -344,29 +340,23 @@ int UserInterface::get_delta(const std::string &name) const {
 }
 
 void UserInterface::set_speed_amount() {
-    speed_amount = controlhandler->getStaticVal("speed");
+    speed_amount = controlhandler->getStaticVal("speed").value_or(0);
     int inc = get_delta("speed");
     if (speed_click.state()) inc = 0;
     if (speed_delay == -1) {
         if (inc != 0) {
             int direction = inc > 0 ? 1 : -1;
             // the first step after a direction change is ignored
-            if (speed_inc_dir == direction) speed_amount = add(speed_amount, F(0.001 * inc * inc * inc));
+            if (speed_inc_dir == direction) speed_amount += 0.001 * inc * inc * inc;
             speed_inc_dir = direction;
         }
     } else {
         if (now > speed_delay) speed_delay = -1;
     }
-    if (gt(speed_amount, F(1.0)))
-        speed_amount = F(1.0);
-    else if (lt(speed_amount, F(0.0)))
-        speed_amount = F(0.0);
+    speed_amount = std::min(1.0, std::max(0.0, speed_amount));
     if (clicked_speed() == 1) {
         speed_delay = now + encoder_delay_time;
-        if (gt(speed_amount, F(0.62)) && lt(speed_amount, F(0.63)))
-            speed_amount = F(.375);
-        else
-            speed_amount = F(.625);
+        speed_amount = speed_amount > 0.62 && speed_amount < 0.63 ? .375 : .625;
     }
     controlhandler->setValue("speed", speed_amount);
 }
@@ -375,12 +365,9 @@ void UserInterface::set_alt_speed_amount() {
     alt_speed_amount = controlhandler->getAltValue("speed_alt");
     int inc = get_delta("speed");
     // one step per reading, however fast it is turned
-    if (inc != 0) alt_speed_amount = add(alt_speed_amount, I(inc > 0 ? 1 : -1));
-    if (gt(alt_speed_amount, I(32)))
-        alt_speed_amount = I(32);
-    else if (lt(alt_speed_amount, I(0)))
-        alt_speed_amount = I(0);
-    if (clicked_speed() == 1) alt_speed_amount = I(23);  // 23/32 = 0 dB input gain
+    if (inc != 0) alt_speed_amount += inc > 0 ? 1 : -1;
+    alt_speed_amount = std::min(32.0, std::max(0.0, alt_speed_amount));
+    if (clicked_speed() == 1) alt_speed_amount = 23;  // 23/32 = 0 dB input gain
     controlhandler->setAltValue("speed_alt", alt_speed_amount);
 }
 
@@ -413,12 +400,12 @@ void UserInterface::updatePagedEncoder(const std::string &name) {
     }
     if (inc != 0 && !pressed) {
         int direction = inc > 0 ? 1 : -1;
-        if (page_inc_dir[name] == direction) enc.pageStep(name, I(static_cast<long long>(inc) * inc * inc));
+        if (page_inc_dir[name] == direction) enc.pageStep(name, static_cast<double>(inc) * inc * inc);
         page_inc_dir[name] = direction;
     } else if (inc != 0 && now >= page_jump_delay[name]) {
         int direction = inc > 0 ? 1 : -1;
         if (page_inc_dir[name] == direction) {
-            enc.pageJump(name, I(static_cast<long long>(inc) * inc * inc));
+            enc.pageJump(name, static_cast<double>(inc) * inc * inc);
             page_jump_delay[name] = now + PAGE_JUMP_DELAY_MS;
             if (name == "speed") {
                 ignore_next_speed_click = true;
@@ -443,20 +430,20 @@ void UserInterface::drawPageLeds(const std::string &name, EncoderPages &pages) {
         if (pages.candidateShown()) {
             colour = {4095, 4095, 4095};
             bright = CHOOSE_BRIGHT;
-        } else if (pages.marked(index).truthy()) {
+        } else if (pages.marked(index)) {
             colour = pages.colour(index);
-            bright = pulse(I(now));
+            bright = pulse(now);
         }
         set_rgb(name + "_neg", colour[0], colour[1], colour[2], bright);
         set_rgb(name + "_pos", colour[0], colour[1], colour[2], bright);
         return;
     }
-    Value value = pages.withCV(pages.page(), enc.encoderCV(name));
-    auto [neg_color, neg_bright, pos_color, pos_bright] = pitchLeds(roundTo(value, 4));
-    if (pages.marked(index).truthy()) {
+    double value = pages.withCV(pages.page(), enc.encoderCV(name));
+    auto [neg_color, neg_bright, pos_color, pos_bright] = pitchLeds(pyRound(value, 4));
+    if (pages.marked(index)) {
         Colour c = pages.colour(index);
         nebio::Color page{static_cast<double>(c[0]), static_cast<double>(c[1]), static_cast<double>(c[2])};
-        double dim = pulse(I(now));
+        double dim = pulse(now);
         if (neg_bright == 0.0) {
             neg_color = page;
             neg_bright = dim;
@@ -485,11 +472,11 @@ void UserInterface::set_speed_leds(const std::string &mode_) {
         }
     } else if (mode_ == "normal") {
         nebio::Color red{4095, 0, 0};  // octave 0 / record
-        double speed_amt = controlhandler->channel("speed").curVal.number();
+        double speed_amt = controlhandler->channel("speed").curVal;
         double translated_speed = speed_amt * 8.0 - 4.0;
         auto [color_neg, neg_bright, color_pos, pos_bright] = speedFactorLeds(translated_speed);
         if (currentInstr == std::optional<std::string>("a_granularlooper")) {
-            if (controlhandler->channel("record").curVal == I(1) && controlhandler->altChannel("record_alt").curVal == I(0)) {
+            if (controlhandler->channel("record").curVal == 1 && controlhandler->altChannel("record_alt").curVal == 0) {
                 color_neg = red;
                 color_pos = red;
                 neg_bright = 1.0;
@@ -499,13 +486,12 @@ void UserInterface::set_speed_leds(const std::string &mode_) {
         set_rgb("speed_neg", color_neg.red(), color_neg.green(), color_neg.blue(), neg_bright);
         set_rgb("speed_pos", color_pos.red(), color_pos.green(), color_pos.blue(), pos_bright);
     } else if (mode_ == "secondary controls") {
-        Value speed_ticks = controlhandler->getAltValue("speed_alt");
-        double speed_amt = speed_ticks.number() / 32.0;
+        double speed_amt = controlhandler->getAltValue("speed_alt") / 32.0;
         double pos_bright = (speed_amt - 0.5) * 2.0;
         double neg_bright = ((1.0 - speed_amt) - 0.5) * 2.0;
         if (pos_bright < 0) pos_bright = 0;
         if (neg_bright < 0) neg_bright = 0;
-        nebio::Color tempc = speed_ticks.number() == 23 ? nebio::Color{0, 4095, 0} : nebio::Color{3037, 200, 3825};
+        nebio::Color tempc = speed_amt * 32.0 == 23 ? nebio::Color{0, 4095, 0} : nebio::Color{3037, 200, 3825};
         set_rgb("speed_neg", tempc.red(), tempc.green(), tempc.blue(), neg_bright);
         set_rgb("speed_pos", tempc.red(), tempc.green(), tempc.blue(), pos_bright);
     } else if (mode_ == "instr selector") {
@@ -558,12 +544,14 @@ void UserInterface::update_speed(const std::string &mode_) {
         else if (bank_shift_counter < -1 * thresh)
             bank_shift_counter = -1 * thresh;
         if (bank_shift_counter >= thresh || bank_shift_counter <= -1 * thresh) {
+            // Left goes back through the banks, right forward.
+            long long dir = bank_shift_counter > 0 ? 1 : -1;
             bank_shift_counter = 0;
             long long n = static_cast<long long>(BANKS.size());
             auto at = std::find(BANKS.begin(), BANKS.end(), cur_bank);
             long long start = at == BANKS.end() ? 0 : at - BANKS.begin();
             for (long long step = 1; step < n; ++step) {
-                const std::string &bank = BANKS[static_cast<size_t>((start + step) % n)];
+                const std::string &bank = BANKS[static_cast<size_t>((start + dir * step + n) % n)];
                 FileList &f_handle = bankHandle(bank);
                 if (f_handle.numFiles() > 0) {
                     setInstrSelBank(bank, f_handle);
@@ -641,7 +629,7 @@ void UserInterface::updateLedDim() {
     }
     if (clicked_speed() == 1 || clicked_pitch() == 1) {
         led_dim_mode = false;
-        configSettings().setLedDim(F(led_dim));
+        configSettings().setLedDim(led_dim);
         clearAllLEDs();
         led_draw_time = -LED_DRAW_MS;
         controlhandler->enterNormalMode();
@@ -666,42 +654,43 @@ void UserInterface::applyWebRequest() {
     config::Request request = config::takeRequest();
     if (request.empty()) return;
     std::string text;
-    for (auto &[k, v] : request) text += (text.empty() ? "" : ", ") + k + ": " + pyStr(v);
+    for (auto &[k, v] : request) text += (text.empty() ? "" : ", ") + k + ": " + v;
     NLOG(log_, INFO, "Config from the web page: {%s}", text.c_str());
     auto has = [&](const std::string &key) { return request.count(key) > 0; };
-    auto get = [&](const std::string &key) { return has(key) ? request.at(key) : Value(); };
+    auto on = [&](const std::string &key) { return request.at(key) == "on"; };
+    auto rate = [&](const std::string &key) { return has(key) ? pyInt(request.at(key)) : std::nullopt; };
     auto &cs = configSettings();
     if (has("led_dim")) {
-        led_dim = request.at("led_dim").number();
+        led_dim = *pyFloat(request.at("led_dim"));
         nebio::led_set_dim(led_dim);
-        cs.setLedDim(request.at("led_dim"));
+        cs.setLedDim(led_dim);
     }
-    if (has("no_pwm")) cs.setNoPwm(request.at("no_pwm").truthy());
-    if (has("led_stagger")) cs.setLedStagger(request.at("led_stagger").truthy());
+    if (has("no_pwm")) cs.setNoPwm(on("no_pwm"));
+    if (has("led_stagger")) cs.setLedStagger(on("led_stagger"));
     applyLeds();
-    if (has("services_quiet")) cs.setServicesQuiet(request.at("services_quiet").truthy());
+    if (has("services_quiet")) cs.setServicesQuiet(on("services_quiet"));
     if (std::any_of(config::NEBIO_RATES.begin(), config::NEBIO_RATES.end(), has)) {
-        auto [scan, digital, adc] = cs.setNebioRates(get("nebio_scan_hz"), get("nebio_digital_hz"), get("nebio_adc_hz"));
-        nebio::set_input_rates(I(scan), I(digital), I(adc));
+        auto [scan, digital, adc] = cs.setNebioRates(rate("nebio_scan_hz"), rate("nebio_digital_hz"), rate("nebio_adc_hz"));
+        nebio::set_input_rates(scan, digital, adc);
     }
     if (has("gate_interrupts") || has("gate_holdoff_ms")) {
-        if (has("gate_interrupts")) cs.setGateInterrupts(request.at("gate_interrupts").truthy());
-        if (has("gate_holdoff_ms")) cs.setGateHoldoffMs(request.at("gate_holdoff_ms"));
+        if (has("gate_interrupts")) cs.setGateInterrupts(on("gate_interrupts"));
+        if (has("gate_holdoff_ms")) cs.setGateHoldoffMs(*pyFloat(request.at("gate_holdoff_ms")));
         applyGates();
     }
     if (has("nebio_fast_gpio")) {
-        cs.setNebioFastGpio(request.at("nebio_fast_gpio").truthy());
+        cs.setNebioFastGpio(on("nebio_fast_gpio"));
         applyFastGpio();
     }
-    bool restart = has("power_regulator") && cs.setPowerRegulator(pyStr(request.at("power_regulator")));
+    bool restart = has("power_regulator") && cs.setPowerRegulator(request.at("power_regulator"));
     // Last: off cuts the page's own connection.
-    if (has("wifi")) cs.setWifiOn(request.at("wifi").truthy());
+    if (has("wifi")) cs.setWifiOn(on("wifi"));
     if (script_fhandle) script_fhandle->refresh();
     if (restart) {
-        NLOG(log_, INFO, "Power regulator %s: restarting the Pi (nohlt)", pyStr(request.at("power_regulator")).c_str());
+        NLOG(log_, INFO, "Power regulator %s: restarting the Pi (nohlt)", request.at("power_regulator").c_str());
         controlhandler->saveInstrument();
         ui::popen({"systemctl", "reboot"});
-    } else if (get("restart") == Value::str("nebulae")) {
+    } else if (has("restart") && request.at("restart") == "nebulae") {
         restartNebulae("the web page");
     }
 }
@@ -772,7 +761,7 @@ void UserInterface::setInstrSelBank(const std::string &bank, FileList &f_handle)
 }
 
 void UserInterface::set_pitch_amount() {
-    pitch_amount = controlhandler->getStaticVal("pitch");
+    pitch_amount = controlhandler->getStaticVal("pitch").value_or(0);
     int inc = get_delta("pitch");
     double inc_size = 0.001;
     if (pitch_click.state()) inc_size = 0.2;
@@ -783,7 +772,7 @@ void UserInterface::set_pitch_amount() {
                     ignore_next_pitch_click = true;
                     pitch_delay = now + 125;
                 }
-                pitch_amount = add(pitch_amount, F(inc_size * inc * inc * inc));
+                pitch_amount += inc_size * inc * inc * inc;
                 pitch_inc_dir = 1;
             } else {
                 pitch_inc_dir = 1;
@@ -794,7 +783,7 @@ void UserInterface::set_pitch_amount() {
                     ignore_next_pitch_click = true;
                     pitch_delay = now + 125;
                 }
-                pitch_amount = sub(pitch_amount, F(inc_size * (-1 * inc) * (-1 * inc) * (-1 * inc)));
+                pitch_amount -= inc_size * (-1 * inc) * (-1 * inc) * (-1 * inc);
                 pitch_inc_dir = -1;
             } else {
                 pitch_inc_dir = -1;
@@ -803,45 +792,38 @@ void UserInterface::set_pitch_amount() {
     } else {
         if (now > pitch_delay) pitch_delay = -1;
     }
-    if (gt(pitch_amount, F(1.0)))
-        pitch_amount = F(1.0);
-    else if (lt(pitch_amount, I(0)))
-        pitch_amount = F(0.0);
+    pitch_amount = std::min(1.0, std::max(0.0, pitch_amount));
     if (clicked_pitch() == 1) {
         pitch_delay = now + encoder_delay_time;
-        pitch_amount = F(0.60);
+        pitch_amount = 0.60;
     }
     controlhandler->setValue("pitch", pitch_amount);
 }
 
 void UserInterface::set_alt_pitch_amount() {
-    alt_pitch_amount = controlhandler->getAltStaticVal("pitch_alt");
+    alt_pitch_amount = controlhandler->getAltStaticVal("pitch_alt").value_or(0);
     int inc = get_delta("pitch");
     if (inc > 0)
-        alt_pitch_amount = add(alt_pitch_amount, F(0.002 * inc));
+        alt_pitch_amount += 0.002 * inc;
     else if (inc < 0)
-        alt_pitch_amount = sub(alt_pitch_amount, F(0.002 * (-1 * inc)));
+        alt_pitch_amount -= 0.002 * (-1 * inc);
     if (pitch_click.state()) inc = 0;
     if (pitch_delay == -1) {
         if (inc > 0) {
-            if (pitch_inc_dir == 1) alt_pitch_amount = add(alt_pitch_amount, F(0.001 * inc * inc * inc));
+            if (pitch_inc_dir == 1) alt_pitch_amount += 0.001 * inc * inc * inc;
             pitch_inc_dir = 1;
         } else if (inc < 0) {
             if (pitch_inc_dir == -1)
-                alt_pitch_amount = sub(alt_pitch_amount, F(0.001 * (-1 * inc) * (-1 * inc) * (-1 * inc)));
+                alt_pitch_amount -= 0.001 * (-1 * inc) * (-1 * inc) * (-1 * inc);
             pitch_inc_dir = -1;
         }
     } else {
         if (now > pitch_delay) pitch_delay = -1;
     }
-    if (gt(alt_pitch_amount, F(1.0))) {
+    if (alt_pitch_amount > 1.0 || alt_pitch_amount < 0) {
         pitch_blink_anim_flag = true;
         pitch_blink_timer = now;
-        alt_pitch_amount = F(1.0);
-    } else if (lt(alt_pitch_amount, I(0))) {
-        pitch_blink_anim_flag = true;
-        pitch_blink_timer = now;
-        alt_pitch_amount = F(0.0);
+        alt_pitch_amount = alt_pitch_amount > 1.0 ? 1.0 : 0.0;
     }
     controlhandler->setAltValue("pitch_alt", alt_pitch_amount);
 }
@@ -853,12 +835,12 @@ void UserInterface::set_pitch_leds(const std::string &mode_) {
     }
     nebio::Color purple{511, 0, 4095};  // octave 5 (5V)
     if (mode_ == "normal" || mode_ == "puredata" || mode_ == "supercollider" || mode_ == "programs") {
-        auto [neg_color, neg_bright, pos_color, pos_bright] = pitchLeds(roundTo(controlhandler->getValue("pitch"), 4));
+        auto [neg_color, neg_bright, pos_color, pos_bright] = pitchLeds(pyRound(controlhandler->getValue("pitch"), 4));
         set_rgb("pitch_neg", neg_color.red(), neg_color.green(), neg_color.blue(), neg_bright);
         set_rgb("pitch_pos", pos_color.red(), pos_color.green(), pos_color.blue(), pos_bright);
     } else if (mode_ == "secondary controls") {
         nebio::Color tempc = purple;
-        double amt = roundTo(controlhandler->getAltValue("pitch_alt"), 3).number();
+        double amt = pyRound(controlhandler->getAltValue("pitch_alt"), 3);
         double pos_bright = (amt - 0.5) * 2.0;
         double neg_bright = ((1.0 - amt) - 0.5) * 2.0;
         if (pos_bright < 0.0)
@@ -978,8 +960,7 @@ std::tuple<nebio::Color, double, nebio::Color, double> UserInterface::speedFacto
 }
 
 // Pitch input 0-1.0 neg | 1.0-4.0 pos.
-std::tuple<nebio::Color, double, nebio::Color, double> UserInterface::pitchLeds(const Value &pitchValue) {
-    double pitch_amt = pitchValue.number();
+std::tuple<nebio::Color, double, nebio::Color, double> UserInterface::pitchLeds(double pitch_amt) {
     nebio::Color white{4095, 4095, 4095};
     nebio::Color orange{4095, 1100, 0};  // octave 1 (1V)
     nebio::Color yellow{4095, 3395, 0};  // octave 2 (2V)
@@ -1095,15 +1076,15 @@ void UserInterface::cleanup() {
     ledDriver.cleanup();
 }
 
-void UserInterface::setAltNextLed(const Value &modeValue) {
+void UserInterface::setAltNextLed(double modeValue) {
     const double fade_inc = 0.009;
-    if (modeValue == I(0)) {
+    if (modeValue == 0) {
         alt_file_bright += fade_inc;
         if (alt_file_bright > 1.0) alt_file_bright = 0.0;
-    } else if (modeValue == I(1)) {
+    } else if (modeValue == 1) {
         alt_file_bright -= fade_inc;
         if (alt_file_bright < 0.0) alt_file_bright = 1.0;
-    } else if (modeValue == I(2)) {
+    } else if (modeValue == 2) {
         alt_file_cnt += fade_inc;
         if (alt_file_cnt > 0.2) {
             alt_file_cnt = 0.0;

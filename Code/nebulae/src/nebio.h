@@ -36,7 +36,7 @@ void engine_set(const std::string &target, const std::string &prefix);  // PyErr
 // The engine's LED colours (/neb/led/...) and sclang's /neb/sc/up, on 3011.
 void engine_start_listener();
 void set_eol(bool high);
-std::tuple<int, int, int> set_input_rates(const Value &scan, const Value &digital, const Value &adc);
+std::tuple<int, int, int> set_input_rates(int scan, int digital, int adc);
 std::tuple<int, int, int> input_rates();
 void set_scan_jitter(double fraction);
 void set_scan_trigger(bool external);

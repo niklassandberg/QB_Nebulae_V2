@@ -93,12 +93,11 @@ public:
     const std::vector<std::string> *entry(const std::string &name) const;  // nullptr: no such key
     std::optional<std::string> value(const std::string &name) const;
     std::string value(const std::string &name, const std::string &fallback) const;
-    OrderedDict asDict() const;  // key -> list of str, as the handlers' configData
+    ConfigBlock asDict() const;  // as the handlers' configData
 
     std::string encoderType(const std::string &name) const;  // rawencoder, pages or hybrid
     double outputPeriod() const;                              // PyError ValueError: ksmps/sr not an int
     // Always empty, as in nebconfig.py.
-    std::vector<std::string> holdWithTriggCombos() const { return {}; }
     std::string kernel() const;  // "normal" without a kernel line
     // PyError ValueError: not one of BLOCK_SIZES, NPERIODS, a positive rate.
     int blockSize() const;

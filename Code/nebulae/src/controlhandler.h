@@ -37,7 +37,7 @@ struct HandlerEnv {
 class ControlHandler {
 public:
     // configData: the nebconfig block (key -> list of str), nullptr: none.
-    ControlHandler(Csound *csound, const Value &numberFiles, const OrderedDict *configData,
+    ControlHandler(Csound *csound, int numberFiles, const ConfigBlock *configData,
                    std::string instr = "a_granularlooper", std::string bank = "instr", HandlerEnv env = HandlerEnv());
     virtual ~ControlHandler();
     ControlHandler(const ControlHandler &) = delete;
@@ -46,15 +46,15 @@ public:
     virtual bool isRaw(const std::string &) { return false; }
     int inputClipCount();
 
-    void setValue(const std::string &name, const Value &value) { channel(name).setValue(value); }
-    void setAltValue(const std::string &name, const Value &value) { altChannel(name).setValue(value); }
-    Value getValue(const std::string &name) { return channel(name).getValue(); }
-    Value getAltValue(const std::string &name) { return altChannel(name).getValue(); }
-    Value getLEDValue(const std::string &name) { return channel(name).getLEDValue(); }
-    Value getAltLEDValue(const std::string &name) { return altChannel(name).getLEDValue(); }
-    Value getStaticVal(const std::string &name) { return channel(name).getStaticVal(); }
-    Value getAltStaticVal(const std::string &name) { return altChannel(name).getStaticVal(); }
-    Value getInstrValue(const std::string &name) { return instrChannel(name).getValue(); }
+    void setValue(const std::string &name, double value) { channel(name).setValue(value); }
+    void setAltValue(const std::string &name, double value) { altChannel(name).setValue(value); }
+    double getValue(const std::string &name) { return channel(name).getValue(); }
+    double getAltValue(const std::string &name) { return altChannel(name).getValue(); }
+    double getLEDValue(const std::string &name) { return channel(name).getLEDValue(); }
+    double getAltLEDValue(const std::string &name) { return altChannel(name).getLEDValue(); }
+    std::optional<double> getStaticVal(const std::string &name) { return channel(name).getStaticVal(); }
+    std::optional<double> getAltStaticVal(const std::string &name) { return altChannel(name).getStaticVal(); }
+    double getInstrValue(const std::string &name) { return instrChannel(name).getValue(); }
     void updateChannel(const std::string &name) { channel(name).update(); }
     void updateAltChannel(const std::string &name) { altChannel(name).update(); }
 
@@ -81,7 +81,7 @@ public:
     void resistNormalSettings();
     void resistSecondarySettings();
     void restoreAltToDefault();
-    void setInputLevel(const Value &scalar);
+    void setInputLevel(double scalar);
     bool getEndOfLoopState() const { return eol_state; }
     void handleEndOfLoop();
     void handleRecordStatus();
@@ -109,8 +109,8 @@ public:
     std::string currentInstr, currentBank;
     long long now;  // ms, set by countUpdateAll()
     long long updateAllCount = 0, updateAllLogCount = 0, updateAllLogTime;
-    Value in_ticks = I(23);
-    Value static_file_idx = I(0);
+    double in_ticks = 23;
+    double static_file_idx = 0;
     bool prep_mode_change = false;
     long long prep_mode_change_time;
     long long instr_sel_idx = 0, instr_sel_offset = 0, instr_sel_numfiles = 5;
@@ -127,8 +127,8 @@ protected:
 
     Logger log_{"ControlHandler"};
     Csound *csound_;
-    Value numFiles_;
-    const OrderedDict *configData_;
+    int numFiles_;
+    const ConfigBlock *configData_;
     HandlerEnv env_;
     ShiftRegister shiftReg_;
     SettingManager settings_;

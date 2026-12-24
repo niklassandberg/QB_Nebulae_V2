@@ -49,14 +49,14 @@ extern const std::vector<std::string> ON_OFF;
 extern const std::vector<std::string> NEBIO_RATES;
 extern const std::vector<std::string> LOG_LEVELS;
 
-using Request = std::map<std::string, Value>;  // key: value (bool for on/off)
+using Request = std::map<std::string, std::string>;  // key: its checked text (on/off for a switch)
 
 // The valid settings of values (key: text), as setter arguments.
 Request checkedRequest(const std::map<std::string, std::string> &values);
 Request writeRequest(const std::map<std::string, std::string> &values);
 Request takeRequest();
-std::optional<double> holdoff(const Value &text);  // _holdoff()
-long long rate(const Value &text, long long def);  // _rate()
+std::optional<double> holdoff(const std::optional<std::string> &text);  // _holdoff()
+long long rate(const std::optional<std::string> &text, long long def);  // _rate()
 }  // namespace config
 
 // A job for the background thread: a script command, or _syncCmdline.
@@ -93,14 +93,15 @@ public:
     void setLedStagger(bool on);
     void setServicesQuiet(bool on);
     void setWifiOn(bool on);
-    void setLedDim(const Value &value);
+    void setLedDim(double value);
     void setNebioFastGpio(bool on);
     void setGateInterrupts(bool on);
-    void setGateHoldoffMs(const Value &ms);
+    void setGateHoldoffMs(double ms);
     // Missing ones keep their value. Returns the saved (scan, digital, adc).
-    std::tuple<long long, long long, long long> setNebioRates(const Value &scan = Value(),
-                                                              const Value &digital = Value(),
-                                                              const Value &adc = Value());
+    // None: the rate stays.
+    std::tuple<long long, long long, long long> setNebioRates(std::optional<long long> scan = std::nullopt,
+                                                              std::optional<long long> digital = std::nullopt,
+                                                              std::optional<long long> adc = std::nullopt);
     void syncCmdline();
     void waitUntilApplied();
 

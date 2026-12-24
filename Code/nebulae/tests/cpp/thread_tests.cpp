@@ -117,7 +117,7 @@ void requestTakenWhileWritten() {
         double last = trial % 90 + 0.5;
         auto take = [&] {
             auto r = config::takeRequest();
-            if (r.count("gate_holdoff_ms")) taken.push_back(r["gate_holdoff_ms"].f);
+            if (r.count("gate_holdoff_ms")) taken.push_back(*pyFloat(r["gate_holdoff_ms"]));
         };
         runThreads({
             [&] {
@@ -154,14 +154,14 @@ void settingsFileAlwaysWhole() {
     runThreads({
         [&] {
             for (int i = 0; i < ROUNDS; ++i) {
-                c.setLedDim(Value::real(i % 100 / 100.0));
+                c.setLedDim(i % 100 / 100.0);
                 c.setNoPwm(i % 2 == 0);
             }
         },
         [&] {
             for (int i = 0; i < ROUNDS; ++i) {
-                c.setGateHoldoffMs(Value::integer(i % 100));
-                c.setNebioRates(Value::integer(1000 + i % 500));
+                c.setGateHoldoffMs(i % 100);
+                c.setNebioRates(1000 + i % 500);
             }
         },
     });

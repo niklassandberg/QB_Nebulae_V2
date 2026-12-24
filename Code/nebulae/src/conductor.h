@@ -19,7 +19,7 @@ public:
     // config: the instrument's nebconfig block (read once by nebulae.py).
     void generate_orc(const std::string &instr, const std::string &instr_bank, const NebConfig &config);
     long long numFiles() const { return filehandler->numFiles(); }
-    OrderedDict getConfigDict() const { return config->asDict(); }
+    ConfigBlock getConfigDict() const { return config->asDict(); }
     void refreshFileHandler();
 
     std::string source = "instr";

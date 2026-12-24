@@ -104,7 +104,7 @@ public:
 
 private:
     std::pair<std::string, std::string> firstInstrument();
-    void start(const std::string &instr, const std::string &instr_bank);
+    void start(const std::string &instr, const std::string &instr_bank, const std::string &path);
     void start_engine(const std::string &bank, const std::string &name);
     bool run();
     bool run_engine();
@@ -126,7 +126,7 @@ private:
     NebulaeHost &host;
     Conductor orc_handle;
     // The handler keeps the block it was made with.
-    OrderedDict configData;
+    ConfigBlock configData;
     std::unique_ptr<ControlHandler> c_handle;
     std::unique_ptr<UserInterface> ui;
     std::unique_ptr<LoopProfile> profile;

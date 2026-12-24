@@ -311,13 +311,9 @@ std::string NebConfig::value(const std::string &name, const std::string &fallbac
     return value(name).value_or(fallback);
 }
 
-OrderedDict NebConfig::asDict() const {
-    OrderedDict d;
-    for (auto &kv : entries_) {
-        std::vector<Value> list;
-        for (auto &v : kv.second) list.push_back(Value::str(v));
-        d.set(kv.first, Value::of(list));
-    }
+ConfigBlock NebConfig::asDict() const {
+    ConfigBlock d;
+    for (auto &kv : entries_) d[kv.first] = kv.second;
     return d;
 }
 

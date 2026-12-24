@@ -115,8 +115,7 @@ void engine_start_listener() {
 
 void set_eol(bool high) { inputs().set_eol(high ? 1 : 0); }
 
-std::tuple<int, int, int> set_input_rates(const Value &scan, const Value &digital, const Value &adcHz) {
-    int s = static_cast<int>(toInt(scan)), d = static_cast<int>(toInt(digital)), a = static_cast<int>(toInt(adcHz));
+std::tuple<int, int, int> set_input_rates(int s, int d, int a) {
     if (nebioC().set_input_rates(s, d, a) != 0)
         NLOG(log_, ERROR, "nebio: %s", last_error().c_str());
     return input_rates();

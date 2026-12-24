@@ -30,6 +30,9 @@ std::string joined(const std::vector<std::string> &words) {
     return out;
 }
 
+// In the firmware: started when an instrument's Csound does not start.
+const char *const FACTORY_INSTR = "Code/instr/a_granularlooper.instr";
+
 std::string jackUnit(const JackSettings &s) {
     return "jack@" + std::to_string(std::get<0>(s)) + "-" + std::to_string(std::get<1>(s)) + "-" +
            std::to_string(std::get<2>(s)) + ".service";
@@ -95,7 +98,7 @@ std::pair<std::string, std::string> Nebulae::firstInstrument() {
     NLOG(log_, INFO, "No instrument at all: adding the granular looper");
     std::error_code ec;
     fs::create_directories(folder, ec);
-    fs::copy_file(host.firmwareDir() + "Code/instr/a_granularlooper.instr", folder + "a_granularlooper.instr",
+    fs::copy_file(host.firmwareDir() + FACTORY_INSTR, folder + "a_granularlooper.instr",
                   fs::copy_options::overwrite_existing, ec);
     return {"instr", "a_granularlooper"};
 }
@@ -112,7 +115,7 @@ void Nebulae::startBank(const std::string &bank, const std::string &instr) {
         start_engine(bank, instr);
         return;
     }
-    start(instr, bank);
+    start(instr, bank, instrumentPath("instr", instr));
     // run(): the secondary settings of the instrument chosen in the selector.
     if (!first_run && c_handle) c_handle->restoreAltToDefault();
 }
@@ -134,7 +137,7 @@ void Nebulae::load(const std::string &bank, const std::string &instr) {
     startBank(new_bank, new_instr);
 }
 
-void Nebulae::start(const std::string &instr, const std::string &instr_bank) {
+void Nebulae::start(const std::string &instr, const std::string &instr_bank, const std::string &path) {
     try {
         leave_jack();
         NLOG(log_, INFO, "Nebulae Starting");
@@ -143,17 +146,17 @@ void Nebulae::start(const std::string &instr, const std::string &instr_bank) {
         host.spillBasicInfo();
         host.reloadFiles();
         host.setupConductor(orc_handle);
-        NebConfig config = NebConfig::readFile(instrumentPath("instr", instr));
+        NebConfig config = NebConfig::readFile(path);
         host.kernelSwitch(instr, config);
         orc_handle.generate_orc(instr, instr_bank, config);
         configData = orc_handle.getConfigDict();
 
         std::vector<std::string> options = host.csoundAudioOptions();
         int extra = host.extraBufferFrames();
-        long long big = configData.has("-B") ? pyInt(configData.at("-B").list.at(0).s).value_or(512) : 512;
+        long long big = configData.count("-B") ? pyInt(configData.at("-B").at(0)).value_or(512) : 512;
         options.push_back("-B" + std::to_string(big + extra));
-        if (configData.has("-b")) {
-            long long small = pyInt(configData.at("-b").list.at(0).s).value_or(0);
+        if (configData.count("-b")) {
+            long long small = pyInt(configData.at("-b").at(0)).value_or(0);
             options.push_back("-b" + std::to_string(small + extra));
         }
         options.push_back("--realtime");
@@ -169,10 +172,22 @@ void Nebulae::start(const std::string &instr, const std::string &instr_bank) {
         }
         if (!started) {
             NLOG(log_, ERROR, "Csound did not start %s", instr.c_str());
+            // The old handler's channels point into the Csound that went.
+            if (ui) ui->controlhandler = nullptr;
+            c_handle.reset();
+            std::string factory = host.firmwareDir() + FACTORY_INSTR;
+            if (path != factory) {
+                NLOG(log_, WARNING, "Starting the factory granular looper instead");
+                new_bank = "instr";
+                new_instr = "a_granularlooper";
+                start(new_instr, new_bank, factory);
+            } else {
+                nebio::led_animation("error", "pulse");
+            }
             return;
         }
         csound_running = true;
-        c_handle = std::make_unique<ControlHandler>(host.csound(), I(orc_handle.numFiles()), &configData,
+        c_handle = std::make_unique<ControlHandler>(host.csound(), orc_handle.numFiles(), &configData,
                                                     new_instr, new_bank, host.handlerEnv());
         loadUI();
         nebmixer::init();
@@ -332,9 +347,8 @@ void Nebulae::start_engine(const std::string &bank, const std::string &name) {
             if (ui) ui->controlhandler = nullptr;
             c_handle.reset();
             configData = config.asDict();
-            configData.set("output_period", Value::of({F(config.outputPeriod())}));
-            configData.set("holdwithtrigg_combos", Value::of({}));
-            Value files = I(orc_handle.numFiles());
+            configData["output_period"] = {pyRepr(config.outputPeriod())};
+            int files = orc_handle.numFiles();
             if (bank == "supercollider")
                 c_handle = std::make_unique<SCControlHandler>(nullptr, files, &configData, new_instr, bank,
                                                               host.handlerEnv());
@@ -382,7 +396,7 @@ void Nebulae::start_bank_engine(const std::string &bank, const std::string &name
     auto &enc = static_cast<EncoderControlHandler &>(*c_handle);
     if (bank == "supercollider") {
         host.startSclang();
-        static_cast<SCControlHandler &>(enc).loadScSynth(Value::str(path));
+        static_cast<SCControlHandler &>(enc).loadScSynth(path);
         return;
     }
     if (!enc.refused.empty()) return;

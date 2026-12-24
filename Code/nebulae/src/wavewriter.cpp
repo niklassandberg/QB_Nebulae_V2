@@ -63,10 +63,10 @@ void WaveWriter::writeCount() {
 }
 
 bool WaveWriter::WriteStereoWaveFile(const std::vector<double> &datal, const std::vector<double> &datar,
-                                     const Value &lengthValue) {
+                                     double lengthValue) {
     bool success = false;
     // Csound's channel value is a float: a whole number of frames.
-    long long length = toInt(lengthValue);
+    auto length = static_cast<long long>(lengthValue);
     usb_.mount();
     if (usb_.isUSBMounted()) {
         NLOG(log_, INFO, "USB Mounted, proceeding");

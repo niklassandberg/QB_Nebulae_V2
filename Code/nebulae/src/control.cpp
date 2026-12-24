@@ -31,7 +31,11 @@ std::string calibrationPath = "/home/alarm/QB_Nebulae_V2/Code/misc/calibration_d
 void reloadControlDefaults(const std::string &optPath) {
     NConfig config(optPath);
     auto coeff = [&](const char *var, double def) {
-        return toFloat(config.getValue("filterCoeff", var, F(def)));
+        auto text = config.getValue("filterCoeff", var);
+        if (!text) return def;
+        auto f = pyFloat(*text);
+        if (!f) throw PyError("ValueError", std::string("filterCoeff ") + var + ": not a number");
+        return *f;
     };
     ControlDefaults d;
     d.smooth = coeff("analog", 0.33);
@@ -47,9 +51,8 @@ const ControlDefaults &controlDefaults() {
     return g_defaults;
 }
 
-Value addHysteresis(const Value &cur, const Value &newVal, const Value &distance) {
-    if (lt(add(cur, distance), newVal)) return newVal;
-    if (gt(sub(cur, distance), newVal)) return newVal;
+double addHysteresis(double cur, double newVal, double distance) {
+    if (cur + distance < newVal || cur - distance > newVal) return newVal;
     return cur;
 }
 
@@ -61,13 +64,11 @@ static int adcIndex(int device, int channel) {
     return device * 8 + channel;
 }
 
-AdcData::AdcData(int pot, int cv, std::string name_, Value minimum_, Value maximum_, Value init_val)
-    : name(std::move(name_)), minimum(std::move(minimum_)), maximum(std::move(maximum_)),
-      pot_channel(pot), cv_channel(cv) {
-    range = sub(maximum, minimum);
+AdcData::AdcData(int pot, int cv, std::string name_, double minimum_, double maximum_, double init_val)
+    : name(std::move(name_)), minimum(minimum_), maximum(maximum_), pot_channel(pot), cv_channel(cv) {
+    range = maximum - minimum;
     curVal = minimum;
     raw_pot = raw_cv = static_pot = init_val;
-    if (!raw_pot.isNumber()) throw PyError("TypeError", "raw_pot / 4095");  // curminpot
     smoothCoeff = controlDefaults().smooth;
     if (pot_channel >= 0) {
         nebio::inputs();
@@ -82,49 +83,47 @@ AdcData::AdcData(int pot, int cv, std::string name_, Value minimum_, Value maxim
     if (name == "start") smoothCoeff = controlDefaults().start;
 }
 
-Value AdcData::getValue() {
-    Value cv = getCV();
-    Value pot = getPot();
-    Value temp_rnd = roundTo(add(cv, pot), 4);
-    Value temp_hyst = addHysteresis(curVal, temp_rnd, F(hyst_amt));
+double AdcData::getValue() {
+    double cv = getCV();
+    double pot = getPot();
+    double temp_rnd = pyRound(cv + pot, 4);
+    double temp_hyst = addHysteresis(curVal, temp_rnd, hyst_amt);
     if (stablized) {
-        if (std::fabs(sub(temp_hyst, curVal).number()) > 0.01) stablized = false;
+        if (std::fabs(temp_hyst - curVal) > 0.01) stablized = false;
     } else {
         if (std::fabs(stable_delta) < 0.005)
             stablized = true;
         else
             curVal = clipControl(temp_hyst);
     }
-    stable_delta = sub(temp_rnd, last_in).number() + (0.99 * stable_delta);
+    stable_delta = (temp_rnd - last_in) + (0.99 * stable_delta);
     last_in = temp_rnd;
     return curVal;
 }
 
-Value AdcData::getCV() {
+double AdcData::getCV() {
     double temp_cv;
     if (cv_channel >= 0) {
         int code = codes_[cvIndex_];
         temp_cv = ((4095.0 - code) - 2047.0) / 2047.0;
-        raw_cv = F(temp_cv);
+        raw_cv = temp_cv;
         temp_cv -= cv_offset;
     } else {
         temp_cv = 0.0;
     }
-    double f = filtCVVal.number();
-    filtCVVal = F(f + smoothCoeff * (temp_cv - f));
+    filtCVVal += smoothCoeff * (temp_cv - filtCVVal);
     return filtCVVal;
 }
 
-Value AdcData::getPot() {
-    if (pot_channel < 0) return F(0.0);
+double AdcData::getPot() {
+    if (pot_channel < 0) return 0.0;
     int code = codes_[potIndex_];
     double temp_pot = (code >> 3) / 511.0;
-    raw_pot = F(temp_pot);
-    double f = filtPotVal.number();
-    filtPotVal = F(f + smoothCoeff * (temp_pot - f));
-    Value pot;
+    raw_pot = temp_pot;
+    filtPotVal += smoothCoeff * (temp_pot - filtPotVal);
+    double pot;
     if (resisting_change) {
-        Value temp_hyst = addHysteresis(resist_val, raw_pot, F(0.1));
+        double temp_hyst = addHysteresis(resist_val, raw_pot, 0.1);
         if (temp_hyst != resist_val) {
             resisting_change = false;
             resist_val = raw_pot;
@@ -139,20 +138,20 @@ Value AdcData::getPot() {
     return pot;
 }
 
-Value AdcData::clipControl(Value val) const {
-    if (lt(val, add(minimum, F(hyst_amt * 4)))) val = minimum;
-    if (gt(val, sub(maximum, F(hyst_amt * 4)))) val = maximum;
+double AdcData::clipControl(double val) const {
+    if (val < minimum + hyst_amt * 4) val = minimum;
+    if (val > maximum - hyst_amt * 4) val = maximum;
     return val;
 }
 
 // ---- HybridData ------------------------------------------------------------
 
-HybridData::HybridData(int channel_, std::string name_, Value minimum_, Value maximum_, Value init_val)
+HybridData::HybridData(int channel_, std::string name_, double minimum_, double maximum_, double init_val)
     : name(std::move(name_)), init(init_val), curVal(init_val), hystVal(init_val), channel(channel_),
       staticVal(init_val) {
     if (name == "pitch") {
-        minimum = F(-0.30);
-        maximum = F(1.30);
+        minimum = -0.30;
+        maximum = 1.30;
         offset = 0.0270;  // Rev 9 post cap
         scaling = 0.8685; // Rev13
         filtCoeff = controlDefaults().pitch;
@@ -163,7 +162,7 @@ HybridData::HybridData(int channel_, std::string name_, Value minimum_, Value ma
         offset = -0.0049;
         filtCoeff = controlDefaults().hybrid;
     }
-    range = sub(maximum, minimum);
+    range = maximum - minimum;
     if (channel >= 0) {
         nebio::inputs();
         codes_ = nebio::adc_codes();
@@ -171,53 +170,52 @@ HybridData::HybridData(int channel_, std::string name_, Value minimum_, Value ma
     }
 }
 
-Value HybridData::getValue() {
+double HybridData::getValue() {
     const double hyst_amt = 0.001;
     double temp_analog;
     if (channel >= 0) {
         int code = codes_[cvIndex_];
-        temp_analog = ((1.0 - (code / 4095.0)) * range.number()) + minimum.number();
+        temp_analog = ((1.0 - (code / 4095.0)) * range) + minimum;
         temp_analog *= scaling;
-        raw_cv = F(temp_analog);
+        raw_cv = temp_analog;
     } else {
         temp_analog = 0.0;
         filtVal = 0.0;
     }
     if (name == "speed") {
         temp_analog = (temp_analog * 2.0) - 1.0;
-        raw_cv = F(temp_analog);
+        raw_cv = temp_analog;
     }
     if (channel >= 0) {
         filtVal += filtCoeff * (temp_analog - filtVal);
         analogVal = filtVal - offset;
-        hystVal = addHysteresis(hystVal, F(analogVal), F(hyst_amt));
-        Value temp_rnd = roundTo(add(hystVal, staticVal), 4);
+        hystVal = addHysteresis(hystVal, analogVal, hyst_amt);
+        double temp_rnd = pyRound(hystVal + staticVal, 4);
         const double tolerance = 0.00208;
         if (name == "speed") {
             for (double f : kSpeedFactors) {
                 double pos = (f + 4.0) / 8.0, neg = ((-1.0 * f) + 4.0) / 8.0;
-                if (temp_rnd.number() < pos + tolerance && temp_rnd.number() > pos - tolerance) temp_rnd = F(pos);
-                if (temp_rnd.number() < neg + tolerance && temp_rnd.number() > neg - tolerance) temp_rnd = F(neg);
+                if (temp_rnd < pos + tolerance && temp_rnd > pos - tolerance) temp_rnd = pos;
+                if (temp_rnd < neg + tolerance && temp_rnd > neg - tolerance) temp_rnd = neg;
             }
         } else if (name == "pitch") {
             for (double octave : kPitchSnap)
-                if (temp_rnd.number() < octave + tolerance && temp_rnd.number() > octave - tolerance)
-                    temp_rnd = F(octave);
+                if (temp_rnd < octave + tolerance && temp_rnd > octave - tolerance) temp_rnd = octave;
         }
         if (stablized) {
-            if (std::fabs(sub(temp_rnd, curVal).number()) > 0.005) stablized = false;
+            if (std::fabs(temp_rnd - curVal) > 0.005) stablized = false;
         } else {
             if (std::fabs(stable_delta) < 0.005) stablized = true;
             curVal = temp_rnd;
         }
-        stable_delta = sub(temp_rnd, last_in).number() + (0.99 * stable_delta);
+        stable_delta = (temp_rnd - last_in) + (0.99 * stable_delta);
         last_in = temp_rnd;
     } else {
         curVal = staticVal;
     }
-    if (gt(curVal, maximum))
+    if (curVal > maximum)
         curVal = maximum;
-    else if (lt(curVal, minimum))
+    else if (curVal < minimum)
         curVal = minimum;
     return curVal;
 }
@@ -233,20 +231,20 @@ CommChannel::CommChannel(Csound *csound, std::string name) : csound_(csound), na
 void CommChannel::update() {
     if (!channel_) return;
     prev_state = state;
-    state = F(channel_[0]);
-    rising_edge_flag = state.number() > 0.0 && prev_state.number() < 1.0;
+    state = channel_[0];
+    rising_edge_flag = state > 0.0 && prev_state < 1.0;
 }
 
 void CommChannel::clearState() {
-    if (channel_ && state == I(1)) {
-        state = I(0);
+    if (channel_ && state == 1) {
+        state = 0;
         csound_->setControlChannel(name_, state);
     }
 }
 
 // ---- ControlChannel --------------------------------------------------------
 
-ControlChannel::ControlChannel(Csound *csound, std::string name_, Value init, std::string source_, Options opt)
+ControlChannel::ControlChannel(Csound *csound, std::string name_, double init, std::string source_, Options opt)
     : name(std::move(name_)), source(std::move(source_)), csound_(csound) {
     nebio::inputs();
     if (csound_) channel_ = csound_->channelPtr(name, CSOUND_CONTROL_CHANNEL | CSOUND_INPUT_CHANNEL);
@@ -284,42 +282,40 @@ InputData &ControlChannel::input() {
 }
 
 void ControlChannel::writeChannel() {
-    if (csound_) {
-        if (!curVal.isNumber()) throw PyError("TypeError", "channel[0] needs a number");
-        channel_[0] = curVal.number();
-    } else {
+    if (csound_)
+        channel_[0] = curVal;
+    else
         dummy_ = curVal;
-    }
 }
 
-Value ControlChannel::channelValue() const { return csound_ ? F(channel_[0]) : dummy_; }
+double ControlChannel::channelValue() const { return csound_ ? channel_[0] : dummy_; }
 
-void ControlChannel::setValue(const Value &val) {
+void ControlChannel::setValue(double val) {
     input().setValue(val);
     curVal = input().getValue();
     if (!mute_csound) writeChannel();
 }
 
-Value ControlChannel::getPotValue() {
+std::optional<double> ControlChannel::getPotValue() {
     if (source == "analog") return static_cast<AdcData &>(input()).getPotValue();
-    return Value::none();
+    return std::nullopt;
 }
 
-Value ControlChannel::getRawCVValue() {
+std::optional<double> ControlChannel::getRawCVValue() {
     if (source == "analog") return static_cast<AdcData &>(input()).getRawCVValue();
     if (source == "hybrid") return static_cast<HybridData &>(input()).getRawCVValue();
-    return Value::none();
+    return std::nullopt;
 }
 
-Value ControlChannel::getCVValue() {
+std::optional<double> ControlChannel::getCVValue() {
     if (source == "analog") return static_cast<AdcData &>(input()).getCVValue();
     if (source == "hybrid") return static_cast<HybridData &>(input()).getCVValue();
-    return Value::none();
+    return std::nullopt;
 }
 
-Value ControlChannel::getStaticVal() {
+std::optional<double> ControlChannel::getStaticVal() {
     if (source == "hybrid") return static_cast<HybridData &>(input()).getStaticVal();
-    return Value::none();
+    return std::nullopt;
 }
 
 void ControlChannel::setCVOffset(double value) {
@@ -331,7 +327,7 @@ void ControlChannel::setIgnoreNextButton() {
     if (source == "digital") static_cast<DigitalData &>(input()).setIgnoreNextButton();
 }
 
-void ControlChannel::setOutputPeriod(const Value &ms) {
+void ControlChannel::setOutputPeriod(double ms) {
     if (source == "digital") static_cast<DigitalData &>(input()).setOutputPeriod(ms);
 }
 
@@ -339,7 +335,7 @@ void ControlChannel::setMode(const std::string &mode, const std::string &edge) {
     if (source == "digital") static_cast<DigitalData &>(input()).setMode(mode, edge);
 }
 
-void ControlChannel::setModeChangeValue(const Value &v) {
+void ControlChannel::setModeChangeValue(double v) {
     if (source == "analog") static_cast<AdcData &>(input()).setResistVal(v);
 }
 
@@ -367,7 +363,7 @@ std::string ControlChannel::getTrigSource() {
     return "none";
 }
 
-Value ControlChannel::getLEDValue() {
+double ControlChannel::getLEDValue() {
     if (source == "digital") return static_cast<DigitalData &>(input()).getLEDValue();
     return curVal;
 }
@@ -404,7 +400,7 @@ double ControlChannel::gatherOffset(const std::string &name_) {
 }
 
 void ControlChannel::update() {
-    Value val = input().getValue();
+    double val = input().getValue();
     prevVal = curVal;
     curVal = val;
     if (!mute_csound) writeChannel();

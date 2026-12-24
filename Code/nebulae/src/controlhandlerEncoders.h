@@ -23,7 +23,7 @@ int holdPin(const std::string &button);                    // HOLD_PINS; PyError
 
 class EncoderControlHandler : public ControlHandler {
 public:
-    EncoderControlHandler(Csound *csound, const Value &numberFiles, const OrderedDict *configData,
+    EncoderControlHandler(Csound *csound, int numberFiles, const ConfigBlock *configData,
                           std::string instr = "a_granularlooper", std::string bank = "instr",
                           int oscPort = 0, HandlerEnv env = HandlerEnv());
 
@@ -40,8 +40,8 @@ public:
     void savePages();
     // What the encoder turns now: the held button's layer, else its pages (nullptr: none).
     EncoderPages *encoderPages(const std::string &encoder) const;
-    void pageStep(const std::string &encoder, const Value &steps);
-    void pageJump(const std::string &encoder, const Value &steps);
+    void pageStep(const std::string &encoder, double steps);
+    void pageJump(const std::string &encoder, double steps);
     void nextPage(const std::string &encoder);
     EncoderPages &touchedPages(const std::string &encoder);
     void setCvOn(const std::string &encoder, bool on);
@@ -50,9 +50,9 @@ public:
     void updateHolds();
     void logHold(const std::string &layer);
     bool sendsControl(const std::string &name) const;
-    Value encoderCV(const std::string &encoder);  // hybrid = encoder + CV
+    double encoderCV(const std::string &encoder);  // hybrid = encoder + CV
     void sendPages(bool full = false);
-    virtual void sendControl(const std::string &name, const Value &value) { sendBound(name, value, true); }
+    virtual void sendControl(const std::string &name, double value) { sendBound(name, value, true); }
     // How a value reaches the bank's engine.
     virtual void sendPath(const std::string &path, double value);
     virtual void openEngine();
@@ -94,7 +94,7 @@ public:
     // What the speed LEDs show as a playback speed (speedleds), none: dark.
     std::optional<double> playbackSpeed();
     // A bound control: each of its osc: paths, scaled; only what changed unless full.
-    void sendBound(const std::string &name, const Value &value, bool full = false);
+    void sendBound(const std::string &name, double value, bool full = false);
 
     struct Target {
         std::string path;

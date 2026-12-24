@@ -4,6 +4,7 @@
 #pragma once
 
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -15,8 +16,8 @@ class NConfig {
 public:
     // PyError with configparser's exception names for a malformed file.
     explicit NConfig(const std::string &path = "./nebulae.opt");
-    // The text value, or defvalue when missing or not interpolatable.
-    Value getValue(const std::string &section, const std::string &var, const Value &defvalue) const;
+    // The text value; none when missing or not interpolatable.
+    std::optional<std::string> getValue(const std::string &section, const std::string &var) const;
 
 private:
     bool lookup(const std::string &section, const std::string &key, std::string &out) const;

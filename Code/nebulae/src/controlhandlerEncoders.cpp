@@ -38,12 +38,12 @@ int holdPin(const std::string &button) {
     throw PyError("KeyError", button);
 }
 
-EncoderControlHandler::EncoderControlHandler(Csound *csound, const Value &numberFiles, const OrderedDict *configData,
+EncoderControlHandler::EncoderControlHandler(Csound *csound, int numberFiles, const ConfigBlock *configData,
                                              std::string instr, std::string bank, int oscPort_, HandlerEnv env)
     : ControlHandler(csound, numberFiles, configData, std::move(instr), std::move(bank), std::move(env)),
       oscPort(oscPort_) {
     for (auto &name : ENCODERS) {
-        rawOwned_.push_back(std::make_unique<ControlChannel>(nullptr, name, I(0), "rawencoder"));
+        rawOwned_.push_back(std::make_unique<ControlChannel>(nullptr, name, 0, "rawencoder"));
         encoders[name]["hybrid"] = &channel(name);
         encoders[name]["rawencoder"] = rawOwned_.back().get();
     }
@@ -147,7 +147,7 @@ void EncoderControlHandler::setButtonConfig(const NebConfig &nebConfig) {
                 NLOG(log_, WARNING, "%s,%s: also on while held for its hold: layer", ctrl.c_str(), mode.c_str());
         }
         chn->setMode(mode, edge);
-        chn->setOutputPeriod(mode == "triggered" ? F(output_period) : I(DEFAULT_OUTPUT_PERIOD));
+        chn->setOutputPeriod(mode == "triggered" ? output_period : DEFAULT_OUTPUT_PERIOD);
     }
 }
 
@@ -170,22 +170,22 @@ void EncoderControlHandler::setSpeedLeds(const NebConfig &config) {
 }
 
 std::optional<double> EncoderControlHandler::playbackSpeed() {
-    Value speed = channel("speed").getValue();
+    double speed = channel("speed").getValue();
     if (speed_leds == std::optional<std::string>("off")) return std::nullopt;
     for (auto &kv : pages)
         if (kv.first == "speed") return std::nullopt;
     if (speed_leds == std::optional<std::string>("playback")) {
         const Target &t = bindings.at("speed").front();
-        return scale(speed, F(t.lo), F(t.hi), t.curve);
+        return scale(speed, t.lo, t.hi, t.curve);
     }
-    return speed.number() * 8.0 - 4.0;
+    return speed * 8.0 - 4.0;
 }
 
-void EncoderControlHandler::sendBound(const std::string &name, const Value &value, bool full) {
+void EncoderControlHandler::sendBound(const std::string &name, double value, bool full) {
     auto it = bindings.find(name);
     if (it == bindings.end()) return;
     for (auto &t : it->second) {
-        double out = scale(value, F(t.lo), F(t.hi), t.curve);
+        double out = scale(value, t.lo, t.hi, t.curve);
         auto sent = osc_sent.find(t.path);
         if (full || sent == osc_sent.end() || sent->second != out) {
             routePath(t.path, out);
@@ -199,9 +199,9 @@ EncoderPages *EncoderControlHandler::makePages(const std::string &encoder, const
     std::vector<Page *> list;
     for (auto &p : specs) {
         std::vector<PageTarget> more;
-        for (auto &r : p.more) more.push_back(PageTarget{r.path, F(r.lo), F(r.hi), r.curve});
+        for (auto &r : p.more) more.push_back(PageTarget{r.path, r.lo, r.hi, r.curve});
         ownedPages_.push_back(
-            std::make_unique<Page>(p.name, p.path, F(p.lo), F(p.hi), p.curve, F(p.value), F(p.step), more));
+            std::make_unique<Page>(p.name, p.path, p.lo, p.hi, p.curve, p.value, p.step, more));
         list.push_back(ownedPages_.back().get());
     }
     ownedEncoderPages_.push_back(std::make_unique<EncoderPages>(encoder, list, std::move(cv_target), hold));
@@ -324,7 +324,7 @@ void EncoderControlHandler::startRawEncoders() {
 
 void EncoderControlHandler::enterEngineMode(const std::string &mode) {
     ControlHandler::enterEngineMode(mode);
-    altChannel("source_alt").setValue(I(0));
+    altChannel("source_alt").setValue(0);
     if (rawReady) setRawActive(true);
 }
 
@@ -334,7 +334,7 @@ void EncoderControlHandler::enterSecondaryMode() {
 }
 
 void EncoderControlHandler::savePages() {
-    if (pageState && !pageState->dirty_time.isNone()) pageState->save(allPages());
+    if (pageState && pageState->dirty_time) pageState->save(allPages());
 }
 
 const EncoderMap *EncoderControlHandler::holdLayer(const std::string &layer) const {
@@ -351,14 +351,14 @@ EncoderPages *EncoderControlHandler::encoderPages(const std::string &encoder) co
     return lookup(pages, encoder);
 }
 
-void EncoderControlHandler::pageStep(const std::string &encoder, const Value &steps) {
+void EncoderControlHandler::pageStep(const std::string &encoder, double steps) {
     touchedPages(encoder).step(steps);
-    pageState->changed(I(now));
+    pageState->changed(now);
 }
 
-void EncoderControlHandler::pageJump(const std::string &encoder, const Value &steps) {
-    touchedPages(encoder).move(mul(F(PAGE_JUMP), steps));
-    pageState->changed(I(now));
+void EncoderControlHandler::pageJump(const std::string &encoder, double steps) {
+    touchedPages(encoder).move(PAGE_JUMP * steps);
+    pageState->changed(now);
 }
 
 void EncoderControlHandler::nextPage(const std::string &encoder) { touchedPages(encoder).nextPage(); }
@@ -385,14 +385,14 @@ void EncoderControlHandler::updateCvAssign() {
         for (auto &kv : pages) kv.second->startChoosing();
         for (auto &name : CV_ASSIGN_BUTTONS) {
             channel(name).setIgnoreNextButton();
-            sendControl(name, I(0));
+            sendControl(name, 0);
         }
     } else if (cv_assign && !held_next && !held_reset) {
         cv_assign = false;
         bool changed = false;
         for (auto &kv : pages) changed = kv.second->commitCandidate() || changed;
         if (changed) {
-            pageState->changed(I(now));
+            pageState->changed(now);
             std::string targets;
             for (auto &[e, p] : pages)
                 targets += (targets.empty() ? "" : ", ") + e + " -> " + p->cv_target.value_or("none");
@@ -468,14 +468,16 @@ bool EncoderControlHandler::sendsControl(const std::string &name) const {
     return !(cv_assign && contains(CV_ASSIGN_BUTTONS, name));
 }
 
-Value EncoderControlHandler::encoderCV(const std::string &encoder) {
+double EncoderControlHandler::encoderCV(const std::string &encoder) {
     ControlChannel &chn = channel(encoder);
-    return sub(chn.getValue(), chn.getStaticVal());
+    auto staticVal = chn.getStaticVal();
+    if (!staticVal) throw PyError("TypeError", "unsupported operand");
+    return chn.getValue() - *staticVal;
 }
 
 void EncoderControlHandler::sendPages(bool full) {
     for (auto &[key, p] : allPages()) {
-        Value cv = p->hold ? F(0.0) : encoderCV(key);
+        double cv = p->hold ? 0.0 : encoderCV(key);
         for (auto &[path, out] : p->outputs(cv)) {
             auto it = page_sent.find(path);
             if (full || it == page_sent.end() || it->second != out) {
@@ -484,7 +486,7 @@ void EncoderControlHandler::sendPages(bool full) {
             }
         }
     }
-    if (pageState) pageState->saveIfDue(I(now), allPages());
+    if (pageState) pageState->saveIfDue(now, allPages());
 }
 
 }  // namespace neb

@@ -84,7 +84,7 @@ public:
     void set_pitch_leds(const std::string &mode);
     // (neg colour, neg brightness, pos colour, pos brightness)
     std::tuple<nebio::Color, double, nebio::Color, double> speedFactorLeds(double translated_speed);
-    std::tuple<nebio::Color, double, nebio::Color, double> pitchLeds(const Value &pitch_amt);
+    std::tuple<nebio::Color, double, nebio::Color, double> pitchLeds(double pitch_amt);
     void turnConfigPage();
     void update_pitch(const std::string &mode);
     void set_rgb(const std::string &name, double r, double g, double b, double bright = 1.0) {
@@ -93,7 +93,7 @@ public:
     void set_button_led(const std::string &name, double bright) { ledDriver.set_button_led(name, bright); }
     void cleanup();
     bool getReloadRequest() const { return reload_flag; }
-    void setAltNextLed(const Value &mode);
+    void setAltNextLed(double mode);
     FileList &instrSelHandle() { return bankHandle(controlhandler->getInstrSelBank()); }
     FileList &bankHandle(const std::string &bank);
     std::string getNewInstr();  // PyError UnboundLocalError past the bank's files
@@ -116,7 +116,7 @@ public:
     bool pitch_blink_anim_flag = false;
     long long pitch_blink_timer;
     int delta_p = 0, delta_s = 0;
-    Value speed_amount, alt_speed_amount = I(23), pitch_amount, alt_pitch_amount;
+    double speed_amount = 0, alt_speed_amount = 23, pitch_amount = 0, alt_pitch_amount = 0;
     std::string mode = "normal";
     std::unique_ptr<ScriptHandler> script_fhandle;
     bool scripts_shown = false;

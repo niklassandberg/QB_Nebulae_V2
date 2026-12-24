@@ -51,25 +51,21 @@ double clampF(double v, double lo, double hi) {
 }
 }  // namespace
 
-std::optional<double> holdoff(const Value &text) {
-    double ms;
-    try {
-        ms = toFloat(text);
-    } catch (const PyError &) {
-        return std::nullopt;  // TypeError, ValueError
-    }
+namespace {
+std::optional<double> holdoffMs(double ms) {
     if (!(0.0 <= ms && ms <= GATE_HOLDOFF_MAX_MS)) return std::nullopt;
     return pyRound(ms, 1);
 }
+}  // namespace
 
-long long rate(const Value &text, long long def) {
-    long long hz;
-    try {
-        hz = toInt(text);
-    } catch (const PyError &) {
-        return def;
-    }
-    return (1 <= hz && hz <= 10000) ? hz : def;
+std::optional<double> holdoff(const std::optional<std::string> &text) {
+    auto ms = text ? pyFloat(*text) : std::nullopt;
+    return ms ? holdoffMs(*ms) : std::nullopt;
+}
+
+long long rate(const std::optional<std::string> &text, long long def) {
+    auto hz = text ? pyInt(*text) : std::nullopt;
+    return hz && 1 <= *hz && *hz <= 10000 ? *hz : def;
 }
 
 Request checkedRequest(const std::map<std::string, std::string> &values) {
@@ -78,21 +74,22 @@ Request checkedRequest(const std::map<std::string, std::string> &values) {
         auto it = values.find(k);
         return it == values.end() ? nullptr : &it->second;
     };
-    if (auto v = get("power_regulator"); v && in(POWER_REGULATOR, *v)) out["power_regulator"] = Value::str(*v);
+    if (auto v = get("power_regulator"); v && in(POWER_REGULATOR, *v)) out["power_regulator"] = *v;
     for (auto &key : ON_OFF)
-        if (auto v = get(key); v && (*v == "on" || *v == "off")) out[key] = Value::boolean(*v == "on");
+        if (auto v = get(key); v && (*v == "on" || *v == "off")) out[key] = *v;
     if (auto v = get("led_dim")) {
-        if (auto f = pyFloat(*v)) out["led_dim"] = F(pyRound(clampF(*f, 0.0, 1.0), 2));
+        if (auto f = pyFloat(*v)) out["led_dim"] = numText(pyRound(clampF(*f, 0.0, 1.0), 2));
     }
     for (auto &key : NEBIO_RATES) {
         if (auto v = get(key)) {
-            if (auto i = pyInt(*v)) out[key] = I(std::min<long long>(SCAN_HZ_MAX, std::max<long long>(1, *i)));
+            if (auto i = pyInt(*v))
+                out[key] = std::to_string(std::min<long long>(SCAN_HZ_MAX, std::max<long long>(1, *i)));
         }
     }
-    auto h = holdoff(get("gate_holdoff_ms") ? Value::str(*get("gate_holdoff_ms")) : Value());
-    if (h) out["gate_holdoff_ms"] = F(*h);
+    auto text = [&](const std::string &k) { return get(k) ? std::optional<std::string>(*get(k)) : std::nullopt; };
+    if (auto h = holdoff(text("gate_holdoff_ms"))) out["gate_holdoff_ms"] = numText(*h);
     // Not a setting: save the instrument, then restart Nebulae.
-    if (auto v = get("restart"); v && *v == "nebulae") out["restart"] = Value::str("nebulae");
+    if (auto v = get("restart"); v && *v == "nebulae") out["restart"] = "nebulae";
     return out;
 }
 
@@ -109,8 +106,7 @@ Request writeRequest(const std::map<std::string, std::string> &values) {
     for (auto &key : order) {
         auto it = request.find(key);
         if (it == request.end()) continue;
-        const Value &v = it->second;
-        text += key + "=" + (v.type == Value::Bool ? (v.b ? "on" : "off") : pyStr(v)) + "\n";
+        text += key + "=" + it->second + "\n";
     }
     // NebFile serves the page from a thread pool: a temp file of its own each.
     std::string tmp = REQUEST_FILE + "." + std::to_string(::getpid()) + "." +
@@ -215,7 +211,7 @@ void ConfigSettings::load() {
     auto onOff = [&](const std::string &k, bool &field) {
         if (auto v = get(k); v && (*v == "on" || *v == "off")) field = *v == "on";
     };
-    auto str = [&](const std::string &k) { return get(k) ? Value::str(*get(k)) : Value(); };
+    auto str = [&](const std::string &k) { return get(k) ? std::optional<std::string>(*get(k)) : std::nullopt; };
     std::lock_guard<std::mutex> lock(mutex_);
     if (auto v = get("power_regulator"); v && in(POWER_REGULATOR, *v)) powerRegulator_ = *v;
     onOff("no_pwm", noPwm_);
@@ -284,8 +280,8 @@ NEB_ON_OFF_SETTER(setWifiOn, wifiOn_, "Wi-Fi %s", runInBackground({{WIFI_SCRIPT,
 NEB_ON_OFF_SETTER(setNebioFastGpio, nebioFastGpio_, "nebio fast GPIO: %s", (void)0)
 NEB_ON_OFF_SETTER(setGateInterrupts, gateInterrupts_, "Gate interrupts: %s", (void)0)
 
-void ConfigSettings::setLedDim(const Value &value) {
-    double v = pyRound(clampF(toFloat(value), 0.0, 1.0), 2);
+void ConfigSettings::setLedDim(double value) {
+    double v = pyRound(clampF(value, 0.0, 1.0), 2);
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (v == ledDim_) return;
@@ -295,8 +291,8 @@ void ConfigSettings::setLedDim(const Value &value) {
     NLOG(cfgLog(), INFO, "LED dim %.2f", v);
 }
 
-void ConfigSettings::setGateHoldoffMs(const Value &msValue) {
-    auto ms = holdoff(msValue);
+void ConfigSettings::setGateHoldoffMs(double msValue) {
+    auto ms = holdoffMs(msValue);
     if (!ms) throw PyError("ValueError", "gate_holdoff_ms 0-100");
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -307,15 +303,16 @@ void ConfigSettings::setGateHoldoffMs(const Value &msValue) {
     NLOG(cfgLog(), INFO, "Gate hold-off %.1f ms", *ms);
 }
 
-std::tuple<long long, long long, long long> ConfigSettings::setNebioRates(const Value &scan, const Value &digital,
-                                                                         const Value &adc) {
+std::tuple<long long, long long, long long> ConfigSettings::setNebioRates(std::optional<long long> scan,
+                                                                         std::optional<long long> digital,
+                                                                         std::optional<long long> adc) {
     std::tuple<long long, long long, long long> rates;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         long long s = std::min<long long>(SCAN_HZ_MAX, std::max<long long>(SCAN_HZ_MIN,
-                                          toInt(scan.isNone() ? I(nebioScanHz_) : scan)));
-        long long d = std::min<long long>(s, std::max<long long>(1, toInt(digital.isNone() ? I(nebioDigitalHz_) : digital)));
-        long long a = std::min<long long>(s, std::max<long long>(1, toInt(adc.isNone() ? I(nebioAdcHz_) : adc)));
+                                          scan.value_or(nebioScanHz_)));
+        long long d = std::min<long long>(s, std::max<long long>(1, digital.value_or(nebioDigitalHz_)));
+        long long a = std::min<long long>(s, std::max<long long>(1, adc.value_or(nebioAdcHz_)));
         rates = {s, d, a};
         if (rates != std::make_tuple(nebioScanHz_, nebioDigitalHz_, nebioAdcHz_)) {
             nebioScanHz_ = s;

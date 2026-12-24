@@ -1,5 +1,7 @@
 #include "digitaldata.h"
 
+#include <cmath>
+
 #include "classlogger.h"
 
 namespace neb {
@@ -7,17 +9,17 @@ namespace neb {
 static double nowMs() { return clock().time() * 1000.0; }
 
 DigitalData::DigitalData(std::string name_, int button_gate_mode, int gate_pin_, int button_pin_, ShiftRegister *sr,
-                         std::string mode_, std::string edge_, Value maximum_, std::function<void()> longtouch_cb_,
-                         int inc_order_, Value init_val)
+                         std::string mode_, std::string edge_, double maximum_, std::function<void()> longtouch_cb_,
+                         int inc_order_, double init_val)
     : gate_pin(gate_pin_), button_pin(button_pin_), edge(std::move(edge_)), mode(std::move(mode_)),
-      maximum(std::move(maximum_)), name(std::move(name_)), longtouch_cb(std::move(longtouch_cb_)),
+      maximum(maximum_), name(std::move(name_)), longtouch_cb(std::move(longtouch_cb_)),
       inc_order(inc_order_), sr_(sr) {
-    prev_state = state = led_state = I(toInt(init_val));
+    prev_state = state = led_state = std::trunc(init_val);
     gate_pulse_time = button_pulse_time = led_pulse_time = nowMs();
-    if (gt(state, maximum)) state = I(0);  // out of range selection at init time
+    if (state > maximum) state = 0;  // out of range selection at init time
     ignore_next_btrig = edge == "falling";
     is_alt = name.find("_alt") != std::string::npos;  // alt channels ignore the gate
-    if (name == "file") led_state = I(0);  // LED stays low when file is >0 at bootup
+    if (name == "file") led_state = 0;  // LED stays low when file is >0 at bootup
     switch (button_gate_mode) {
     case BUTTON_GATE_GPIO:
         gate_src = button_src = "GPIO";
@@ -53,7 +55,7 @@ DigitalData::DigitalData(std::string name_, int button_gate_mode, int gate_pin_,
 void DigitalData::setMode(const std::string &mode_, const std::string &edge_) {
     if (mode_ != mode) {
         mode = mode_;
-        state = prev_state = led_state = I(0);
+        state = prev_state = led_state = 0;
         b_state = g_state = 0;
     }
     edge = edge_;
@@ -124,7 +126,7 @@ void DigitalData::handle_button() {
             button_pulse_time = nowMs();
             b_state = 1;
         }
-        if (b_state == 1 && nowMs() - button_pulse_time > output_period.number()) b_state = 0;
+        if (b_state == 1 && nowMs() - button_pulse_time > output_period) b_state = 0;
     } else if (mode == "latching") {
         b_state = action == 1 ? 1 : 0;
     } else if (mode == "momentary") {
@@ -144,7 +146,7 @@ void DigitalData::handle_gate() {
             gate_pulse_time = nowMs();
             g_state = 1;
         }
-        if (g_state == 1 && nowMs() - gate_pulse_time > output_period.number()) g_state = 0;
+        if (g_state == 1 && nowMs() - gate_pulse_time > output_period) g_state = 0;
     } else if (mode == "latching") {
         g_state = action == 1 ? 1 : 0;
     } else if (mode == "momentary") {
@@ -159,22 +161,19 @@ void DigitalData::handle_incremental_value() {
     g_state = b_state = 0;
     if (g == 1 || b == 1) {
         if (inc_order == 0) {
-            state = add(state, I(1));
-            if (!lt(state, maximum)) state = I(0);
+            state += 1;
+            if (!(state < maximum)) state = 0;
         } else if (inc_order == 1) {
-            state = sub(state, I(1));
-            if (lt(state, I(0))) state = sub(maximum, I(1));
+            state -= 1;
+            if (state < 0) state = maximum - 1;
         } else if (inc_order == 2) {
-            Value top = sub(maximum, I(1));
-            if (top.type == Value::Float)  // randint() takes no float (Python 3.12+)
-                throw PyError("TypeError", "'float' object cannot be interpreted as an integer");
-            state = I(random().randint(0, static_cast<int>(toInt(top))));
+            state = random().randint(0, static_cast<int>(maximum - 1));
         }
     }
-    if (gt(state, maximum)) state = I(0);
+    if (state > maximum) state = 0;
 }
 
-Value DigitalData::getValue() {
+double DigitalData::getValue() {
     prev_state = state;
     handle_button();
     handle_gate();
@@ -185,24 +184,24 @@ Value DigitalData::getValue() {
     if (mode == "incremental") {
         handle_incremental_value();
     } else if (mode == "momentary" || mode == "triggered") {
-        state = I((g_state == 1 || b_state == 1) ? 1 : 0);
+        state = (g_state == 1 || b_state == 1) ? 1 : 0;
     } else if (mode == "latching") {
         if (g_state == 1 || b_state == 1) {
             g_state = b_state = 0;
-            state = I(state == I(1) ? 0 : 1);
+            state = state == 1 ? 0 : 1;
         }
     }
     return state;
 }
 
-Value DigitalData::getLEDValue() {
+double DigitalData::getLEDValue() {
     if (mode == "latching" || mode == "momentary") led_state = state;
     if (mode == "triggered") {
-        if (state == I(1) && prev_state == I(0)) {
+        if (state == 1 && prev_state == 0) {
             led_pulse_time = nowMs();
-            led_state = I(1);
+            led_state = 1;
         }
-        if (led_state == I(1) && nowMs() - led_pulse_time > led_period) led_state = I(0);
+        if (led_state == 1 && nowMs() - led_pulse_time > led_period) led_state = 0;
     }
     if (mode == "incremental") {
         auto [raw_gate, raw_prev_gate] = getRawValues("gate", true);
@@ -211,9 +210,9 @@ Value DigitalData::getLEDValue() {
         int gaction = getAction(raw_gate, raw_prev_gate, "gate");
         if (baction == 1 || gaction == 1) {
             led_pulse_time = nowMs();
-            led_state = I(1);
+            led_state = 1;
         }
-        if (led_state == I(1) && nowMs() - led_pulse_time > led_period) led_state = I(0);
+        if (led_state == 1 && nowMs() - led_pulse_time > led_period) led_state = 0;
     }
     return led_state;
 }

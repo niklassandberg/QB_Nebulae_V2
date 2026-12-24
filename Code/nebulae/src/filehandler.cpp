@@ -67,13 +67,13 @@ void FileHandler::conformToSize() {
     for (auto &f : files) {
         std::error_code ec;
         double b = static_cast<double>(fs::file_size(f, ec)) / 1024.0 / 1024.0;
-        NLOG(log_, INFO, "File: %s is %s MB", f.c_str(), pyStr(F(b)).c_str());
+        NLOG(log_, INFO, "File: %s is %s MB", f.c_str(), numText(b).c_str());
         if (totalsize + b < maximum_capacity) {
             totalsize += b;
             files_to_load.push_back(f);
         }
     }
-    NLOG(log_, INFO, "Total Size: %s MB", pyStr(F(totalsize)).c_str());
+    NLOG(log_, INFO, "Total Size: %s MB", numText(totalsize).c_str());
     NLOG(log_, INFO, "Printing List of Loaded Files");
     NLOG(log_, INFO, "=============================");
     for (auto &f : files_to_load) NLOG(log_, INFO, "%s", f.c_str());

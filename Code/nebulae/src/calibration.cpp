@@ -15,14 +15,14 @@
 namespace neb {
 
 void CalibrationCollector::collect(const std::string &path) {
-    ControlHandler ch(nullptr, I(0), nullptr, "a_granularlooper", "instr", env);
+    ControlHandler ch(nullptr, 0, nullptr, "a_granularlooper", "instr", env);
     ch.updateAll();
     const int numSamps = 4096;
     const char *const names[] = {"start", "size", "density", "overlap", "blend", "window", "speed", "pitch"};
     std::map<std::string, double> avgs;
     for (int i = 0; i < numSamps; ++i) {
         ch.updateAll();
-        for (auto *name : names) avgs[name] += ch.channeldict.at(name)->getRawCVValue().number();
+        for (auto *name : names) avgs[name] += *ch.channeldict.at(name)->getRawCVValue();
     }
     if (!mountfs.empty()) std::system((mountfs + " rw").c_str());
     {

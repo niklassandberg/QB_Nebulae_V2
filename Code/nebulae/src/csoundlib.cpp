@@ -114,8 +114,8 @@ double *CsoundLib::channelPtr(const std::string &name, int flags) {
     return p;
 }
 
-void CsoundLib::setControlChannel(const std::string &name, const Value &value) {
-    if (csound_) setControlChannel_(csound_, name.c_str(), value.number());
+void CsoundLib::setControlChannel(const std::string &name, double value) {
+    if (csound_) setControlChannel_(csound_, name.c_str(), value);
 }
 
 std::vector<double> CsoundLib::table(int number) {

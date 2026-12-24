@@ -68,11 +68,11 @@ void disable() {
     lib->selem_set_playback_switch_all(hifi, 0);
 }
 
-void inputLevel(const Value &volume) {
+void inputLevel(double volume) {
     if (!enabled) return;
     if (!init()) return;
     if (!capture) return;
-    long v = static_cast<long>(std::max<long long>(0, std::min<long long>(31, toInt(volume))));
+    long v = static_cast<long>(std::max<long long>(0, std::min<long long>(31, static_cast<long long>(volume))));
     lib->selem_set_capture_volume(capture, LEFT, v);
     lib->selem_set_capture_volume(capture, RIGHT, v);
 }

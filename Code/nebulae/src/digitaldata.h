@@ -16,15 +16,15 @@ constexpr int DEFAULT_OUTPUT_PERIOD = 10;  // output to csound pulse in ms
 class DigitalData : public InputData {
 public:
     DigitalData(std::string name, int button_gate_mode, int gate_pin, int button_pin, ShiftRegister *sr,
-                std::string mode = "latching", std::string edge = "falling", Value maximum = I(1),
-                std::function<void()> longtouch_cb = nullptr, int inc_order = 0, Value init_val = I(0));
+                std::string mode = "latching", std::string edge = "falling", double maximum = 1,
+                std::function<void()> longtouch_cb = nullptr, int inc_order = 0, double init_val = 0);
 
     void setIgnoreHID(bool state) { ignore_button = state; }
     void setIgnoreGate(bool state) { ignore_gate = state; }
-    void setValue(const Value &val) override { state = val; }
+    void setValue(double val) override { state = val; }
     void setIncOrder(int val) { inc_order = val; }
     void setIgnoreNextButton() { ignore_next_btrig = true; }
-    void setOutputPeriod(const Value &ms) { output_period = ms; }
+    void setOutputPeriod(double ms) { output_period = ms; }
     void setMode(const std::string &mode, const std::string &edge);
     std::string getTrigSource() const { return trig_source; }
     int getAction(int state, int prev_state, const std::string &source) const;
@@ -33,19 +33,19 @@ public:
     void handle_button();
     void handle_gate();
     void handle_incremental_value();
-    Value getValue() override;
-    Value getLEDValue();
+    double getValue() override;
+    double getLEDValue();
 
     int b_state = 0, g_state = 0;
     int gate_pin, button_pin;
-    Value prev_state, state, led_state;
+    double prev_state, state, led_state;
     std::string edge, mode;
     double gate_pulse_time, button_pulse_time, led_pulse_time;
-    Value maximum;
+    double maximum;
     int time_held = 0;
     bool button_pressed = false;
     int long_press_time = 300;
-    Value output_period = I(DEFAULT_OUTPUT_PERIOD);
+    double output_period = DEFAULT_OUTPUT_PERIOD;
     int led_period = 40;
     bool ignore_next_btrig;
     std::string name;

@@ -8,7 +8,7 @@
 
 namespace neb {
 
-SCControlHandler::SCControlHandler(Csound *csound, const Value &numberFiles, const OrderedDict *configData,
+SCControlHandler::SCControlHandler(Csound *csound, int numberFiles, const ConfigBlock *configData,
                                    std::string instr, std::string bank, HandlerEnv env)
     : EncoderControlHandler(csound, numberFiles, configData, std::move(instr), std::move(bank), 0, std::move(env)) {}
 
@@ -96,7 +96,7 @@ bool SCControlHandler::waitForSclangPort(double timeout) {
     return false;
 }
 
-void SCControlHandler::loadScSynth(const Value &patch) {
+void SCControlHandler::loadScSynth(const std::string &patch) {
     nebio::sc_open();
     nebio::engine_start_listener();
     nebio::sc_set_synth_down();
@@ -105,7 +105,7 @@ void SCControlHandler::loadScSynth(const Value &patch) {
         nebio::sc_send("free");
         return;
     }
-    nebio::sc_load(pyStr(patch), sc_routes);
+    nebio::sc_load(patch, sc_routes);
     synthIsUpStatus();
 }
 

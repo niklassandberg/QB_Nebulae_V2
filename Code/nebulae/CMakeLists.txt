@@ -48,11 +48,11 @@ option(NEB_TESTS "Build the tests" ON)
 if(NEB_TESTS)
 
 # Runs a scenario against the port and writes or checks its trace.
-add_executable(scenario_runner tests/cpp/runner.cpp)
+add_executable(scenario_runner tests/cpp/runner.cpp tests/cpp/value.cpp)
 target_link_libraries(scenario_runner PRIVATE nebport)
 
 # Plain C++ unit tests of the port.
-add_executable(unit_tests tests/cpp/unit_tests.cpp)
+add_executable(unit_tests tests/cpp/unit_tests.cpp tests/cpp/value.cpp)
 target_link_libraries(unit_tests PRIVATE nebport)
 
 # ctest: the unit tests, and every scenario against its expected trace

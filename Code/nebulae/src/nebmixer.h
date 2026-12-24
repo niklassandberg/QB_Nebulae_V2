@@ -40,7 +40,7 @@ bool init(const std::string &device = "hw:sndrpiproto", const std::string &captu
 bool remove(const std::string &device = "hw:sndrpiproto");
 void enable();
 void disable();
-void inputLevel(const Value &volume);
+void inputLevel(double volume);
 void resetForTests();
 
 }  // namespace nebmixer

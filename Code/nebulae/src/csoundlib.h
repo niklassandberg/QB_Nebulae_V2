@@ -30,7 +30,7 @@ public:
     std::function<void()> onPerformanceThread;
 
     double *channelPtr(const std::string &name, int flags) override;
-    void setControlChannel(const std::string &name, const Value &value) override;
+    void setControlChannel(const std::string &name, double value) override;
     std::vector<double> table(int number) override;
 
 private:

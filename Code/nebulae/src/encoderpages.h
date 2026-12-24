@@ -30,27 +30,27 @@ extern const Colour HOLD_COLOUR;   // cyan
 extern const Colour HOLD2_COLOUR;  // orange
 
 // 0..1 to lo..hi: lin, exp (lo, hi > 0) or int (rounded); raw: the value as it is. Always a float.
-double scale(const Value &value, const Value &lo, const Value &hi, const std::string &curve);
-double pulse(const Value &now_ms);
+double scale(double value, double lo, double hi, const std::string &curve);
+double pulse(double now_ms);
 
 // A further destination of a page's value (a page: line given twice, e.g. to
 // /sclang/ and /scsynth/).
 struct PageTarget {
     std::string path;
-    Value lo, hi;
+    double lo, hi;
     std::string curve;
 };
 
 struct Page {
-    Page(std::string name, std::string path, Value lo, Value hi, std::string curve, Value value,
-         Value step = F(PAGE_STEP), std::vector<PageTarget> more = {})
-        : name(std::move(name)), path(std::move(path)), lo(std::move(lo)), hi(std::move(hi)),
-          curve(std::move(curve)), value(std::move(value)), step(std::move(step)), more(std::move(more)) {}
+    Page(std::string name, std::string path, double lo, double hi, std::string curve, double value,
+         double step = PAGE_STEP, std::vector<PageTarget> more = {})
+        : name(std::move(name)), path(std::move(path)), lo(lo), hi(hi), curve(std::move(curve)), value(value),
+          step(step), more(std::move(more)) {}
     std::string name, path;
-    Value lo, hi;
+    double lo, hi;
     std::string curve;
-    Value value;  // 0..1
-    Value step;
+    double value;  // 0..1
+    double step;
     std::vector<PageTarget> more;
 };
 
@@ -60,17 +60,17 @@ public:
                  std::optional<Colour> hold = std::nullopt);
     std::vector<std::string> names() const;
     Page &page();
-    void step(const Value &steps);
-    void move(const Value &amount);
+    void step(double steps);
+    void move(double amount);
     void nextPage();
     void startChoosing() { candidate = cv_target; }
     void setCandidate(bool on);  // on: the CV goes to the page shown; off: to none, if it went here
     bool candidateShown();
     bool commitCandidate();
-    Value withCV(const Page &page, const Value &cv) const;
-    std::vector<std::pair<std::string, double>> outputs(const Value &cv) const;
+    double withCV(const Page &page, double cv) const;
+    std::vector<std::pair<std::string, double>> outputs(double cv) const;
     Colour colour(long long index) const;
-    Value marked(long long index) const;  // True, or the hold colour / None
+    bool marked(long long index) const { return index > 0 || hold; }
 
     std::string encoder;
     std::vector<Page *> pages;
@@ -86,12 +86,12 @@ class PageState {
 public:
     explicit PageState(std::string path) : path(std::move(path)) {}
     void load(const EncoderMap &encoders);
-    void changed(const Value &now) { dirty_time = now; }
-    void saveIfDue(const Value &now, const EncoderMap &encoders);
+    void changed(double now) { dirty_time = now; }
+    void saveIfDue(double now, const EncoderMap &encoders);
     void save(const EncoderMap &encoders);
 
     std::string path;
-    Value dirty_time;  // None: nothing to save
+    std::optional<double> dirty_time;  // none: nothing to save
 
 private:
     Logger log_{"PageState"};

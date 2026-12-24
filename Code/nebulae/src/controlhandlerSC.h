@@ -16,7 +16,7 @@ bool udpTableHasPort(const std::string &table, const std::string &port);
 
 class SCControlHandler : public EncoderControlHandler {
 public:
-    SCControlHandler(Csound *csound, const Value &numberFiles, const OrderedDict *configData,
+    SCControlHandler(Csound *csound, int numberFiles, const ConfigBlock *configData,
                      std::string instr = "a_granularlooper", std::string bank = "instr",
                      HandlerEnv env = HandlerEnv());
 
@@ -36,7 +36,7 @@ public:
     bool waitForSclangPort(double timeout = 30.0);
     // A refused patch is not loaded: sclang frees the old one, so the bank
     // stays silent.
-    void loadScSynth(const Value &patch);
+    void loadScSynth(const std::string &patch);
     void closeScSynthProcess();
 
     std::vector<std::pair<std::string, int>> scsynth_buses;  // name -> control bus of its "/scsynth/<name>" lines

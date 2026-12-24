@@ -93,7 +93,7 @@ class Csound {
 public:
     virtual ~Csound() = default;
     virtual double *channelPtr(const std::string &name, int flags) = 0;
-    virtual void setControlChannel(const std::string &name, const Value &value) = 0;
+    virtual void setControlChannel(const std::string &name, double value) = 0;
     virtual std::vector<double> table(int number) = 0;
 };
 

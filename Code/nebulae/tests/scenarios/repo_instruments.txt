@@ -1,0 +1,3 @@
+# Every instrument in the repository reads without an error (only the
+# failing files are in the trace, so a new instrument does not change it).
+nc.repo

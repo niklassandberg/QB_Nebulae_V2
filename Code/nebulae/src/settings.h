@@ -2,6 +2,7 @@
 // "key,value" per line) over its defaults (defaultnebsettings.txt).
 #pragma once
 
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -11,17 +12,20 @@
 
 namespace neb {
 
-// A dict: insertion order, an update keeps the key's place.
+// key -> its text, in the file's order; an update keeps the key's place.
 class OrderedDict {
 public:
     bool has(const std::string &k) const;
-    const Value &at(const std::string &k) const;  // PyError KeyError
-    void set(const std::string &k, const Value &v);
-    const std::vector<std::pair<std::string, Value>> &items() const { return items_; }
+    const std::string &at(const std::string &k) const;  // PyError KeyError
+    void set(const std::string &k, const std::string &v);
+    const std::vector<std::pair<std::string, std::string>> &items() const { return items_; }
 
 private:
-    std::vector<std::pair<std::string, Value>> items_;
+    std::vector<std::pair<std::string, std::string>> items_;
 };
+
+// An instrument's nebconfig block: key -> the texts after it.
+using ConfigBlock = std::map<std::string, std::vector<std::string>>;
 
 extern bool remountFs;  // neb_globals.remount_fs
 // mountfs.sh rw or ro: the Pi's root file system, when remountFs.
@@ -29,15 +33,16 @@ void mountFs(const char *mode);
 
 class SettingManager {
 public:
-    explicit SettingManager(const OrderedDict *config);  // nullptr: None
+    explicit SettingManager(const ConfigBlock *config);  // nullptr: None
     void read();
     void write();
-    void update(const Value &now);
-    Value getDefault(const std::string &key) const;  // None when not a default
-    Value load(const std::string &key) const;        // None when not a setting
-    Value getLastUpdate() const { return lastUpdate; }
+    void update(double now);
+    // None when there is none; PyError ValueError when it is not a number.
+    std::optional<double> getDefault(const std::string &key) const;
+    std::optional<double> load(const std::string &key) const;
+    double getLastUpdate() const { return lastUpdate; }
     bool hasSetting(const std::string &key) const { return settingDict.has(key); }
-    void save(const std::string &key, const Value &value) { mutable_().set(key, value); }
+    void save(const std::string &key, double value) { mutable_().set(key, numText(value)); }
     void populateDict(const std::vector<std::string> &lines, OrderedDict &dict);
     void populateDefaultDict(const std::vector<std::string> &lines, OrderedDict &dict);
 
@@ -47,11 +52,11 @@ public:
         if (!haveMutable) throw PyError("AttributeError", "'SettingManager' object has no attribute 'mutableSettings'");
         return mutableSettings;
     }
-    const OrderedDict *configData;
+    const ConfigBlock *configData;
     std::string filename = "nebsettings.txt";
     std::string defaultsfilename = "defaultnebsettings.txt";
     std::string filepath = "/home/alarm/QB_Nebulae_V2/Code/config/";
-    Value lastUpdate = I(0);
+    double lastUpdate = 0;
     std::vector<std::string> lines;
 
 private:
