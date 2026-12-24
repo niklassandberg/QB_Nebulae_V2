@@ -316,7 +316,6 @@ void Nebulae::start_engine(const std::string &bank, const std::string &name) {
         launch_bootled();
         // Csound's instance is used up: start() makes a new one.
         if (csound_running) cleanup();
-        currentInstr = name;
         host.reloadKeeping(bank, name);
         host.setupConductor(orc_handle);
         orc_handle.refreshFileHandler();
@@ -338,6 +337,8 @@ void Nebulae::start_engine(const std::string &bank, const std::string &name) {
             close_engine();
             reuse = false;
         }
+        // After close_engine(), which logs the instrument it stops.
+        currentInstr = name;
         writeBootInstr(jack);
         if (bank != "supercollider") host.quitScsynth();
         host.startJack(jack);
