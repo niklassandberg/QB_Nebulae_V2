@@ -22,5 +22,6 @@ fi
 [ "$1" = "check" ] && exit 1
 
 rm -f "$STAMP"
-cmake -S "$SRC" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release && cmake --build "$BUILD" -- -j3 || exit 1
+. /home/alarm/QB_Nebulae_V2/Code/scripts/ccache.sh
+cmake -S "$SRC" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release $CCACHE_CMAKE && cmake --build "$BUILD" -- -j3 || exit 1
 stamp > "$STAMP"

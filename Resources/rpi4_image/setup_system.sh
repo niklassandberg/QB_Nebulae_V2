@@ -12,7 +12,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 LF=$NEB/Code/localfiles
 
 echo "== packages"
-pacman -S --noconfirm --needed sudo alsa-utils csound dnsmasq hostapd i2c-tools \
+pacman -S --noconfirm --needed sudo alsa-utils ccache csound dnsmasq hostapd i2c-tools \
     libgpiod liblo netctl dhcpcd pd python python-pip python-cherrypy python-numpy \
     raspberrypi-utils unzip usbutils which wireless_tools iw net-tools dialog \
     dosfstools jack2 jack-example-tools git base-devel cmake pkgconf >/dev/null 2>&1

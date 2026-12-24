@@ -34,8 +34,9 @@ fi
 
 rm -f "$STAMP" "$BUILDING_MODE" $RESULT
 echo 0 > $PROGRESS
+. "$ROOT/Code/scripts/ccache.sh"
 {
-    cmake -S "$SRC" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DNEB_TESTS=OFF \
+    cmake -S "$SRC" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DNEB_TESTS=OFF $CCACHE_CMAKE \
         && cmake --build "$BUILD" -- -j3
     echo $? > $RESULT
 } 2>&1 | while IFS= read -r line
