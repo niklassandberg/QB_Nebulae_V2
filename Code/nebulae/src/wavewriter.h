@@ -35,7 +35,10 @@ public:
     std::string fpath, outpath;
     std::optional<long long> num_written;  // unset: buffer_cnt.txt had only blank lines
     std::string default_name = "neb_buffer_", extension = ".wav";
-    int nchannels = 2, sampwidth = 2, framerate = 48000;
+    // false: 32-bit float samples as Csound has them (lossless, peaks above
+    // 0 dBFS kept); true: 16 bits, rounded and clipped to the range.
+    bool pcm16 = false;
+    int nchannels = 2, framerate = 48000;
     std::function<DiskSpace(const std::string &)> statvfs;  // os.statvfs("/mnt/memory")
 
 private:

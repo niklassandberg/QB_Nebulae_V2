@@ -11,6 +11,7 @@
 //   csound_rt_priority=70  SCHED_FIFO 1-99, 0 = normal (by hand)
 //   gate_interrupts=off    off: gates polled with a Schmitt trigger hold-off; on: interrupts
 //   gate_holdoff_ms=5.0    0-100, only with gate_interrupts=off
+//   buffer_16bit=off       the record buffer's WAV: off 32-bit float (as Csound has it), on 16-bit
 // A missing or invalid value keeps its default.
 #pragma once
 
@@ -85,11 +86,13 @@ public:
     bool nebioFastGpio() const { return locked(nebioFastGpio_); }
     long long csoundRtPriority() const { return locked(csoundRtPriority_); }
     bool gateInterrupts() const { return locked(gateInterrupts_); }
+    bool buffer16Bit() const { return locked(buffer16Bit_); }
     double gateHoldoffMs() const { return locked(gateHoldoffMs_); }
 
     void applyAtStart();
     bool setPowerRegulator(const std::string &value);  // true: the Pi must restart
     void setNoPwm(bool on);
+    void setBuffer16Bit(bool on);
     void setLedStagger(bool on);
     void setServicesQuiet(bool on);
     void setWifiOn(bool on);
@@ -127,6 +130,7 @@ private:
     bool nebioFastGpio_ = false;
     long long csoundRtPriority_ = 70;  // below jackd's 75
     bool gateInterrupts_ = false;
+    bool buffer16Bit_ = false;
     double gateHoldoffMs_ = config::GATE_HOLDOFF_DEFAULT_MS;
 
     mutable std::mutex mutex_;

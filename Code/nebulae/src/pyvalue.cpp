@@ -11,19 +11,6 @@
 
 namespace neb {
 
-// Correctly rounded decimal text (glibc printf: exact value, ties to even),
-// read back: what Python's round() does.
-double pyRound(double x, int ndigits) {
-    if (!std::isfinite(x)) return x;
-    char buf[400];
-    std::snprintf(buf, sizeof buf, "%.*f", ndigits, x);
-    double r = std::strtod(buf, nullptr);
-    return r == 0.0 ? std::copysign(0.0, x) : r;
-}
-
-// round(x) is an int: no negative zero.
-double pyRound0(double x) { return std::nearbyint(x) + 0.0; }
-
 std::string pyRepr(double x) {
     if (std::isnan(x)) return "nan";
     if (std::isinf(x)) return x > 0 ? "inf" : "-inf";

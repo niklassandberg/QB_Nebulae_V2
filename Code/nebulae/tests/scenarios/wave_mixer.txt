@@ -1,22 +1,24 @@
 # wavewriter.py and nebmixer.py
 mkdir memory
 wav.new w
+# 16 bits (buffer_16bit=on); 32-bit float below
+wav.pcm16 w 1
 file.read buffer_cnt.txt
 usb.calls
 wav.write w i:300 300 tri
-file.hex memory/neb_buffer_0.wav
+ls memory0.wav
 file.read buffer_cnt.txt
 usb.calls
 wav.write w f:1000.9 1000 ramp
-file.hex memory/neb_buffer_1.wav
+ls memory1.wav
 wav.write w i:0 10 tri
 wav.write w i:-5 10 tri
 wav.write w s:20 20 tri
 wav.write w s:2.5 20 tri
-file.hex memory/neb_buffer_2.wav
+ls memory2.wav
 # length longer than the data: only the data
 wav.write w i:500 120 zero
-file.hex memory/neb_buffer_2.wav
+ls memory2.wav
 # left and right of different length
 wav.write w i:100 100 tri 50
 file.read memory/neb_buffer_3.wav
@@ -91,3 +93,8 @@ mx.init
 mx.reset lib
 mx.fail snd_mixer_selem_set_capture_volume
 mx.inputLevel i:3
+# 32-bit float (the default): the samples as they are, peaks over 1 kept
+mkdir memory
+wav.pcm16 w 0
+wav.write w i:8 8 tri
+file.hex memory/neb_buffer_6.wav

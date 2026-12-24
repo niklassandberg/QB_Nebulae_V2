@@ -62,8 +62,8 @@ void DigitalData::setMode(const std::string &mode_, const std::string &edge_) {
     ignore_next_btrig = edge == "falling";
 }
 
-int DigitalData::getAction(int st, int prev, const std::string &source) const {
-    if (edge == "rising" || source == "gate") return (prev == 0 && st == 1) ? 1 : 0;
+int DigitalData::getAction(int st, int prev, bool gate) const {
+    if (edge == "rising" || gate) return (prev == 0 && st == 1) ? 1 : 0;
     if (edge == "falling") return (prev == 1 && st == 0) ? 1 : 0;
     return 0;
 }
@@ -81,8 +81,7 @@ void DigitalData::updateLongPress(int raw_button) {
     }
 }
 
-std::pair<int, int> DigitalData::getRawValues(const std::string &controltype, bool skip_update) {
-    bool gate = controltype == "gate";
+std::pair<int, int> DigitalData::getRawValues(bool gate, bool skip_update) {
     const std::string &src = gate ? gate_src : button_src;
     if (src.empty()) throw PyError("AttributeError", "'DigitalData' object has no attribute 'gate_src'");
     if (src == "GPIO") {
@@ -106,8 +105,8 @@ std::pair<int, int> DigitalData::getRawValues(const std::string &controltype, bo
 
 void DigitalData::handle_button() {
     if (ignore_button) return;
-    auto [raw_button, raw_prev_button] = getRawValues("button");
-    int action = getAction(raw_button, raw_prev_button, "button");
+    auto [raw_button, raw_prev_button] = getRawValues(false);
+    int action = getAction(raw_button, raw_prev_button, false);
     if (edge == "falling") updateLongPress(raw_button);
     if (ignore_next_btrig) {
         if (action == 1) {
@@ -139,8 +138,8 @@ void DigitalData::handle_button() {
 void DigitalData::handle_gate() {
     if (is_alt) ignore_gate = true;
     if (ignore_gate) return;
-    auto [raw_gate, raw_prev_gate] = getRawValues("gate");
-    int action = getAction(raw_gate, raw_prev_gate, "gate");
+    auto [raw_gate, raw_prev_gate] = getRawValues(true);
+    int action = getAction(raw_gate, raw_prev_gate, true);
     if (mode == "triggered") {
         if (action == 1) {
             gate_pulse_time = nowMs();
@@ -204,10 +203,10 @@ double DigitalData::getLEDValue() {
         if (led_state == 1 && nowMs() - led_pulse_time > led_period) led_state = 0;
     }
     if (mode == "incremental") {
-        auto [raw_gate, raw_prev_gate] = getRawValues("gate", true);
-        auto [raw_button, raw_prev_button] = getRawValues("button", true);
-        int baction = getAction(raw_button, raw_prev_button, "button");
-        int gaction = getAction(raw_gate, raw_prev_gate, "gate");
+        auto [raw_gate, raw_prev_gate] = getRawValues(true, true);
+        auto [raw_button, raw_prev_button] = getRawValues(false, true);
+        int baction = getAction(raw_button, raw_prev_button, false);
+        int gaction = getAction(raw_gate, raw_prev_gate, true);
         if (baction == 1 || gaction == 1) {
             led_pulse_time = nowMs();
             led_state = 1;

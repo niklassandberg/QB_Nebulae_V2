@@ -1,5 +1,7 @@
 #include "ui.h"
 
+#include "fastmath.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -34,14 +36,8 @@ bool contains(const std::vector<std::string> &list, const std::string &x) {
     return std::find(list.begin(), list.end(), x) != list.end();
 }
 
-long long nowMs() { return static_cast<long long>(pyRound0(clock().time() * 1000)); }
-
-// Python's // and % on ints (floor).
-long long floorDiv(long long a, long long b) {
-    long long q = a / b;
-    return (a % b != 0 && ((a < 0) != (b < 0))) ? q - 1 : q;
-}
-long long floorMod(long long a, long long b) { return a - floorDiv(a, b) * b; }
+// lround: to the nearest whole number, halves away from zero.
+long long nowMs() { return std::llround(clock().time() * 1000); }
 
 void runCommand(const std::vector<std::string> &command) {
     std::string line;
@@ -353,7 +349,7 @@ void UserInterface::set_speed_amount() {
     } else {
         if (now > speed_delay) speed_delay = -1;
     }
-    speed_amount = std::min(1.0, std::max(0.0, speed_amount));
+    speed_amount = clampTo(speed_amount, 0.0, 1.0);
     if (clicked_speed() == 1) {
         speed_delay = now + encoder_delay_time;
         speed_amount = speed_amount > 0.62 && speed_amount < 0.63 ? .375 : .625;
@@ -366,7 +362,7 @@ void UserInterface::set_alt_speed_amount() {
     int inc = get_delta("speed");
     // one step per reading, however fast it is turned
     if (inc != 0) alt_speed_amount += inc > 0 ? 1 : -1;
-    alt_speed_amount = std::min(32.0, std::max(0.0, alt_speed_amount));
+    alt_speed_amount = clampTo(alt_speed_amount, 0.0, 32.0);
     if (clicked_speed() == 1) alt_speed_amount = 23;  // 23/32 = 0 dB input gain
     controlhandler->setAltValue("speed_alt", alt_speed_amount);
 }
@@ -439,7 +435,7 @@ void UserInterface::drawPageLeds(const std::string &name, EncoderPages &pages) {
         return;
     }
     double value = pages.withCV(pages.page(), enc.encoderCV(name));
-    auto [neg_color, neg_bright, pos_color, pos_bright] = pitchLeds(pyRound(value, 4));
+    auto [neg_color, neg_bright, pos_color, pos_bright] = pitchLeds(roundDecimals<4>(value));
     if (pages.marked(index)) {
         Colour c = pages.colour(index);
         nebio::Color page{static_cast<double>(c[0]), static_cast<double>(c[1]), static_cast<double>(c[2])};
@@ -620,7 +616,7 @@ void UserInterface::update_speed(const std::string &mode_) {
 void UserInterface::updateLedDim() {
     int inc = get_delta("speed");
     if (inc != 0) {
-        led_dim = std::min(1.0, std::max(0.0, pyRound(led_dim + LED_DIM_STEP * inc, 2)));
+        led_dim = clampTo(roundDecimals<2>(led_dim + LED_DIM_STEP * inc), 0.0, 1.0);
         nebio::led_set_dim(led_dim);
     }
     if (draw_leds) {
@@ -685,6 +681,7 @@ void UserInterface::applyWebRequest() {
     bool restart = has("power_regulator") && cs.setPowerRegulator(request.at("power_regulator"));
     // Last: off cuts the page's own connection.
     if (has("wifi")) cs.setWifiOn(on("wifi"));
+    if (has("buffer_16bit")) cs.setBuffer16Bit(on("buffer_16bit"));
     if (script_fhandle) script_fhandle->refresh();
     if (restart) {
         NLOG(log_, INFO, "Power regulator %s: restarting the Pi (nohlt)", request.at("power_regulator").c_str());
@@ -792,7 +789,7 @@ void UserInterface::set_pitch_amount() {
     } else {
         if (now > pitch_delay) pitch_delay = -1;
     }
-    pitch_amount = std::min(1.0, std::max(0.0, pitch_amount));
+    pitch_amount = clampTo(pitch_amount, 0.0, 1.0);
     if (clicked_pitch() == 1) {
         pitch_delay = now + encoder_delay_time;
         pitch_amount = 0.60;
@@ -835,12 +832,12 @@ void UserInterface::set_pitch_leds(const std::string &mode_) {
     }
     nebio::Color purple{511, 0, 4095};  // octave 5 (5V)
     if (mode_ == "normal" || mode_ == "puredata" || mode_ == "supercollider" || mode_ == "programs") {
-        auto [neg_color, neg_bright, pos_color, pos_bright] = pitchLeds(pyRound(controlhandler->getValue("pitch"), 4));
+        auto [neg_color, neg_bright, pos_color, pos_bright] = pitchLeds(roundDecimals<4>(controlhandler->getValue("pitch")));
         set_rgb("pitch_neg", neg_color.red(), neg_color.green(), neg_color.blue(), neg_bright);
         set_rgb("pitch_pos", pos_color.red(), pos_color.green(), pos_color.blue(), pos_bright);
     } else if (mode_ == "secondary controls") {
         nebio::Color tempc = purple;
-        double amt = pyRound(controlhandler->getAltValue("pitch_alt"), 3);
+        double amt = roundDecimals<3>(controlhandler->getAltValue("pitch_alt"));
         double pos_bright = (amt - 0.5) * 2.0;
         double neg_bright = ((1.0 - amt) - 0.5) * 2.0;
         if (pos_bright < 0.0)
@@ -1024,7 +1021,7 @@ std::tuple<nebio::Color, double, nebio::Color, double> UserInterface::pitchLeds(
 }
 
 void UserInterface::turnConfigPage() {
-    long long pages = std::max(1LL, -floorDiv(-script_fhandle->numFiles(), CONFIG_PAGE_SIZE));
+    long long pages = std::max(1LL, ceilDiv(script_fhandle->numFiles(), CONFIG_PAGE_SIZE));
     config_page_acc += get_delta("pitch");
     long long page = floorDiv(controlhandler->getInstrSelOffset(), CONFIG_PAGE_SIZE);
     // int(acc / steps): toward zero

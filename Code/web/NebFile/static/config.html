@@ -218,6 +218,19 @@ input[type=number]:invalid { border-color: var(--warn); }
         </div>
     </div>
 
+    <h2>Record buffer</h2>
+    <div class="card">
+        <div class="row" data-key="buffer_16bit">
+            <div class="name">16-bit WAV <button type="button" class="info" aria-label="About">i</button></div>
+            <div class="control"><label class="switch"><input type="checkbox" name="buffer_16bit"><span class="slider-knob"></span></label></div>
+            <div class="tip">How the record buffer is saved to the USB stick (neb_buffer_N.wav).
+                Off (default): 32-bit float, the samples exactly as Csound has them; nothing is lost and peaks above
+                0 dBFS are kept. Computers, DAWs and Nebulae itself read it; some hardware samplers do not.
+                On: 16-bit, half the size, so it is written to the stick in about half the time; every player and
+                sampler reads it. The samples are rounded to 16 bits and peaks above 0 dBFS are clipped.</div>
+        </div>
+    </div>
+
     <h2>Nebulae</h2>
     <div class="card">
         <div class="row" data-key="restart">
@@ -241,7 +254,7 @@ input[type=number]:invalid { border-color: var(--warn); }
 (function () {
     var RATES = ["nebio_scan_hz", "nebio_digital_hz", "nebio_adc_hz"];
     var KEYS = ["wifi", "power_regulator", "no_pwm", "led_stagger", "services_quiet", "led_dim",
-                "gate_interrupts", "gate_holdoff_ms", "nebio_fast_gpio"].concat(RATES);
+                "gate_interrupts", "gate_holdoff_ms", "nebio_fast_gpio", "buffer_16bit"].concat(RATES);
     var form = document.getElementById("form");
     var saveBtn = document.getElementById("save");
     var cancelBtn = document.getElementById("cancel");

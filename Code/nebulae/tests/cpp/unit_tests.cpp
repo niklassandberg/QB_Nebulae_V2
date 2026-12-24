@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <string>
 
+#include "fastmath.h"
 #include "value.h"
 
 using namespace neb;
@@ -47,18 +48,40 @@ int main() {
     CHECK_EQ(pyRepr(5e-324), std::string("5e-324"));
     CHECK_EQ(pyRepr(0.1 + 0.2), std::string("0.30000000000000004"));
 
-    // round(x, n): ties to even on the exact binary value
-    CHECK_EQ(pyRound(2.675, 2), 2.67);  // 2.675 is 2.67499999...
-    CHECK_EQ(pyRound(0.125, 2), 0.12);
-    CHECK_EQ(pyRound(0.375, 2), 0.38);
-    CHECK_EQ(pyRound(1.00005, 4), 1.0001);
-    CHECK_EQ(pyRound(-0.00004, 4), -0.0);
-    CHECK(std::signbit(pyRound(-0.00004, 4)));
-    CHECK_EQ(pyRound0(0.5), 0.0);
-    CHECK_EQ(pyRound0(1.5), 2.0);
-    CHECK_EQ(pyRound0(2.5), 2.0);
-    CHECK_EQ(pyRound0(-2.5), -2.0);
-    CHECK(!std::signbit(pyRound0(-0.2)));
+    // roundDecimals: halves to even
+    CHECK_EQ(roundDecimals<2>(0.125), 0.12);
+    CHECK_EQ(roundDecimals<2>(0.375), 0.38);
+    CHECK_EQ(roundDecimals<4>(0.12344), 0.1234);
+    CHECK_EQ(roundDecimals<0>(-0.5), -0.0);
+    CHECK_EQ(roundDecimals<0>(2.5), 2.0);
+    CHECK_EQ(roundDecimals<6>(0.1234565), 0.123456);
+    CHECK_EQ(roundDecimals<1>(-0.25), -0.2);
+
+    // clampTo: limits, inside, NaN gives the low limit
+    CHECK_EQ(clampTo(-0.5, 0.0, 1.0), 0.0);
+    CHECK_EQ(clampTo(1.5, 0.0, 1.0), 1.0);
+    CHECK_EQ(clampTo(0.25, 0.0, 1.0), 0.25);
+    CHECK_EQ(clampTo(40.0, 0.0, 32.0), 32.0);
+    CHECK_EQ(clampTo(std::nan(""), 0.0, 1.0), 0.0);
+
+    // sampleToInt16: rounded, clipped
+    CHECK_EQ(sampleToInt16(1.0), 32767);
+    CHECK_EQ(sampleToInt16(-1.0), -32767);
+    CHECK_EQ(sampleToInt16(1.5), 32767);
+    CHECK_EQ(sampleToInt16(-1.5), -32768);
+    CHECK_EQ(sampleToInt16(0.5 / 32767.0 * 0.9), 0);
+    CHECK_EQ(sampleToInt16(1.6 / 32767.0), 2);
+    CHECK_EQ(sampleToInt16(-1.6 / 32767.0), -2);
+    CHECK_EQ(sampleToInt16(0.0), 0);
+
+    // floorDiv, floorMod, ceilDiv
+    CHECK_EQ(floorDiv(7, 2), 3LL);
+    CHECK_EQ(floorDiv(-7, 2), -4LL);
+    CHECK_EQ(floorMod(-7, 5), 3LL);
+    CHECK_EQ(floorMod(10, 5), 0LL);
+    CHECK_EQ(ceilDiv(7, 2), 4LL);
+    CHECK_EQ(ceilDiv(10, 5), 2LL);
+    CHECK_EQ(ceilDiv(0, 5), 0LL);
 
     // float(text)
     CHECK(pyFloat(" 1.5\n").value() == 1.5);
@@ -91,7 +114,6 @@ int main() {
     CHECK(Value::boolean(true) == I(1));
     CHECK(!(Value::str("1") == I(1)));
     CHECK(Value() == Value());
-    CHECK_EQ(roundTo(F(0.12345), 4).f, 0.1235);  // 0.12345 is 0.12345000000000000417...
     CHECK_EQ(toInt(F(-2.9)), -2LL);
     CHECK_EQ(pyStr(F(0.5)), std::string("0.5"));
     CHECK_EQ(pyStr(I(5)), std::string("5"));

@@ -15,8 +15,6 @@ struct PyError : std::runtime_error {
     PyError(const std::string &t, const std::string &msg) : std::runtime_error(msg), type(t) {}
 };
 
-double pyRound(double x, int ndigits);  // round(x, ndigits)
-double pyRound0(double x);              // float(round(x)): half to even
 std::string pyRepr(double x);           // repr(float)
 std::string numText(double x);          // a number in one form: 0, 23, 0.625
 

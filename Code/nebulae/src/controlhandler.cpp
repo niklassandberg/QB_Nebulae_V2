@@ -1,5 +1,7 @@
 #include "controlhandler.h"
 
+#include <cmath>
+
 #include "configsettings.h"
 #include "digitaldata.h"
 #include "nebio.h"
@@ -22,7 +24,8 @@ double needNumber(std::optional<double> v) {
 // A value for a log line: None when there is none.
 std::string opt(std::optional<double> v) { return v ? numText(*v) : "None"; }
 
-long long nowMs() { return static_cast<long long>(pyRound0(clock().time() * 1000)); }
+// lround: to the nearest whole number, halves away from zero.
+long long nowMs() { return std::llround(clock().time() * 1000); }
 
 ControlChannel &find(const std::map<std::string, ControlChannel *> &dict, const std::string &name) {
     auto it = dict.find(name);
@@ -480,6 +483,7 @@ void ControlHandler::writeBufferToAudioFile() {
             std::vector<double> left = csound_->table(200), right = csound_->table(201);
             NLOG(log_, INFO, "Jumping to WaveWriter");
             if (env_.writer) {
+                env_.writer->pcm16 = configSettings().buffer16Bit();
                 success = env_.writer->WriteStereoWaveFile(left, right, length);
                 NLOG(log_, INFO, "Finished Writing Buffer");
             } else {

@@ -1,5 +1,7 @@
 #include "configsettings.h"
 
+#include "fastmath.h"
+
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -37,24 +39,18 @@ std::function<bool()> kernelHasNohlt = [] {
 
 const std::vector<std::string> POWER_REGULATOR = {"off", "yield", "shell", "nohlt"};
 const std::vector<std::string> ON_OFF = {"no_pwm", "led_stagger", "services_quiet", "wifi", "gate_interrupts",
-                                         "nebio_fast_gpio"};
+                                         "nebio_fast_gpio", "buffer_16bit"};
 const std::vector<std::string> NEBIO_RATES = {"nebio_scan_hz", "nebio_digital_hz", "nebio_adc_hz"};
 const std::vector<std::string> LOG_LEVELS = {"DEBUG", "STATS", "INFO", "WARNING", "ERROR", "CRITICAL"};
 
 namespace {
 bool in(const std::vector<std::string> &v, const std::string &s) { return std::find(v.begin(), v.end(), s) != v.end(); }
-
-// min(hi, max(lo, v)) as Python evaluates it.
-double clampF(double v, double lo, double hi) {
-    double m = v > lo ? v : lo;
-    return m < hi ? m : hi;
-}
 }  // namespace
 
 namespace {
 std::optional<double> holdoffMs(double ms) {
     if (!(0.0 <= ms && ms <= GATE_HOLDOFF_MAX_MS)) return std::nullopt;
-    return pyRound(ms, 1);
+    return roundDecimals<1>(ms);
 }
 }  // namespace
 
@@ -78,7 +74,7 @@ Request checkedRequest(const std::map<std::string, std::string> &values) {
     for (auto &key : ON_OFF)
         if (auto v = get(key); v && (*v == "on" || *v == "off")) out[key] = *v;
     if (auto v = get("led_dim")) {
-        if (auto f = pyFloat(*v)) out["led_dim"] = numText(pyRound(clampF(*f, 0.0, 1.0), 2));
+        if (auto f = pyFloat(*v)) out["led_dim"] = numText(roundDecimals<2>(clampTo(*f, 0.0, 1.0)));
     }
     for (auto &key : NEBIO_RATES) {
         if (auto v = get(key)) {
@@ -219,7 +215,7 @@ void ConfigSettings::load() {
     onOff("services_quiet", servicesQuiet_);
     onOff("wifi", wifiOn_);
     if (auto v = get("led_dim")) {
-        if (auto d = pyFloat(*v)) ledDim_ = clampF(*d, 0.0, 1.0);
+        if (auto d = pyFloat(*v)) ledDim_ = clampTo(*d, 0.0, 1.0);
     }
     std::string level = get("log_level") ? *get("log_level") : "";
     for (auto &c : level) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
@@ -229,6 +225,7 @@ void ConfigSettings::load() {
     nebioAdcHz_ = rate(str("nebio_adc_hz"), nebioAdcHz_);
     onOff("nebio_fast_gpio", nebioFastGpio_);
     onOff("gate_interrupts", gateInterrupts_);
+    onOff("buffer_16bit", buffer16Bit_);
     if (auto h = holdoff(str("gate_holdoff_ms"))) gateHoldoffMs_ = *h;
     if (auto v = get("csound_rt_priority")) {
         if (auto p = pyInt(*v); p && 0 <= *p && *p <= 99) csoundRtPriority_ = *p;
@@ -279,9 +276,10 @@ NEB_ON_OFF_SETTER(setServicesQuiet, servicesQuiet_, "Services no sounds: %s",
 NEB_ON_OFF_SETTER(setWifiOn, wifiOn_, "Wi-Fi %s", runInBackground({{WIFI_SCRIPT, on ? "on" : "off"}}))
 NEB_ON_OFF_SETTER(setNebioFastGpio, nebioFastGpio_, "nebio fast GPIO: %s", (void)0)
 NEB_ON_OFF_SETTER(setGateInterrupts, gateInterrupts_, "Gate interrupts: %s", (void)0)
+NEB_ON_OFF_SETTER(setBuffer16Bit, buffer16Bit_, "Record buffer WAV 16 bit: %s", (void)0)
 
 void ConfigSettings::setLedDim(double value) {
-    double v = pyRound(clampF(value, 0.0, 1.0), 2);
+    double v = roundDecimals<2>(clampTo(value, 0.0, 1.0));
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (v == ledDim_) return;
@@ -333,11 +331,12 @@ void ConfigSettings::save() {
     std::snprintf(buf, sizeof buf,
                   "power_regulator=%s\nno_pwm=%s\nled_stagger=%s\nservices_quiet=%s\nwifi=%s\nled_dim=%.2f\n"
                   "log_level=%s\nnebio_scan_hz=%lld\nnebio_digital_hz=%lld\nnebio_adc_hz=%lld\n"
-                  "nebio_fast_gpio=%s\ncsound_rt_priority=%lld\ngate_interrupts=%s\ngate_holdoff_ms=%.1f\n",
+                  "nebio_fast_gpio=%s\ncsound_rt_priority=%lld\ngate_interrupts=%s\ngate_holdoff_ms=%.1f\n"
+                  "buffer_16bit=%s\n",
                   powerRegulator_.c_str(), noPwm_ ? "on" : "off", ledStagger_ ? "on" : "off",
                   servicesQuiet_ ? "on" : "off", wifiOn_ ? "on" : "off", ledDim_, logLevel_.c_str(), nebioScanHz_,
                   nebioDigitalHz_, nebioAdcHz_, nebioFastGpio_ ? "on" : "off", csoundRtPriority_,
-                  gateInterrupts_ ? "on" : "off", gateHoldoffMs_);
+                  gateInterrupts_ ? "on" : "off", gateHoldoffMs_, buffer16Bit_ ? "on" : "off");
     std::string err;
     if (!writeSynced(CONFIG_FILE, buf, err))
         NLOG(cfgLog(), ERROR, "Could not save %s: %s", CONFIG_FILE.c_str(), err.c_str());

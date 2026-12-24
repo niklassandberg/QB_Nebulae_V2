@@ -1,5 +1,7 @@
 #include "encoderpages.h"
 
+#include "fastmath.h"
+
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -29,19 +31,7 @@ const Colour HOLD_COLOUR = {0, 4095, 4095};
 const Colour HOLD2_COLOUR = {4095, 2000, 0};
 
 namespace {
-// Python's max(0.0, v) and min(1.0, v): the first argument unless the other is bigger/smaller.
-double clamp01(double v) {
-    double m = v > 0.0 ? v : 0.0;
-    return m < 1.0 ? m : 1.0;
-}
-
-double pyMod(double a, double b) {
-    if (b == 0.0) throw PyError("ZeroDivisionError", "float modulo");
-    double m = std::fmod(a, b);
-    if (m != 0.0 && ((b < 0) != (m < 0))) m += b;
-    else if (m == 0.0) m = std::copysign(0.0, b);
-    return m;
-}
+double clamp01(double v) { return clampTo(v, 0.0, 1.0); }
 
 // Length of a str.splitlines() separator at text[i] (UTF-8), 0 if none.
 size_t lineBreak(const std::string &text, size_t i) {
@@ -103,13 +93,14 @@ double scale(double value, double lo, double hi, const std::string &curve) {
     if (curve == "int") {
         if (std::isnan(out)) throw PyError("ValueError", "cannot convert float NaN to integer");
         if (std::isinf(out)) throw PyError("OverflowError", "cannot convert float infinity to integer");
-        return pyRound0(out);
+        // + 0.0: no -0 to the engine.
+        return std::nearbyint(out) + 0.0;
     }
     return out;
 }
 
 double pulse(double now_ms) {
-    double phase = pyMod(now_ms, PAGE_PULSE_MS) / static_cast<double>(PAGE_PULSE_MS);
+    double phase = std::fmod(now_ms, PAGE_PULSE_MS) / static_cast<double>(PAGE_PULSE_MS);
     return PAGE_DIM_LOW + (PAGE_DIM_HIGH - PAGE_DIM_LOW) * 0.5 * (1.0 - std::cos(2.0 * M_PI * phase));
 }
 
@@ -137,7 +128,7 @@ void EncoderPages::step(double steps) { move(steps * page().step); }
 
 void EncoderPages::move(double amount) {
     Page &p = page();
-    p.value = clamp01(pyRound(p.value + amount, 6));
+    p.value = clamp01(roundDecimals<6>(p.value + amount));
 }
 
 void EncoderPages::nextPage() {
@@ -247,7 +238,7 @@ void PageState::save(const EncoderMap &encoders) {
     std::string text;
     for (auto &kv : encoders) {
         for (auto *p : kv.second->pages) {
-            text += "value," + kv.first + "," + p->name + "," + numText(pyRound(p->value, 4)) + "\n";
+            text += "value," + kv.first + "," + p->name + "," + numText(roundDecimals<4>(p->value)) + "\n";
         }
         const auto &t = kv.second->cv_target;
         text += "cv," + kv.first + "," + (t && !t->empty() ? *t : std::string("none")) + "\n";

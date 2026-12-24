@@ -1,5 +1,7 @@
 #include "wavewriter.h"
 
+#include "fastmath.h"
+
 #include <sys/stat.h>
 #include "posix_compat.h"
 
@@ -24,9 +26,6 @@ void le16(std::string &out, uint16_t v) {
 void le32(std::string &out, uint32_t v) {
     for (int k = 0; k < 4; ++k) out += static_cast<char>((v >> (8 * k)) & 0xff);
 }
-
-// numpy's astype('int16') of an in-range float: toward zero.
-int16_t toInt16(double x) { return static_cast<int16_t>(static_cast<int32_t>(std::trunc(x))); }
 }  // namespace
 
 WaveWriter::WaveWriter(UsbStick &usb, std::string fpath_, std::string outpath_)
@@ -72,7 +71,7 @@ bool WaveWriter::WriteStereoWaveFile(const std::vector<double> &datal, const std
         NLOG(log_, INFO, "USB Mounted, proceeding");
         if (!num_written) throw PyError("AttributeError", "'WaveWriter' object has no attribute 'num_written'");
         std::string filename = outpath + default_name + std::to_string(*num_written) + extension;
-        const double maxamp = 32767.0;
+        const int sampwidth = pcm16 ? 2 : 4;
         if (length > 0) {
             DiskSpace disk = statvfs("/mnt/memory");
             unsigned long long bytesToWrite = static_cast<unsigned long long>(length) * nchannels * sampwidth;
@@ -90,22 +89,41 @@ bool WaveWriter::WriteStereoWaveFile(const std::vector<double> &datal, const std
                     le32(header, 36 + dataBytes);
                     header += "WAVEfmt ";
                     le32(header, 16);
-                    le16(header, 1);  // PCM
+                    le16(header, pcm16 ? 1 : 3);  // PCM, IEEE float
                     le16(header, nchannels);
                     le32(header, framerate);
                     le32(header, framerate * nchannels * sampwidth);
                     le16(header, nchannels * sampwidth);
                     le16(header, sampwidth * 8);
+                    if (!pcm16) {
+                        // A float file has a fact chunk: its frames (some readers need it).
+                        header += "fact";
+                        le32(header, 4);
+                        le32(header, static_cast<uint32_t>(nl));
+                    }
                     header += "data";
                     le32(header, dataBytes);
-                    std::string frames;
-                    frames.reserve(dataBytes);
-                    for (size_t i = 0; i < nl; ++i) {
-                        le16(frames, static_cast<uint16_t>(toInt16(datal[i] * maxamp)));
-                        le16(frames, static_cast<uint16_t>(toInt16(datar[i] * maxamp)));
+                    // RIFF's size: everything after its first 8 bytes.
+                    uint32_t riff = static_cast<uint32_t>(header.size() - 8 + dataBytes);
+                    for (int k = 0; k < 4; ++k) header[4 + k] = static_cast<char>((riff >> (8 * k)) & 0xff);
+                    // The samples as they lie in memory: WAV is little-endian, like the Pi and the PC.
+                    static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "WAV samples need a little-endian CPU");
+                    bool ok = std::fwrite(header.data(), 1, header.size(), out) == header.size();
+                    if (pcm16) {
+                        std::vector<int16_t> frames(2 * nl);
+                        for (size_t i = 0; i < nl; ++i) {
+                            frames[2 * i] = sampleToInt16(datal[i]);
+                            frames[2 * i + 1] = sampleToInt16(datar[i]);
+                        }
+                        ok = ok && std::fwrite(frames.data(), sizeof(int16_t), frames.size(), out) == frames.size();
+                    } else {
+                        std::vector<float> frames(2 * nl);
+                        for (size_t i = 0; i < nl; ++i) {
+                            frames[2 * i] = static_cast<float>(datal[i]);
+                            frames[2 * i + 1] = static_cast<float>(datar[i]);
+                        }
+                        ok = ok && std::fwrite(frames.data(), sizeof(float), frames.size(), out) == frames.size();
                     }
-                    bool ok = std::fwrite(header.data(), 1, header.size(), out) == header.size() &&
-                              std::fwrite(frames.data(), 1, frames.size(), out) == frames.size();
                     ok = std::fclose(out) == 0 && ok;
                     if (ok) {
                         NLOG(log_, INFO, "Done.");

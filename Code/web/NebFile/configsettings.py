@@ -11,6 +11,7 @@
 #   csound_rt_priority=70  SCHED_FIFO 1-99, 0 = normal (by hand)
 #   gate_interrupts=off    off: gates polled with a Schmitt trigger hold-off; on: interrupts
 #   gate_holdoff_ms=5.0    0-100, only with gate_interrupts=off
+#   buffer_16bit=off       the record buffer's WAV: off 32-bit float (as Csound has it), on 16-bit
 # A missing or invalid value keeps its default.
 
 import os
@@ -32,7 +33,8 @@ CMDLINE = "/boot/cmdline.txt"
 REQUEST_FILE = "/tmp/nebulae_config_request"
 
 POWER_REGULATOR = ("off", "yield", "shell", "nohlt")
-ON_OFF = ("no_pwm", "led_stagger", "services_quiet", "wifi", "gate_interrupts", "nebio_fast_gpio")
+ON_OFF = ("no_pwm", "led_stagger", "services_quiet", "wifi", "gate_interrupts", "nebio_fast_gpio",
+          "buffer_16bit")
 GATE_HOLDOFF_DEFAULT_MS = 5.0
 GATE_HOLDOFF_MAX_MS = 100.0
 # nebio's limits (inputs.cpp); digital and adc at most the scan rate.
@@ -143,6 +145,7 @@ class ConfigSettings(object):
         self._nebioFastGpio = False
         self._csoundRtPriority = 70  # below jackd's 75
         self._gateInterrupts = False
+        self._buffer16Bit = False
         self._gateHoldoffMs = GATE_HOLDOFF_DEFAULT_MS
         self._lock = threading.Lock()
         # The job thread (applyAtStart) and setPowerRegulator both sync it.
@@ -193,6 +196,8 @@ class ConfigSettings(object):
             gate = values.get("gate_interrupts")
             if gate in ("on", "off"):
                 self._gateInterrupts = gate == "on"
+            if values.get("buffer_16bit") in ("on", "off"):
+                self._buffer16Bit = values["buffer_16bit"] == "on"
             holdoff = _holdoff(values.get("gate_holdoff_ms"))
             if holdoff is not None:
                 self._gateHoldoffMs = holdoff
@@ -258,6 +263,10 @@ class ConfigSettings(object):
     @property
     def gateInterrupts(self):
         return self._gateInterrupts
+
+    @property
+    def buffer16Bit(self):
+        return self._buffer16Bit
 
     @property
     def gateHoldoffMs(self):
@@ -395,7 +404,8 @@ class ConfigSettings(object):
                 + "nebio_fast_gpio=%s\n" % ("on" if self._nebioFastGpio else "off")
                 + "csound_rt_priority=%d\n" % self._csoundRtPriority
                 + "gate_interrupts=%s\n" % ("on" if self._gateInterrupts else "off")
-                + "gate_holdoff_ms=%.1f\n" % self._gateHoldoffMs)
+                + "gate_holdoff_ms=%.1f\n" % self._gateHoldoffMs
+                + "buffer_16bit=%s\n" % ("on" if self._buffer16Bit else "off"))
         tmp = CONFIG_FILE + ".new"
         try:
             with open(tmp, "w", encoding="utf-8") as f:

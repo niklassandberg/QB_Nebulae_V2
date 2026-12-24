@@ -145,7 +145,7 @@ void settingsFileAlwaysWhole() {
             std::string text = readFile(config::CONFIG_FILE);
             int keys = 0;
             for (char ch : text) keys += ch == '=';
-            if (keys && keys != 14) ++bad;
+            if (keys && keys != 15) ++bad;
             // the getters beside the setters (ThreadSanitizer)
             if (c.ledDim() < 0 || c.gateHoldoffMs() < 0 || c.powerRegulator().empty() || c.logLevel().empty())
                 ++bad;

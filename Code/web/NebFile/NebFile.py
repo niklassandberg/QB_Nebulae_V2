@@ -144,6 +144,7 @@ class Root():
             'nebio_adc_hz': s.nebioAdcHz,
             'nebio_fast_gpio': 'on' if s.nebioFastGpio else 'off',
             'gate_interrupts': 'on' if s.gateInterrupts else 'off',
+            'buffer_16bit': 'on' if s.buffer16Bit else 'off',
             'gate_holdoff_ms': s.gateHoldoffMs,
             'gate_holdoff_default': configsettings.GATE_HOLDOFF_DEFAULT_MS,
             'gate_holdoff_max': configsettings.GATE_HOLDOFF_MAX_MS,

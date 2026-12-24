@@ -1,5 +1,7 @@
 #include "control.h"
 
+#include "fastmath.h"
+
 #include <cmath>
 #include <fstream>
 
@@ -86,7 +88,7 @@ AdcData::AdcData(int pot, int cv, std::string name_, double minimum_, double max
 double AdcData::getValue() {
     double cv = getCV();
     double pot = getPot();
-    double temp_rnd = pyRound(cv + pot, 4);
+    double temp_rnd = roundDecimals<4>(cv + pot);
     double temp_hyst = addHysteresis(curVal, temp_rnd, hyst_amt);
     if (stablized) {
         if (std::fabs(temp_hyst - curVal) > 0.01) stablized = false;
@@ -190,7 +192,7 @@ double HybridData::getValue() {
         filtVal += filtCoeff * (temp_analog - filtVal);
         analogVal = filtVal - offset;
         hystVal = addHysteresis(hystVal, analogVal, hyst_amt);
-        double temp_rnd = pyRound(hystVal + staticVal, 4);
+        double temp_rnd = roundDecimals<4>(hystVal + staticVal);
         const double tolerance = 0.00208;
         if (name == "speed") {
             for (double f : kSpeedFactors) {

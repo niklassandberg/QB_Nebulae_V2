@@ -143,7 +143,8 @@ bool fast_gpio() { return nebioC().fast_gpio() != 0; }
 
 bool set_gate_interrupts(bool on, double holdoff_ms) {
     NebioC &l = inputs();
-    l.set_gate_holdoff_us(static_cast<int>(pyRound0(holdoff_ms * 1000)));
+    // lround: to the nearest whole number, halves away from zero.
+    l.set_gate_holdoff_us(static_cast<int>(std::lround(holdoff_ms * 1000)));
     if (l.set_gate_interrupts(on ? 1 : 0) != 0)
         NLOG(log_, ERROR, "nebio: %s", last_error().c_str());
     return l.gate_interrupts() != 0;

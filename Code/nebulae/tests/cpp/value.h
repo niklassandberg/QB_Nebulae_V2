@@ -47,7 +47,6 @@ Value sub(const Value &a, const Value &b);
 Value mul(const Value &a, const Value &b);
 bool lt(const Value &a, const Value &b);
 bool gt(const Value &a, const Value &b);
-Value roundTo(const Value &v, int ndigits);  // round(v, n): an int stays int
 long long toInt(const Value &v);             // int(v); PyError ValueError/TypeError
 double toFloat(const Value &v);              // float(v); PyError ValueError/TypeError
 inline Value F(double v) { return Value::real(v); }

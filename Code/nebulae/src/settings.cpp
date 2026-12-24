@@ -22,13 +22,13 @@ bool OrderedDict::has(const std::string &k) const {
     return false;
 }
 
-const std::string &OrderedDict::at(const std::string &k) const {
+const Setting &OrderedDict::at(const std::string &k) const {
     for (auto &kv : items_)
         if (kv.first == k) return kv.second;
     throw PyError("KeyError", k);
 }
 
-void OrderedDict::set(const std::string &k, const std::string &v) {
+void OrderedDict::set(const std::string &k, const Setting &v) {
     for (auto &kv : items_)
         if (kv.first == k) {
             kv.second = v;
@@ -56,9 +56,10 @@ bool isFileWithData(const std::string &path) {
 
 // A setting's number; its text is not one: ValueError (Python failed on it
 // a little later, making the channel).
-double number(const std::string &key, const std::string &text) {
-    auto f = pyFloat(text);
-    if (!f) throw PyError("ValueError", key + ": not a number: " + text);
+double number(const std::string &key, const Setting &s) {
+    if (s.number) return *s.number;
+    auto f = pyFloat(s.text);
+    if (!f) throw PyError("ValueError", key + ": not a number: " + s.text);
     return *f;
 }
 }  // namespace
@@ -103,9 +104,9 @@ void SettingManager::update(double now) {
     lastUpdate = now;
     lines.clear();
     for (auto &kv : settingDict.items()) {
-        std::string v = mutable_().at(kv.first);
+        const Setting &v = mutable_().at(kv.first);
         settingDict.set(kv.first, v);
-        lines.push_back(kv.first + "," + v + "\n");
+        lines.push_back(kv.first + "," + v.str() + "\n");
     }
 }
 
@@ -116,7 +117,7 @@ std::optional<double> SettingManager::getDefault(const std::string &key) const {
 
 std::optional<double> SettingManager::load(const std::string &key) const {
     if (!settingDict.has(key)) return std::nullopt;
-    NLOG(log_, DEBUG, "Loading %s value: %s", key.c_str(), settingDict.at(key).c_str());
+    NLOG(log_, DEBUG, "Loading %s value: %s", key.c_str(), settingDict.at(key).str().c_str());
     return number(key, settingDict.at(key));
 }
 

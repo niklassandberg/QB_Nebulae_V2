@@ -27,9 +27,9 @@ public:
     void setOutputPeriod(double ms) { output_period = ms; }
     void setMode(const std::string &mode, const std::string &edge);
     std::string getTrigSource() const { return trig_source; }
-    int getAction(int state, int prev_state, const std::string &source) const;
+    int getAction(int state, int prev_state, bool gate) const;
     void updateLongPress(int raw_button);
-    std::pair<int, int> getRawValues(const std::string &controltype, bool skip_update = false);
+    std::pair<int, int> getRawValues(bool gate, bool skip_update = false);
     void handle_button();
     void handle_gate();
     void handle_incremental_value();

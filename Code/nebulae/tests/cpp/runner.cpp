@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "calibration.h"
+#include "fastmath.h"
 #include "classlogger.h"
 #include "conductor.h"
 #include "configsettings.h"
@@ -195,6 +196,7 @@ public:
 class FakeNebioC : public NebioC {
 public:
     std::vector<std::string> calls;
+    bool quiet = false;  // "calls.quiet 1": no call log (benchmarks)
     int adc[16] = {};
     int gpio[64];
     int sr = 0;
@@ -205,6 +207,7 @@ public:
         for (int &g : gpio) g = -1;
     }
     void log(const std::string &name, std::vector<Value> args) {
+        if (quiet) return;
         std::string s = name + "(";
         for (size_t k = 0; k < args.size(); ++k) s += (k ? "," : "") + fmt(args[k]);
         calls.push_back(s + ")");
@@ -1081,7 +1084,7 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
         for (auto *d : {&s.settingDict, &s.defaultDict, &s.mutableSettings}) {
             if (d == &s.mutableSettings) s.mutable_();
             std::vector<Value> items;
-            for (auto &kv : d->items()) items.push_back(L({S(kv.first), S(kv.second)}));
+            for (auto &kv : d->items()) items.push_back(L({S(kv.first), S(kv.second.str())}));
             put(L(items));
         }
     }
@@ -1089,6 +1092,7 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
     else if (op == "wav.new") {
         objs_[a.at(0)].wav = makeWriter();
     }
+    else if (op == "wav.pcm16") { o(a.at(0)).wav->pcm16 = a.at(1) == "1"; }
     else if (op == "wav.write") {
         need(4);
         std::vector<double> left, right;
@@ -1209,6 +1213,22 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
         neb_ = std::make_unique<Nebulae>(*host_);
         put(L({S(neb_->new_bank), S(neb_->new_instr)}));
     }
+    else if (op == "calls.quiet") { clib.quiet = a.at(0) == "1"; }
+    else if (op == "neb.bench") {
+        // n passes, the knobs and CV moving (not with "still"); the time per pass to stderr.
+        long long n = ival(a.at(0));
+        bool still = a.size() > 1 && a[1] == "still";  // knobs and CV not moving
+        auto t0 = std::chrono::steady_clock::now();
+        for (long long i = 0; i < n; ++i) {
+            fakeClock.t += 0.0025;
+            if (!still)
+                for (int k = 0; k < 16; ++k) clib.adc[k] = static_cast<int>((i * 37 + k * 101) % 4096);
+            nebio::snapshot();
+            neb_->step();
+        }
+        double us = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / n * 1e6;
+        std::fprintf(stderr, "neb.bench: %lld passes, %.2f us/pass\n", n, us);
+    }
     else if (op == "encid") { clib.encIds[ival(a.at(0))] = ival(a.at(1)); }
     else if (op == "turn") {
         for (size_t k = 1; k < a.size(); ++k) clib.turns[ival(a[0])].push_back(ival(a[k]));
@@ -1304,7 +1324,7 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
         FileHandler &h = *o(a.at(0)).fh;
         std::vector<Value> names;
         for (auto &f : h.files) names.push_back(S(f.substr(f.find_last_of('/') + 1)));
-        put(L({L(names), I(h.fileCount), strs(h.getFileNames()), roundTo(F(h.totalsize), 6)}));
+        put(L({L(names), I(h.fileCount), strs(h.getFileNames()), F(roundDecimals<6>(h.totalsize))}));
     }
     else if (op == "fh.name") {
         auto n = o(a.at(0)).fh->getFilename(toInt(val(a.at(1))));
@@ -1657,10 +1677,10 @@ void Runner::methodOp(const std::string &prefix, const std::string &m, const std
         else if (m == "setOutputPeriod") { d.setOutputPeriod(toFloat(arg(0))); none(); }
         else if (m == "setMode") { d.setMode(str(0), str(1)); none(); }
         else if (m == "getTrigSource") put(S(d.getTrigSource()));
-        else if (m == "getAction") put(I(d.getAction(static_cast<int>(toInt(arg(0))), static_cast<int>(toInt(arg(1))), str(2))));
+        else if (m == "getAction") put(I(d.getAction(static_cast<int>(toInt(arg(0))), static_cast<int>(toInt(arg(1))), str(2) == "gate")));
         else if (m == "updateLongPress") { d.updateLongPress(static_cast<int>(toInt(arg(0)))); none(); }
         else if (m == "getRawValues") {
-            auto [s, p] = d.getRawValues(str(0), v.size() > 1 && arg(1).truthy());
+            auto [s, p] = d.getRawValues(str(0) == "gate", v.size() > 1 && arg(1).truthy());
             put(L({I(s), I(p)}));
         }
         else if (m == "handle_button") { d.handle_button(); none(); }

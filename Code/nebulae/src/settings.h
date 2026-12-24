@@ -12,16 +12,26 @@
 
 namespace neb {
 
-// key -> its text, in the file's order; an update keeps the key's place.
+// A setting: its text from the file, or a number saved since. Every pass
+// saves the controls, so the number becomes text only when it is written.
+struct Setting {
+    Setting(std::string text = "") : text(std::move(text)) {}
+    Setting(double number) : number(number) {}
+    std::string str() const { return number ? numText(*number) : text; }
+    std::string text;
+    std::optional<double> number;
+};
+
+// key -> its setting, in the file's order; an update keeps the key's place.
 class OrderedDict {
 public:
     bool has(const std::string &k) const;
-    const std::string &at(const std::string &k) const;  // PyError KeyError
-    void set(const std::string &k, const std::string &v);
-    const std::vector<std::pair<std::string, std::string>> &items() const { return items_; }
+    const Setting &at(const std::string &k) const;  // PyError KeyError
+    void set(const std::string &k, const Setting &v);
+    const std::vector<std::pair<std::string, Setting>> &items() const { return items_; }
 
 private:
-    std::vector<std::pair<std::string, std::string>> items_;
+    std::vector<std::pair<std::string, Setting>> items_;
 };
 
 // An instrument's nebconfig block: key -> the texts after it.
@@ -42,7 +52,7 @@ public:
     std::optional<double> load(const std::string &key) const;
     double getLastUpdate() const { return lastUpdate; }
     bool hasSetting(const std::string &key) const { return settingDict.has(key); }
-    void save(const std::string &key, double value) { mutable_().set(key, numText(value)); }
+    void save(const std::string &key, double value) { mutable_().set(key, Setting(value)); }
     void populateDict(const std::vector<std::string> &lines, OrderedDict &dict);
     void populateDefaultDict(const std::vector<std::string> &lines, OrderedDict &dict);
 

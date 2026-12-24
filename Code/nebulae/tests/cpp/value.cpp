@@ -86,12 +86,6 @@ bool lt(const Value &a, const Value &b) {
 
 bool gt(const Value &a, const Value &b) { return lt(b, a); }
 
-Value roundTo(const Value &v, int ndigits) {
-    if (v.type == Value::Float) return F(pyRound(v.f, ndigits));
-    if (v.type == Value::Int || v.type == Value::Bool) return I(asInt(v));
-    throw PyError("TypeError", "round()");
-}
-
 long long toInt(const Value &v) {
     switch (v.type) {
     case Value::Bool: return v.b ? 1 : 0;

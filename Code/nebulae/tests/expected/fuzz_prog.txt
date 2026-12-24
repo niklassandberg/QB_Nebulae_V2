@@ -15,7 +15,7 @@ L13 call osc_open(n:3021)
 L13 call osc_send_float(s:/a/save,n:1)
 L15 None
 L18 None
-L19 [s:record,n:0,[],[[s:record,n:5000012]],n:0,[[s:/audrey/echo_cutoff,n:799.864088724566],[s:/audrey/echo_feedback,n:0.75],[s:/audrey/echo_volume,n:0.5],[s:/audrey/echo_wownflutter,n:0.5],[s:/audrey/input,n:0.3],[s:/audrey/lfo,n:0],[s:/audrey/note,n:76],[s:/audrey/shape,n:0]],n:0,[s:record],[s:file,s:record]]
+L19 [s:record,n:0,[],[[s:record,n:5000013]],n:0,[[s:/audrey/echo_cutoff,n:799.864088724566],[s:/audrey/echo_feedback,n:0.75],[s:/audrey/echo_volume,n:0.5],[s:/audrey/echo_wownflutter,n:0.5],[s:/audrey/input,n:0.3],[s:/audrey/lfo,n:0],[s:/audrey/note,n:76],[s:/audrey/shape,n:0]],n:0,[s:record],[s:file,s:record]]
 L22 None
 L23 [None,n:0,[],[],n:0,[[s:/audrey/echo_cutoff,n:799.864088724566],[s:/audrey/echo_feedback,n:0.75],[s:/audrey/echo_volume,n:0.5],[s:/audrey/echo_wownflutter,n:0.5],[s:/audrey/input,n:0.3],[s:/audrey/lfo,n:0],[s:/audrey/note,n:76],[s:/audrey/shape,n:0]],n:0,[s:record],[s:file,s:record]]
 L26 None

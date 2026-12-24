@@ -14795,7 +14795,7 @@ L177 call encoder_steps(n:1)
 L177 call encoder_steps(n:2)
 L177 call card_clip_count()
 L177 call set_eol(n:1)
-L178 file configsettings.txt power_regulator=off|no_pwm=off|led_stagger=on|services_quiet=off|wifi=on|led_dim=0.94|log_level=INFO|nebio_scan_hz=1200|nebio_digital_hz=400|nebio_adc_hz=400|nebio_fast_gpio=off|csound_rt_priority=70|gate_interrupts=off|gate_holdoff_ms=5.0|
+L178 file configsettings.txt power_regulator=off|no_pwm=off|led_stagger=on|services_quiet=off|wifi=on|led_dim=0.94|log_level=INFO|nebio_scan_hz=1200|nebio_digital_hz=400|nebio_adc_hz=400|nebio_fast_gpio=off|csound_rt_priority=70|gate_interrupts=off|gate_holdoff_ms=5.0|buffer_16bit=off|
 L179 file bootinstr.txt bank,instr|instr,a|
 L179 host stopCsound
 L179 log INFO: Cleaning Up
