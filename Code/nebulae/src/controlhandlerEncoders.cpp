@@ -85,8 +85,14 @@ void EncoderControlHandler::routePath(const std::string &path, double value) {
 }
 
 void EncoderControlHandler::sendControls(const std::vector<ControlChannel *> &chans) {
-    for (auto *chn : chans)
-        if (chn->source != "rawencoder" && sendsControl(chn->name)) sendBound(chn->name, chn->getValue());
+    for (auto *chn : chans) {
+        double value = chn->getValue();
+        auto sent = sentValues_.find(chn);
+        if (sent != sentValues_.end() && sent->second == value) continue;
+        if (chn->source == "rawencoder" || !sendsControl(chn->name)) continue;
+        sentValues_[chn] = value;
+        sendBound(chn->name, value);
+    }
     sendPages();
 }
 
@@ -162,7 +168,7 @@ void EncoderControlHandler::setBindings(const std::vector<OscBinding> &oscBindin
         default_names.push_back(chn->name);
         bindings[chn->name] = {Target{"/" + chn->name, 0.0, 1.0, "raw"}};
     }
-    osc_sent.clear();
+    forgetSent();
 }
 
 void EncoderControlHandler::setSpeedLeds(const NebConfig &config) {
@@ -242,6 +248,7 @@ void EncoderControlHandler::setPages(const NebConfig &config, const std::string 
     pageState->load(allPages());
     page_sent.clear();
     cv_assign = false;
+    sentValues_.clear();
 }
 
 EncoderMap EncoderControlHandler::allPages() const {
@@ -317,7 +324,7 @@ void EncoderControlHandler::setRawActive(bool state) {
 void EncoderControlHandler::startRawEncoders() {
     rawReady = true;
     page_sent.clear();
-    osc_sent.clear();
+    forgetSent();
     nebio::engine_start_listener();
     if (control_mode == engineMode()) setRawActive(true);
 }
@@ -381,6 +388,7 @@ void EncoderControlHandler::updateCvAssign() {
     bool held_reset = shiftReg_.state(PIN_RESET);
     if (held_next && held_reset && !cv_assign && !pages.empty()) {
         cv_assign = true;
+        sentValues_.clear();
         hold_active.reset();
         for (auto &kv : pages) kv.second->startChoosing();
         for (auto &name : CV_ASSIGN_BUTTONS) {
@@ -389,6 +397,7 @@ void EncoderControlHandler::updateCvAssign() {
         }
     } else if (cv_assign && !held_next && !held_reset) {
         cv_assign = false;
+        sentValues_.clear();
         bool changed = false;
         for (auto &kv : pages) changed = kv.second->commitCandidate() || changed;
         if (changed) {

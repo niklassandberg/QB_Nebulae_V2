@@ -8,6 +8,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "controlhandler.h"
@@ -52,7 +53,10 @@ public:
     bool sendsControl(const std::string &name) const;
     double encoderCV(const std::string &encoder);  // hybrid = encoder + CV
     void sendPages(bool full = false);
-    virtual void sendControl(const std::string &name, double value) { sendBound(name, value, true); }
+    virtual void sendControl(const std::string &name, double value) {
+        sentValues_.clear();
+        sendBound(name, value, true);
+    }
     // How a value reaches the bank's engine.
     virtual void sendPath(const std::string &path, double value);
     virtual void openEngine();
@@ -106,6 +110,14 @@ public:
     // The controls without an osc: line, sent to "/<name>".
     std::vector<std::string> default_names;
     std::map<std::string, double> osc_sent;
+    // Each control's value when its osc: lines were last sent: an unchanged
+    // control skips the lookups, the scaling and osc_sent. Cleared with
+    // osc_sent and whenever what a control sends can change (forgetSent()).
+    std::unordered_map<const ControlChannel *, double> sentValues_;
+    void forgetSent() {
+        osc_sent.clear();
+        sentValues_.clear();
+    }
     std::optional<std::string> speed_leds;
     std::set<std::string> reserved;
     // The reserved paths the instrument routes to: not loaded.

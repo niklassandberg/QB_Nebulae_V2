@@ -1,0 +1,289 @@
+L24 None
+L27 None
+L29 None
+L31 None
+L33 None
+L35 None
+L37 None
+L39 None
+L41 None
+L43 None
+L45 None
+L47 None
+L49 None
+L51 None
+L53 None
+L55 None
+L57 None
+L59 None
+L61 None
+L63 None
+L65 None
+L67 None
+L69 None
+L71 None
+L73 None
+L75 None
+L77 None
+L79 None
+L81 None
+L83 None
+L85 None
+L87 None
+L89 None
+L91 None
+L93 None
+L95 None
+L97 None
+L99 None
+L101 None
+L103 None
+L105 None
+L107 None
+L109 None
+L111 None
+L113 None
+L115 None
+L117 None
+L119 None
+L121 None
+L123 None
+L125 None
+L127 None
+L129 None
+L131 None
+L133 None
+L135 None
+L137 None
+L139 None
+L141 None
+L143 None
+L145 None
+L147 None
+L149 None
+L151 None
+L153 None
+L155 None
+L157 None
+L159 None
+L161 None
+L163 None
+L165 None
+L167 None
+L169 None
+L171 None
+L173 None
+L175 None
+L177 None
+L179 None
+L181 None
+L183 None
+L185 None
+L186 call inputs_init()
+L186 call set_input_rates(n:1200,n:400,n:400)
+L186 call input_scan_hz()
+L186 call input_digital_hz()
+L186 call input_adc_hz()
+L186 call set_gate_holdoff_us(n:5000)
+L186 call set_gate_interrupts(n:0)
+L186 call gate_interrupts()
+L186 call encoder_set_click(n:1,n:0)
+L186 call encoder_set_click(n:0,n:0)
+L186 call led_clear_sc()
+L186 call engine_set(n:2,s:/audrey)
+L186 call sc_start_listener()
+L186 call osc_send_float(s:/audrey/body,n:0)
+L186 call osc_send_float(s:/audrey/reverb_size,n:0)
+L186 call osc_send_float(s:/audrey/reverb_mix,n:0)
+L186 call osc_send_float(s:/audrey/feedback,n:0)
+L186 call osc_send_float(s:/audrey/hpf,n:0)
+L186 call osc_send_float(s:/audrey/lpf,n:0)
+L186 call osc_send_float(s:/audrey/gate,n:0)
+L186 call osc_send_float(s:/audrey/drone,n:0)
+L186 call osc_send_float(s:/audrey/echo,n:0)
+L186 call osc_send_float(s:/audrey/echo_tap,n:0)
+L186 call osc_send_float(s:/audrey/source,n:0)
+L186 call osc_send_float(s:/filestate,n:0)
+L186 call osc_send_float(s:/sourcegate,n:0)
+L186 call osc_send_float(s:/audrey/note,n:40)
+L186 call osc_send_float(s:/audrey/shape,n:0)
+L186 call osc_send_float(s:/audrey/input,n:0.3)
+L186 call osc_send_float(s:/audrey/lfo,n:0)
+L186 call osc_send_float(s:/audrey/echo_cutoff,n:799.864088724566)
+L186 call osc_send_float(s:/audrey/echo_feedback,n:0.75)
+L186 call osc_send_float(s:/audrey/echo_volume,n:0.5)
+L186 call osc_send_float(s:/audrey/echo_wownflutter,n:0.5)
+L186 call osc_send_float(s:/audrey/body,n:0.244)
+L186 call osc_send_float(s:/audrey/feedback,n:0.4044)
+L186 call osc_send_float(s:/audrey/note,n:65.97999999999999)
+L186 call osc_send_float(s:/audrey/feedback,n:0.5131)
+L186 call osc_send_float(s:/audrey/note,n:66.04)
+L186 call osc_send_float(s:/audrey/feedback,n:0.586)
+L186 call osc_send_float(s:/audrey/feedback,n:0.6348)
+L186 call osc_send_float(s:/audrey/feedback,n:0.6675)
+L186 call osc_send_float(s:/audrey/feedback,n:0.6894)
+L186 call osc_send_float(s:/audrey/feedback,n:0.7041)
+L186 call osc_send_float(s:/audrey/feedback,n:0.7139)
+L186 call osc_send_float(s:/audrey/feedback,n:0.7205)
+L186 call osc_send_float(s:/audrey/feedback,n:0.7249)
+L186 call osc_send_float(s:/audrey/feedback,n:0.7279)
+L186 call osc_send_float(s:/audrey/feedback,n:0.7312)
+L186 call osc_send_float(s:/audrey/feedback,n:0.7333)
+L189 None
+L191 None
+L196 None
+L198 None
+L200 None
+L202 None
+L204 None
+L206 None
+L208 None
+L210 None
+L212 None
+L214 None
+L216 None
+L218 None
+L220 None
+L222 None
+L224 None
+L226 None
+L228 None
+L230 None
+L232 None
+L234 None
+L236 None
+L238 None
+L240 None
+L242 None
+L244 None
+L246 None
+L248 None
+L250 None
+L252 None
+L254 None
+L256 None
+L258 None
+L260 None
+L262 None
+L264 None
+L266 None
+L268 None
+L270 None
+L272 None
+L274 None
+L276 None
+L278 None
+L280 None
+L282 None
+L284 None
+L286 None
+L288 None
+L290 None
+L292 None
+L294 None
+L296 None
+L298 None
+L300 None
+L302 None
+L304 None
+L306 None
+L308 None
+L310 None
+L312 None
+L314 None
+L316 None
+L318 None
+L320 None
+L322 None
+L324 None
+L326 None
+L328 None
+L330 None
+L332 None
+L334 None
+L336 None
+L338 None
+L340 None
+L342 None
+L344 None
+L346 None
+L348 None
+L350 None
+L352 None
+L354 None
+L355 call osc_send_float(s:/audrey/feedback,n:0.5317)
+L355 call osc_send_float(s:/audrey/feedback,n:0.3963)
+L355 call osc_send_float(s:/audrey/feedback,n:0.3056)
+L355 call osc_send_float(s:/audrey/feedback,n:0.2448)
+L355 call osc_send_float(s:/audrey/feedback,n:0.204)
+L355 call osc_send_float(s:/audrey/feedback,n:0.1767)
+L355 call osc_send_float(s:/audrey/feedback,n:0.1585)
+L355 call osc_send_float(s:/audrey/feedback,n:0.1462)
+L355 call osc_send_float(s:/audrey/feedback,n:0.138)
+L355 call osc_send_float(s:/audrey/feedback,n:0.1325)
+L355 call osc_send_float(s:/audrey/feedback,n:0.1288)
+L355 call osc_send_float(s:/audrey/feedback,n:0.1263)
+L355 call osc_send_float(s:/audrey/feedback,n:0.1236)
+L355 call osc_send_float(s:/audrey/feedback,n:0.1215)
+L357 None
+L358 call osc_send_float(s:/audrey/reverb_mix,n:0.5)
+L360 None
+L361 call osc_send_float(s:/audrey/reverb_mix,n:0)
+L365 None
+L367 None
+L368 call osc_send_float(s:/audrey/echo_tap,n:0)
+L368 call osc_send_float(s:/audrey/gate,n:0)
+L368 call osc_send_float(s:/filestate,n:1)
+L371 None
+L373 None
+L374 call osc_send_float(s:/filestate,n:0)
+L378 None
+L379 call encoder_set_click(n:1,n:0)
+L379 call encoder_set_click(n:0,n:0)
+L379 call led_clear_sc()
+L379 call engine_set(n:2,s:/audrey)
+L379 call osc_send_float(s:/audrey/body,n:0.244)
+L379 call osc_send_float(s:/audrey/reverb_size,n:0)
+L379 call osc_send_float(s:/audrey/reverb_mix,n:0)
+L379 call osc_send_float(s:/audrey/feedback,n:0.1215)
+L379 call osc_send_float(s:/audrey/hpf,n:0)
+L379 call osc_send_float(s:/audrey/lpf,n:0)
+L379 call osc_send_float(s:/audrey/gate,n:0)
+L379 call osc_send_float(s:/audrey/drone,n:0)
+L379 call osc_send_float(s:/audrey/echo,n:0)
+L379 call osc_send_float(s:/audrey/echo_tap,n:0)
+L379 call osc_send_float(s:/audrey/source,n:0)
+L379 call osc_send_float(s:/filestate,n:0)
+L379 call osc_send_float(s:/sourcegate,n:0)
+L379 call osc_send_float(s:/audrey/note,n:66.04)
+L379 call osc_send_float(s:/audrey/shape,n:0)
+L379 call osc_send_float(s:/audrey/input,n:0.3)
+L379 call osc_send_float(s:/audrey/lfo,n:0)
+L379 call osc_send_float(s:/audrey/echo_cutoff,n:799.864088724566)
+L379 call osc_send_float(s:/audrey/echo_feedback,n:0.75)
+L379 call osc_send_float(s:/audrey/echo_volume,n:0.5)
+L379 call osc_send_float(s:/audrey/echo_wownflutter,n:0.5)
+L381 None
+L383 None
+L384 call sc_start_listener()
+L384 call osc_send_float(s:/audrey/body,n:0.244)
+L384 call osc_send_float(s:/audrey/reverb_size,n:0)
+L384 call osc_send_float(s:/audrey/reverb_mix,n:0)
+L384 call osc_send_float(s:/audrey/feedback,n:0.1215)
+L384 call osc_send_float(s:/audrey/hpf,n:0)
+L384 call osc_send_float(s:/audrey/lpf,n:0)
+L384 call osc_send_float(s:/audrey/gate,n:0)
+L384 call osc_send_float(s:/audrey/drone,n:0)
+L384 call osc_send_float(s:/audrey/echo,n:0)
+L384 call osc_send_float(s:/audrey/echo_tap,n:0)
+L384 call osc_send_float(s:/audrey/source,n:0)
+L384 call osc_send_float(s:/filestate,n:0)
+L384 call osc_send_float(s:/sourcegate,n:0)
+L384 call osc_send_float(s:/audrey/note,n:66.04)
+L384 call osc_send_float(s:/audrey/shape,n:0)
+L384 call osc_send_float(s:/audrey/input,n:0.3)
+L384 call osc_send_float(s:/audrey/lfo,n:0)
+L384 call osc_send_float(s:/audrey/echo_cutoff,n:799.864088724566)
+L384 call osc_send_float(s:/audrey/echo_feedback,n:0.75)
+L384 call osc_send_float(s:/audrey/echo_volume,n:0.5)
+L384 call osc_send_float(s:/audrey/echo_wownflutter,n:0.5)

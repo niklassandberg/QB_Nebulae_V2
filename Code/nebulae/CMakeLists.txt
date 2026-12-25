@@ -71,6 +71,11 @@ endforeach()
 add_executable(thread_tests tests/cpp/thread_tests.cpp)
 target_link_libraries(thread_tests PRIVATE nebport)
 add_test(NAME thread_tests COMMAND thread_tests)
+
+# 1V/oct: the pitch encoder and CV as the pitch channel gives them.
+add_executable(pitch_tests tests/cpp/pitch_tests.cpp tests/cpp/value.cpp)
+target_link_libraries(pitch_tests PRIVATE nebport)
+add_test(NAME pitch_tests COMMAND pitch_tests)
 endif()
 
 # The programs of the Pi: nebulae (nebulae.py), bootleds and check_calibration,
