@@ -21,6 +21,8 @@ public:
 
     void SetIgnoreHid(bool aState) { ignoreButton = aState; }
     void SetIgnoreGate(bool aState) { ignoreGate = aState; }
+    // The button as it is, also while a button combination hides it.
+    void SetReadHidden(bool aState) { readHidden = aState; }
     void SetValue(double aVal) override { state = aVal; }
     void SetIncOrder(int aVal) { incOrder = aVal; }
     void SetIgnoreNextButton() { ignoreNextBtrig = true; }
@@ -52,7 +54,7 @@ public:
     bool isAlt;
     std::function<void()> longtouchCb;
     int incOrder;
-    bool ignoreButton = false, ignoreGate = false;
+    bool ignoreButton = false, ignoreGate = false, readHidden = false;
     const char *trigSource = "button";
     // mode and edge as read every pass: set by SetKinds() from the texts.
     enum class Kind { Latching, Triggered, Momentary, Incremental, Other };

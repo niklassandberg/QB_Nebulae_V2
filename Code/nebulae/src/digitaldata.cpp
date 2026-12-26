@@ -108,8 +108,9 @@ std::pair<int, int> DigitalData::GetRawValues(bool aGate, bool aSkipUpdate) {
     if (src == Source::Sr) {
         if (!mSr) throw PyError("AttributeError", "'NoneType' object has no attribute 'state'");
         int pin = aGate ? gatePin : buttonPin;
-        int st = mSr->State(pin) ? 1 : 0;
-        int prev = mSr->PrevState(pin) ? 1 : 0;
+        bool raw = readHidden && !aGate;
+        int st = (raw ? mSr->RawState(pin) : mSr->State(pin)) ? 1 : 0;
+        int prev = (raw ? mSr->RawPrevState(pin) : mSr->PrevState(pin)) ? 1 : 0;
         if (aGate) {  // flip for hardware
             st = 1 - st;
             prev = 1 - prev;

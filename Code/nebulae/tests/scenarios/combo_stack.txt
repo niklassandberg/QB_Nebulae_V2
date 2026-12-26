@@ -88,7 +88,7 @@ sr 64
 advance 0.01
 h.updateAll h
 h.mode h
-# file, source: no combination (order counts)
+# file, source: the file edit file+source (source, file is the secondary controls)
 sr 128
 advance 0.01
 h.updateAll h

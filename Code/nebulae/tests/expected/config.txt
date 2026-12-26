@@ -5,7 +5,7 @@ L10 [s:nohlt,n:0,n:1,n:0,n:0,n:1,s:INFO,n:1200,n:400,n:400,n:0,n:70,n:0,n:5]
 L13 [s:off,n:0,n:1,n:0,n:0,n:0,s:INFO,n:1200,n:7,n:400,n:0,n:70,n:0,n:5]
 L16 [s:off,n:0,n:1,n:0,n:0,n:0,s:STATS,n:1200,n:400,n:400,n:0,n:70,n:0,n:5]
 L19 None
-L20 file configsettings.txt power_regulator=off|no_pwm=on|led_stagger=on|services_quiet=off|wifi=off|led_dim=1.00|log_level=INFO|nebio_scan_hz=1200|nebio_digital_hz=400|nebio_adc_hz=400|nebio_fast_gpio=off|csound_rt_priority=70|gate_interrupts=off|gate_holdoff_ms=5.0|buffer_16bit=off|button_combo=source,file,record|selector_combo=|
+L20 file configsettings.txt power_regulator=off|no_pwm=on|led_stagger=on|services_quiet=off|wifi=off|web_server=off|led_dim=1.00|log_level=INFO|nebio_scan_hz=1200|nebio_digital_hz=400|nebio_adc_hz=400|nebio_fast_gpio=off|csound_rt_priority=70|gate_interrupts=off|gate_holdoff_ms=5.0|buffer_16bit=off|button_combo=source,file,record|selector_combo=|
 L21 None
 L22 None
 L23 bg /home/alarm/QB_Nebulae_V2/Code/scripts/quiet.sh services on
@@ -26,7 +26,7 @@ L34 None
 L35 E
 L36 None
 L37 [s:off,n:1,n:0,n:1,n:0,n:1,s:INFO,n:1200,n:400,n:400,n:1,n:70,n:1,n:7]
-L38 file configsettings.txt power_regulator=off|no_pwm=on|led_stagger=off|services_quiet=on|wifi=off|led_dim=1.00|log_level=INFO|nebio_scan_hz=1200|nebio_digital_hz=400|nebio_adc_hz=400|nebio_fast_gpio=on|csound_rt_priority=70|gate_interrupts=on|gate_holdoff_ms=7.0|buffer_16bit=off|button_combo=source,file,record|selector_combo=|
+L38 file configsettings.txt power_regulator=off|no_pwm=on|led_stagger=off|services_quiet=on|wifi=off|web_server=off|led_dim=1.00|log_level=INFO|nebio_scan_hz=1200|nebio_digital_hz=400|nebio_adc_hz=400|nebio_fast_gpio=on|csound_rt_priority=70|gate_interrupts=on|gate_holdoff_ms=7.0|buffer_16bit=off|button_combo=source,file,record|selector_combo=|
 L39 [n:1200,n:400,n:400]
 L40 [n:100,n:100,n:100]
 L41 [n:1000,n:1000,n:1]
@@ -34,7 +34,7 @@ L42 [n:1000,n:1000,n:300]
 L43 [n:800,n:99,n:300]
 L44 E
 L45 [s:off,n:1,n:0,n:1,n:0,n:1,s:INFO,n:800,n:99,n:300,n:1,n:70,n:1,n:7]
-L46 file configsettings.txt power_regulator=off|no_pwm=on|led_stagger=off|services_quiet=on|wifi=off|led_dim=1.00|log_level=INFO|nebio_scan_hz=800|nebio_digital_hz=99|nebio_adc_hz=300|nebio_fast_gpio=on|csound_rt_priority=70|gate_interrupts=on|gate_holdoff_ms=7.0|buffer_16bit=off|button_combo=source,file,record|selector_combo=|
+L46 file configsettings.txt power_regulator=off|no_pwm=on|led_stagger=off|services_quiet=on|wifi=off|web_server=off|led_dim=1.00|log_level=INFO|nebio_scan_hz=800|nebio_digital_hz=99|nebio_adc_hz=300|nebio_fast_gpio=on|csound_rt_priority=70|gate_interrupts=on|gate_holdoff_ms=7.0|buffer_16bit=off|button_combo=source,file,record|selector_combo=|
 L48 E
 L49 n:0
 L50 bg /home/alarm/QB_Nebulae_V2/Code/scripts/quiet.sh spin yield
@@ -62,7 +62,7 @@ L64 None
 L68 file cmdline.txt a b|
 L70 E
 L71 E
-L72 file configsettings.txt power_regulator=off|no_pwm=on|led_stagger=off|services_quiet=off|wifi=off|led_dim=1.00|log_level=INFO|nebio_scan_hz=800|nebio_digital_hz=99|nebio_adc_hz=300|nebio_fast_gpio=on|csound_rt_priority=70|gate_interrupts=on|gate_holdoff_ms=7.0|buffer_16bit=off|button_combo=source,file,record|selector_combo=|
+L72 file configsettings.txt power_regulator=off|no_pwm=on|led_stagger=off|services_quiet=off|wifi=off|web_server=off|led_dim=1.00|log_level=INFO|nebio_scan_hz=800|nebio_digital_hz=99|nebio_adc_hz=300|nebio_fast_gpio=on|csound_rt_priority=70|gate_interrupts=on|gate_holdoff_ms=7.0|buffer_16bit=off|button_combo=source,file,record|selector_combo=|
 L74 [[s:gate_holdoff_ms,s:3.3],[s:gate_interrupts,s:on],[s:led_dim,s:0.46],[s:nebio_digital_hz,s:1],[s:nebio_fast_gpio,s:off],[s:nebio_scan_hz,s:2000],[s:no_pwm,s:on],[s:power_regulator,s:yield],[s:restart,s:nebulae],[s:services_quiet,s:on],[s:wifi,s:off]]
 L75 []
 L76 [[s:led_dim,s:0],[s:nebio_scan_hz,s:1]]
@@ -110,7 +110,29 @@ L119 []
 L120 [[s:button_combo,s:file],[s:restart,s:nebulae]]
 L121 file config_request button_combo=file|restart=nebulae|
 L122 [[s:button_combo,s:file],[s:restart,s:nebulae]]
-L123 file configsettings.txt power_regulator=off|no_pwm=on|led_stagger=off|services_quiet=off|wifi=off|led_dim=1.00|log_level=INFO|nebio_scan_hz=800|nebio_digital_hz=99|nebio_adc_hz=300|nebio_fast_gpio=on|csound_rt_priority=70|gate_interrupts=on|gate_holdoff_ms=7.0|buffer_16bit=off|button_combo=reset,record|selector_combo=|
+L123 file configsettings.txt power_regulator=off|no_pwm=on|led_stagger=off|services_quiet=off|wifi=off|web_server=off|led_dim=1.00|log_level=INFO|nebio_scan_hz=800|nebio_digital_hz=99|nebio_adc_hz=300|nebio_fast_gpio=on|csound_rt_priority=70|gate_interrupts=on|gate_holdoff_ms=7.0|buffer_16bit=off|button_combo=reset,record|selector_combo=|
 L124 n:1
 L128 file configsettings.txt 
 L129 [s:off,n:0,n:1,n:0,n:0,n:1,s:INFO,n:1200,n:400,n:400,n:0,n:70,n:0,n:5]
+L131 n:0
+L132 bg /home/alarm/QB_Nebulae_V2/Code/scripts/wifi.sh web on
+L132 None
+L133 bg /home/alarm/QB_Nebulae_V2/Code/scripts/wifi.sh off web
+L133 bg _syncCmdline
+L133 None
+L134 bg /home/alarm/QB_Nebulae_V2/Code/scripts/wifi.sh on
+L134 None
+L135 None
+L136 bg /home/alarm/QB_Nebulae_V2/Code/scripts/wifi.sh off
+L136 None
+L137 bg /home/alarm/QB_Nebulae_V2/Code/scripts/wifi.sh on
+L137 None
+L138 None
+L139 bg /home/alarm/QB_Nebulae_V2/Code/scripts/wifi.sh off web
+L139 None
+L140 bg /home/alarm/QB_Nebulae_V2/Code/scripts/wifi.sh web off
+L140 None
+L141 n:0
+L142 [[s:web_server,s:on],[s:wifi,s:off]]
+L143 []
+L144 file configsettings.txt power_regulator=off|no_pwm=off|led_stagger=on|services_quiet=off|wifi=off|web_server=off|led_dim=1.00|log_level=INFO|nebio_scan_hz=1200|nebio_digital_hz=400|nebio_adc_hz=400|nebio_fast_gpio=off|csound_rt_priority=70|gate_interrupts=off|gate_holdoff_ms=5.0|buffer_16bit=off|button_combo=source,file,record|selector_combo=|

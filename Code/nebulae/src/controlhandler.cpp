@@ -300,6 +300,12 @@ void ControlHandler::BuildCombos(const std::string &aNebulaeCombo, const std::st
     if (!aSelectorCombo.empty() && !mComboTable.Add(pinsOf(aSelectorCombo), kLayerSelector))
         NLOG(mLog, WARNING, "instr selector combination %s: already another combination, not used",
              aSelectorCombo.c_str());
+    // A file edit acts as the original firmware's: the second button's press
+    // given back with file held (UpdateButtonCombo).
+    for (auto [pin, layer] : {std::pair{kPinReset, kLayerFileReset}, std::pair{kPinSource, kLayerFileSource},
+                              std::pair{kPinFreeze, kLayerFileFreeze}})
+        if (!mComboTable.Add({kPinNext, pin}, layer, true))
+            NLOG(mLog, WARNING, "file edit %d: already another combination, not used", pin);
     AddInstrumentCombos(mComboTable);
 }
 
@@ -323,6 +329,16 @@ void ControlHandler::UpdateButtonCombo() {
     for (size_t pin = 0; pin < combos::kPins; ++pin)
         if (mComboStack.Hidden(static_cast<int>(pin))) mShiftReg.Hide(static_cast<int>(pin));
     for (int pin : mComboStack.TakeReplays()) mShiftReg.Replay(pin);
+    for (int layer : mComboStack.TakeActions()) {
+        if (layer == kLayerFileReset && mFileResetCvAssign) continue;
+        if (layer == kLayerFileReset) mShiftReg.Replay(kPinReset);
+        if (layer == kLayerFileSource) mShiftReg.Replay(kPinSource);
+        if (layer == kLayerFileFreeze) mShiftReg.Replay(kPinFreeze);
+    }
+    // The instrument sees file held, also while it waits for a combination,
+    // but not inside one other than the file edits.
+    Channel("filestate").Digital()->SetReadHidden(!mComboStack.InCombination(kPinNext) ||
+                                                  IsFileEdit(mComboStack.ActiveLayer()));
     if (mComboStack.ActiveLayer() == kLayerSelector) EnterInstrSelMode();
 }
 

@@ -164,6 +164,46 @@ int main() {
     hand.down[kSource] = hand.down[kFile] = false;
     hand.Pass();
 
+    // Acting combinations: file+reset acts when found; file+freeze is also the
+    // start of an instrument's file+freeze+record: it acts on its release,
+    // unless the longer one was found.
+    Table acting;
+    acting.Add({kFile, kReset}, 10, true);
+    acting.Add({kFile, kFreeze}, 11, true);
+    acting.Add({kFile, kFreeze, kRecord}, 12);
+    Stack act(acting, 500);
+    Hand hand3{act};
+    hand3.Press(kFile);
+    Check(act.TakeActions().empty() && !act.InCombination(kFile), "file alone: no action, no combination");
+    hand3.Press(kReset);
+    auto actions = act.TakeActions();
+    Check(actions.size() == 1 && actions[0] == 10, "file, reset: acts when found");
+    Check(act.InCombination(kFile) && act.InCombination(kReset), "file, reset: in the combination");
+    hand3.Release(kReset);
+    Check(act.TakeActions().empty() && !act.InCombination(kFile), "reset up: no second action");
+    hand3.Press(kFreeze);
+    Check(act.TakeActions().empty(), "file, freeze: a start, no action yet");
+    hand3.Release(kFreeze);
+    actions = act.TakeActions();
+    Check(actions.size() == 1 && actions[0] == 11, "freeze up: file, freeze acts");
+    hand3.Press(kFreeze);
+    hand3.Press(kRecord);
+    Check(act.ActiveLayer() == 12, "file, freeze, record: the longer layer");
+    hand3.Release(kRecord);
+    hand3.Release(kFreeze);
+    Check(act.TakeActions().empty(), "the longer one was found: file, freeze does not act");
+    hand3.Release(kFile);
+    Check(act.TakeReplays().empty(), "file was in combinations: no press of its own");
+
+    // file and reset down in one pass: reset's pin comes first, but file, reset
+    // is the combination.
+    hand3.down[kFile] = hand3.down[kReset] = true;
+    hand3.Pass();
+    actions = act.TakeActions();
+    Check(actions.size() == 1 && actions[0] == 10, "file and reset in one pass: file, reset");
+    hand3.down[kFile] = hand3.down[kReset] = false;
+    hand3.Pass();
+
     // Reset forgets the path.
     hand.Press(kSource);
     stack.Reset();

@@ -106,6 +106,7 @@ void EncoderControlHandler::UpdateAll() {
     CountUpdateAll();
     mShiftReg.Update();
     UpdateSourceState();
+    mFileResetCvAssign = !pages.empty();
     UpdateButtonCombo();
     UpdateSecondary();
     ApplyInputLevel();
@@ -356,18 +357,16 @@ void EncoderControlHandler::SetCvOn(const std::string &aEncoder, bool aOn) {
 }
 
 void EncoderControlHandler::UpdateCvAssign() {
-    bool held_next = mShiftReg.State(kPinNext);
-    bool held_reset = mShiftReg.State(kPinReset);
-    if (held_next && held_reset && !cvAssign && !pages.empty()) {
+    // The file+reset layer: left for a longer combination (file+reset+record)
+    // or released, the targets chosen so far are kept.
+    bool want = !pages.empty() && ComboLayer() == kLayerFileReset;
+    if (want && !cvAssign) {
         cvAssign = true;
         sentValues.clear();
         holdActive.reset();
         for (auto &kv : pages) kv.second->StartChoosing();
-        for (auto &name : kCvAssignButtons) {
-            Channel(name).SetIgnoreNextButton();
-            SendControl(name, 0);
-        }
-    } else if (cvAssign && !held_next && !held_reset) {
+        for (auto &name : kCvAssignButtons) SendControl(name, 0);
+    } else if (cvAssign && !want) {
         cvAssign = false;
         sentValues.clear();
         bool changed = false;

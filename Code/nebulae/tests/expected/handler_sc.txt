@@ -211,7 +211,7 @@ L96 call sc_send_path_float(s:/window,n:1)
 L96 call scsynth_set(n:16007,n:1)
 L100 None
 L103 None
-L104 [None,n:-1,n:1,[[s:/p/cut,n:2397.3985624082857],[s:/p/echo,n:0.33],[s:/p/fb,n:0.02],[s:/p/res,n:0.325],[s:/p/vol,n:5]],n:1]
+L104 [None,n:3,n:1,[[s:/p/cut,n:2397.3985624082857],[s:/p/echo,n:0.33],[s:/p/fb,n:0.02],[s:/p/res,n:0.325],[s:/p/vol,n:5]],n:1]
 L105 n:1
 L106 n:0
 L107 n:0

@@ -7,15 +7,17 @@ namespace neb::combos {
 void Table::Clear() {
     mLayers.clear();
     mStarts.clear();
+    mActs.clear();
 }
 
-bool Table::Add(const Buttons &aButtons, int aLayer) {
+bool Table::Add(const Buttons &aButtons, int aLayer, bool aActs) {
     if (aButtons.empty() || aButtons.size() > kMaxButtons || Contains(aButtons)) return false;
     for (size_t i = 0; i < aButtons.size(); ++i) {
         if (aButtons[i] < 0 || aButtons[i] >= static_cast<int>(kPins)) return false;
         if (std::find(aButtons.begin(), aButtons.begin() + i, aButtons[i]) != aButtons.begin() + i) return false;
     }
     mLayers[aButtons] = aLayer;
+    if (aActs) mActs.insert(aButtons);
     for (size_t n = 1; n < aButtons.size(); ++n) mStarts.insert(Buttons(aButtons.begin(), aButtons.begin() + n));
     return true;
 }
@@ -30,10 +32,25 @@ void Stack::Update(const std::array<bool, kPins> &aDown, long long aNowMs) {
     // leave the path as it is now.
     for (size_t i = mPath.size(); i-- > 0;)
         if (!aDown[mPath[i].pin]) Release(i, aNowMs);
+    Buttons pressed;
     for (int pin = 0; pin < static_cast<int>(kPins); ++pin) {
         if (!aDown[pin]) continue;
         bool held = std::any_of(mPath.begin(), mPath.end(), [pin](const Held &h) { return h.pin == pin; });
-        if (!held) Press(pin, aNowMs);
+        if (!held) pressed.push_back(pin);
+    }
+    // Pressed in one pass: first the one that continues a combination (file
+    // and reset together are file, reset), else in pin order.
+    while (!pressed.empty()) {
+        Buttons next;
+        for (auto &h : mPath) next.push_back(h.pin);
+        next.push_back(0);
+        auto pick = std::find_if(pressed.begin(), pressed.end(), [&](int aPin) {
+            next.back() = aPin;
+            return mTable.Contains(next) || mTable.Starts(next);
+        });
+        if (pick == pressed.end()) pick = pressed.begin();
+        Press(*pick, aNowMs);
+        pressed.erase(pick);
     }
 }
 
@@ -42,7 +59,17 @@ void Stack::Release(size_t aIndex, long long aNowMs) {
     if (held.state == State::Stack) {
         // Every level holding it ends; the buttons after it stay hidden until
         // they are up, and make no combination any more.
-        while (!mLevels.empty() && mLevels.back() > aIndex) mLevels.pop_back();
+        while (!mLevels.empty() && mLevels.back() > aIndex) {
+            size_t level = mLevels.back();
+            auto pending = std::find(mPendingActs.begin(), mPendingActs.end(), level);
+            if (pending != mPendingActs.end()) {
+                mPendingActs.erase(pending);
+                Buttons start;
+                for (size_t k = 0; k < level; ++k) start.push_back(mPath[k].pin);
+                mActions.push_back(mTable.LayerOf(start));
+            }
+            mLevels.pop_back();
+        }
         for (size_t k = aIndex + 1; k < mPath.size(); ++k)
             if (mPath[k].state == State::Stack) mPath[k].state = State::Dead;
         if (aIndex == 0 ? !mFirstUsed && aNowMs - mFirstSince < mShortMs : !held.inCombination)
@@ -59,6 +86,8 @@ void Stack::Press(int aPin, long long aNowMs) {
     for (auto &h : mPath) next.push_back(h.pin);
     next.push_back(aPin);
     if (dead || (!mTable.Contains(next) && !mTable.Starts(next))) {
+        // A second button used with the first (file + reset): no press of the first.
+        if (!mPath.empty()) mFirstUsed = true;
         mPath.push_back({aPin, State::Pass});
         return;
     }
@@ -70,8 +99,16 @@ void Stack::Press(int aPin, long long aNowMs) {
     }
     mPath.push_back({aPin, State::Stack});
     if (mTable.Contains(next)) {
+        // A longer combination found: the shorter ones do not act.
+        mPendingActs.clear();
         mLevels.push_back(mPath.size());
         for (auto &h : mPath) h.inCombination = true;
+        if (mTable.Acts(next)) {
+            if (mTable.Starts(next))
+                mPendingActs.push_back(mPath.size());
+            else
+                mActions.push_back(mTable.LayerOf(next));
+        }
     }
 }
 
@@ -100,6 +137,18 @@ bool Stack::Hidden(int aPin) const {
     return false;
 }
 
+std::vector<int> Stack::TakeActions() {
+    std::vector<int> out;
+    out.swap(mActions);
+    return out;
+}
+
+bool Stack::InCombination(int aPin) const {
+    for (size_t k = 0; k < mPath.size(); ++k)
+        if (mPath[k].pin == aPin) return !mLevels.empty() && k < mLevels.back();
+    return false;
+}
+
 std::vector<int> Stack::TakeReplays() {
     std::vector<int> out;
     out.swap(mReplays);
@@ -109,6 +158,8 @@ std::vector<int> Stack::TakeReplays() {
 void Stack::Reset() {
     mPath.clear();
     mLevels.clear();
+    mPendingActs.clear();
+    mActions.clear();
     mReplays.clear();
     mFirstUsed = false;
 }

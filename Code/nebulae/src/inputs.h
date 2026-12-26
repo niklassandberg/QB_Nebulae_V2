@@ -46,6 +46,7 @@ public:
     }
     // The button as it is, also when hidden.
     bool RawState(int aIndex) const { return At(mValues, aIndex) == 1; }
+    bool RawPrevState(int aIndex) const { return At(mPrev, aIndex) == 1; }
     bool RawRisingEdge(int aIndex) const { return At(mValues, aIndex) == 1 && At(mPrev, aIndex) == 0; }
     // Reads as released until the button is up (the pass after its release,
     // so the release is no edge either): the button combination's buttons.

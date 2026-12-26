@@ -13,6 +13,10 @@
 // press was short and nothing was used meanwhile (an encoder of the layer, a
 // second button). A later one on the way to a longer combination gives it
 // back when it is released before a combination with it was found.
+//
+// A combination that acts (file+reset) acts when found; when it is also the
+// start of a longer one, on its release instead, and only if no longer one
+// was found meanwhile.
 #pragma once
 
 #include <array>
@@ -34,9 +38,10 @@ class Table {
 public:
     void Clear();
     // False: empty, more than kMaxButtons, a pin twice or out of range, or
-    // there already.
-    bool Add(const Buttons &aButtons, int aLayer);
+    // there already. aActs: an action, not only a layer (Stack::TakeActions).
+    bool Add(const Buttons &aButtons, int aLayer, bool aActs = false);
     bool Contains(const Buttons &aButtons) const { return mLayers.count(aButtons) > 0; }
+    bool Acts(const Buttons &aButtons) const { return mActs.count(aButtons) > 0; }
     // A start of a longer combination.
     bool Starts(const Buttons &aButtons) const { return mStarts.count(aButtons) > 0; }
     // -1 when it is no combination.
@@ -44,7 +49,7 @@ public:
 
 private:
     std::map<Buttons, int> mLayers;
-    std::set<Buttons> mStarts;
+    std::set<Buttons> mStarts, mActs;
 };
 
 class Stack {
@@ -66,6 +71,10 @@ public:
     // Buttons whose press is due now (released short and unused, or before
     // a combination was found), since the last call.
     std::vector<int> TakeReplays();
+    // The layers of the acting combinations due now, since the last call.
+    std::vector<int> TakeActions();
+    // The button is in a combination found and held now.
+    bool InCombination(int aPin) const;
     // Forgets all (a new instrument, a new table).
     void Reset();
 
@@ -84,6 +93,8 @@ private:
     long long mShortMs;
     std::vector<Held> mPath;
     std::vector<size_t> mLevels;  // lengths of the path's starts that are combinations
+    std::vector<size_t> mPendingActs;  // levels that act on their release
+    std::vector<int> mActions;
     long long mFirstSince = 0;
     bool mFirstUsed = false;
     std::vector<int> mReplays;

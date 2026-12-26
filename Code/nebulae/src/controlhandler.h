@@ -91,9 +91,12 @@ public:
     void ApplyInputLevel();
     // The layers of the button combinations (buttoncombos.h): source alone is
     // the secondary controls, then Nebulae's combination (config button_combo),
-    // the instr selector's (selector_combo: opens it at once), an instrument's
-    // from kLayerInstrument on.
+    // the instr selector's (selector_combo: opens it at once), the file edits
+    // (file held + reset, source or freeze), an instrument's from
+    // kLayerInstrument on.
     static constexpr int kLayerSecondary = 0, kLayerNebulae = 1, kLayerSelector = 2, kLayerInstrument = 100;
+    static constexpr int kLayerFileReset = 3, kLayerFileSource = 4, kLayerFileFreeze = 5;
+    static bool IsFileEdit(int aLayer) { return aLayer >= kLayerFileReset && aLayer <= kLayerFileFreeze; }
     int ComboLayer() const { return mComboStack.ActiveLayer(); }
     bool ComboHeld() const { return ComboLayer() == kLayerNebulae; }
     // Each pass, before the channels: the stack from the buttons, its buttons
@@ -163,6 +166,9 @@ protected:
     combos::Table mComboTable;
     combos::Stack mComboStack{mComboTable};
     unsigned mComboGeneration = ~0u;
+    // file+reset chooses the CV targets (an instrument with encoder pages)
+    // instead of being a file edit.
+    bool mFileResetCvAssign = false;
     std::unique_ptr<CommChannel> mEolComm, mSizeStatusComm, mRecordStatusComm, mBufferSizeComm;
     std::thread mWriteThread;
     std::atomic<bool> mWriteRunning{false};
