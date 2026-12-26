@@ -16,6 +16,7 @@ current_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, current_dir)
 import file_operations
 import configsettings
+import sysmonitor
 
 def get_immediate_subdirectories(dir) :
     return [name for name in os.listdir(dir)
@@ -145,6 +146,9 @@ class Root():
             'nebio_fast_gpio': 'on' if s.nebioFastGpio else 'off',
             'gate_interrupts': 'on' if s.gateInterrupts else 'off',
             'buffer_16bit': 'on' if s.buffer16Bit else 'off',
+            'button_combo': s.buttonCombo,
+            'selector_combo': s.selectorCombo,
+            'buttons': configsettings.BUTTONS,
             'gate_holdoff_ms': s.gateHoldoffMs,
             'gate_holdoff_default': configsettings.GATE_HOLDOFF_DEFAULT_MS,
             'gate_holdoff_max': configsettings.GATE_HOLDOFF_MAX_MS,
@@ -156,6 +160,13 @@ class Root():
         cherrypy.response.headers['Cache-Control'] = "no-cache, no-store, must-revalidate"
         return json.dumps(values).encode('utf-8')
     config_values.exposed = True
+
+    # The config page's system monitor: read when asked, nothing runs in between.
+    def config_status(self):
+        cherrypy.response.headers['Content-Type'] = "application/json"
+        cherrypy.response.headers['Cache-Control'] = "no-cache, no-store, must-revalidate"
+        return json.dumps(sysmonitor.MONITOR.sample()).encode('utf-8')
+    config_status.exposed = True
 
     def config_save(self, **data):
         cherrypy.response.headers['Content-Type'] = "application/json"

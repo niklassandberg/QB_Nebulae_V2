@@ -88,10 +88,37 @@ input[type=number]:invalid { border-color: var(--warn); }
 .card-foot .b, .b.small { padding: 6px 14px; font-size: 14px; }
 #status { min-height: 1.4em; margin-top: 12px; color: var(--muted); }
 #status.warn { color: var(--warn); }
+.row[data-key=button_combo], .row[data-key=selector_combo] { flex-wrap: wrap; }
+.combo { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.combo .arrow { color: var(--muted); }
+select:disabled { opacity: .45; }
 @media (max-width: 420px) { input[type=range] { width: 110px; } }
+.layout { display: flex; gap: 20px; justify-content: center; align-items: flex-start; }
+.layout main { flex: 1 1 560px; margin: 0; }
+#monitor { flex: none; width: 500px; position: sticky; top: 16px; padding: 12px 14px; font-size: 14px;
+           max-height: calc(100vh - 32px); overflow-y: auto; }
+#m-body { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+#monitor h2 { margin: 0 0 8px; font-size: 1em; }
+#monitor .m-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+#monitor .m-row span:first-child { color: var(--muted); }
+#monitor .m-row.warn span:last-child { color: var(--warn); font-weight: 600; }
+#monitor .m-head { margin: 10px 0 4px; color: var(--muted); font-size: 12px; text-transform: uppercase; }
+#monitor .bar { height: 4px; background: var(--line); border-radius: 2px; margin: 0 0 4px; }
+#monitor .bar div { height: 4px; background: var(--accent); border-radius: 2px; }
+@media (max-width: 1120px) {
+    .layout { flex-direction: column; align-items: stretch; }
+    #monitor { width: auto; position: static; max-height: none; max-width: 560px; margin: 0 auto; }
+    .layout main { flex: none; margin: 0 auto; width: 100%; }
+}
+@media (max-width: 480px) { #m-body { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
+<div class="layout">
+<aside id="monitor" class="card" aria-live="off">
+    <h2>Nebulae now</h2>
+    <div id="m-body">Reading...</div>
+</aside>
 <main>
 <header>
     <h1>Nebulae settings</h1>
@@ -231,6 +258,36 @@ input[type=number]:invalid { border-color: var(--warn); }
         </div>
     </div>
 
+    <h2>Controls</h2>
+    <div class="card">
+        <div class="row" data-key="button_combo">
+            <div class="name">Button combination <button type="button" class="info" aria-label="About">i</button></div>
+            <div class="control combo">
+                <select id="combo_0" aria-label="First button"></select><span class="arrow">&rarr;</span>
+                <select id="combo_1" aria-label="Second button"></select><span class="arrow">&rarr;</span>
+                <select id="combo_2" aria-label="Third button"></select>
+                <input type="hidden" name="button_combo">
+            </div>
+            <div class="tip">Press these buttons one after the other, in this order, and keep them held.
+                While they are held: turn speed = the input level, click speed = the input level back to 0 dB,
+                hold speed down for 1.5 s = the instrument selector, press pitch = every alt value back to its
+                default. Releasing one of them ends it. Default file &rarr; record.</div>
+        </div>
+        <div class="row" data-key="selector_combo">
+            <div class="name">Instrument selector <button type="button" class="info" aria-label="About">i</button></div>
+            <div class="control combo">
+                <select id="selector_0" aria-label="First button"></select><span class="arrow">&rarr;</span>
+                <select id="selector_1" aria-label="Second button"></select><span class="arrow">&rarr;</span>
+                <select id="selector_2" aria-label="Third button"></select>
+                <input type="hidden" name="selector_combo">
+            </div>
+            <div class="tip">Press these buttons one after the other, in this order: the instrument selector
+                opens as soon as the last one is down. It must not be the same as the button combination
+                (then it is not used). "none" in the first menu turns it off. Default file &rarr; record
+                &rarr; source.</div>
+        </div>
+    </div>
+
     <h2>Nebulae</h2>
     <div class="card">
         <div class="row" data-key="restart">
@@ -249,12 +306,14 @@ input[type=number]:invalid { border-color: var(--warn); }
 </div>
 <div id="status" role="status"></div>
 </main>
+</div>
 
 <script>
 (function () {
     var RATES = ["nebio_scan_hz", "nebio_digital_hz", "nebio_adc_hz"];
     var KEYS = ["wifi", "power_regulator", "no_pwm", "led_stagger", "services_quiet", "led_dim",
-                "gate_interrupts", "gate_holdoff_ms", "nebio_fast_gpio", "buffer_16bit"].concat(RATES);
+                "gate_interrupts", "gate_holdoff_ms", "nebio_fast_gpio", "buffer_16bit",
+                "button_combo", "selector_combo"].concat(RATES);
     var form = document.getElementById("form");
     var saveBtn = document.getElementById("save");
     var cancelBtn = document.getElementById("cancel");
@@ -265,6 +324,54 @@ input[type=number]:invalid { border-color: var(--warn); }
     var scanRange = [100, 2000];
 
     function field(key) { return form.elements[key]; }
+
+    var buttons = ["record", "file", "source", "reset", "freeze"];
+
+    // Three menus for one combination (key: its setting, prefix: the menus'
+    // ids). They only offer valid combinations: a button chosen in an earlier
+    // menu is not offered in a later one, and the menus after "none" are off.
+    // firstNone: the first menu offers "none" too (no combination).
+    function comboMenus(key, prefix, firstNone) {
+        var menus = [0, 1, 2].map(function (i) { return document.getElementById(prefix + i); });
+        var current = ["", "", ""];
+        function show(names) {
+            current = names;
+            menus.forEach(function (menu, i) {
+                var earlier = names.slice(0, i);
+                var offer = (i > 0 || firstNone ? [""] : []).concat(buttons.filter(function (b) {
+                    return earlier.indexOf(b) < 0;
+                }));
+                menu.innerHTML = "";
+                offer.forEach(function (b) { menu.add(new Option(b || "none", b)); });
+                menu.value = names[i];
+                menu.disabled = i > 0 && !names[i - 1];
+            });
+            field(key).value = names.filter(Boolean).join(",");
+        }
+        // A button already in a later menu swaps places with the one it replaces.
+        menus.forEach(function (menu, i) {
+            menu.addEventListener("change", function () {
+                var names = current.slice();
+                var old = names[i];
+                names[i] = menu.value;
+                for (var j = i + 1; j < 3; j++) {
+                    if (!names[i]) names[j] = "";
+                    else if (names[j] === names[i]) names[j] = old;
+                }
+                for (j = 1; j < 3; j++) if (!names[j - 1]) names[j] = "";
+                show(names);
+            });
+        });
+        return show;
+    }
+    var showCombo = comboMenus("button_combo", "combo_", false);
+    var showSelector = comboMenus("selector_combo", "selector_", true);
+
+    function comboFrom(text) {
+        var names = String(text || "").split(",").slice(0, 3);
+        while (names.length < 3) names.push("");
+        return names;
+    }
 
     // Buttons and knobs are read inside the encoder scan, every nth scan.
     var EVERY_NTH = ["nebio_digital_hz", "nebio_adc_hz"];
@@ -335,6 +442,8 @@ input[type=number]:invalid { border-color: var(--warn); }
             if (el.type === "checkbox") el.checked = values[key] === "on";
             else el.value = norm(key, values[key]);
         });
+        showCombo(comboFrom(values.button_combo));
+        showSelector(comboFrom(values.selector_combo));
         showRates(values);
     }
 
@@ -427,6 +536,7 @@ input[type=number]:invalid { border-color: var(--warn); }
                 loaded = values;
                 if (values.scan_hz_range) scanRange = values.scan_hz_range;
                 if (values.gate_holdoff_max) holdoffMax = values.gate_holdoff_max;
+                if (values.buttons) buttons = values.buttons;
                 show(values);
                 if (then) then(values);
             })
@@ -565,6 +675,93 @@ input[type=number]:invalid { border-color: var(--warn); }
     });
 
     load();
+})();
+</script>
+<script>
+// The system monitor: asks the Nebulae every 2 s while the page is visible.
+(function () {
+    var body = document.getElementById("m-body");
+    var NAMES = {nebulae: "Nebulae", csound: "Csound", sclang: "sclang", scsynth: "scsynth",
+                 pd: "Pd", program: "Program", jackd: "JACK", rest: "Rest", free: "Free"};
+    var ORDER = ["nebulae", "csound", "sclang", "scsynth", "pd", "program", "jackd", "rest", "free"];
+
+    function esc(text) {
+        return String(text).replace(/[&<>"]/g, function (c) {
+            return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c];
+        });
+    }
+    function row(name, value, warn) {
+        return '<div class="m-row' + (warn ? ' warn' : '') + '"><span>' + esc(name) + '</span><span>'
+            + esc(value) + '</span></div>';
+    }
+    function head(text) { return '<div class="m-head">' + esc(text) + '</div>'; }
+    function mb(free, total) {
+        return free >= 1024 ? (free / 1024).toFixed(1) + " of " + (total / 1024).toFixed(1) + " GB free"
+                            : free + " of " + total + " MB free";
+    }
+    function uptime(s) {
+        var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+        return (h ? h + " h " : "") + m + " min";
+    }
+
+    function show(d) {
+        var html = '<div>';
+        html += row("Instrument", (d.instrument || "-") + (d.bank ? " (" + d.bank + ")" : ""));
+        html += row("Kernel", d.rt_kernel ? "real-time" : "normal");
+        html += row("Temperature", d.temp_c === null ? "-" : d.temp_c + " \u00b0C", d.temp_c >= 80);
+        if (d.max_mhz) html += row("Clock", d.mhz + " of " + d.max_mhz + " MHz", d.mhz < d.max_mhz);
+        if (d.undervoltage !== null) html += row("Voltage", d.undervoltage ? "too low" : "ok", d.undervoltage);
+        html += head("CPU (% of one core, " + d.cores + " cores)");
+        if (!d.cpu) {
+            html += row("", "reading...");
+        } else {
+            ORDER.forEach(function (key) {
+                if (!(key in d.cpu)) return;
+                var v = d.cpu[key];
+                if (v === 0 && key !== "free" && key !== "rest" && key !== "nebulae") return;
+                html += row(NAMES[key], v.toFixed(1) + " %");
+                html += '<div class="bar"><div style="width:' + Math.min(100, v / d.cores) + '%"></div></div>';
+            });
+        }
+        html += '</div><div>';
+        html += head("Sound card");
+        if (!d.soundcard) {
+            html += row("", "not in use");
+        } else {
+            var c = d.soundcard;
+            html += row("Rate", c.rate + " Hz");
+            html += row("Period", c.period + " × " + c.periods + " frames");
+            html += row("Latency", c.latency_ms + " ms");
+            html += row("Format", c.format);
+            if (c.owner) html += row("Opened by", c.owner);
+        }
+        if (d.jack) {
+            html += head("JACK");
+            html += row("Blocksize", d.jack.period || "-");
+            html += row("Periods", d.jack.periods || "-");
+            html += row("Rate", d.jack.rate ? d.jack.rate + " Hz" : "-");
+        }
+        html += head("Sound (since this page opened)");
+        html += row("Dropouts", d.xruns, d.xruns > 0);
+        html += row("Input clips", d.clips, d.clips > 0);
+        html += head("System");
+        html += row("Memory", mb(d.mem_free_mb, d.mem_mb));
+        if (d.sd) html += row("SD card", mb(d.sd.free_mb, d.sd.total_mb), d.sd.free_mb < 500);
+        html += row("USB stick", d.stick ? mb(d.stick.free_mb, d.stick.total_mb) : "not mounted");
+        html += row("Up", uptime(d.uptime_s));
+        body.innerHTML = html + '</div>';
+    }
+
+    function poll() {
+        if (document.hidden) return;
+        fetch("config_status", {cache: "no-store"})
+            .then(function (r) { return r.json(); })
+            .then(show)
+            .catch(function () { body.textContent = "No answer from the Nebulae."; });
+    }
+    poll();
+    setInterval(poll, 2000);
+    document.addEventListener("visibilitychange", poll);
 })();
 </script>
 </body>
