@@ -98,3 +98,10 @@ mkdir memory
 wav.pcm16 w 0
 wav.write w i:8 8 tri
 file.hex memory/neb_buffer_6.wav
+# The next numbers already on the stick: no recording is overwritten
+file.write memory/neb_buffer_7.wav x
+file.write memory/neb_buffer_8.wav x
+wav.write w i:8 8 tri
+file.read memory/neb_buffer_8.wav
+file.read buffer_cnt.txt
+ls memory

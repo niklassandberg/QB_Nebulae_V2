@@ -69,7 +69,12 @@ bool WaveWriter::WriteStereoWaveFile(const std::vector<double> &aDatal, const st
     mUsb.Mount();
     if (mUsb.IsUsbMounted()) {
         NLOG(mLog, INFO, "USB Mounted, proceeding");
-        std::string filename = mOutpath + mDefaultName + std::to_string(mNumWritten) + mExtension;
+        // A number already on the stick (the counter lost or reset): the next
+        // free one, so no recording is overwritten.
+        auto nameOf = [&] { return mOutpath + mDefaultName + std::to_string(mNumWritten) + mExtension; };
+        struct stat st;
+        while (::stat(nameOf().c_str(), &st) == 0) ++mNumWritten;
+        std::string filename = nameOf();
         const int sampwidth = mPcm16 ? 2 : 4;
         if (length > 0) {
             DiskSpace disk = mStatvfs("/mnt/memory").value_or(DiskSpace());
