@@ -1,0 +1,112 @@
+L13 asound snd_mixer_open(&,n:0)
+L13 asound snd_mixer_attach(None,s:hw:sndrpiproto)
+L13 asound snd_mixer_selem_register(None,None,None)
+L13 asound snd_mixer_load(None)
+L13 asound snd_mixer_find_selem(None,s:Capture)
+L13 asound snd_mixer_selem_id_malloc(&)
+L13 asound snd_mixer_selem_id_set_name(None,s:Output Mixer HiFi)
+L13 asound snd_mixer_selem_id_set_index(None,n:0)
+L13 asound snd_mixer_find_selem(None,None)
+L13 asound snd_mixer_selem_set_capture_volume(n:1234,n:0,n:23)
+L13 asound snd_mixer_selem_set_capture_volume(n:1234,n:1,n:23)
+L13 None
+L14 n:0
+L15 call inputs_init()
+L15 call set_input_rates(n:1200,n:400,n:400)
+L15 call input_scan_hz()
+L15 call input_digital_hz()
+L15 call input_adc_hz()
+L15 call set_gate_holdoff_us(n:5000)
+L15 call set_gate_interrupts(n:0)
+L15 call gate_interrupts()
+L15 call set_eol(n:1)
+L19 None
+L20 n:0
+L23 None
+L24 n:0
+L27 None
+L28 n:1
+L29 [s:normal,s:normal,n:0,n:1,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
+L31 n:0
+L35 None
+L36 n:0
+L39 None
+L40 n:0
+L41 n:0
+L42 n:0
+L47 None
+L50 None
+L53 None
+L54 n:0
+L57 None
+L58 n:0
+L59 n:1
+L63 None
+L66 None
+L69 None
+L72 None
+L73 n:0
+L76 None
+L78 None
+L79 asound snd_mixer_selem_set_capture_volume(n:1234,n:0,n:31)
+L79 asound snd_mixer_selem_set_capture_volume(n:1234,n:1,n:31)
+L79 None
+L80 None
+L81 [s:normal,s:normal,n:0,n:0,n:0,n:32,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:1],[s:sourcegate,n:0]]]
+L82 None
+L83 asound snd_mixer_selem_set_capture_volume(n:1234,n:0,n:0)
+L83 asound snd_mixer_selem_set_capture_volume(n:1234,n:1,n:0)
+L83 None
+L84 None
+L85 asound snd_mixer_selem_set_capture_volume(n:1234,n:0,n:12)
+L85 asound snd_mixer_selem_set_capture_volume(n:1234,n:1,n:12)
+L85 None
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L86 call set_eol(n:1)
+L87 None
+L88 file nebsettings.txt speed,0.625|pitch,0.6|start,1|size,1|blend,1|density,1|overlap,1|window,1|reset,0|freeze,0|source,1|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,12|
+L90 [s:normal,s:normal,n:0,n:0,n:0,n:12,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
+L95 None
+L97 None
+L98 s:secondary controls
+L101 None
+L104 None
+L105 n:1
+L106 None
+L107 s:instr selector
+L108 None
+L111 None
+L112 n:0
+L115 None
+L118 None
+L119 n:4
+L120 None
+L122 n:1
+L125 None
+L126 n:1
+L129 None
+L130 n:0
+L131 n:1
+L134 None
+L135 n:0
+L138 None
+L139 n:1
+L140 n:0
+L143 None
+L144 n:1

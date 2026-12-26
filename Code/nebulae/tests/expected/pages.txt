@@ -10,17 +10,17 @@ L10 n:2
 L11 n:1
 L12 n:1.75
 L13 E
-L14 E
+L14 n:nan
 L15 n:3
 L16 n:-2.5
 L17 E
-L18 E
+L18 n:nan
 L19 n:-1
 L20 n:1
 L21 n:inf
 L22 n:1e+308
 L23 n:7
-L24 E
+L24 n:nan
 L25 n:0.7578582832551991
 L26 n:0
 L27 n:0.004999999999999999
@@ -83,23 +83,16 @@ L93 [n:0,n:4095,n:4095]
 L94 [n:4095,n:0,n:0]
 L95 n:1
 L96 n:1
-L98 [n:0,None,None,[]]
-L99 []
-L100 []
-L101 E
-L102 E
-L103 E
-L104 E
-L106 [n:0,None,None,[n:1]]
+L98 [n:0,None,None,[n:1]]
+L104 None
+L106 file pages/instr.pages missing
+L109 file pages/instr.pages missing
+L110 n:5000
 L112 None
-L114 file pages/instr.pages missing
-L117 file pages/instr.pages missing
-L118 n:5000
-L120 None
-L121 file pages/instr.pages value,speed,delay,1|value,speed,cut,0.23|value,speed,steps,1|value,speed,fb,0.9|cv,speed,delay|value,pitch,rev,0.3333|value,pitch,mix,1|cv,pitch,mix|
-L123 file pages/instr.pages |
-L131 [n:0,s:rev,None,[n:0.5,n:1]]
-L135 [n:0,None,None,[n:0.5,n:1]]
-L138 [n:0,None,None,[n:0.5,n:1]]
-L141 file relative.pages value,pitch,rev,0.5|value,pitch,mix,1|cv,pitch,none|
-L142 n:0.5
+L113 file pages/instr.pages value,speed,delay,1|value,speed,cut,0.23|value,speed,steps,1|value,speed,fb,0.9|cv,speed,delay|value,pitch,rev,0.3333|value,pitch,mix,1|cv,pitch,mix|
+L115 file pages/instr.pages |
+L123 [n:0,s:rev,None,[n:0.5,n:1]]
+L127 [n:0,None,None,[n:0.5,n:1]]
+L130 [n:0,None,None,[n:0.5,n:1]]
+L133 file relative.pages value,pitch,rev,0.5|value,pitch,mix,1|cv,pitch,none|
+L134 n:0.5

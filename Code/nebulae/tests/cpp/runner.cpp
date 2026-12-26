@@ -50,6 +50,7 @@
 #include "fake_nebio.h"
 #include "value.h"
 #include "wavewriter.h"
+#include "web_request.h"
 
 using namespace neb;
 using namespace neb::fakes;
@@ -61,33 +62,33 @@ std::string gRepo;
 
 
 // "i:3 f:0.5 b:True s:text None L:a,b", else a number.
-Value number(const std::string &text) {
+Value Number(const std::string &aText) {
     std::string low;
-    for (char c : text) low += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (char c : aText) low += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     if (low.find_first_of(".e") != std::string::npos || low.find("inf") != std::string::npos ||
         low.find("nan") != std::string::npos) {
-        auto f = pyFloat(text);
+        auto f = ParseDouble(aText);
         if (!f) throw PyError("ValueError", "could not convert string to float");
         return F(*f);
     }
-    auto i = pyInt(text);
+    auto i = ParseInt(aText);
     if (!i) throw PyError("ValueError", "invalid literal for int()");
     return I(*i);
 }
 
-Value val(const std::string &text) {
-    if (text == "None") return Value();
-    size_t colon = text.find(':');
-    std::string kind = colon == std::string::npos ? text : text.substr(0, colon);
-    std::string rest = colon == std::string::npos ? "" : text.substr(colon + 1);
+Value Val(const std::string &aText) {
+    if (aText == "None") return Value();
+    size_t colon = aText.find(':');
+    std::string kind = colon == std::string::npos ? aText : aText.substr(0, colon);
+    std::string rest = colon == std::string::npos ? "" : aText.substr(colon + 1);
     if (colon != std::string::npos) {
         if (kind == "i") {
-            auto i = pyInt(rest);
+            auto i = ParseInt(rest);
             if (!i) throw PyError("ValueError", "int");
             return I(*i);
         }
         if (kind == "f") {
-            auto f = pyFloat(rest);
+            auto f = ParseDouble(rest);
             if (!f) throw PyError("ValueError", "float");
             return F(*f);
         }
@@ -106,20 +107,20 @@ Value val(const std::string &text) {
             return L(out);
         }
     }
-    return number(text);
+    return Number(aText);
 }
 
-int ival(const std::string &t) { return static_cast<int>(toInt(number(t))); }
+int Ival(const std::string &aT) { return static_cast<int>(ToInt(Number(aT))); }
 
 // A scenario's value as the text a file or request would hold: None is none.
-std::optional<std::string> text(const Value &v) {
-    if (v.isNone()) return std::nullopt;
-    return v.type == Value::Str ? v.s : pyStr(v);
+std::optional<std::string> Text(const Value &aV) {
+    if (aV.IsNone()) return std::nullopt;
+    return aV.type == Value::Str ? aV.s : PyStr(aV);
 }
 
-std::vector<std::string> tokens(const std::string &line) {
+std::vector<std::string> Tokens(const std::string &aLine) {
     std::vector<std::string> out;
-    std::istringstream in(line);
+    std::istringstream in(aLine);
     std::string t;
     while (in >> t) {
         size_t p;
@@ -134,13 +135,13 @@ std::vector<std::string> tokens(const std::string &line) {
 class FakeRandom : public Random {
 public:
     std::deque<int> queue;
-    int randint(int a, int b) override {
-        int v = a;
+    int randint(int aA, int aB) override {
+        int v = aA;
         if (!queue.empty()) {
             v = queue.front();
             queue.pop_front();
         }
-        return std::min(b, std::max(a, v));
+        return std::min(aB, std::max(aA, v));
     }
     std::deque<double> floats;
     double random() override {
@@ -156,18 +157,18 @@ public:
     std::map<std::string, double> chans;
     std::map<int, std::vector<double>> tables;
     std::vector<std::string> calls;
-    std::vector<double> table(int number) override {
-        calls.push_back("table(" + std::to_string(number) + ")");
-        auto it = tables.find(number);
+    std::vector<double> table(int aNumber) override {
+        calls.push_back("table(" + std::to_string(aNumber) + ")");
+        auto it = tables.find(aNumber);
         return it == tables.end() ? std::vector<double>() : it->second;
     }
-    double *channelPtr(const std::string &name, int flags) override {
-        calls.push_back("channelPtr(" + name + "," + std::to_string(flags) + ")");
-        return &chans[name];
+    double *ChannelPtr(const std::string &aName, int aFlags) override {
+        calls.push_back("channelPtr(" + aName + "," + std::to_string(aFlags) + ")");
+        return &chans[aName];
     }
-    void setControlChannel(const std::string &name, double v) override {
-        calls.push_back("setControlChannel(" + name + "," + num(v) + ")");
-        chans[name] = v;
+    void SetControlChannel(const std::string &aName, double aV) override {
+        calls.push_back("setControlChannel(" + aName + "," + Num(aV) + ")");
+        chans[aName] = aV;
     }
 };
 
@@ -175,56 +176,56 @@ class FakeUsb : public UsbStick {
 public:
     bool mounted = true;
     std::vector<std::string> calls;
-    void mount() override { calls.push_back("mount"); }
-    void umount() override { calls.push_back("umount"); }
-    bool isUSBMounted() override { return mounted; }
+    void Mount() override { calls.push_back("mount"); }
+    void Umount() override { calls.push_back("umount"); }
+    bool IsUsbMounted() override { return mounted; }
 };
 
 class Runner;
 
 class FakeAsound : public Asound {
 public:
-    explicit FakeAsound(Runner &r) : runner(r) {}
+    explicit FakeAsound(Runner &aR) : runner(aR) {}
     Runner &runner;
     std::set<std::string> fail, nohandle;
     void *const handle = reinterpret_cast<void *>(1234);
 
-    static std::string p(void *x) { return x ? "n:" + std::to_string(reinterpret_cast<intptr_t>(x)) : "None"; }
-    int log(const std::string &name, const std::string &args);
-    int mixer_open(void **, int mode) override { return log("snd_mixer_open", "&,n:" + std::to_string(mode)); }
-    int mixer_attach(void *m, const std::string &d) override { return log("snd_mixer_attach", p(m) + ",s:" + d); }
-    int mixer_detach(void *m, const std::string &d) override { return log("snd_mixer_detach", p(m) + ",s:" + d); }
-    int mixer_selem_register(void *m) override { return log("snd_mixer_selem_register", p(m) + ",None,None"); }
-    int mixer_load(void *m) override { return log("snd_mixer_load", p(m)); }
-    int mixer_close(void *m) override { return log("snd_mixer_close", p(m)); }
-    void *mixer_find_selem_name(void *m, const std::string &name) override {
-        int r = log("snd_mixer_find_selem", p(m) + ",s:" + name);
+    static std::string P(void *aX) { return aX ? "n:" + std::to_string(reinterpret_cast<intptr_t>(aX)) : "None"; }
+    int Log(const std::string &aName, const std::string &aArgs);
+    int MixerOpen(void **, int aMode) override { return Log("snd_mixer_open", "&,n:" + std::to_string(aMode)); }
+    int MixerAttach(void *aM, const std::string &aD) override { return Log("snd_mixer_attach", P(aM) + ",s:" + aD); }
+    int MixerDetach(void *aM, const std::string &aD) override { return Log("snd_mixer_detach", P(aM) + ",s:" + aD); }
+    int MixerSelemRegister(void *aM) override { return Log("snd_mixer_selem_register", P(aM) + ",None,None"); }
+    int MixerLoad(void *aM) override { return Log("snd_mixer_load", P(aM)); }
+    int MixerClose(void *aM) override { return Log("snd_mixer_close", P(aM)); }
+    void *MixerFindSelemName(void *aM, const std::string &aName) override {
+        int r = Log("snd_mixer_find_selem", P(aM) + ",s:" + aName);
         (void)r;
         return nohandle.count("capture") ? nullptr : handle;
     }
-    int selem_id_malloc(void **) override { return log("snd_mixer_selem_id_malloc", "&"); }
-    void selem_id_set_name(void *sid, const std::string &n) override {
-        log("snd_mixer_selem_id_set_name", p(sid) + ",s:" + n);
+    int SelemIdMalloc(void **) override { return Log("snd_mixer_selem_id_malloc", "&"); }
+    void SelemIdSetName(void *aSid, const std::string &aN) override {
+        Log("snd_mixer_selem_id_set_name", P(aSid) + ",s:" + aN);
     }
-    void selem_id_set_index(void *sid, unsigned i) override {
-        log("snd_mixer_selem_id_set_index", p(sid) + ",n:" + std::to_string(i));
+    void SelemIdSetIndex(void *aSid, unsigned aI) override {
+        Log("snd_mixer_selem_id_set_index", P(aSid) + ",n:" + std::to_string(aI));
     }
-    void *mixer_find_selem(void *m, void *sid) override {
-        log("snd_mixer_find_selem", p(m) + "," + p(sid));
+    void *MixerFindSelem(void *aM, void *aSid) override {
+        Log("snd_mixer_find_selem", P(aM) + "," + P(aSid));
         return nohandle.count("hifi") ? nullptr : handle;
     }
-    int selem_set_capture_volume(void *e, int ch, long v) override {
-        return log("snd_mixer_selem_set_capture_volume", p(e) + ",n:" + std::to_string(ch) + ",n:" + std::to_string(v));
+    int SelemSetCaptureVolume(void *aE, int aCh, long aV) override {
+        return Log("snd_mixer_selem_set_capture_volume", P(aE) + ",n:" + std::to_string(aCh) + ",n:" + std::to_string(aV));
     }
-    int selem_set_playback_switch_all(void *e, int v) override {
-        return log("snd_mixer_selem_set_playback_switch_all", p(e) + ",n:" + std::to_string(v));
+    int SelemSetPlaybackSwitchAll(void *aE, int aV) override {
+        return Log("snd_mixer_selem_set_playback_switch_all", P(aE) + ",n:" + std::to_string(aV));
     }
 };
 
 // A script of the configsettings page that is done at once.
 struct DoneProcess : scripts::Process {
-    bool done() override { return true; }
-    void wait() override {}
+    bool Done() override { return true; }
+    void Wait() override {}
 };
 
 // The machine under Nebulae: every call into the trace ("host ...").
@@ -238,79 +239,79 @@ public:
     // procAlive: a started process keeps running (else it exits at once).
     bool playing = true, procAlive = true, procRunning = false, portBusy = true;
     std::optional<JackSettings> jack;
-    std::vector<int> rates{DEFAULT_SAMPLE_RATE};
+    std::vector<int> rates{kDefaultSampleRate};
 
-    static std::string jackText(const JackSettings &j) {
-        return std::to_string(std::get<0>(j)) + "-" + std::to_string(std::get<1>(j)) + "-" +
-               std::to_string(std::get<2>(j));
+    static std::string JackText(const JackSettings &aJ) {
+        return std::to_string(std::get<0>(aJ)) + "-" + std::to_string(std::get<1>(aJ)) + "-" +
+               std::to_string(std::get<2>(aJ));
     }
-    static std::string words(const std::vector<std::string> &w) {
+    static std::string Words(const std::vector<std::string> &aW) {
         std::string out;
-        for (auto &x : w) out += (out.empty() ? "" : " ") + x;
+        for (auto &x : aW) out += (out.empty() ? "" : " ") + x;
         return out;
     }
 
-    std::vector<std::string> csoundAudioOptions() override { return {"-odac"}; }
-    bool startCsound(const std::vector<std::string> &options, const std::string &orc,
+    std::vector<std::string> CsoundAudioOptions() override { return {"-odac"}; }
+    bool StartCsound(const std::vector<std::string> &aOptions, const std::string &aOrc,
                      const std::string &) override {
         bool ok = csoundFails == 0;
         if (!ok) --csoundFails;
-        emit("host startCsound(" + words(options) + ") orc " +
-             std::to_string(std::count(orc.begin(), orc.end(), '\n')) + " lines: " + (ok ? "ok" : "fails"));
+        emit("host startCsound(" + Words(aOptions) + ") orc " +
+             std::to_string(std::count(aOrc.begin(), aOrc.end(), '\n')) + " lines: " + (ok ? "ok" : "fails"));
         if (ok) playing = true;
         return ok;
     }
     Csound *csound() override { return &cs; }
-    bool csoundPlaying() override { return playing; }
-    void stopCsound() override { emit("host stopCsound"); }
-    std::vector<std::string> pdCommand(const std::string &patch) override { return {"pd", "-nogui", patch}; }
-    bool startProcess(const std::vector<std::string> &command) override {
-        emit("host startProcess(" + words(command) + ")");
+    bool CsoundPlaying() override { return playing; }
+    void StopCsound() override { emit("host stopCsound"); }
+    std::vector<std::string> PdCommand(const std::string &aPatch) override { return {"pd", "-nogui", aPatch}; }
+    bool StartProcess(const std::vector<std::string> &aCommand) override {
+        emit("host startProcess(" + Words(aCommand) + ")");
         procRunning = procAlive;
         return true;
     }
-    bool processRunning() override { return procRunning; }
-    void stopProcess() override {
+    bool ProcessRunning() override { return procRunning; }
+    void StopProcess() override {
         emit("host stopProcess");
         procRunning = false;
     }
-    bool udpPortBusy(int port) override { return portBusy && port > 0; }
-    void startSclang() override { emit("host startSclang"); }
-    void quitScsynth() override { emit("host quitScsynth"); }
-    void handlerCreated(ControlHandler &h) override {
+    bool UdpPortBusy(int aPort) override { return portBusy && aPort > 0; }
+    void StartSclang() override { emit("host startSclang"); }
+    void QuitScsynth() override { emit("host quitScsynth"); }
+    void HandlerCreated(ControlHandler &aH) override {
         emit("host handlerCreated");
-        if (auto *sc = dynamic_cast<SCControlHandler *>(&h)) sc->udpTables = {dir + "/proc_udp", dir + "/proc_udp6"};
+        if (auto *sc = dynamic_cast<SCControlHandler *>(&aH)) sc->udpTables = {dir + "/proc_udp", dir + "/proc_udp6"};
     }
-    std::vector<int> cardRates() override { return rates; }
-    std::optional<JackSettings> runningJack() override { return jack; }
-    void startJack(const JackSettings &j) override {
-        emit("host startJack(" + jackText(j) + ")");
-        jack = j;
+    std::vector<int> CardRates() override { return rates; }
+    std::optional<JackSettings> RunningJack() override { return jack; }
+    void StartJack(const JackSettings &aJ) override {
+        emit("host startJack(" + JackText(aJ) + ")");
+        jack = aJ;
     }
-    void leaveJack() override {
+    void LeaveJack() override {
         emit("host leaveJack");
         jack.reset();
     }
-    void reloadKeeping(const std::string &bank, const std::string &name) override {
-        emit("host reloadKeeping(" + bank + "," + name + ")");
+    void ReloadKeeping(const std::string &aBank, const std::string &aName) override {
+        emit("host reloadKeeping(" + aBank + "," + aName + ")");
     }
-    void kernelSwitch(const std::string &name, const NebConfig &) override {
-        emit("host kernelSwitch(" + name + ")");
+    void SwitchKernel(const std::string &aName, const NebConfig &) override {
+        emit("host kernelSwitch(" + aName + ")");
     }
-    void setupConductor(Conductor &c) override {
-        c.dir = dir + "/audio/";
-        c.logPath = dir + "/csd.log";
+    void SetupConductor(Conductor &aC) override {
+        aC.dir = dir + "/audio/";
+        aC.logPath = dir + "/csd.log";
     }
-    std::string bootInstrPath() override { return dir + "/bootinstr.txt"; }
-    std::string firmwareDir() override { return dir + "/fw/"; }
-    void writeSystemFile(const std::string &path, const std::string &text) override {
-        std::string shown = text;
+    std::string BootInstrPath() override { return dir + "/bootinstr.txt"; }
+    std::string FirmwareDir() override { return dir + "/fw/"; }
+    void WriteSystemFile(const std::string &aPath, const std::string &aText) override {
+        std::string shown = aText;
         for (auto &c : shown)
             if (c == '\n') c = '|';
-        emit("host writeSystemFile(" + path + ") " + shown);
-        NebulaeHost::writeSystemFile(path, text);
+        emit("host writeSystemFile(" + aPath + ") " + shown);
+        NebulaeHost::WriteSystemFile(aPath, aText);
     }
-    HandlerEnv handlerEnv() override { return env(); }
+    HandlerEnv MakeHandlerEnv() override { return env(); }
 };
 
 // ---- the runner -----------------------------------------------------------
@@ -336,105 +337,108 @@ struct Obj {
     std::unique_ptr<ControlHandler> h;
 };
 
-FakeClock fakeClock;
-FakeRandom fakeRandom;
-FakeNebioC clib;
-FakeUsb usb;
+FakeClock gFakeClock;
+FakeRandom gFakeRandom;
+FakeNebioC gClib;
+FakeUsb gUsb;
 
 // fatal's exit in the tests.
 struct FatalStop {};
 
 class Runner {
 public:
-    explicit Runner(std::string dir) : dir_(std::move(dir)) {
-        ::chdir(dir_.c_str());
-        calibrationPath = path("calibration_data.txt");
-        config::CONFIG_FILE = path("configsettings.txt");
-        config::REQUEST_FILE = path("config_request");
-        config::CMDLINE = path("cmdline.txt");
-        config::kernelHasNohlt = [this] { return cmdlineNohlt_; };
-        reloadControlDefaults("./nebulae.opt");
+    explicit Runner(std::string aDir) : mDir(std::move(aDir)) {
+        ::chdir(mDir.c_str());
+        gCalibrationPath = Path("calibration_data.txt");
+        config::gConfigFile = Path("configsettings.txt");
+        config::gRequestFile = Path("config_request");
+        config::gCmdline = Path("cmdline.txt");
+        // The combination the scenarios are written for, whatever the default.
+        config::gButtonComboDefault = "source,file,record";
+        config::gSelectorComboDefault = "";
+        config::gKernelHasNohlt = [this] { return mCmdlineNohlt; };
+        ReloadControlDefaults("./nebulae.opt");
 
-        fatal::INSTR_DIRS = {{"instr", path("instr") + "/", ".instr"},
-                             {"supercollider", path("sc") + "/", ".scd"},
-                             {"puredata", path("pd") + "/", ".pd"},
-                             {"programs", path("prog") + "/", ".prog"}};
-        fatal::STICK = path("stick") + "/";
-        fatal::MARKER = path("nebulae-fatal");
-        fatal::Backend &b = fatal::backend();
-        b.log = [this](const std::string &line) { emit("fatal log " + line); };
+        fatal::gInstrDirs = {{"instr", Path("instr") + "/", ".instr"},
+                             {"supercollider", Path("sc") + "/", ".scd"},
+                             {"puredata", Path("pd") + "/", ".pd"},
+                             {"programs", Path("prog") + "/", ".prog"}};
+        fatal::gStick = Path("stick") + "/";
+        fatal::gMarker = Path("nebulae-fatal");
+        fatal::Backend &b = fatal::TheBackend();
+        b.log = [this](const std::string &aLine) { Emit("fatal log " + aLine); };
         b.now = [] { return std::string("2026-11-13 12:00:00"); };
-        b.stopNebio = [this] { emit("fatal stopNebio"); };
-        b.stickMounted = [this] { return stickMounted_; };
-        b.run = [this](const std::vector<std::string> &cmd) { return fatalRun(cmd); };
-        b.exit = [this](int code) {
-            emit("fatal exit " + std::to_string(code));
+        b.stopNebio = [this] { Emit("fatal stopNebio"); };
+        b.stickMounted = [this] { return mStickMounted; };
+        b.run = [this](const std::vector<std::string> &aCmd) { return FatalRun(aCmd); };
+        b.exit = [this](int aCode) {
+            Emit("fatal exit " + std::to_string(aCode));
             throw FatalStop();
         };
     }
 
-    std::string path(const std::string &name) const { return dir_ + "/" + name; }
+    std::string Path(const std::string &aName) const { return mDir + "/" + aName; }
     // The work dir differs between the runners: "W" in the trace.
-    void emit(std::string text) {
-        for (size_t p; (p = text.find(dir_)) != std::string::npos;) text.replace(p, dir_.size(), "W");
-        out.push_back("L" + std::to_string(line_) + " " + text);
+    void Emit(std::string aText) {
+        for (size_t p; (p = aText.find(mDir)) != std::string::npos;) aText.replace(p, mDir.size(), "W");
+        out.push_back("L" + std::to_string(mLine) + " " + aText);
     }
-    void put(const Value &v) { emit(fmt(v)); }
-    void put(double v) { put(F(v)); }
-    void put(std::optional<double> v) { put(v ? F(*v) : Value()); }
+    void Put(const Value &aV) { Emit(Fmt(aV)); }
+    void Put(double aV) { Put(F(aV)); }
+    void Put(std::optional<double> aV) { Put(aV ? F(*aV) : Value()); }
 
-    std::vector<std::string> run(const std::vector<std::string> &lines) {
-        for (size_t n = 0; n < lines.size(); ++n) {
-            std::string l = strip(lines[n]);
+    std::vector<std::string> Run(const std::vector<std::string> &aLines) {
+        for (size_t n = 0; n < aLines.size(); ++n) {
+            std::string l = Strip(aLines[n]);
             if (l.empty() || l[0] == '#') continue;
-            line_ = static_cast<int>(n + 1);
-            auto t = tokens(l);
-            int saved = logs_ ? captureLogs() : -1;
+            mLine = static_cast<int>(n + 1);
+            auto t = Tokens(l);
+            int saved = mLogs ? CaptureLogs() : -1;
             try {
-                op(t[0], std::vector<std::string>(t.begin() + 1, t.end()));
+                Op(t[0], std::vector<std::string>(t.begin() + 1, t.end()));
             } catch (const FatalStop &) {
-                emit("STOPPED");
+                Emit("STOPPED");
             } catch (const PyError &) {
                 // Only that it failed: which error is a Python name.
-                emit("E");
+                Emit("E");
             } catch (const std::out_of_range &) {
-                emit("E");
+                Emit("E");
             }
-            if (saved >= 0) emitLogs(saved);
+            if (saved >= 0) EmitLogs(saved);
         }
         // Nebulae's stop (its engine goes) in the trace too.
-        int saved = logs_ ? captureLogs() : -1;
-        neb_.reset();
-        if (saved >= 0) emitLogs(saved);
+        int saved = mLogs ? CaptureLogs() : -1;
+        mNeb.reset();
+        if (saved >= 0) EmitLogs(saved);
         return out;
     }
 
     std::vector<std::string> out;
 
 private:
-    Obj &o(const std::string &id) {
-        auto it = objs_.find(id);
-        if (it == objs_.end()) throw PyError("KeyError", id);
+    Obj &O(const std::string &aId) {
+        auto it = mObjs.find(aId);
+        if (it == mObjs.end()) throw PyError("KeyError", aId);
         return it->second;
     }
 
     template <class T>
-    T &data(const std::string &id) {
-        auto *p = dynamic_cast<T *>(o(id).data.get());
-        if (!p) throw PyError("AttributeError", id);
+    T &Data(const std::string &aId) {
+        auto *p = dynamic_cast<T *>(O(aId).data.get());
+        if (!p) throw PyError("AttributeError", aId);
         return *p;
     }
 
-    EncoderMap pagesDict(const std::string &spec) {
+    EncoderMap PagesDict(const std::string &aSpec) {
         EncoderMap m;
-        if (spec == "-") return m;
+        if (aSpec == "-") return m;
         size_t start = 0;
         while (true) {
-            size_t c = spec.find(',', start);
-            std::string part = spec.substr(start, c == std::string::npos ? std::string::npos : c - start);
+            size_t c = aSpec.find(',', start);
+            std::string part = aSpec.substr(start, c == std::string::npos ? std::string::npos : c - start);
             size_t eq = part.find('=');
             std::string name = part.substr(0, eq);
-            EncoderPages *ep = o(part.substr(eq + 1)).ep.get();
+            EncoderPages *ep = O(part.substr(eq + 1)).ep.get();
             bool found = false;
             for (auto &kv : m)
                 if (kv.first == name) {
@@ -448,45 +452,45 @@ private:
         return m;
     }
 
-    std::unique_ptr<WaveWriter> makeWriter() {
-        auto w = std::make_unique<WaveWriter>(usb, path("buffer_cnt.txt"), path("memory") + "/");
+    std::unique_ptr<WaveWriter> MakeWriter() {
+        auto w = std::make_unique<WaveWriter>(gUsb, Path("buffer_cnt.txt"), Path("memory") + "/");
         w->statvfs = [this](const std::string &) {
-            if (haveDisk_) return disk_;
+            if (mHaveDisk) return mDisk;
             struct statvfs st {};
-            if (::statvfs(path("memory").c_str(), &st) != 0)
+            if (::statvfs(Path("memory").c_str(), &st) != 0)
                 throw PyError(errno == ENOENT ? "FileNotFoundError" : "OSError", "statvfs");
             DiskSpace d;
-            d.f_bsize = st.f_bsize;
-            d.f_bfree = st.f_bfree;
+            d.fBsize = st.f_bsize;
+            d.fBfree = st.f_bfree;
             return d;
         };
         return w;
     }
 
-    static void waveData(const std::string &kind, size_t n, std::vector<double> &left, std::vector<double> &right) {
-        left.assign(n, 0.0);
-        right.assign(n, 0.0);
-        for (size_t i = 0; i < n; ++i) {
+    static void WaveData(const std::string &aKind, size_t aN, std::vector<double> &aLeft, std::vector<double> &aRight) {
+        aLeft.assign(aN, 0.0);
+        aRight.assign(aN, 0.0);
+        for (size_t i = 0; i < aN; ++i) {
             double x = static_cast<double>(i);
-            if (kind == "tri") {
-                left[i] = std::fmod(x * 37, 1000.0) / 500.0 - 1.0;
-                right[i] = std::fmod(x * 91, 999.0) / 499.5 - 1.0;
-            } else if (kind == "ramp") {
-                left[i] = std::fmod(x, 200.0) / 100.0 - 1.0;
-                right[i] = 1.0 - std::fmod(x, 77.0) / 38.5;
+            if (aKind == "tri") {
+                aLeft[i] = std::fmod(x * 37, 1000.0) / 500.0 - 1.0;
+                aRight[i] = std::fmod(x * 91, 999.0) / 499.5 - 1.0;
+            } else if (aKind == "ramp") {
+                aLeft[i] = std::fmod(x, 200.0) / 100.0 - 1.0;
+                aRight[i] = 1.0 - std::fmod(x, 77.0) / 38.5;
             }
         }
     }
 
-    static Value strs(const std::vector<std::string> &v) {
+    static Value Strs(const std::vector<std::string> &aV) {
         std::vector<Value> l;
-        for (auto &x : v) l.push_back(S(x));
+        for (auto &x : aV) l.push_back(S(x));
         return L(l);
     }
 
-    static Value pageSpecs(const EncoderPageSpecs &pages) {
+    static Value PageSpecs(const EncoderPageSpecs &aPages) {
         std::vector<Value> l;
-        for (auto &[e, specs] : pages) {
+        for (auto &[e, specs] : aPages) {
             std::vector<Value> ps;
             for (auto &p : specs) {
                 std::vector<Value> more;
@@ -499,15 +503,15 @@ private:
     }
 
     // As sorted(h.osc_sent) / sorted(h.bindings).
-    static Value oscSent(const EncoderControlHandler &h) {
+    static Value OscSent(const EncoderControlHandler &aH) {
         std::vector<Value> sent;
-        for (auto &[k, v] : h.osc_sent) sent.push_back(L({S(k), F(v)}));
+        for (auto &[k, v] : aH.oscSent) sent.push_back(L({S(k), F(v)}));
         return L(sent);
     }
 
-    static Value oscBindings(const EncoderControlHandler &h) {
+    static Value OscBindings(const EncoderControlHandler &aH) {
         std::vector<Value> bindings;
-        for (auto &[k, ts] : h.bindings) {
+        for (auto &[k, ts] : aH.bindings) {
             std::vector<Value> l;
             for (auto &t : ts) l.push_back(L({S(t.path), F(t.lo), F(t.hi), S(t.curve)}));
             bindings.push_back(L({S(k), L(l)}));
@@ -515,168 +519,168 @@ private:
         return L(bindings);
     }
 
-    EncoderControlHandler &enc(const std::string &id) {
-        auto *h = dynamic_cast<EncoderControlHandler *>(o(id).h.get());
-        if (!h) throw PyError("AttributeError", id);
+    EncoderControlHandler &Enc(const std::string &aId) {
+        auto *h = dynamic_cast<EncoderControlHandler *>(O(aId).h.get());
+        if (!h) throw PyError("AttributeError", aId);
         return *h;
     }
 
-    SCControlHandler &sc(const std::string &id) {
-        auto *h = dynamic_cast<SCControlHandler *>(o(id).h.get());
-        if (!h) throw PyError("AttributeError", id);
+    SCControlHandler &Sc(const std::string &aId) {
+        auto *h = dynamic_cast<SCControlHandler *>(O(aId).h.get());
+        if (!h) throw PyError("AttributeError", aId);
         return *h;
     }
 
-    std::function<void()> ltCb(const std::string &name) {
-        return [this, name] { emit("LONGTOUCH " + name); };
+    std::function<void()> LtCb(const std::string &aName) {
+        return [this, aName] { Emit("LONGTOUCH " + aName); };
     }
 
-    void writeFile(const std::string &name, const std::vector<std::string> &a, size_t from) {
+    void WriteFile(const std::string &aName, const std::vector<std::string> &aA, size_t aFrom) {
         std::string text;
-        for (size_t k = from; k < a.size(); ++k) text += (k > from ? " " : "") + a[k];
+        for (size_t k = aFrom; k < aA.size(); ++k) text += (k > aFrom ? " " : "") + aA[k];
         for (auto &c : text)
             if (c == '|') c = '\n';
-        std::ofstream f(path(name), std::ios::binary | std::ios::trunc);
+        std::ofstream f(Path(aName), std::ios::binary | std::ios::trunc);
         f << text;
     }
 
-    void op(const std::string &op, const std::vector<std::string> &a);
-    void nebioOp(const std::string &name, const std::vector<std::string> &a);
-    void methodOp(const std::string &prefix, const std::string &method, const std::vector<std::string> &a);
-    void handlerMethod(ControlHandler &h, const std::string &method, const std::vector<Value> &args);
+    void Op(const std::string &aOp, const std::vector<std::string> &aA);
+    void NebioOp(const std::string &aName, const std::vector<std::string> &aA);
+    void MethodOp(const std::string &aPrefix, const std::string &aMethod, const std::vector<std::string> &aA);
+    void HandlerMethod(ControlHandler &aH, const std::string &aMethod, const std::vector<Value> &aArgs);
 
     // Returns the timed seconds.
-    double passes(long long first, long long n, ShiftRegister &srg, const std::vector<ControlChannel *> &chans,
-                  std::vector<double> &last, std::vector<long long> &changes, bool send) {
+    double Passes(long long aFirst, long long aN, ShiftRegister &aSrg, const std::vector<ControlChannel *> &aChans,
+                  std::vector<double> &aLast, std::vector<long long> &aChanges, bool aSend) {
         double total = 0.0;
-        for (long long i = first; i < first + n; ++i) {
-            fakeClock.t += 0.001;
-            for (int k = 0; k < 16; ++k) clib.adc[k] = static_cast<int>((i * 37 + k * 101) % 4096);
-            clib.sr = static_cast<int>((i / 100) % 256);
-            for (int p : {4, 6, 23, 24, 25}) clib.gpio[p] = static_cast<int>((i / (50 + p)) % 2);
+        for (long long i = aFirst; i < aFirst + aN; ++i) {
+            gFakeClock.t += 0.001;
+            for (int k = 0; k < 16; ++k) gClib.adc[k] = static_cast<int>((i * 37 + k * 101) % 4096);
+            gClib.sr = static_cast<int>((i / 100) % 256);
+            for (int p : {4, 6, 23, 24, 25}) gClib.gpio[p] = static_cast<int>((i / (50 + p)) % 2);
             nebio::snapshot();
             auto t0 = std::chrono::steady_clock::now();
-            srg.update();
-            for (size_t j = 0; j < chans.size(); ++j) {
-                chans[j]->update();
-                double v = chans[j]->getValue();
-                if (v != last[j]) {
-                    ++changes[j];
-                    last[j] = v;
+            aSrg.Update();
+            for (size_t j = 0; j < aChans.size(); ++j) {
+                aChans[j]->Update();
+                double v = aChans[j]->GetValue();
+                if (v != aLast[j]) {
+                    ++aChanges[j];
+                    aLast[j] = v;
                 }
             }
             total += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-            if (send)
-                for (auto *c : chans) nebio::sc_send_path_float("/sclang/" + c->name, c->getValue());
+            if (aSend)
+                for (auto *c : aChans) nebio::sc_send_path_float("/sclang/" + c->name, c->GetValue());
         }
         return total;
     }
 
     // "logs 1": the log lines of each op into the trace, without the
     // journal priority and [file:line] (which moves with every edit).
-    int captureLogs() {
+    int CaptureLogs() {
         std::fflush(stderr);
         int saved = ::dup(2);
-        FILE *f = std::fopen(path(".log").c_str(), "w");
+        FILE *f = std::fopen(Path(".log").c_str(), "w");
         ::dup2(fileno(f), 2);
         std::fclose(f);
         return saved;
     }
-    void emitLogs(int saved) {
+    void EmitLogs(int aSaved) {
         std::fflush(stderr);
-        ::dup2(saved, 2);
-        ::close(saved);
-        std::ifstream in(path(".log"));
+        ::dup2(aSaved, 2);
+        ::close(aSaved);
+        std::ifstream in(Path(".log"));
         for (std::string line; std::getline(in, line);) {
             if (line.size() > 2 && line[0] == '<' && line[2] == '>') line.erase(0, 3);
             size_t a = line.find(" ["), b = line.find("]: ");
             if (a != std::string::npos && b != std::string::npos && a < b) line.erase(a, b + 1 - a);
-            emit("log " + line);
+            Emit("log " + line);
         }
     }
 
-    std::string fatalRun(const std::vector<std::string> &cmd) {
+    std::string FatalRun(const std::vector<std::string> &aCmd) {
         std::string line;
-        for (size_t k = 0; k < cmd.size(); ++k) line += (k ? " " : "") + cmd[k];
-        emit("fatal run " + line);
-        if (cmd[0] == "mount" && stickMountable_)
-            stickMounted_ = true;
-        else if (cmd[0] == "umount")
-            stickMounted_ = false;
-        else if (cmd[0] == "journalctl")
+        for (size_t k = 0; k < aCmd.size(); ++k) line += (k ? " " : "") + aCmd[k];
+        Emit("fatal run " + line);
+        if (aCmd[0] == "mount" && mStickMountable)
+            mStickMounted = true;
+        else if (aCmd[0] == "umount")
+            mStickMounted = false;
+        else if (aCmd[0] == "journalctl")
             return "journal line 1\njournal line 2\n";
         return "";
     }
 
-    std::string dir_;
-    int line_ = 0;
-    bool stickMounted_ = false;
-    bool stickMountable_ = true;
-    std::map<std::string, Obj> objs_;
-    std::unique_ptr<FakeCsound> cs_;
-    std::vector<std::unique_ptr<ConfigBlock>> cfgdatas_;
-    ConfigBlock *cfgdata_ = nullptr;
-    std::unique_ptr<FakeAsound> asound_;
-    bool haveDisk_ = false;
-    DiskSpace disk_;
-    bool cmdlineNohlt_ = false;
-    bool logs_ = false;
+    std::string mDir;
+    int mLine = 0;
+    bool mStickMounted = false;
+    bool mStickMountable = true;
+    std::map<std::string, Obj> mObjs;
+    std::unique_ptr<FakeCsound> mCs;
+    std::vector<std::unique_ptr<ConfigBlock>> mCfgdatas;
+    ConfigBlock *mCfgdata = nullptr;
+    std::unique_ptr<FakeAsound> mAsound;
+    bool mHaveDisk = false;
+    DiskSpace mDisk;
+    bool mCmdlineNohlt = false;
+    bool mLogs = false;
     // Last: Nebulae stops its engine (host calls) before the rest goes.
-    std::unique_ptr<WaveWriter> nebWriter_;
-    std::unique_ptr<FakeHost> host_;
-    std::unique_ptr<Nebulae> neb_;
+    std::unique_ptr<WaveWriter> mNebWriter;
+    std::unique_ptr<FakeHost> mHost;
+    std::unique_ptr<Nebulae> mNeb;
 
     friend class FakeAsound;
 };
 
-int FakeAsound::log(const std::string &name, const std::string &args) {
-    runner.emit("asound " + name + "(" + args + ")");
-    return fail.count(name) ? -1 : 0;
+int FakeAsound::Log(const std::string &aName, const std::string &aArgs) {
+    runner.Emit("asound " + aName + "(" + aArgs + ")");
+    return fail.count(aName) ? -1 : 0;
 }
 
-void Runner::op(const std::string &op, const std::vector<std::string> &a) {
-    auto need = [&](size_t n) {
-        if (a.size() < n) throw PyError("IndexError", "list index out of range");
+void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
+    auto need = [&](size_t aN) {
+        if (aA.size() < aN) throw PyError("IndexError", "list index out of range");
     };
     // --- fakes -----------------------------------------------------------------
-    if (op == "time") { fakeClock.t = val(a.at(0)).number(); }
-    else if (op == "advance") { fakeClock.t += val(a.at(0)).number(); }
-    else if (op == "rand") { for (auto &x : a) fakeRandom.queue.push_back(ival(x)); }
-    else if (op == "ret") { clib.ret[a.at(0)] = val(a.at(1)); }
-    else if (op == "gpio") { clib.gpio[ival(a.at(0))] = ival(a.at(1)); }
-    else if (op == "sr") { clib.sr = ival(a.at(0)); }
-    else if (op == "adc") { clib.adc[ival(a.at(0)) * 8 + ival(a.at(1))] = ival(a.at(2)); }
-    else if (op == "calls") {
-        for (auto &c : clib.calls) emit("call " + c);
-        clib.calls.clear();
+    if (aOp == "time") { gFakeClock.t = Val(aA.at(0)).Number(); }
+    else if (aOp == "advance") { gFakeClock.t += Val(aA.at(0)).Number(); }
+    else if (aOp == "rand") { for (auto &x : aA) gFakeRandom.queue.push_back(Ival(x)); }
+    else if (aOp == "ret") { gClib.ret[aA.at(0)] = Val(aA.at(1)); }
+    else if (aOp == "gpio") { gClib.gpio[Ival(aA.at(0))] = Ival(aA.at(1)); }
+    else if (aOp == "sr") { gClib.sr = Ival(aA.at(0)); }
+    else if (aOp == "adc") { gClib.adc[Ival(aA.at(0)) * 8 + Ival(aA.at(1))] = Ival(aA.at(2)); }
+    else if (aOp == "calls") {
+        for (auto &c : gClib.calls) Emit("call " + c);
+        gClib.calls.clear();
     }
-    else if (op == "cs.new") { cs_ = std::make_unique<FakeCsound>(); }
-    else if (op == "cs.none") { cs_.reset(); }
-    else if (op == "cs.chan") { cs_->chans[a.at(0)] = toFloat(val(a.at(1))); }
-    else if (op == "cs.read") {
-        auto it = cs_->chans.find(a.at(0));
-        put(it == cs_->chans.end() ? Value() : F(it->second));
+    else if (aOp == "cs.new") { mCs = std::make_unique<FakeCsound>(); }
+    else if (aOp == "cs.none") { mCs.reset(); }
+    else if (aOp == "cs.chan") { mCs->chans[aA.at(0)] = ToFloat(Val(aA.at(1))); }
+    else if (aOp == "cs.read") {
+        auto it = mCs->chans.find(aA.at(0));
+        Put(it == mCs->chans.end() ? Value() : F(it->second));
     }
-    else if (op == "cs.tables") {
-        waveData(a.at(0), static_cast<size_t>(ival(a.at(1))), cs_->tables[200], cs_->tables[201]);
+    else if (aOp == "cs.tables") {
+        WaveData(aA.at(0), static_cast<size_t>(Ival(aA.at(1))), mCs->tables[200], mCs->tables[201]);
     }
-    else if (op == "cs.calls") {
-        for (auto &c : cs_->calls) emit("cs " + c);
-        cs_->calls.clear();
+    else if (aOp == "cs.calls") {
+        for (auto &c : mCs->calls) Emit("cs " + c);
+        mCs->calls.clear();
     }
-    else if (op == "usb.mounted") { usb.mounted = a.at(0) == "1"; }
-    else if (op == "usb.calls") {
-        for (auto &c : usb.calls) emit("usb " + c);
-        usb.calls.clear();
+    else if (aOp == "usb.mounted") { gUsb.mounted = aA.at(0) == "1"; }
+    else if (aOp == "usb.calls") {
+        for (auto &c : gUsb.calls) Emit("usb " + c);
+        gUsb.calls.clear();
     }
-    else if (op == "disk") {
-        haveDisk_ = a.at(0) != "real";
-        if (haveDisk_) disk_ = {static_cast<unsigned long long>(ival(a.at(0))), static_cast<unsigned long long>(ival(a.at(1)))};
+    else if (aOp == "disk") {
+        mHaveDisk = aA.at(0) != "real";
+        if (mHaveDisk) mDisk = {static_cast<unsigned long long>(Ival(aA.at(0))), static_cast<unsigned long long>(Ival(aA.at(1)))};
     }
-    else if (op == "file.write") { writeFile(a.at(0), a, 1); }
-    else if (op == "file.read") {
-        std::ifstream f(path(a.at(0)), std::ios::binary);
-        if (!f) { emit("file " + a[0] + " missing"); return; }
+    else if (aOp == "file.write") { WriteFile(aA.at(0), aA, 1); }
+    else if (aOp == "file.read") {
+        std::ifstream f(Path(aA.at(0)), std::ios::binary);
+        if (!f) { Emit("file " + aA[0] + " missing"); return; }
         std::string data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
         std::string shown;  // as Python: the bytes read as Latin-1, printed as UTF-8
         for (unsigned char c : data) {
@@ -689,10 +693,10 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
                 shown += static_cast<char>(0x80 | (c & 0x3F));
             }
         }
-        emit("file " + a[0] + " " + shown);
+        Emit("file " + aA[0] + " " + shown);
     }
-    else if (op == "file.hex") {
-        std::ifstream f(path(a.at(0)), std::ios::binary);
+    else if (aOp == "file.hex") {
+        std::ifstream f(Path(aA.at(0)), std::ios::binary);
         std::string data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
         char hex[3];
         std::string h;
@@ -701,7 +705,7 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
             h += hex;
         }
         // sha256 via the system tool: the test only needs equal hashes.
-        std::string cmd = "sha256sum '" + path(a[0]) + "'";
+        std::string cmd = "sha256sum '" + Path(aA[0]) + "'";
         std::FILE *p = popen(cmd.c_str(), "r");
         char buf[128] = {};
         if (p) {
@@ -710,26 +714,26 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
         }
         std::string sum(buf);
         sum = sum.substr(0, sum.find(' '));
-        emit("file " + a[0] + " " + std::to_string(data.size()) + " " + h + " " + sum);
+        Emit("file " + aA[0] + " " + std::to_string(data.size()) + " " + h + " " + sum);
     }
-    else if (op == "file.rm") { std::remove(path(a.at(0)).c_str()); }
-    else if (op == "bench" || op == "soak") {
-        bool soak = op == "soak";
+    else if (aOp == "file.rm") { std::remove(Path(aA.at(0)).c_str()); }
+    else if (aOp == "bench" || aOp == "soak") {
+        bool soak = aOp == "soak";
         size_t at = soak ? 4 : 2;
-        long long chunks = soak ? ival(a.at(0)) : 1, n = ival(a.at(soak ? 1 : 0));
-        ShiftRegister &srg = *o(a.at(soak ? 2 : 1)).sr;
-        bool send = soak && a.at(3) == "send";
+        long long chunks = soak ? Ival(aA.at(0)) : 1, n = Ival(aA.at(soak ? 1 : 0));
+        ShiftRegister &srg = *O(aA.at(soak ? 2 : 1)).sr;
+        bool send = soak && aA.at(3) == "send";
         std::vector<ControlChannel *> chans;
-        for (size_t k = at; k < a.size(); ++k) chans.push_back(o(a[k]).ctl.get());
+        for (size_t k = at; k < aA.size(); ++k) chans.push_back(O(aA[k]).ctl.get());
         std::vector<double> last;
-        for (auto *c : chans) last.push_back(c->getValue());
+        for (auto *c : chans) last.push_back(c->GetValue());
         std::vector<long long> changes(chans.size(), 0);
         double total = 0.0;
         std::string rss;
         for (long long chunk = 0; chunk < chunks; ++chunk) {
-            total += passes(chunk * n, n, srg, chans, last, changes, send);
+            total += Passes(chunk * n, n, srg, chans, last, changes, send);
             if (!soak) continue;
-            clib.calls.clear();  // the fake's call log, not the code under test
+            gClib.calls.clear();  // the fake's call log, not the code under test
             std::ifstream statm("/proc/self/statm");
             long long size = 0, resident = 0;
             statm >> size >> resident;
@@ -742,19 +746,19 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
             std::fprintf(stderr, "bench c++: %lld passes, %zu channels: %.2f us/pass\n", n, chans.size(),
                          total / static_cast<double>(n) * 1e6);
         std::vector<Value> out;
-        for (size_t j = 0; j < chans.size(); ++j) out.push_back(Value::of({I(changes[j]), F(last[j])}));
-        put(Value::of(out));
+        for (size_t j = 0; j < chans.size(); ++j) out.push_back(Value::Of({I(changes[j]), F(last[j])}));
+        Put(Value::Of(out));
     }
-    else if (op == "file.bytes") {
+    else if (aOp == "file.bytes") {
         std::string hex, data;
-        for (size_t k = 1; k < a.size(); ++k) hex += a[k];
+        for (size_t k = 1; k < aA.size(); ++k) hex += aA[k];
         for (size_t k = 0; k + 1 < hex.size(); k += 2) data += static_cast<char>(std::stoi(hex.substr(k, 2), nullptr, 16));
-        std::ofstream f(path(a.at(0)), std::ios::binary | std::ios::trunc);
+        std::ofstream f(Path(aA.at(0)), std::ios::binary | std::ios::trunc);
         f << data;
     }
-    else if (op == "ls") {
-        DIR *d = ::opendir(path(a.at(0)).c_str());
-        if (!d) { emit("ls " + a[0] + " missing"); return; }
+    else if (aOp == "ls") {
+        DIR *d = ::opendir(Path(aA.at(0)).c_str());
+        if (!d) { Emit("ls " + aA[0] + " missing"); return; }
         std::vector<std::string> names;
         while (dirent *e = ::readdir(d)) {
             std::string n = e->d_name;
@@ -764,368 +768,382 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
         std::sort(names.begin(), names.end());
         std::string joined;
         for (size_t k = 0; k < names.size(); ++k) joined += (k ? "," : "") + names[k];
-        emit("ls " + a[0] + " " + joined);
+        Emit("ls " + aA[0] + " " + joined);
     }
-    else if (op == "fatal.on") { fatal::enabled = true; }
-    else if (op == "fatal.off") { fatal::enabled = false; }
-    else if (op == "stick.mounted") { stickMounted_ = a.at(0) == "1"; }
-    else if (op == "stick.mountable") { stickMountable_ = a.at(0) == "1"; }
-    else if (op == "tf.read") { put(Value::str(textfile::read(path(a.at(0))))); }
-    else if (op == "tf.lines") {
+    else if (aOp == "fatal.on") { fatal::gEnabled = true; }
+    else if (aOp == "fatal.off") { fatal::gEnabled = false; }
+    else if (aOp == "stick.mounted") { mStickMounted = aA.at(0) == "1"; }
+    else if (aOp == "stick.mountable") { mStickMountable = aA.at(0) == "1"; }
+    else if (aOp == "tf.read") { Put(Value::Text(textfile::Read(Path(aA.at(0))))); }
+    else if (aOp == "tf.lines") {
         std::vector<Value> v;
-        for (auto &l : textfile::lines(path(a.at(0)))) v.push_back(Value::str(l));
-        put(Value::of(v));
+        for (auto &l : textfile::Lines(Path(aA.at(0)))) v.push_back(Value::Text(l));
+        Put(Value::Of(v));
     }
-    else if (op == "tf.instrument") {
-        auto i = fatal::instrumentOf(path(a.at(0)));
-        put(i ? Value::of({Value::str(i->first), Value::str(i->second)}) : Value());
+    else if (aOp == "tf.instrument") {
+        auto i = fatal::InstrumentOf(Path(aA.at(0)));
+        Put(i ? Value::Of({Value::Text(i->first), Value::Text(i->second)}) : Value());
     }
-    else if (op == "mkdir") { ::mkdir(path(a.at(0)).c_str(), 0777); }
-    else if (op == "rmdir") { std::system(("rm -rf '" + path(a.at(0)) + "'").c_str()); }
+    else if (aOp == "mkdir") { ::mkdir(Path(aA.at(0)).c_str(), 0777); }
+    else if (aOp == "rmdir") { std::system(("rm -rf '" + Path(aA.at(0)) + "'").c_str()); }
     // --- nebio.py ----------------------------------------------------------------
-    else if (op.rfind("n.", 0) == 0) { nebioOp(op.substr(2), a); }
+    else if (aOp.rfind("n.", 0) == 0) { NebioOp(aOp.substr(2), aA); }
     // --- switch / shiftregister ---------------------------------------------------
-    else if (op == "sw.new") { objs_[a.at(0)].sw = std::make_unique<Switch>(ival(a.at(1))); }
-    else if (op == "sr.new") { objs_[a.at(0)].sr = std::make_unique<ShiftRegister>(); }
+    else if (aOp == "sw.new") { mObjs[aA.at(0)].sw = std::make_unique<Switch>(Ival(aA.at(1))); }
+    else if (aOp == "sr.new") { mObjs[aA.at(0)].sr = std::make_unique<ShiftRegister>(); }
     // --- control.py -------------------------------------------------------------
-    else if (op == "hyst") { put(addHysteresis(toFloat(val(a.at(0))), toFloat(val(a.at(1))), toFloat(val(a.at(2))))); }
-    else if (op == "control.reload") {
-        if (a.at(0) == "none") std::remove(path("nebulae.opt").c_str());
-        else writeFile("nebulae.opt", a, 0);
-        reloadControlDefaults("./nebulae.opt");
+    else if (aOp == "hyst") { Put(AddHysteresis(ToFloat(Val(aA.at(0))), ToFloat(Val(aA.at(1))), ToFloat(Val(aA.at(2))))); }
+    else if (aOp == "control.reload") {
+        if (aA.at(0) == "none") std::remove(Path("nebulae.opt").c_str());
+        else WriteFile("nebulae.opt", aA, 0);
+        ReloadControlDefaults("./nebulae.opt");
     }
-    else if (op == "adc.new") {
+    else if (aOp == "adc.new") {
         need(7);
-        objs_[a[0]].data = std::make_unique<AdcData>(ival(a[1]), ival(a[2]), a[3], toFloat(val(a[4])), toFloat(val(a[5])), toFloat(val(a[6])));
+        mObjs[aA[0]].data = std::make_unique<AdcData>(Ival(aA[1]), Ival(aA[2]), aA[3], ToFloat(Val(aA[4])), ToFloat(Val(aA[5])), ToFloat(Val(aA[6])));
     }
-    else if (op == "hyb.new") {
+    else if (aOp == "hyb.new") {
         need(6);
-        objs_[a[0]].data = std::make_unique<HybridData>(ival(a[1]), a[2], toFloat(val(a[3])), toFloat(val(a[4])), toFloat(val(a[5])));
+        mObjs[aA[0]].data = std::make_unique<HybridData>(Ival(aA[1]), aA[2], ToFloat(Val(aA[3])), ToFloat(Val(aA[4])), ToFloat(Val(aA[5])));
     }
-    else if (op == "st.new") { objs_[a.at(0)].data = std::make_unique<StaticData>(toFloat(val(a.at(1)))); }
-    else if (op == "raw.new") { objs_[a.at(0)].data = std::make_unique<RawEncoderData>(a.at(1)); }
-    else if (op == "comm.new") { objs_[a.at(0)].comm = std::make_unique<CommChannel>(cs_.get(), a.at(1)); }
-    else if (op == "ctl.new") {
+    else if (aOp == "st.new") { mObjs[aA.at(0)].data = std::make_unique<StaticData>(ToFloat(Val(aA.at(1)))); }
+    else if (aOp == "raw.new") { mObjs[aA.at(0)].data = std::make_unique<RawEncoderData>(aA.at(1)); }
+    else if (aOp == "comm.new") { mObjs[aA.at(0)].comm = std::make_unique<CommChannel>(mCs.get(), aA.at(1)); }
+    else if (aOp == "ctl.new") {
         need(4);
         ControlChannel::Options opt;
-        for (size_t k = 4; k < a.size(); ++k) {
-            size_t eq = a[k].find('=');
-            std::string key = a[k].substr(0, eq), v = a[k].substr(eq + 1);
-            if (key == "sr") opt.sr = o(v).sr.get();
+        for (size_t k = 4; k < aA.size(); ++k) {
+            size_t eq = aA[k].find('=');
+            std::string key = aA[k].substr(0, eq), v = aA[k].substr(eq + 1);
+            if (key == "sr") opt.sr = O(v).sr.get();
             else if (key == "config") {
                 size_t c = v.find(',');
                 opt.config = std::vector<std::string>{v.substr(0, c)};
                 if (c != std::string::npos) opt.config->push_back(v.substr(c + 1));
             }
-            else if (key == "longtouch_cb") opt.longtouch_cb = ltCb(a[1]);
-            else if (key == "data_channel") opt.data_channel = static_cast<int>(toInt(val(v)));
-            else if (key == "gate_pin") opt.gate_pin = static_cast<int>(toInt(val(v)));
-            else if (key == "button_pin") opt.button_pin = static_cast<int>(toInt(val(v)));
-            else if (key == "minimum") opt.minimum = toFloat(val(v));
-            else if (key == "maximum") opt.maximum = toFloat(val(v));
-            else if (key == "cvchn") opt.cvchn = static_cast<int>(toInt(val(v)));
+            else if (key == "longtouch_cb") opt.longtouchCb = LtCb(aA[1]);
+            else if (key == "data_channel") opt.dataChannel = static_cast<int>(ToInt(Val(v)));
+            else if (key == "gate_pin") opt.gatePin = static_cast<int>(ToInt(Val(v)));
+            else if (key == "button_pin") opt.buttonPin = static_cast<int>(ToInt(Val(v)));
+            else if (key == "minimum") opt.minimum = ToFloat(Val(v));
+            else if (key == "maximum") opt.maximum = ToFloat(Val(v));
+            else if (key == "cvchn") opt.cvchn = static_cast<int>(ToInt(Val(v)));
             else throw PyError("TypeError", "unexpected keyword " + key);
         }
-        objs_[a[0]].ctl = std::make_unique<ControlChannel>(cs_.get(), a[1], toFloat(val(a[2])), a[3], opt);
+        mObjs[aA[0]].ctl = std::make_unique<ControlChannel>(mCs.get(), aA[1], ToFloat(Val(aA[2])), aA[3], opt);
     }
-    else if (op == "ctl.chan") { put(o(a.at(0)).ctl->channelValue()); }
-    else if (op == "calib") { writeFile("calibration_data.txt", a, 0); }
-    else if (op == "calib.collect") {
+    else if (aOp == "ctl.chan") { Put(O(aA.at(0)).ctl->ChannelValue()); }
+    else if (aOp == "calib") { WriteFile("calibration_data.txt", aA, 0); }
+    else if (aOp == "calib.collect") {
         CalibrationCollector c;
         c.mountfs = "";
-        c.env.settingsDir = dir_ + "/";
-        c.collect(path(a.at(0)));
+        c.env.settingsDir = mDir + "/";
+        c.Collect(Path(aA.at(0)));
     }
-    else if (op == "calib.none") { std::remove(path("calibration_data.txt").c_str()); }
+    else if (aOp == "calib.none") { std::remove(Path("calibration_data.txt").c_str()); }
     // --- digitaldata.py -----------------------------------------------------------
-    else if (op == "dd.new") {
+    else if (aOp == "dd.new") {
         need(12);
-        ShiftRegister *sr = objs_.count(a[5]) ? objs_[a[5]].sr.get() : nullptr;
-        objs_[a[0]].data = std::make_unique<DigitalData>(
-            a[1], ival(a[2]), ival(a[3]), ival(a[4]), sr, a[6], a[7], toFloat(val(a[8])),
-            a[9] == "1" ? ltCb(a[1]) : std::function<void()>(), ival(a[10]), toFloat(val(a[11])));
+        ShiftRegister *sr = mObjs.count(aA[5]) ? mObjs[aA[5]].sr.get() : nullptr;
+        mObjs[aA[0]].data = std::make_unique<DigitalData>(
+            aA[1], Ival(aA[2]), Ival(aA[3]), Ival(aA[4]), sr, aA[6], aA[7], ToFloat(Val(aA[8])),
+            aA[9] == "1" ? LtCb(aA[1]) : std::function<void()>(), Ival(aA[10]), ToFloat(Val(aA[11])));
     }
     // --- encoderpages.py ----------------------------------------------------------
-    else if (op == "scale") { put(scale(toFloat(val(a.at(0))), toFloat(val(a.at(1))), toFloat(val(a.at(2))), a.at(3))); }
-    else if (op == "pulse") { put(pulse(toFloat(val(a.at(0))))); }
-    else if (op == "pg.new") {
+    else if (aOp == "scale") { Put(Scale(ToFloat(Val(aA.at(0))), ToFloat(Val(aA.at(1))), ToFloat(Val(aA.at(2))), aA.at(3))); }
+    else if (aOp == "pulse") { Put(Pulse(ToFloat(Val(aA.at(0))))); }
+    else if (aOp == "pg.new") {
         need(7);
-        double step = a.size() > 7 ? toFloat(val(a[7])) : PAGE_STEP;
-        objs_[a[0]].pg = std::make_unique<Page>(a[1], a[2], toFloat(val(a[3])), toFloat(val(a[4])), a[5], toFloat(val(a[6])), step);
+        double step = aA.size() > 7 ? ToFloat(Val(aA[7])) : kPageStep;
+        mObjs[aA[0]].pg = std::make_unique<Page>(aA[1], aA[2], ToFloat(Val(aA[3])), ToFloat(Val(aA[4])), aA[5], ToFloat(Val(aA[6])), step);
     }
-    else if (op == "pg.value") { put(o(a.at(0)).pg->value); }
-    else if (op == "ep.new") {
+    else if (aOp == "pg.value") { Put(O(aA.at(0)).pg->value); }
+    else if (aOp == "ep.new") {
         need(4);
         std::vector<Page *> pages;
-        if (a[2] != "-") {
+        if (aA[2] != "-") {
             size_t start = 0;
             while (true) {
-                size_t c = a[2].find(',', start);
-                pages.push_back(o(a[2].substr(start, c == std::string::npos ? std::string::npos : c - start)).pg.get());
+                size_t c = aA[2].find(',', start);
+                pages.push_back(O(aA[2].substr(start, c == std::string::npos ? std::string::npos : c - start)).pg.get());
                 if (c == std::string::npos) break;
                 start = c + 1;
             }
         }
         std::optional<std::string> target;
-        if (a[3] != "None") target = a[3];
+        if (aA[3] != "None") target = aA[3];
         std::optional<Colour> hold;
-        if (a.size() > 4) {
+        if (aA.size() > 4) {
             Colour c{};
-            std::istringstream in(a[4]);
+            std::istringstream in(aA[4]);
             std::string x;
-            for (int k = 0; k < 3 && std::getline(in, x, ','); ++k) c[k] = static_cast<int>(*pyInt(x));
+            for (int k = 0; k < 3 && std::getline(in, x, ','); ++k) c[k] = static_cast<int>(*ParseInt(x));
             hold = c;
         }
-        objs_[a[0]].ep = std::make_unique<EncoderPages>(a[1], pages, target, hold);
+        mObjs[aA[0]].ep = std::make_unique<EncoderPages>(aA[1], pages, target, hold);
     }
-    else if (op == "ep.outputs") {
+    else if (aOp == "ep.outputs") {
         std::vector<Value> out;
-        for (auto &kv : o(a.at(0)).ep->outputs(toFloat(val(a.at(1))))) out.push_back(L({S(kv.first), F(kv.second)}));
-        put(L(out));
+        for (auto &kv : O(aA.at(0)).ep->Outputs(ToFloat(Val(aA.at(1))))) out.push_back(L({S(kv.first), F(kv.second)}));
+        Put(L(out));
     }
-    else if (op == "ep.state") {
-        EncoderPages &p = *o(a.at(0)).ep;
+    else if (aOp == "ep.state") {
+        EncoderPages &p = *O(aA.at(0)).ep;
         std::vector<Value> values;
         for (auto *pg : p.pages) values.push_back(F(pg->value));
-        put(L({I(static_cast<long long>(p.current)), p.cv_target ? S(*p.cv_target) : Value(),
+        Put(L({I(static_cast<long long>(p.current)), p.cvTarget ? S(*p.cvTarget) : Value(),
                p.candidate ? S(*p.candidate) : Value(), L(values)}));
     }
-    else if (op == "ps.new") { objs_[a.at(0)].ps = std::make_unique<PageState>(path(a.at(1))); }
-    else if (op == "ps.load") { o(a.at(0)).ps->load(pagesDict(a.at(1))); }
-    else if (op == "ps.save") { o(a.at(0)).ps->save(pagesDict(a.at(1))); }
-    else if (op == "ps.changed") { o(a.at(0)).ps->changed(toFloat(val(a.at(1)))); }
-    else if (op == "ps.saveIfDue") { o(a.at(0)).ps->saveIfDue(toFloat(val(a.at(1))), pagesDict(a.at(2))); }
-    else if (op == "ps.dirty") { put(o(a.at(0)).ps->dirty_time); }
+    else if (aOp == "ps.new") { mObjs[aA.at(0)].ps = std::make_unique<PageState>(Path(aA.at(1))); }
+    else if (aOp == "ps.load") { O(aA.at(0)).ps->Load(PagesDict(aA.at(1))); }
+    else if (aOp == "ps.save") { O(aA.at(0)).ps->Save(PagesDict(aA.at(1))); }
+    else if (aOp == "ps.changed") { O(aA.at(0)).ps->Changed(ToFloat(Val(aA.at(1)))); }
+    else if (aOp == "ps.saveIfDue") { O(aA.at(0)).ps->SaveIfDue(ToFloat(Val(aA.at(1))), PagesDict(aA.at(2))); }
+    else if (aOp == "ps.dirty") { Put(O(aA.at(0)).ps->dirtyTime); }
     // --- settings.py --------------------------------------------------------------
-    else if (op == "cfgdata") {
-        if (a.at(0) == "None") cfgdata_ = nullptr;
+    else if (aOp == "cfgdata") {
+        if (aA.at(0) == "None") mCfgdata = nullptr;
         else {
-            cfgdatas_.push_back(std::make_unique<ConfigBlock>());  // a SettingManager keeps its block
-            cfgdata_ = cfgdatas_.back().get();
+            mCfgdatas.push_back(std::make_unique<ConfigBlock>());  // a SettingManager keeps its block
+            mCfgdata = mCfgdatas.back().get();
             // key=L:a,b: the texts after the key.
-            for (auto &item : a) {
+            for (auto &item : aA) {
                 size_t eq = item.find('=');
                 std::vector<std::string> texts;
-                for (auto &v : val(item.substr(eq + 1)).list) texts.push_back(v.s);
-                (*cfgdata_)[item.substr(0, eq)] = texts;
+                for (auto &v : Val(item.substr(eq + 1)).list) texts.push_back(v.s);
+                (*mCfgdata)[item.substr(0, eq)] = texts;
             }
         }
     }
-    else if (op == "set.new") {
-        auto s = std::make_unique<SettingManager>(cfgdata_);
-        s->filepath = dir_ + "/";
-        objs_[a.at(0)].set = std::move(s);
+    else if (aOp == "set.new") {
+        auto s = std::make_unique<SettingManager>(mCfgdata);
+        s->filepath = mDir + "/";
+        mObjs[aA.at(0)].set = std::move(s);
     }
-    else if (op == "set.lines") {
+    else if (aOp == "set.lines") {
         std::vector<Value> l;
-        for (auto &x : o(a.at(0)).set->lines) l.push_back(S(x));
-        put(L(l));
+        for (auto &x : O(aA.at(0)).set->lines) l.push_back(S(x));
+        Put(L(l));
     }
-    else if (op == "set.dicts") {
-        SettingManager &s = *o(a.at(0)).set;
+    else if (aOp == "set.dicts") {
+        SettingManager &s = *O(aA.at(0)).set;
         for (auto *d : {&s.settingDict, &s.defaultDict, &s.mutableSettings}) {
-            if (d == &s.mutableSettings) s.mutable_();
+            if (d == &s.mutableSettings) s.Mutable();
             std::vector<Value> items;
-            for (auto &kv : d->items()) items.push_back(L({S(kv.first), S(kv.second.str())}));
-            put(L(items));
+            for (auto &kv : d->Items()) items.push_back(L({S(kv.first), S(kv.second.Str())}));
+            Put(L(items));
         }
     }
     // --- wavewriter.py ------------------------------------------------------------
-    else if (op == "wav.new") {
-        objs_[a.at(0)].wav = makeWriter();
+    else if (aOp == "wav.new") {
+        mObjs[aA.at(0)].wav = MakeWriter();
     }
-    else if (op == "wav.pcm16") { o(a.at(0)).wav->pcm16 = a.at(1) == "1"; }
-    else if (op == "wav.write") {
+    else if (aOp == "wav.pcm16") { O(aA.at(0)).wav->pcm16 = aA.at(1) == "1"; }
+    else if (aOp == "wav.write") {
         need(4);
         std::vector<double> left, right;
-        waveData(a[3], static_cast<size_t>(ival(a[2])), left, right);
-        if (a.size() > 4) right.resize(static_cast<size_t>(ival(a[4])));
-        WaveWriter &w = *o(a[0]).wav;
-        put(B(w.WriteStereoWaveFile(left, right, toFloat(val(a[1])))));
-        put(w.num_written ? I(*w.num_written) : Value());
+        WaveData(aA[3], static_cast<size_t>(Ival(aA[2])), left, right);
+        if (aA.size() > 4) right.resize(static_cast<size_t>(Ival(aA[4])));
+        WaveWriter &w = *O(aA[0]).wav;
+        Put(B(w.WriteStereoWaveFile(left, right, ToFloat(Val(aA[1])))));
+        Put(w.numWritten ? I(*w.numWritten) : Value());
     }
     // --- nebmixer.py --------------------------------------------------------------
-    else if (op == "mx.reset") {
-        asound_ = std::make_unique<FakeAsound>(*this);
-        nebmixer::setAsound(a.at(0) == "lib" ? asound_.get() : nullptr);
-        nebmixer::resetForTests();
+    else if (aOp == "mx.reset") {
+        mAsound = std::make_unique<FakeAsound>(*this);
+        nebmixer::SetAsound(aA.at(0) == "lib" ? mAsound.get() : nullptr);
+        nebmixer::ResetForTests();
     }
-    else if (op == "mx.fail") { asound_->fail.insert(a.at(0)); }
-    else if (op == "mx.nohandle") { asound_->nohandle.insert(a.at(0)); }
-    else if (op == "mx.init") { put(B(nebmixer::init())); }
-    else if (op == "mx.remove") { put(B(nebmixer::remove())); }
-    else if (op == "mx.enable") { nebmixer::enable(); put(Value()); }
-    else if (op == "mx.disable") { nebmixer::disable(); put(Value()); }
-    else if (op == "mx.inputLevel") { nebmixer::inputLevel(toFloat(val(a.at(0)))); put(Value()); }
+    else if (aOp == "mx.fail") { mAsound->fail.insert(aA.at(0)); }
+    else if (aOp == "mx.nohandle") { mAsound->nohandle.insert(aA.at(0)); }
+    else if (aOp == "mx.init") { Put(B(nebmixer::Init())); }
+    else if (aOp == "mx.remove") { Put(B(nebmixer::Remove())); }
+    else if (aOp == "mx.enable") { nebmixer::Enable(); Put(Value()); }
+    else if (aOp == "mx.disable") { nebmixer::Disable(); Put(Value()); }
+    else if (aOp == "mx.inputLevel") { nebmixer::InputLevel(ToFloat(Val(aA.at(0)))); Put(Value()); }
     // --- nebconfig.py ports, nebio.py sclang ----------------------------------------
-    else if (op == "sc.const") { put(L({I(SCLANG_PORT), I(LISTEN_PORT), I(PD_PORT)})); }
-    else if (op == "sc.wait") {
-        put(B(nebio::sc_wait_synth_up(val(a.at(0)).number())));
-        put(F(fakeClock.t));
+    else if (aOp == "sc.const") { Put(L({I(kSclangPort), I(kListenPort), I(kPdPort)})); }
+    else if (aOp == "sc.wait") {
+        Put(B(nebio::sc_wait_synth_up(Val(aA.at(0)).Number())));
+        Put(F(gFakeClock.t));
     }
     // --- configsettings.py --------------------------------------------------------
-    else if (op == "cmdline.nohlt") { cmdlineNohlt_ = a.at(0) == "1"; }
-    else if (op == "cfg.new") {
+    else if (aOp == "cmdline.nohlt") { mCmdlineNohlt = aA.at(0) == "1"; }
+    else if (aOp == "cfg.new") {
         auto c = std::make_unique<ConfigSettings>();
-        c->runInBackgroundHook = [this](const ConfigJob &job) {
+        c->runInBackgroundHook = [this](const ConfigJob &aJob) {
             std::string text;
-            for (size_t k = 0; k < job.command.size(); ++k) text += (k ? " " : "") + job.command[k];
-            emit("bg " + (job.command.empty() ? std::string("_syncCmdline") : text));
+            for (size_t k = 0; k < aJob.command.size(); ++k) text += (k ? " " : "") + aJob.command[k];
+            Emit("bg " + (aJob.command.empty() ? std::string("_syncCmdline") : text));
         };
-        objs_[a.at(0)].cfg = std::move(c);
+        mObjs[aA.at(0)].cfg = std::move(c);
     }
-    else if (op == "cfg.props") {
-        ConfigSettings &c = *o(a.at(0)).cfg;
-        put(L({S(c.powerRegulator()), B(c.noPwm()), B(c.ledStagger()), B(c.servicesQuiet()), B(c.wifiOn()),
-               F(c.ledDim()), S(c.logLevel()), I(c.nebioScanHz()), I(c.nebioDigitalHz()), I(c.nebioAdcHz()),
-               B(c.nebioFastGpio()), I(c.csoundRtPriority()), B(c.gateInterrupts()), F(c.gateHoldoffMs())}));
+    else if (aOp == "cfg.props") {
+        ConfigSettings &c = *O(aA.at(0)).cfg;
+        Put(L({S(c.PowerRegulator()), B(c.NoPwm()), B(c.LedStagger()), B(c.ServicesQuiet()), B(c.WifiOn()),
+               F(c.LedDim()), S(c.LogLevelName()), I(c.NebioScanHz()), I(c.NebioDigitalHz()), I(c.NebioAdcHz()),
+               B(c.NebioFastGpio()), I(c.CsoundRtPriority()), B(c.GateInterrupts()), F(c.GateHoldoffMs())}));
     }
-    else if (op == "cfg.needsRestart") { put(B(o(a.at(0)).cfg->powerNeedsRestart())); }
-    else if (op == "cfg.checked" || op == "cfg.writeRequest") {
+    else if (aOp == "cfg.needsRestart") { Put(B(O(aA.at(0)).cfg->PowerNeedsRestart())); }
+    else if (aOp == "cfg.checked" || aOp == "cfg.writeRequest") {
         std::map<std::string, std::string> kv;
-        for (auto &item : a) {
+        for (auto &item : aA) {
             size_t eq = item.find('=');
             kv[item.substr(0, eq)] = eq == std::string::npos ? "" : item.substr(eq + 1);
         }
-        auto r = op == "cfg.checked" ? config::checkedRequest(kv) : config::writeRequest(kv);
+        auto r = aOp == "cfg.checked" ? config::CheckedRequest(kv) : WebWriteRequest(kv);
         std::vector<Value> items;
         for (auto &x : r) items.push_back(L({S(x.first), S(x.second)}));
-        put(L(items));
+        Put(L(items));
     }
-    else if (op == "cfg.takeRequest") {
+    else if (aOp == "cfg.takeRequest") {
         std::vector<Value> items;
-        for (auto &x : config::takeRequest()) items.push_back(L({S(x.first), S(x.second)}));
-        put(L(items));
+        for (auto &x : config::TakeRequest()) items.push_back(L({S(x.first), S(x.second)}));
+        Put(L(items));
     }
-    else if (op == "cfg.holdoff") {
-        auto h = config::holdoff(text(val(a.at(0))));
-        put(h ? F(*h) : Value());
+    else if (aOp == "cfg.holdoff") {
+        auto h = config::Holdoff(Text(Val(aA.at(0))));
+        Put(h ? F(*h) : Value());
     }
-    else if (op == "cfg.rate") { put(I(config::rate(text(val(a.at(0))), toInt(val(a.at(1)))))); }
-    else if (op == "cfg.syncCmdline") { o(a.at(0)).cfg->syncCmdline(); }
-    else if (op == "cfg.setNebioRates") {
+    else if (aOp == "cfg.combo") {
+        auto combo = config::ParseButtonCombo(aA.empty() ? "" : aA.at(0));
+        Put(combo ? S(*combo) : Value());
+    }
+    else if (aOp == "config.combo") { Put(B(TheConfigSettings().SetButtonCombo(aA.at(0)))); }
+    else if (aOp == "config.selectorCombo") { Put(B(TheConfigSettings().SetSelectorCombo(aA.at(0)))); }
+    else if (aOp == "cfg.rate") { Put(I(config::Rate(Text(Val(aA.at(0))), ToInt(Val(aA.at(1)))))); }
+    else if (aOp == "cfg.syncCmdline") { O(aA.at(0)).cfg->SyncCmdline(); }
+    else if (aOp == "cfg.setNebioRates") {
         std::vector<std::optional<long long>> v;
-        for (size_t k = 1; k < a.size(); ++k) {
-            Value x = val(a[k]);
-            v.push_back(x.isNone() ? std::nullopt : std::optional<long long>(toInt(x)));
+        for (size_t k = 1; k < aA.size(); ++k) {
+            Value x = Val(aA[k]);
+            v.push_back(x.IsNone() ? std::nullopt : std::optional<long long>(ToInt(x)));
         }
         while (v.size() < 3) v.push_back(std::nullopt);
-        auto [s, d, ad] = o(a.at(0)).cfg->setNebioRates(v[0], v[1], v[2]);
-        put(L({I(s), I(d), I(ad)}));
+        auto [s, d, ad] = O(aA.at(0)).cfg->SetNebioRates(v[0], v[1], v[2]);
+        Put(L({I(s), I(d), I(ad)}));
     }
     // --- nebulae.py: starting, switching and stopping instruments -------------------
-    else if (op == "logs") {
-        logs_ = a.at(0) == "1";
-        Logger::setRootLevel(logs_ ? INFO : CRITICAL);
+    else if (aOp == "logs") {
+        mLogs = aA.at(0) == "1";
+        Logger::SetRootLevel(mLogs ? INFO : CRITICAL);
     }
-    else if (op == "neb.new") {
-        neb_.reset();
-        INSTR_DIRS = {{"instr", {path("instr") + "/", ".instr"}},
-                      {"supercollider", {path("sc") + "/", ".scd"}},
-                      {"puredata", {path("pd") + "/", ".pd"}},
-                      {"programs", {path("prog") + "/", ".prog"}}};
-        scripts::FIRMWARE_DIR = path("nebscripts") + "/";
-        configSettings().runInBackgroundHook = [this](const ConfigJob &job) {
-            emit("bg " + FakeHost::words(job.command));
+    else if (aOp == "neb.new") {
+        mNeb.reset();
+        gInstrDirs = {{"instr", {Path("instr") + "/", ".instr"}},
+                      {"supercollider", {Path("sc") + "/", ".scd"}},
+                      {"puredata", {Path("pd") + "/", ".pd"}},
+                      {"programs", {Path("prog") + "/", ".prog"}}};
+        scripts::gFirmwareDir = Path("nebscripts") + "/";
+        TheConfigSettings().runInBackgroundHook = [this](const ConfigJob &aJob) {
+            Emit("bg " + FakeHost::Words(aJob.command));
         };
-        ui::popen = [this](const std::vector<std::string> &cmd) { emit("popen " + FakeHost::words(cmd)); };
-        scripts::USER_DIR = path("userscripts") + "/";
-        scripts::popen = [this](const std::vector<std::string> &cmd) {
-            emit("script " + FakeHost::words(cmd));
+        ui::gPopen = [this](const std::vector<std::string> &aCmd) { Emit("popen " + FakeHost::Words(aCmd)); };
+        scripts::gUserDir = Path("userscripts") + "/";
+        scripts::gPopen = [this](const std::vector<std::string> &aCmd) {
+            Emit("script " + FakeHost::Words(aCmd));
             return std::make_shared<DoneProcess>();
         };
-        scripts::runStatus = [this](const std::vector<std::string> &cmd, double) {
-            emit("script status " + FakeHost::words(cmd));
+        scripts::gRunStatus = [this](const std::vector<std::string> &aCmd, double) {
+            Emit("script status " + FakeHost::Words(aCmd));
             return std::optional<int>(0);
         };
-        scripts::startThread = [](std::function<void()> target) { target(); };
-        if (!host_) {
-            host_ = std::make_unique<FakeHost>();
-            host_->dir = dir_;
-            host_->emit = [this](const std::string &line) { emit(line); };
-            host_->env = [this] {
-                nebWriter_ = makeWriter();
+        scripts::gStartThread = [](std::function<void()> aTarget) { aTarget(); };
+        if (!mHost) {
+            mHost = std::make_unique<FakeHost>();
+            mHost->dir = mDir;
+            mHost->emit = [this](const std::string &aLine) { Emit(aLine); };
+            mHost->env = [this] {
+                mNebWriter = MakeWriter();
                 HandlerEnv env;
-                env.settingsDir = dir_ + "/";
-                env.writer = nebWriter_.get();
-                env.runWorker = [](const std::function<void()> &work) { work(); };
+                env.settingsDir = mDir + "/";
+                env.writer = mNebWriter.get();
+                env.runWorker = [](const std::function<void()> &aWork) { aWork(); };
                 return env;
             };
         }
-        neb_ = std::make_unique<Nebulae>(*host_);
-        put(L({S(neb_->new_bank), S(neb_->new_instr)}));
+        mNeb = std::make_unique<Nebulae>(*mHost);
+        Put(L({S(mNeb->newBank), S(mNeb->newInstr)}));
     }
-    else if (op == "calls.quiet") { clib.quiet = a.at(0) == "1"; }
-    else if (op == "neb.bench") {
+    else if (aOp == "calls.quiet") { gClib.quiet = aA.at(0) == "1"; }
+    else if (aOp == "neb.bench") {
         // n passes, the knobs and CV moving (not with "still"); the time per pass to stderr.
-        long long n = ival(a.at(0));
-        bool still = a.size() > 1 && a[1] == "still";  // knobs and CV not moving
+        long long n = Ival(aA.at(0));
+        bool still = aA.size() > 1 && aA[1] == "still";  // knobs and CV not moving
         auto t0 = std::chrono::steady_clock::now();
         for (long long i = 0; i < n; ++i) {
-            fakeClock.t += 0.0025;
+            gFakeClock.t += 0.0025;
             if (!still)
-                for (int k = 0; k < 16; ++k) clib.adc[k] = static_cast<int>((i * 37 + k * 101) % 4096);
+                for (int k = 0; k < 16; ++k) gClib.adc[k] = static_cast<int>((i * 37 + k * 101) % 4096);
             nebio::snapshot();
-            neb_->step();
+            mNeb->Step();
         }
         double us = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / n * 1e6;
         std::fprintf(stderr, "neb.bench: %lld passes, %.2f us/pass\n", n, us);
     }
-    else if (op == "encid") { clib.encIds[ival(a.at(0))] = ival(a.at(1)); }
-    else if (op == "turn") {
-        for (size_t k = 1; k < a.size(); ++k) clib.turns[ival(a[0])].push_back(ival(a[k]));
+    else if (aOp == "encid") { gClib.encIds[Ival(aA.at(0))] = Ival(aA.at(1)); }
+    else if (aOp == "turn") {
+        for (size_t k = 1; k < aA.size(); ++k) gClib.turns[Ival(aA[0])].push_back(Ival(aA[k]));
     }
-    else if (op == "host.csoundFails") { host_->csoundFails = ival(a.at(0)); }
-    else if (op == "host.playing") { host_->playing = a.at(0) == "1"; }
-    else if (op == "host.proc") { host_->procAlive = a.at(0) == "1"; }
-    else if (op == "host.port") { host_->portBusy = a.at(0) == "1"; }
-    else if (op == "host.rates") {
-        host_->rates.clear();
-        for (auto &r : a) host_->rates.push_back(ival(r));
+    else if (aOp == "host.csoundFails") { mHost->csoundFails = Ival(aA.at(0)); }
+    else if (aOp == "host.playing") { mHost->playing = aA.at(0) == "1"; }
+    else if (aOp == "host.proc") { mHost->procAlive = aA.at(0) == "1"; }
+    else if (aOp == "host.port") { mHost->portBusy = aA.at(0) == "1"; }
+    else if (aOp == "host.rates") {
+        mHost->rates.clear();
+        for (auto &r : aA) mHost->rates.push_back(Ival(r));
     }
-    else if (op == "neb.bank") { neb_->startBank(a.at(0), a.at(1)); }
-    else if (op == "neb.load") { neb_->load(a.at(0), a.at(1)); }
-    else if (op == "neb.step") {
-        for (int k = 0, n = a.empty() ? 1 : ival(a[0]); k < n; ++k) {
-            fakeClock.t += 0.0025;
+    else if (aOp == "neb.bank") { mNeb->StartBank(aA.at(0), aA.at(1)); }
+    else if (aOp == "neb.load") { mNeb->Load(aA.at(0), aA.at(1)); }
+    else if (aOp == "neb.step") {
+        for (int k = 0, n = aA.empty() ? 1 : Ival(aA[0]); k < n; ++k) {
+            gFakeClock.t += 0.0025;
             nebio::snapshot();
-            if (!neb_->step()) {
-                emit("neb ended");
+            if (!mNeb->Step()) {
+                Emit("neb ended");
                 break;
             }
         }
     }
-    else if (op == "neb.stop") { neb_->stop(); }
-    else if (op == "neb.q") {
-        ControlHandler *h = neb_->handler();
+    else if (aOp == "neb.stop") { mNeb->Stop(); }
+    else if (aOp == "neb.static") {
+        auto v = mNeb->Handler()->GetStaticVal(aA.at(0));
+        Put(v ? F(*v) : Value());
+    }
+    else if (aOp == "neb.inputLevel") { Put(F(mNeb->Handler()->inTicks)); }
+    else if (aOp == "neb.q") {
+        ControlHandler *h = mNeb->Handler();
         std::string kind = !h                                          ? "none"
                            : dynamic_cast<SCControlHandler *>(h)      ? "sc"
                            : dynamic_cast<PDControlHandler *>(h)      ? "pd"
                            : dynamic_cast<ProgControlHandler *>(h)    ? "prog"
                            : dynamic_cast<EncoderControlHandler *>(h) ? "encoders"
                                                                       : "csound";
-        put(L({S(neb_->new_bank), S(neb_->new_instr), S(neb_->currentInstr), S(kind),
-               B(neb_->userInterface() != nullptr)}));
+        Put(L({S(mNeb->newBank), S(mNeb->newInstr), S(mNeb->currentInstr), S(kind),
+               B(mNeb->GetUserInterface() != nullptr)}));
     }
     // --- classlogger.py -----------------------------------------------------------
-    else if (op == "log.priority") { put(I(journalPriority(ival(a.at(0))))); }
-    else if (op == "log.format") {
+    else if (aOp == "log.priority") { Put(I(JournalPriority(Ival(aA.at(0))))); }
+    else if (aOp == "log.format") {
         need(5);
-        std::string msg = a[3];
+        std::string msg = aA[3];
         for (auto &c : msg)
             if (c == '|') c = '\n';
-        put(S(journalFormat(ival(a[0]), a[1], ival(a[2]), msg, a[4] == "1")));
+        Put(S(JournalFormat(Ival(aA[0]), aA[1], Ival(aA[2]), msg, aA[4] == "1")));
     }
     // --- nconfig.py ---------------------------------------------------------------
-    else if (op == "ini.new") { objs_[a.at(0)].ini = std::make_unique<NConfig>(); }
-    else if (op == "ini.get") {
-        auto v = o(a.at(0)).ini->getValue(a.at(1), a.at(2));
-        put(v ? S(*v) : val(a.at(3)));
+    else if (aOp == "ini.new") {
+        auto &ini = mObjs[aA.at(0)].ini = std::make_unique<NConfig>();
+        Put(ini->Error().empty() ? Value() : S(ini->Error()));
+    }
+    else if (aOp == "ini.get") {
+        auto v = O(aA.at(0)).ini->GetValue(aA.at(1), aA.at(2));
+        Put(v ? S(*v) : Val(aA.at(3)));
     }
     // --- nebconfig.py -------------------------------------------------------------
     // Every instrument of the repository: read, and its block asked for what
     // Nebulae asks at a start. Only the files that fail are in the trace.
-    else if (op == "nc.repo") {
+    else if (aOp == "nc.repo") {
         namespace fs = std::filesystem;
         std::vector<std::string> bad;
         for (const char *top : {"Code/instr", "Code/pd", "Instruments", "Programs", "Supercollider"}) {
@@ -1136,18 +1154,18 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
                     continue;
                 std::string rel = e.path().string().substr(gRepo.size() + 1);
                 try {
-                    NebConfig c = NebConfig::readFile(e.path().string());
-                    c.kernel();
-                    c.blockSize();
-                    c.nPeriods();
-                    c.sampleRate();
-                    c.oscPort(ext == ".pd" ? PD_PORT : PROG_PORT);
-                    std::vector<std::string> errors = c.oscBindings().second;
-                    for (auto &m : c.encoderPages().second) errors.push_back(m);
-                    for (auto &m : c.holdPages().second) errors.push_back(m);
-                    c.cvTargets();
+                    NebConfig c = NebConfig::ReadFile(e.path().string());
+                    c.Kernel();
+                    c.BlockSize();
+                    c.NPeriods();
+                    c.SampleRate();
+                    c.OscPort(ext == ".pd" ? kPdPort : kProgPort);
+                    std::vector<std::string> errors = c.OscBindings().second;
+                    for (auto &m : c.PageSpecs().second) errors.push_back(m);
+                    for (auto &m : c.HoldPages().second) errors.push_back(m);
+                    c.CvTargets();
                     // Only the engine banks use it (start_engine); Csound reads sr itself.
-                    if (ext != ".instr") c.outputPeriod();
+                    if (ext != ".instr") c.OutputPeriod();
                     for (auto &m : errors) bad.push_back(rel + ": " + m);
                 } catch (const PyError &x) {
                     bad.push_back(rel + ": " + x.what());
@@ -1155,528 +1173,528 @@ void Runner::op(const std::string &op, const std::vector<std::string> &a) {
             }
         }
         std::sort(bad.begin(), bad.end());
-        for (auto &b : bad) emit("BAD " + b);
-        emit("repo instruments checked");
+        for (auto &b : bad) Emit("BAD " + b);
+        Emit("repo instruments checked");
     }
     // --- conductor.py, filehandler.py ------------------------------------------------
-    else if (op == "fh.new") {
-        objs_[a.at(0)].fh = std::make_unique<FileHandler>(path(a.at(1)) + "/", std::vector<std::string>(a.begin() + 2, a.end()));
+    else if (aOp == "fh.new") {
+        mObjs[aA.at(0)].fh = std::make_unique<FileHandler>(Path(aA.at(1)) + "/", std::vector<std::string>(aA.begin() + 2, aA.end()));
     }
-    else if (op == "fh.q") {
-        FileHandler &h = *o(a.at(0)).fh;
+    else if (aOp == "fh.q") {
+        FileHandler &h = *O(aA.at(0)).fh;
         std::vector<Value> names;
         for (auto &f : h.files) names.push_back(S(f.substr(f.find_last_of('/') + 1)));
-        put(L({L(names), I(h.fileCount), strs(h.getFileNames()), F(roundDecimals<6>(h.totalsize))}));
+        Put(L({L(names), I(h.fileCount), Strs(h.GetFileNames()), F(RoundDecimals<6>(h.totalsize))}));
     }
-    else if (op == "fh.name") {
-        auto n = o(a.at(0)).fh->getFilename(toInt(val(a.at(1))));
-        put(n.empty() ? Value() : S(n));
+    else if (aOp == "fh.name") {
+        auto n = O(aA.at(0)).fh->GetFilename(ToInt(Val(aA.at(1))));
+        Put(n.empty() ? Value() : S(n));
     }
-    else if (op == "fh.index") {
-        auto i = o(a.at(0)).fh->getIndex(a.at(1));
-        put(i < 0 ? Value() : I(i));
+    else if (aOp == "fh.index") {
+        auto i = O(aA.at(0)).fh->GetIndex(aA.at(1));
+        Put(i < 0 ? Value() : I(i));
     }
-    else if (op == "cd.new") {
+    else if (aOp == "cd.new") {
         auto c = std::make_unique<Conductor>();
-        c->dir = path(a.at(1)) + "/";
-        c->logPath = path(a.at(2));
-        objs_[a.at(0)].cd = std::move(c);
+        c->dir = Path(aA.at(1)) + "/";
+        c->logPath = Path(aA.at(2));
+        mObjs[aA.at(0)].cd = std::move(c);
     }
-    else if (op == "cd.gen") { o(a.at(0)).cd->generate_orc(a.at(1), a.at(2), *o(a.at(3)).nc); }
-    else if (op == "cd.q") {
-        Conductor &c = *o(a.at(0)).cd;
-        auto hide = [this](std::string s) {
-            for (size_t at; (at = s.find(dir_)) != std::string::npos;) s.replace(at, dir_.size(), "<dir>");
-            return s;
+    else if (aOp == "cd.gen") { O(aA.at(0)).cd->GenerateOrc(aA.at(1), aA.at(2), *O(aA.at(3)).nc); }
+    else if (aOp == "cd.q") {
+        Conductor &c = *O(aA.at(0)).cd;
+        auto hide = [this](std::string aS) {
+            for (size_t at; (at = aS.find(mDir)) != std::string::npos;) aS.replace(at, mDir.size(), "<dir>");
+            return aS;
         };
         std::ifstream f(c.logPath, std::ios::binary);
         std::string logged((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
         std::vector<Value> dict;
-        for (auto &[key, texts] : c.getConfigDict()) dict.push_back(L({S(key), strs(texts)}));
-        put(L({S(hide(c.curOrc)), S(hide(c.curSco)), I(c.numFiles()), L(dict), S(hide(logged))}));
+        for (auto &[key, texts] : c.GetConfigDict()) dict.push_back(L({S(key), Strs(texts)}));
+        Put(L({S(hide(c.curOrc)), S(hide(c.curSco)), I(c.NumFiles()), L(dict), S(hide(logged))}));
     }
-    else if (op == "nc.new") { objs_[a.at(0)].nc = std::make_unique<NebConfig>(NebConfig::readFile(path(a.at(1)))); }
-    else if (op == "nc.entries") {
+    else if (aOp == "nc.new") { mObjs[aA.at(0)].nc = std::make_unique<NebConfig>(NebConfig::ReadFile(Path(aA.at(1)))); }
+    else if (aOp == "nc.entries") {
         std::vector<Value> l;
-        for (auto &[key, texts] : o(a.at(0)).nc->asDict()) l.push_back(L({S(key), strs(texts)}));
-        put(L(l));
+        for (auto &[key, texts] : O(aA.at(0)).nc->AsDict()) l.push_back(L({S(key), Strs(texts)}));
+        Put(L(l));
     }
-    else if (op == "nc.pages") {
-        auto [pages, errors] = o(a.at(0)).nc->encoderPages();
-        put(pageSpecs(pages));
-        put(strs(errors));
+    else if (aOp == "nc.pages") {
+        auto [pages, errors] = O(aA.at(0)).nc->PageSpecs();
+        Put(PageSpecs(pages));
+        Put(Strs(errors));
     }
-    else if (op == "nc.holds") {
-        auto [holds, errors] = o(a.at(0)).nc->holdPages();
+    else if (aOp == "nc.holds") {
+        auto [holds, errors] = O(aA.at(0)).nc->HoldPages();
         std::vector<Value> l;
-        for (auto &[layer, encs] : holds) l.push_back(L({S(layer), pageSpecs(encs)}));
-        put(L(l));
-        put(strs(errors));
+        for (auto &[layer, encs] : holds) l.push_back(L({S(layer), PageSpecs(encs)}));
+        Put(L(l));
+        Put(Strs(errors));
     }
-    else if (op == "nc.reservedSC") { put(strs(o(a.at(0)).nc->reservedRoutes(SCLANG_RESERVED_PATHS))); }
-    else if (op == "nc.reservedProg") { put(strs(o(a.at(0)).nc->reservedRoutes(reservedPaths(a.at(1))))); }
-    else if (op == "nc.cv") {
+    else if (aOp == "nc.reservedSC") { Put(Strs(O(aA.at(0)).nc->ReservedRoutes(kSclangReservedPaths))); }
+    else if (aOp == "nc.reservedProg") { Put(Strs(O(aA.at(0)).nc->ReservedRoutes(ReservedPaths(aA.at(1))))); }
+    else if (aOp == "nc.cv") {
         std::vector<Value> l;
-        for (auto &[e, t] : o(a.at(0)).nc->cvTargets()) l.push_back(L({S(e), t ? S(*t) : Value()}));
-        put(L(l));
+        for (auto &[e, t] : O(aA.at(0)).nc->CvTargets()) l.push_back(L({S(e), t ? S(*t) : Value()}));
+        Put(L(l));
     }
-    else if (op == "nc.osc") {
-        auto [bindings, errors] = o(a.at(0)).nc->oscBindings();
+    else if (aOp == "nc.osc") {
+        auto [bindings, errors] = O(aA.at(0)).nc->OscBindings();
         std::vector<Value> l;
         for (auto &b : bindings) l.push_back(L({S(b.control), S(b.path), F(b.lo), F(b.hi), S(b.curve)}));
-        put(L(l));
-        put(strs(errors));
+        Put(L(l));
+        Put(Strs(errors));
     }
-    else if (op == "nc.entry") {
-        auto *e = o(a.at(0)).nc->entry(a.at(1));
-        put(e ? strs(*e) : Value());
+    else if (aOp == "nc.entry") {
+        auto *e = O(aA.at(0)).nc->Entry(aA.at(1));
+        Put(e ? Strs(*e) : Value());
     }
     // --- controlhandler*.py ------------------------------------------------------
-    else if (op == "h.new") {
-        Obj &ob = objs_[a.at(0)];
+    else if (aOp == "h.new") {
+        Obj &ob = mObjs[aA.at(0)];
         ob.h.reset();
         ob.ncDict.reset();
-        if (a.at(5) != "None") ob.ncDict = std::make_unique<ConfigBlock>(o(a[5]).nc->asDict());
-        ob.hWriter = makeWriter();
+        if (aA.at(5) != "None") ob.ncDict = std::make_unique<ConfigBlock>(O(aA[5]).nc->AsDict());
+        ob.hWriter = MakeWriter();
         HandlerEnv env;
-        env.settingsDir = dir_ + "/";
+        env.settingsDir = mDir + "/";
         env.writer = ob.hWriter.get();
-        env.runWorker = [this](const std::function<void()> &work) {
+        env.runWorker = [this](const std::function<void()> &aWork) {
             try {
-                work();
+                aWork();
             } catch (const PyError &e) {
-                emit("thread E:" + e.type);
+                Emit("thread E:" + e.type);
             } catch (const std::out_of_range &) {
-                emit("thread E:IndexError");
+                Emit("thread E:IndexError");
             }
         };
-        Csound *cs = cs_.get();
+        Csound *cs = mCs.get();
         try {
-            if (a.at(1) == "prog" || a.at(1) == "pd") {
+            if (aA.at(1) == "prog" || aA.at(1) == "pd") {
                 // As nebulae.py's oscPort(): the block's oscport, else the bank's default.
-                int port = a.at(1) == "pd" ? PD_PORT : PROG_PORT;
-                if (a.at(5) != "None") {
+                int port = aA.at(1) == "pd" ? kPdPort : kProgPort;
+                if (aA.at(5) != "None") {
                     try {
-                        port = o(a[5]).nc->oscPort(port);
+                        port = O(aA[5]).nc->OscPort(port);
                     } catch (const PyError &) {
                     }
                 }
-                if (a.at(1) == "pd")
-                    ob.h = std::make_unique<PDControlHandler>(cs, ival(a.at(2)), ob.ncDict.get(), a.at(3), a.at(4), port, env);
+                if (aA.at(1) == "pd")
+                    ob.h = std::make_unique<PDControlHandler>(cs, Ival(aA.at(2)), ob.ncDict.get(), aA.at(3), aA.at(4), port, env);
                 else
-                    ob.h = std::make_unique<ProgControlHandler>(cs, ival(a.at(2)), ob.ncDict.get(), a.at(3), a.at(4), port, env);
+                    ob.h = std::make_unique<ProgControlHandler>(cs, Ival(aA.at(2)), ob.ncDict.get(), aA.at(3), aA.at(4), port, env);
             }
-            else if (a.at(1) == "base")
-                ob.h = std::make_unique<ControlHandler>(cs, ival(a.at(2)), ob.ncDict.get(), a.at(3), a.at(4), env);
-            else if (a.at(1) == "sc") {
-                auto h = std::make_unique<SCControlHandler>(cs, ival(a.at(2)), ob.ncDict.get(), a.at(3), a.at(4), env);
-                h->udpTables = {path("proc_udp"), path("proc_udp6")};
+            else if (aA.at(1) == "base")
+                ob.h = std::make_unique<ControlHandler>(cs, Ival(aA.at(2)), ob.ncDict.get(), aA.at(3), aA.at(4), env);
+            else if (aA.at(1) == "sc") {
+                auto h = std::make_unique<SCControlHandler>(cs, Ival(aA.at(2)), ob.ncDict.get(), aA.at(3), aA.at(4), env);
+                h->udpTables = {Path("proc_udp"), Path("proc_udp6")};
                 ob.h = std::move(h);
             }
             else
-                throw PyError("KeyError", a[1]);
+                throw PyError("KeyError", aA[1]);
         } catch (...) {
-            objs_.erase(a[0]);  // as Python, which never binds the name
+            mObjs.erase(aA[0]);  // as Python, which never binds the name
             throw;
         }
     }
-    else if (op == "h.setConfig") { enc(a.at(0)).setConfig(*o(a.at(1)).nc, path(a.at(2))); }
-    else if (op == "h.state") {
-        ControlHandler &h = *o(a.at(0)).h;
+    else if (aOp == "h.setConfig") { Enc(aA.at(0)).SetConfig(*O(aA.at(1)).nc, Path(aA.at(2))); }
+    else if (aOp == "h.state") {
+        ControlHandler &h = *O(aA.at(0)).h;
         std::vector<Value> flags;
         for (auto &[k, v] : h.editFunctionFlag) flags.push_back(L({S(k), B(v)}));
-        put(L({S(h.control_mode), S(h.prev_control_mode), I(h.instr_sel_idx), B(h.prep_mode_change),
-               F(h.static_file_idx), F(h.in_ticks), B(h.writing_buffer), B(h.buffer_failure), L(flags)}));
+        Put(L({S(h.controlMode), S(h.prevControlMode), I(h.instrSelIdx), B(h.prepModeChange),
+               F(h.staticFileIdx), F(h.inTicks), B(h.writingBuffer), B(h.bufferFailure), L(flags)}));
     }
-    else if (op == "h.enc") {
-        EncoderControlHandler &h = enc(a.at(0));
-        std::vector<Value> blocked, since, sent, first, buttons;
-        for (auto &b : h.hold_blocked) blocked.push_back(S(b));
-        for (auto &[k, v] : h.hold_since) since.push_back(L({S(k), I(v)}));
-        for (auto &[k, v] : h.page_sent) sent.push_back(L({S(k), F(v)}));
-        for (auto &b : h.holdFirstButtons()) first.push_back(S(b));
-        for (auto &b : h.holdButtons()) buttons.push_back(S(b));
-        put(L({h.hold_active ? S(*h.hold_active) : Value(), B(h.hold_used), L(blocked), L(since), B(h.cv_assign),
-               L(sent), B(h.rawReady), L(first), L(buttons)}));
+    else if (aOp == "h.enc") {
+        EncoderControlHandler &h = Enc(aA.at(0));
+        std::vector<Value> sent;
+        for (auto &[k, v] : h.pageSent) sent.push_back(L({S(k), F(v)}));
+        Put(L({h.holdActive ? S(*h.holdActive) : Value(), I(h.ComboLayer()), B(h.cvAssign), L(sent),
+               B(h.rawReady)}));
     }
-    else if (op == "h.chans") {
-        ControlHandler &h = *o(a.at(0)).h;
+    else if (aOp == "h.chans") {
+        ControlHandler &h = *O(aA.at(0)).h;
         std::vector<Value> c, alt;
-        for (auto *chn : h.channels) c.push_back(L({S(chn->name), S(chn->source), F(chn->getValue())}));
-        for (auto *chn : h.altchannels) alt.push_back(L({S(chn->name), F(chn->getValue())}));
-        put(L(c));
-        put(L(alt));
+        for (auto *chn : h.channels) c.push_back(L({S(chn->name), S(chn->source), F(chn->GetValue())}));
+        for (auto *chn : h.altchannels) alt.push_back(L({S(chn->name), F(chn->GetValue())}));
+        Put(L(c));
+        Put(L(alt));
     }
-    else if (op == "h.pages") {
+    else if (aOp == "h.pages") {
         std::vector<Value> l;
-        for (auto &[k, p] : enc(a.at(0)).allPages()) {
+        for (auto &[k, p] : Enc(aA.at(0)).AllPages()) {
             std::vector<Value> values;
             for (auto *pg : p->pages) values.push_back(F(pg->value));
             Value hold = p->hold ? L({I((*p->hold)[0]), I((*p->hold)[1]), I((*p->hold)[2])}) : Value();
-            l.push_back(L({S(k), I(static_cast<long long>(p->current)), p->cv_target ? S(*p->cv_target) : Value(),
+            l.push_back(L({S(k), I(static_cast<long long>(p->current)), p->cvTarget ? S(*p->cvTarget) : Value(),
                            p->candidate ? S(*p->candidate) : Value(), L(values), hold}));
         }
-        put(L(l));
+        Put(L(l));
     }
-    else if (op == "h.prog") {
-        auto *h = dynamic_cast<EncoderControlHandler *>(o(a.at(0)).h.get());
-        if (!h) throw PyError("AttributeError", a[0]);
-        put(L({I(h->oscPort), h->speed_leds ? S(*h->speed_leds) : Value(), strs(h->refused), oscSent(*h), oscBindings(*h)}));
+    else if (aOp == "h.prog") {
+        auto *h = dynamic_cast<EncoderControlHandler *>(O(aA.at(0)).h.get());
+        if (!h) throw PyError("AttributeError", aA[0]);
+        Put(L({I(h->oscPort), h->speedLeds ? S(*h->speedLeds) : Value(), Strs(h->refused), OscSent(*h), OscBindings(*h)}));
     }
-    else if (op == "h.sc") {
-        SCControlHandler &h = sc(a.at(0));
-        std::vector<std::pair<std::string, int>> buses(h.scsynth_buses);
+    else if (aOp == "h.sc") {
+        SCControlHandler &h = Sc(aA.at(0));
+        std::vector<std::pair<std::string, int>> buses(h.scsynthBuses);
         std::sort(buses.begin(), buses.end());
         std::vector<Value> busList;
         for (auto &[k, bus] : buses) busList.push_back(L({S(k), I(bus)}));
-        put(L({L(busList), S(h.sc_routes), strs(h.refused), h.speed_leds ? S(*h.speed_leds) : Value(), oscSent(h), oscBindings(h)}));
+        Put(L({L(busList), S(h.scRoutes), Strs(h.refused), h.speedLeds ? S(*h.speedLeds) : Value(), OscSent(h), OscBindings(h)}));
     }
-    else if (op == "h.pd") {
-        auto *h = dynamic_cast<PDControlHandler *>(o(a.at(0)).h.get());
-        if (!h) throw PyError("AttributeError", a[0]);
-        put(oscSent(*h));
+    else if (aOp == "h.pd") {
+        auto *h = dynamic_cast<PDControlHandler *>(O(aA.at(0)).h.get());
+        if (!h) throw PyError("AttributeError", aA[0]);
+        Put(OscSent(*h));
     }
-    else if (op == "h.rawChannels") {
+    else if (aOp == "h.rawChannels") {
         std::vector<Value> l;
-        for (auto *chn : enc(a.at(0)).rawChannels()) l.push_back(S(chn->name));
-        put(L(l));
+        for (auto *chn : Enc(aA.at(0)).RawChannels()) l.push_back(S(chn->name));
+        Put(L(l));
     }
     // --- any method of an object ----------------------------------------------------
     else {
-        size_t dot = op.find('.');
-        if (dot == std::string::npos) throw PyError("ValueError", "unknown op " + op);
-        methodOp(op.substr(0, dot), op.substr(dot + 1), a);
+        size_t dot = aOp.find('.');
+        if (dot == std::string::npos) throw PyError("ValueError", "unknown op " + aOp);
+        MethodOp(aOp.substr(0, dot), aOp.substr(dot + 1), aA);
     }
 }
 
-void Runner::nebioOp(const std::string &name, const std::vector<std::string> &a) {
+void Runner::NebioOp(const std::string &aName, const std::vector<std::string> &aA) {
     std::vector<Value> v;
-    for (auto &x : a) v.push_back(val(x));
-    auto arg = [&](size_t k) -> const Value & {
-        if (k >= v.size()) throw PyError("TypeError", "missing argument");
-        return v[k];
+    for (auto &x : aA) v.push_back(Val(x));
+    auto arg = [&](size_t aK) -> const Value & {
+        if (aK >= v.size()) throw PyError("TypeError", "missing argument");
+        return v[aK];
     };
-    auto str = [&](size_t k) {
-        if (arg(k).type != Value::Str) throw PyError("TypeError", "not a str");
-        return arg(k).s;
+    auto str = [&](size_t aK) {
+        if (arg(aK).type != Value::Str) throw PyError("TypeError", "not a str");
+        return arg(aK).s;
     };
-    auto tuple3 = [&](std::tuple<int, int, int> t) {
-        return L({I(std::get<0>(t)), I(std::get<1>(t)), I(std::get<2>(t))});
+    auto tuple3 = [&](std::tuple<int, int, int> aT) {
+        return L({I(std::get<0>(aT)), I(std::get<1>(aT)), I(std::get<2>(aT))});
     };
-    if (name == "inputs") { nebio::inputs(); put(Value()); }
-    else if (name == "snapshot") put(I(nebio::snapshot()));
-    else if (name == "sr_bits") put(I(nebio::sr_bits()));
-    else if (name == "gpio_level") put(I(nebio::gpio_level(static_cast<int>(toInt(arg(0))))));
-    else if (name == "adc_code") put(I(nebio::adc_code(static_cast<int>(toInt(arg(0))), static_cast<int>(toInt(arg(1))))));
-    else if (name == "adc_codes") {
+    if (aName == "inputs") { nebio::Inputs(); Put(Value()); }
+    else if (aName == "snapshot") Put(I(nebio::snapshot()));
+    else if (aName == "sr_bits") Put(I(nebio::sr_bits()));
+    else if (aName == "gpio_level") Put(I(nebio::gpio_level(static_cast<int>(ToInt(arg(0))))));
+    else if (aName == "adc_code") Put(I(nebio::adc_code(static_cast<int>(ToInt(arg(0))), static_cast<int>(ToInt(arg(1))))));
+    else if (aName == "adc_codes") {
         const int *c = nebio::adc_codes();
         std::vector<Value> l;
         for (int k = 0; k < 16; ++k) l.push_back(I(c[k]));
-        put(L(l));
+        Put(L(l));
     }
-    else if (name == "encoder_id") put(I(nebio::encoder_id(static_cast<int>(toInt(arg(0))), static_cast<int>(toInt(arg(1))))));
-    else if (name == "encoder_steps") put(I(nebio::encoder_steps(static_cast<int>(toInt(arg(0))))));
-    else if (name == "encoder_set_raw") { nebio::encoder_set_raw(str(0), arg(1).truthy()); put(Value()); }
-    else if (name == "encoder_raw") put(B(nebio::encoder_raw(str(0))));
-    else if (name == "encoder_set_click") { nebio::encoder_set_click(str(0), arg(1).truthy()); put(Value()); }
-    else if (name == "engine_set") { nebio::engine_set(str(0), str(1)); put(Value()); }
-    else if (name == "engine_start_listener") { nebio::engine_start_listener(); put(Value()); }
-    else if (name == "set_eol") { nebio::set_eol(arg(0).truthy()); put(Value()); }
-    else if (name == "set_input_rates") put(tuple3(nebio::set_input_rates(static_cast<int>(toInt(arg(0))), static_cast<int>(toInt(arg(1))),
-                                                                        static_cast<int>(toInt(arg(2))))));
-    else if (name == "input_rates") put(tuple3(nebio::input_rates()));
-    else if (name == "set_scan_jitter") { nebio::set_scan_jitter(toFloat(arg(0))); put(Value()); }
-    else if (name == "set_scan_trigger") { nebio::set_scan_trigger(arg(0).truthy()); put(Value()); }
-    else if (name == "scan_trigger") { nebio::scan_trigger(); put(Value()); }
-    else if (name == "set_fast_gpio") put(B(nebio::set_fast_gpio(arg(0).truthy())));
-    else if (name == "fast_gpio") put(B(nebio::fast_gpio()));
-    else if (name == "set_gate_interrupts") put(B(nebio::set_gate_interrupts(arg(0).truthy(), arg(1).number())));
-    else if (name == "stats") put(S(nebio::stats()));
-    else if (name == "led_clear_sc") { nebio::led_clear_sc(); put(Value()); }
-    else if (name == "sc_open") put(B(nebio::sc_open()));
-    else if (name == "sc_close") { nebio::sc_close(); put(Value()); }
-    else if (name == "sc_is_open") put(B(nebio::sc_is_open()));
-    else if (name == "sc_send") { nebio::sc_send(str(0), v.size() > 1 ? static_cast<int>(toInt(arg(1))) : 0); put(Value()); }
-    else if (name == "sc_set_synth_down") { nebio::sc_set_synth_down(); put(Value()); }
-    else if (name == "sc_send_path_float") { nebio::sc_send_path_float(str(0), toFloat(arg(1))); put(Value()); }
-    else if (name == "osc_open") put(B(nebio::osc_open(static_cast<int>(toInt(arg(0))))));
-    else if (name == "osc_close") { nebio::osc_close(); put(Value()); }
-    else if (name == "osc_send") { nebio::osc_send(str(0), toFloat(arg(1))); put(Value()); }
-    else if (name == "card_clip_count") put(I(nebio::card_clip_count()));
-    else if (name == "last_error") put(S(nebio::last_error()));
-    else throw PyError("AttributeError", name);
+    else if (aName == "encoder_id") Put(I(nebio::encoder_id(static_cast<int>(ToInt(arg(0))), static_cast<int>(ToInt(arg(1))))));
+    else if (aName == "encoder_steps") Put(I(nebio::encoder_steps(static_cast<int>(ToInt(arg(0))))));
+    else if (aName == "encoder_set_raw") { nebio::encoder_set_raw(str(0), arg(1).Truthy()); Put(Value()); }
+    else if (aName == "encoder_raw") Put(B(nebio::encoder_raw(str(0))));
+    else if (aName == "encoder_set_click") { nebio::encoder_set_click(str(0), arg(1).Truthy()); Put(Value()); }
+    else if (aName == "engine_set") { nebio::engine_set(str(0), str(1)); Put(Value()); }
+    else if (aName == "engine_start_listener") { nebio::engine_start_listener(); Put(Value()); }
+    else if (aName == "set_eol") { nebio::set_eol(arg(0).Truthy()); Put(Value()); }
+    else if (aName == "set_input_rates") Put(tuple3(nebio::set_input_rates(static_cast<int>(ToInt(arg(0))), static_cast<int>(ToInt(arg(1))),
+                                                                        static_cast<int>(ToInt(arg(2))))));
+    else if (aName == "input_rates") Put(tuple3(nebio::input_rates()));
+    else if (aName == "set_scan_jitter") { nebio::set_scan_jitter(ToFloat(arg(0))); Put(Value()); }
+    else if (aName == "set_scan_trigger") { nebio::set_scan_trigger(arg(0).Truthy()); Put(Value()); }
+    else if (aName == "scan_trigger") { nebio::scan_trigger(); Put(Value()); }
+    else if (aName == "set_fast_gpio") Put(B(nebio::set_fast_gpio(arg(0).Truthy())));
+    else if (aName == "fast_gpio") Put(B(nebio::fast_gpio()));
+    else if (aName == "set_gate_interrupts") Put(B(nebio::set_gate_interrupts(arg(0).Truthy(), arg(1).Number())));
+    else if (aName == "stats") Put(S(nebio::stats()));
+    else if (aName == "led_clear_sc") { nebio::led_clear_sc(); Put(Value()); }
+    else if (aName == "sc_open") Put(B(nebio::sc_open()));
+    else if (aName == "sc_close") { nebio::sc_close(); Put(Value()); }
+    else if (aName == "sc_is_open") Put(B(nebio::sc_is_open()));
+    else if (aName == "sc_send") { nebio::sc_send(str(0), v.size() > 1 ? static_cast<int>(ToInt(arg(1))) : 0); Put(Value()); }
+    else if (aName == "sc_set_synth_down") { nebio::sc_set_synth_down(); Put(Value()); }
+    else if (aName == "sc_send_path_float") { nebio::sc_send_path_float(str(0), ToFloat(arg(1))); Put(Value()); }
+    else if (aName == "osc_open") Put(B(nebio::osc_open(static_cast<int>(ToInt(arg(0))))));
+    else if (aName == "osc_close") { nebio::osc_close(); Put(Value()); }
+    else if (aName == "osc_send") { nebio::osc_send(str(0), ToFloat(arg(1))); Put(Value()); }
+    else if (aName == "card_clip_count") Put(I(nebio::card_clip_count()));
+    else if (aName == "last_error") Put(S(nebio::last_error()));
+    else throw PyError("AttributeError", aName);
 }
 
-void Runner::methodOp(const std::string &prefix, const std::string &m, const std::vector<std::string> &a) {
+void Runner::MethodOp(const std::string &aPrefix, const std::string &aM, const std::vector<std::string> &aA) {
     std::vector<Value> v;
-    for (size_t k = 1; k < a.size(); ++k) v.push_back(val(a[k]));
-    auto arg = [&](size_t k) -> const Value & {
-        if (k >= v.size()) throw PyError("TypeError", "missing argument");
-        return v[k];
+    for (size_t k = 1; k < aA.size(); ++k) v.push_back(Val(aA[k]));
+    auto arg = [&](size_t aK) -> const Value & {
+        if (aK >= v.size()) throw PyError("TypeError", "missing argument");
+        return v[aK];
     };
-    auto str = [&](size_t k) {
-        if (arg(k).type != Value::Str) throw PyError("TypeError", "not a str");
-        return arg(k).s;
+    auto str = [&](size_t aK) {
+        if (arg(aK).type != Value::Str) throw PyError("TypeError", "not a str");
+        return arg(aK).s;
     };
-    auto none = [&] { put(Value()); };
-    Obj &ob = o(a.at(0));
-    if (prefix == "sw") {
+    auto none = [&] { Put(Value()); };
+    Obj &ob = O(aA.at(0));
+    if (aPrefix == "sw") {
         Switch &s = *ob.sw;
-        if (m == "update") { s.update(); none(); }
-        else if (m == "q") put(L({B(s.risingEdge()), B(s.fallingEdge()), B(s.state()), B(s.prevState())}));
-        else throw PyError("AttributeError", m);
-    } else if (prefix == "sr") {
+        if (aM == "update") { s.Update(); none(); }
+        else if (aM == "q") Put(L({B(s.RisingEdge()), B(s.FallingEdge()), B(s.State()), B(s.PrevState())}));
+        else throw PyError("AttributeError", aM);
+    } else if (aPrefix == "sr") {
         ShiftRegister &s = *ob.sr;
-        if (m == "update") { s.update(); none(); }
-        else if (m == "q") {
-            int i = ival(a.at(1));
-            put(L({B(s.risingEdge(i)), B(s.fallingEdge(i)), B(s.state(i)), B(s.prevState(i))}));
-        } else throw PyError("AttributeError", m);
-    } else if (prefix == "adc") {
-        AdcData &d = data<AdcData>(a[0]);
-        if (m == "getValue") put(d.getValue());
-        else if (m == "getCV") put(d.getCV());
-        else if (m == "getPot") put(d.getPot());
-        else if (m == "setIgnoreHID") { d.setIgnoreHID(arg(0).truthy()); none(); }
-        else if (m == "setResistVal") { d.setResistVal(toFloat(arg(0))); none(); }
-        else if (m == "clearResistVal") { d.clearResistVal(); none(); }
-        else if (m == "isResisting") put(B(d.isResisting()));
-        else if (m == "getRawPotValue") put(d.getRawPotValue());
-        else if (m == "getRawCVValue") put(d.getRawCVValue());
-        else if (m == "getPotValue") put(d.getPotValue());
-        else if (m == "getCVValue") put(d.getCVValue());
-        else if (m == "clipControl") put(d.clipControl(toFloat(arg(0))));
-        else if (m == "setCVOffset") { d.setCVOffset(toFloat(arg(0))); none(); }
-        else if (m == "setValue") { d.setValue(toFloat(arg(0))); none(); }
-        else if (m == "convertRawCV") put(F(AdcData::convertRawCV(arg(0).number())));
-        else throw PyError("AttributeError", m);
-    } else if (prefix == "hyb") {
-        HybridData &d = data<HybridData>(a[0]);
-        if (m == "getValue") put(d.getValue());
-        else if (m == "setCVOffset") { d.setCVOffset(toFloat(arg(0))); none(); }
-        else if (m == "setIgnoreHID") { d.setIgnoreHID(arg(0).truthy()); none(); }
-        else if (m == "setValue") { d.setValue(toFloat(arg(0))); none(); }
-        else if (m == "getStaticVal") put(d.getStaticVal());
-        else if (m == "getRawCVValue") put(d.getRawCVValue());
-        else if (m == "getCVValue") put(d.getCVValue());
-        else throw PyError("AttributeError", m);
-    } else if (prefix == "st") {
-        StaticData &d = data<StaticData>(a[0]);
-        if (m == "getValue") put(d.getValue());
-        else if (m == "setValue") { d.setValue(toFloat(arg(0))); none(); }
-        else throw PyError("AttributeError", m);
-    } else if (prefix == "raw") {
-        RawEncoderData &d = data<RawEncoderData>(a[0]);
-        if (m == "setActive") { d.setActive(arg(0).truthy()); none(); }
-        else if (m == "getValue") put(d.getValue());
-        else if (m == "setValue") { d.setValue(toFloat(arg(0))); none(); }
-        else if (m == "setIgnoreHID") { d.setIgnoreHID(arg(0).truthy()); none(); }
-        else throw PyError("AttributeError", m);
-    } else if (prefix == "comm") {
+        if (aM == "update") { s.Update(); none(); }
+        else if (aM == "q") {
+            int i = Ival(aA.at(1));
+            Put(L({B(s.RisingEdge(i)), B(s.FallingEdge(i)), B(s.State(i)), B(s.PrevState(i))}));
+        } else throw PyError("AttributeError", aM);
+    } else if (aPrefix == "adc") {
+        AdcData &d = Data<AdcData>(aA[0]);
+        if (aM == "getValue") Put(d.GetValue());
+        else if (aM == "getCV") Put(d.GetCv());
+        else if (aM == "getPot") Put(d.GetPot());
+        else if (aM == "setIgnoreHID") { d.SetIgnoreHid(arg(0).Truthy()); none(); }
+        else if (aM == "setResistVal") { d.SetResistVal(ToFloat(arg(0))); none(); }
+        else if (aM == "clearResistVal") { d.ClearResistVal(); none(); }
+        else if (aM == "isResisting") Put(B(d.IsResisting()));
+        else if (aM == "getRawPotValue") Put(d.GetRawPotValue());
+        else if (aM == "getRawCVValue") Put(d.GetRawCvValue());
+        else if (aM == "getPotValue") Put(d.GetPotValue());
+        else if (aM == "getCVValue") Put(d.GetCvValue());
+        else if (aM == "clipControl") Put(d.ClipControl(ToFloat(arg(0))));
+        else if (aM == "setCVOffset") { d.SetCvOffset(ToFloat(arg(0))); none(); }
+        else if (aM == "setValue") { d.SetValue(ToFloat(arg(0))); none(); }
+        else if (aM == "convertRawCV") Put(F(AdcData::ConvertRawCv(arg(0).Number())));
+        else throw PyError("AttributeError", aM);
+    } else if (aPrefix == "hyb") {
+        HybridData &d = Data<HybridData>(aA[0]);
+        if (aM == "getValue") Put(d.GetValue());
+        else if (aM == "setCVOffset") { d.SetCvOffset(ToFloat(arg(0))); none(); }
+        else if (aM == "setIgnoreHID") { d.SetIgnoreHid(arg(0).Truthy()); none(); }
+        else if (aM == "setValue") { d.SetValue(ToFloat(arg(0))); none(); }
+        else if (aM == "getStaticVal") Put(d.GetStaticVal());
+        else if (aM == "getRawCVValue") Put(d.GetRawCvValue());
+        else if (aM == "getCVValue") Put(d.GetCvValue());
+        else throw PyError("AttributeError", aM);
+    } else if (aPrefix == "st") {
+        StaticData &d = Data<StaticData>(aA[0]);
+        if (aM == "getValue") Put(d.GetValue());
+        else if (aM == "setValue") { d.SetValue(ToFloat(arg(0))); none(); }
+        else throw PyError("AttributeError", aM);
+    } else if (aPrefix == "raw") {
+        RawEncoderData &d = Data<RawEncoderData>(aA[0]);
+        if (aM == "setActive") { d.SetActive(arg(0).Truthy()); none(); }
+        else if (aM == "getValue") Put(d.GetValue());
+        else if (aM == "setValue") { d.SetValue(ToFloat(arg(0))); none(); }
+        else if (aM == "setIgnoreHID") { d.SetIgnoreHid(arg(0).Truthy()); none(); }
+        else throw PyError("AttributeError", aM);
+    } else if (aPrefix == "comm") {
         CommChannel &c = *ob.comm;
-        if (m == "update") { c.update(); none(); }
-        else if (m == "getState") put(c.getState());
-        else if (m == "risingEdge") put(B(c.risingEdge()));
-        else if (m == "fallingEdge") put(B(c.fallingEdge()));
-        else if (m == "clearState") { c.clearState(); none(); }
-        else if (m == "flag") put(B(c.rising_edge_flag));
-        else throw PyError("AttributeError", m);
-    } else if (prefix == "ctl") {
+        if (aM == "update") { c.Update(); none(); }
+        else if (aM == "getState") Put(c.GetState());
+        else if (aM == "risingEdge") Put(B(c.RisingEdge()));
+        else if (aM == "fallingEdge") Put(B(c.FallingEdge()));
+        else if (aM == "clearState") { c.ClearState(); none(); }
+        else if (aM == "flag") Put(B(c.risingEdgeFlag));
+        else throw PyError("AttributeError", aM);
+    } else if (aPrefix == "ctl") {
         ControlChannel &c = *ob.ctl;
-        if (m == "setValue") { c.setValue(toFloat(arg(0))); none(); }
-        else if (m == "getValue") put(c.getValue());
-        else if (m == "getPrevValue") put(c.getPrevValue());
-        else if (m == "getPotValue") put(c.getPotValue());
-        else if (m == "getRawCVValue") put(c.getRawCVValue());
-        else if (m == "getCVValue") put(c.getCVValue());
-        else if (m == "getStaticVal") put(c.getStaticVal());
-        else if (m == "setCVOffset") { c.setCVOffset(toFloat(arg(0))); none(); }
-        else if (m == "setIgnoreNextButton") { c.setIgnoreNextButton(); none(); }
-        else if (m == "setOutputPeriod") { c.setOutputPeriod(toFloat(arg(0))); none(); }
-        else if (m == "setMode") { c.setMode(str(0), str(1)); none(); }
-        else if (m == "setModeChangeValue") { c.setModeChangeValue(toFloat(arg(0))); none(); }
-        else if (m == "clearResistVal") { c.clearResistVal(); none(); }
-        else if (m == "isResisting") put(B(c.isResisting()));
-        else if (m == "hasChanged") put(B(c.hasChanged()));
-        else if (m == "setIgnoreHID") { c.setIgnoreHID(arg(0).truthy()); none(); }
-        else if (m == "setIgnoreGate") { c.setIgnoreGate(arg(0).truthy()); none(); }
-        else if (m == "getTrigSource") put(S(c.getTrigSource()));
-        else if (m == "muteCSound") { c.muteCSound(arg(0).truthy()); none(); }
-        else if (m == "isCSoundMuted") put(B(c.isCSoundMuted()));
-        else if (m == "getLEDValue") put(c.getLEDValue());
-        else if (m == "update") { c.update(); none(); }
-        else if (m == "gatherOffset") put(F(c.gatherOffset(str(0))));
-        else throw PyError("AttributeError", m);
-    } else if (prefix == "dd") {
-        DigitalData &d = data<DigitalData>(a[0]);
-        if (m == "getValue") put(d.getValue());
-        else if (m == "getLEDValue") put(d.getLEDValue());
-        else if (m == "setIgnoreHID") { d.setIgnoreHID(arg(0).truthy()); none(); }
-        else if (m == "setIgnoreGate") { d.setIgnoreGate(arg(0).truthy()); none(); }
-        else if (m == "setValue") { d.setValue(toFloat(arg(0))); none(); }
-        else if (m == "setIncOrder") { d.setIncOrder(static_cast<int>(toInt(arg(0)))); none(); }
-        else if (m == "setIgnoreNextButton") { d.setIgnoreNextButton(); none(); }
-        else if (m == "setOutputPeriod") { d.setOutputPeriod(toFloat(arg(0))); none(); }
-        else if (m == "setMode") { d.setMode(str(0), str(1)); none(); }
-        else if (m == "getTrigSource") put(S(d.getTrigSource()));
-        else if (m == "getAction") put(I(d.getAction(static_cast<int>(toInt(arg(0))), static_cast<int>(toInt(arg(1))), str(2) == "gate")));
-        else if (m == "updateLongPress") { d.updateLongPress(static_cast<int>(toInt(arg(0)))); none(); }
-        else if (m == "getRawValues") {
-            auto [s, p] = d.getRawValues(str(0) == "gate", v.size() > 1 && arg(1).truthy());
-            put(L({I(s), I(p)}));
+        if (aM == "setValue") { c.SetValue(ToFloat(arg(0))); none(); }
+        else if (aM == "getValue") Put(c.GetValue());
+        else if (aM == "getPrevValue") Put(c.GetPrevValue());
+        else if (aM == "getPotValue") Put(c.GetPotValue());
+        else if (aM == "getRawCVValue") Put(c.GetRawCvValue());
+        else if (aM == "getCVValue") Put(c.GetCvValue());
+        else if (aM == "getStaticVal") Put(c.GetStaticVal());
+        else if (aM == "setCVOffset") { c.SetCvOffset(ToFloat(arg(0))); none(); }
+        else if (aM == "setIgnoreNextButton") { c.SetIgnoreNextButton(); none(); }
+        else if (aM == "setOutputPeriod") { c.SetOutputPeriod(ToFloat(arg(0))); none(); }
+        else if (aM == "setMode") { c.SetMode(str(0), str(1)); none(); }
+        else if (aM == "setModeChangeValue") { c.SetModeChangeValue(ToFloat(arg(0))); none(); }
+        else if (aM == "clearResistVal") { c.ClearResistVal(); none(); }
+        else if (aM == "isResisting") Put(B(c.IsResisting()));
+        else if (aM == "hasChanged") Put(B(c.HasChanged()));
+        else if (aM == "setIgnoreHID") { c.SetIgnoreHid(arg(0).Truthy()); none(); }
+        else if (aM == "setIgnoreGate") { c.SetIgnoreGate(arg(0).Truthy()); none(); }
+        else if (aM == "getTrigSource") Put(S(c.GetTrigSource()));
+        else if (aM == "muteCSound") { c.MuteCSound(arg(0).Truthy()); none(); }
+        else if (aM == "isCSoundMuted") Put(B(c.IsCSoundMuted()));
+        else if (aM == "getLEDValue") Put(c.GetLedValue());
+        else if (aM == "update") { c.Update(); none(); }
+        else if (aM == "gatherOffset") Put(F(c.GatherOffset(str(0))));
+        else throw PyError("AttributeError", aM);
+    } else if (aPrefix == "dd") {
+        DigitalData &d = Data<DigitalData>(aA[0]);
+        if (aM == "getValue") Put(d.GetValue());
+        else if (aM == "getLEDValue") Put(d.GetLedValue());
+        else if (aM == "setIgnoreHID") { d.SetIgnoreHid(arg(0).Truthy()); none(); }
+        else if (aM == "setIgnoreGate") { d.SetIgnoreGate(arg(0).Truthy()); none(); }
+        else if (aM == "setValue") { d.SetValue(ToFloat(arg(0))); none(); }
+        else if (aM == "setIncOrder") { d.SetIncOrder(static_cast<int>(ToInt(arg(0)))); none(); }
+        else if (aM == "setIgnoreNextButton") { d.SetIgnoreNextButton(); none(); }
+        else if (aM == "setOutputPeriod") { d.SetOutputPeriod(ToFloat(arg(0))); none(); }
+        else if (aM == "setMode") { d.SetMode(str(0), str(1)); none(); }
+        else if (aM == "getTrigSource") Put(S(d.GetTrigSource()));
+        else if (aM == "getAction") Put(I(d.GetAction(static_cast<int>(ToInt(arg(0))), static_cast<int>(ToInt(arg(1))), str(2) == "gate")));
+        else if (aM == "updateLongPress") { d.UpdateLongPress(static_cast<int>(ToInt(arg(0)))); none(); }
+        else if (aM == "getRawValues") {
+            auto [s, p] = d.GetRawValues(str(0) == "gate", v.size() > 1 && arg(1).Truthy());
+            Put(L({I(s), I(p)}));
         }
-        else if (m == "handle_button") { d.handle_button(); none(); }
-        else if (m == "handle_gate") { d.handle_gate(); none(); }
-        else if (m == "handle_incremental_value") { d.handle_incremental_value(); none(); }
-        else throw PyError("AttributeError", m);
-    } else if (prefix == "ep") {
+        else if (aM == "handle_button") { d.HandleButton(); none(); }
+        else if (aM == "handle_gate") { d.HandleGate(); none(); }
+        else if (aM == "handle_incremental_value") { d.HandleIncrementalValue(); none(); }
+        else throw PyError("AttributeError", aM);
+    } else if (aPrefix == "ep") {
         EncoderPages &p = *ob.ep;
-        auto colour = [](const Colour &c) { return L({I(c[0]), I(c[1]), I(c[2])}); };
-        if (m == "step") { p.step(toFloat(arg(0))); none(); }
-        else if (m == "move") { p.move(toFloat(arg(0))); none(); }
-        else if (m == "nextPage") { p.nextPage(); none(); }
-        else if (m == "startChoosing") { p.startChoosing(); none(); }
-        else if (m == "setCandidate") { p.setCandidate(arg(0).truthy()); none(); }
-        else if (m == "candidateShown") put(B(p.candidateShown()));
-        else if (m == "commitCandidate") put(B(p.commitCandidate()));
-        else if (m == "colour") put(colour(p.colour(toInt(arg(0)))));
-        else if (m == "marked") put(B(p.marked(toInt(arg(0)))));
-        else if (m == "names") {
+        auto colour = [](const Colour &aC) { return L({I(aC[0]), I(aC[1]), I(aC[2])}); };
+        if (aM == "step") { p.Step(ToFloat(arg(0))); none(); }
+        else if (aM == "move") { p.Move(ToFloat(arg(0))); none(); }
+        else if (aM == "nextPage") { p.NextPage(); none(); }
+        else if (aM == "startChoosing") { p.StartChoosing(); none(); }
+        else if (aM == "setCandidate") { p.SetCandidate(arg(0).Truthy()); none(); }
+        else if (aM == "candidateShown") Put(B(p.CandidateShown()));
+        else if (aM == "commitCandidate") Put(B(p.CommitCandidate()));
+        else if (aM == "colour") Put(colour(p.PageColour(ToInt(arg(0)))));
+        else if (aM == "marked") Put(B(p.Marked(ToInt(arg(0)))));
+        else if (aM == "names") {
             std::vector<Value> n;
-            for (auto &x : p.names()) n.push_back(S(x));
-            put(L(n));
+            for (auto &x : p.Names()) n.push_back(S(x));
+            Put(L(n));
         }
-        else throw PyError("AttributeError", m);
-    } else if (prefix == "set") {
+        else throw PyError("AttributeError", aM);
+    } else if (aPrefix == "set") {
         SettingManager &s = *ob.set;
-        if (m == "read") { s.read(); none(); }
-        else if (m == "write") { s.write(); none(); }
-        else if (m == "update") { s.update(toFloat(arg(0))); none(); }
-        else if (m == "getDefault") put(s.getDefault(str(0)));
-        else if (m == "load") put(s.load(str(0)));
-        else if (m == "hasSetting") put(B(s.hasSetting(str(0))));
-        else if (m == "save") { s.save(str(0), toFloat(arg(1))); none(); }
-        else if (m == "getLastUpdate") put(s.getLastUpdate());
-        else if (m == "printSettings") none();
-        else throw PyError("AttributeError", m);
-    } else if (prefix == "cfg") {
+        if (aM == "read") { s.Read(); none(); }
+        else if (aM == "write") { s.Write(); none(); }
+        else if (aM == "update") { s.Update(ToFloat(arg(0))); none(); }
+        else if (aM == "getDefault") Put(s.GetDefault(str(0)));
+        else if (aM == "load") Put(s.Load(str(0)));
+        else if (aM == "hasSetting") Put(B(s.HasSetting(str(0))));
+        else if (aM == "save") { s.Save(str(0), ToFloat(arg(1))); none(); }
+        else if (aM == "getLastUpdate") Put(s.GetLastUpdate());
+        else if (aM == "printSettings") none();
+        else throw PyError("AttributeError", aM);
+    } else if (aPrefix == "cfg") {
         ConfigSettings &c = *ob.cfg;
-        if (m == "load") { c.load(); none(); }
-        else if (m == "applyAtStart") { c.applyAtStart(); none(); }
-        else if (m == "setPowerRegulator") put(B(c.setPowerRegulator(str(0))));
-        else if (m == "setNoPwm") { c.setNoPwm(arg(0).truthy()); none(); }
-        else if (m == "setLedStagger") { c.setLedStagger(arg(0).truthy()); none(); }
-        else if (m == "setServicesQuiet") { c.setServicesQuiet(arg(0).truthy()); none(); }
-        else if (m == "setWifiOn") { c.setWifiOn(arg(0).truthy()); none(); }
-        else if (m == "setLedDim") { c.setLedDim(toFloat(arg(0))); none(); }
-        else if (m == "setNebioFastGpio") { c.setNebioFastGpio(arg(0).truthy()); none(); }
-        else if (m == "setGateInterrupts") { c.setGateInterrupts(arg(0).truthy()); none(); }
-        else if (m == "setGateHoldoffMs") { c.setGateHoldoffMs(toFloat(arg(0))); none(); }
-        else if (m == "waitUntilApplied") { c.waitUntilApplied(); none(); }
-        else throw PyError("AttributeError", m);
-    } else if (prefix == "h") {
-        handlerMethod(*ob.h, m, v);
-    } else if (prefix == "nc") {
+        if (aM == "load") { c.Load(); none(); }
+        else if (aM == "applyAtStart") { c.ApplyAtStart(); none(); }
+        else if (aM == "setPowerRegulator") Put(B(c.SetPowerRegulator(str(0))));
+        else if (aM == "setNoPwm") { c.SetNoPwm(arg(0).Truthy()); none(); }
+        else if (aM == "setLedStagger") { c.SetLedStagger(arg(0).Truthy()); none(); }
+        else if (aM == "setServicesQuiet") { c.SetServicesQuiet(arg(0).Truthy()); none(); }
+        else if (aM == "setWifiOn") { c.SetWifiOn(arg(0).Truthy()); none(); }
+        else if (aM == "setLedDim") { c.SetLedDim(ToFloat(arg(0))); none(); }
+        else if (aM == "setNebioFastGpio") { c.SetNebioFastGpio(arg(0).Truthy()); none(); }
+        else if (aM == "setGateInterrupts") { c.SetGateInterrupts(arg(0).Truthy()); none(); }
+        else if (aM == "setGateHoldoffMs") { c.SetGateHoldoffMs(ToFloat(arg(0))); none(); }
+        else if (aM == "setButtonCombo") Put(B(c.SetButtonCombo(str(0))));
+        else if (aM == "buttonCombo") Put(S(c.ButtonCombo()));
+        else if (aM == "generation") Put(I(c.Generation()));
+        else if (aM == "waitUntilApplied") { c.WaitUntilApplied(); none(); }
+        else throw PyError("AttributeError", aM);
+    } else if (aPrefix == "h") {
+        HandlerMethod(*ob.h, aM, v);
+    } else if (aPrefix == "nc") {
         NebConfig &c = *ob.nc;
-        if (m == "encoderType") put(S(c.encoderType(str(0))));
-        else if (m == "outputPeriod") put(F(c.outputPeriod()));
-        else if (m == "oscPort") put(I(c.oscPort()));
-        else if (m == "speedLeds") put(c.speedLeds() ? S(*c.speedLeds()) : Value());
-        else if (m == "value") put(c.value(str(0)) ? S(*c.value(str(0))) : Value());
-        else if (m == "routeNames") put(strs(c.routeNames(str(0))));
-        else if (m == "scRoutes") put(S(c.scRoutes()));
-        else throw PyError("AttributeError", m);
+        if (aM == "encoderType") Put(S(c.EncoderType(str(0))));
+        else if (aM == "outputPeriod") Put(F(c.OutputPeriod()));
+        else if (aM == "oscPort") Put(I(c.OscPort()));
+        else if (aM == "speedLeds") Put(c.SpeedLeds() ? S(*c.SpeedLeds()) : Value());
+        else if (aM == "value") Put(c.Value(str(0)) ? S(*c.Value(str(0))) : Value());
+        else if (aM == "routeNames") Put(Strs(c.RouteNames(str(0))));
+        else if (aM == "scRoutes") Put(S(c.ScRoutes()));
+        else throw PyError("AttributeError", aM);
     } else {
-        throw PyError("ValueError", "unknown op " + prefix + "." + m);
+        throw PyError("ValueError", "unknown op " + aPrefix + "." + aM);
     }
 }
 
-void Runner::handlerMethod(ControlHandler &h, const std::string &m, const std::vector<Value> &v) {
-    auto arg = [&](size_t k) -> const Value & {
-        if (k >= v.size()) throw PyError("TypeError", "missing argument");
-        return v[k];
+void Runner::HandlerMethod(ControlHandler &aH, const std::string &aM, const std::vector<Value> &aV) {
+    auto arg = [&](size_t aK) -> const Value & {
+        if (aK >= aV.size()) throw PyError("TypeError", "missing argument");
+        return aV[aK];
     };
-    auto str = [&](size_t k) {
-        if (arg(k).type != Value::Str) throw PyError("TypeError", "not a str");
-        return arg(k).s;
+    auto str = [&](size_t aK) {
+        if (arg(aK).type != Value::Str) throw PyError("TypeError", "not a str");
+        return arg(aK).s;
     };
-    auto none = [&] { put(Value()); };
-    auto *e = dynamic_cast<EncoderControlHandler *>(&h);
-    auto *s = dynamic_cast<SCControlHandler *>(&h);
+    auto none = [&] { Put(Value()); };
+    auto *e = dynamic_cast<EncoderControlHandler *>(&aH);
+    auto *s = dynamic_cast<SCControlHandler *>(&aH);
     auto needE = [&]() -> EncoderControlHandler & {
-        if (!e) throw PyError("AttributeError", m);
+        if (!e) throw PyError("AttributeError", aM);
         return *e;
     };
     auto needS = [&]() -> SCControlHandler & {
-        if (!s) throw PyError("AttributeError", m);
+        if (!s) throw PyError("AttributeError", aM);
         return *s;
     };
-    if (m == "updateAll") { h.updateAll(); none(); }
-    else if (m == "enterNormalMode") { h.enterNormalMode(); none(); }
-    else if (m == "enterSecondaryMode") { h.enterSecondaryMode(); none(); }
-    else if (m == "enterInstrSelMode") { h.enterInstrSelMode(); none(); }
-    else if (m == "saveInstrument") { h.saveInstrument(); none(); }
-    else if (m == "closeSockets") { h.closeSockets(); none(); }
-    else if (m == "setValue") { h.setValue(str(0), toFloat(arg(1))); none(); }
-    else if (m == "setAltValue") { h.setAltValue(str(0), toFloat(arg(1))); none(); }
-    else if (m == "getValue") put(h.getValue(str(0)));
-    else if (m == "getAltValue") put(h.getAltValue(str(0)));
-    else if (m == "getLEDValue") put(h.getLEDValue(str(0)));
-    else if (m == "getAltLEDValue") put(h.getAltLEDValue(str(0)));
-    else if (m == "getStaticVal") put(h.getStaticVal(str(0)));
-    else if (m == "getAltStaticVal") put(h.getAltStaticVal(str(0)));
-    else if (m == "getInstrValue") put(h.getInstrValue(str(0)));
-    else if (m == "getInstrSelIdx") put(I(h.getInstrSelIdx()));
-    else if (m == "setInstrSelOffset") { h.setInstrSelOffset(toInt(arg(0))); none(); }
-    else if (m == "setInstrSelNumFiles") { h.setInstrSelNumFiles(toInt(arg(0))); none(); }
-    else if (m == "setCurrentInstr") { h.setCurrentInstr(str(0)); none(); }
-    else if (m == "mode") put(S(h.mode()));
-    else if (m == "isRaw") put(B(h.isRaw(str(0))));
-    else if (m == "inputClipCount") put(I(h.inputClipCount()));
-    else if (m == "restoreAltToDefault") { h.restoreAltToDefault(); none(); }
-    else if (m == "resistNormalSettings") { h.resistNormalSettings(); none(); }
-    else if (m == "resistSecondarySettings") { h.resistSecondarySettings(); none(); }
-    else if (m == "handleEndOfLoop") { h.handleEndOfLoop(); none(); }
-    else if (m == "handleRecordStatus") { h.handleRecordStatus(); none(); }
-    else if (m == "getEditFunctionFlag") put(B(h.getEditFunctionFlag(str(0))));
-    else if (m == "clearEditFunctionFlag") { h.clearEditFunctionFlag(str(0)); none(); }
-    else if (m == "setEditFunctionFlag") { h.setEditFunctionFlag(str(0)); none(); }
-    else if (m == "updateChannel") { h.updateChannel(str(0)); none(); }
-    else if (m == "updateAltChannel") { h.updateAltChannel(str(0)); none(); }
-    else if (m == "setInputLevel") { h.setInputLevel(toFloat(arg(0))); none(); }
-    else if (m == "writeBufferToAudioFile") { h.writeBufferToAudioFile(); none(); }
-    else if (m == "printAllControls") { h.printAllControls(); none(); }
-    else if (m == "printAllControlsVerbose") { h.printAllControlsVerbose(); none(); }
-    else if (m == "getEndOfLoopState") put(B(h.getEndOfLoopState()));
+    if (aM == "updateAll") { aH.UpdateAll(); none(); }
+    else if (aM == "enterNormalMode") { aH.EnterNormalMode(); none(); }
+    else if (aM == "enterSecondaryMode") { aH.EnterSecondaryMode(); none(); }
+    else if (aM == "enterInstrSelMode") { aH.EnterInstrSelMode(); none(); }
+    else if (aM == "saveInstrument") { aH.SaveInstrument(); none(); }
+    else if (aM == "closeSockets") { aH.CloseSockets(); none(); }
+    else if (aM == "setValue") { aH.SetValue(str(0), ToFloat(arg(1))); none(); }
+    else if (aM == "setAltValue") { aH.SetAltValue(str(0), ToFloat(arg(1))); none(); }
+    else if (aM == "getValue") Put(aH.GetValue(str(0)));
+    else if (aM == "getAltValue") Put(aH.GetAltValue(str(0)));
+    else if (aM == "getLEDValue") Put(aH.GetLedValue(str(0)));
+    else if (aM == "getAltLEDValue") Put(aH.GetAltLedValue(str(0)));
+    else if (aM == "getStaticVal") Put(aH.GetStaticVal(str(0)));
+    else if (aM == "getAltStaticVal") Put(aH.GetAltStaticVal(str(0)));
+    else if (aM == "getInstrValue") Put(aH.GetInstrValue(str(0)));
+    else if (aM == "getInstrSelIdx") Put(I(aH.GetInstrSelIdx()));
+    else if (aM == "setInstrSelOffset") { aH.SetInstrSelOffset(ToInt(arg(0))); none(); }
+    else if (aM == "setInstrSelNumFiles") { aH.SetInstrSelNumFiles(ToInt(arg(0))); none(); }
+    else if (aM == "setCurrentInstr") { aH.SetCurrentInstr(str(0)); none(); }
+    else if (aM == "mode") Put(S(aH.Mode()));
+    else if (aM == "isRaw") Put(B(aH.IsRaw(str(0))));
+    else if (aM == "inputClipCount") Put(I(aH.InputClipCount()));
+    else if (aM == "restoreAltToDefault") { aH.RestoreAltToDefault(); none(); }
+    else if (aM == "resistNormalSettings") { aH.ResistNormalSettings(); none(); }
+    else if (aM == "resistSecondarySettings") { aH.ResistSecondarySettings(); none(); }
+    else if (aM == "handleEndOfLoop") { aH.HandleEndOfLoop(); none(); }
+    else if (aM == "handleRecordStatus") { aH.HandleRecordStatus(); none(); }
+    else if (aM == "getEditFunctionFlag") Put(B(aH.GetEditFunctionFlag(str(0))));
+    else if (aM == "clearEditFunctionFlag") { aH.ClearEditFunctionFlag(str(0)); none(); }
+    else if (aM == "setEditFunctionFlag") { aH.SetEditFunctionFlag(str(0)); none(); }
+    else if (aM == "updateChannel") { aH.UpdateChannel(str(0)); none(); }
+    else if (aM == "updateAltChannel") { aH.UpdateAltChannel(str(0)); none(); }
+    else if (aM == "setInputLevel") { aH.SetInputLevel(ToFloat(arg(0))); none(); }
+    else if (aM == "comboHeld") Put(B(aH.ComboHeld()));
+    else if (aM == "comboLayer") Put(I(aH.ComboLayer()));
+    else if (aM == "writeBufferToAudioFile") { aH.WriteBufferToAudioFile(); none(); }
+    else if (aM == "printAllControls") { aH.PrintAllControls(); none(); }
+    else if (aM == "printAllControlsVerbose") { aH.PrintAllControlsVerbose(); none(); }
+    else if (aM == "getEndOfLoopState") Put(B(aH.GetEndOfLoopState()));
     // controlhandlerEncoders
-    else if (m == "pageStep") { needE().pageStep(str(0), toFloat(arg(1))); none(); }
-    else if (m == "pageJump") { needE().pageJump(str(0), toFloat(arg(1))); none(); }
-    else if (m == "nextPage") { needE().nextPage(str(0)); none(); }
-    else if (m == "setCvOn") { needE().setCvOn(str(0), arg(1).truthy()); none(); }
-    else if (m == "cvAssignActive") put(B(needE().cvAssignActive()));
-    else if (m == "sendPages") { needE().sendPages(v.empty() ? false : arg(0).truthy()); none(); }
-    else if (m == "savePages") { needE().savePages(); none(); }
-    else if (m == "buttonBlocked") put(B(needE().buttonBlocked(str(0))));
-    else if (m == "sendsControl") put(B(needE().sendsControl(str(0))));
-    else if (m == "encoderCV") put(needE().encoderCV(str(0)));
-    else if (m == "updateHolds") { needE().updateHolds(); none(); }
-    else if (m == "updateCvAssign") { needE().updateCvAssign(); none(); }
-    else if (m == "sendPath") { needE().sendPath(str(0), arg(1).number()); none(); }
-    else if (m == "routePath") { needE().routePath(str(0), arg(1).number()); none(); }
-    else if (m == "sendControl") { needE().sendControl(str(0), toFloat(arg(1))); none(); }
-    else if (m == "playbackSpeed") {
-        auto speed = needE().playbackSpeed();
-        put(speed ? F(*speed) : Value());
+    else if (aM == "pageStep") { needE().PageStep(str(0), ToFloat(arg(1))); none(); }
+    else if (aM == "pageJump") { needE().PageJump(str(0), ToFloat(arg(1))); none(); }
+    else if (aM == "nextPage") { needE().NextPage(str(0)); none(); }
+    else if (aM == "setCvOn") { needE().SetCvOn(str(0), arg(1).Truthy()); none(); }
+    else if (aM == "cvAssignActive") Put(B(needE().CvAssignActive()));
+    else if (aM == "sendPages") { needE().SendPages(aV.empty() ? false : arg(0).Truthy()); none(); }
+    else if (aM == "savePages") { needE().SavePages(); none(); }
+    else if (aM == "sendsControl") Put(B(needE().SendsControl(str(0))));
+    else if (aM == "encoderCV") Put(needE().EncoderCv(str(0)));
+    else if (aM == "updateHoldLayer") { needE().UpdateHoldLayer(); none(); }
+    else if (aM == "updateCvAssign") { needE().UpdateCvAssign(); none(); }
+    else if (aM == "sendPath") { needE().SendPath(str(0), arg(1).Number()); none(); }
+    else if (aM == "routePath") { needE().RoutePath(str(0), arg(1).Number()); none(); }
+    else if (aM == "sendControl") { needE().SendControl(str(0), ToFloat(arg(1))); none(); }
+    else if (aM == "playbackSpeed") {
+        auto speed = needE().PlaybackSpeed();
+        Put(speed ? F(*speed) : Value());
     }
-    else if (m == "startRawEncoders") { needE().startRawEncoders(); none(); }
-    else if (m == "setRawActive") { needE().setRawActive(arg(0).truthy()); none(); }
+    else if (aM == "startRawEncoders") { needE().StartRawEncoders(); none(); }
+    else if (aM == "setRawActive") { needE().SetRawActive(arg(0).Truthy()); none(); }
     // controlhandlerSC
-    else if (m == "synthIsUpStatus") { needS().synthIsUpStatus(); none(); }
-    else if (m == "waitForSclangPort") put(B(v.empty() ? needS().waitForSclangPort() : needS().waitForSclangPort(arg(0).number())));
-    else if (m == "loadScSynth") { needS().loadScSynth(pyStr(arg(0))); none(); }
-    else if (m == "closeScSynthProcess") { needS().closeScSynthProcess(); none(); }
-    else if (m == "sendAll") { needE().sendAll(); none(); }
-    else throw PyError("AttributeError", m);
+    else if (aM == "synthIsUpStatus") { needS().SynthIsUpStatus(); none(); }
+    else if (aM == "waitForSclangPort") Put(B(aV.empty() ? needS().WaitForSclangPort() : needS().WaitForSclangPort(arg(0).Number())));
+    else if (aM == "loadScSynth") { needS().LoadScSynth(PyStr(arg(0))); none(); }
+    else if (aM == "closeScSynthProcess") { needS().CloseScSynthProcess(); none(); }
+    else if (aM == "sendAll") { needE().SendAll(); none(); }
+    else throw PyError("AttributeError", aM);
 }
 
 }  // namespace
@@ -1688,11 +1706,11 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "usage: runner <scenario> [--expect <trace>]\n");
         return 2;
     }
-    Logger::setRootLevel(CRITICAL);
+    Logger::SetRootLevel(CRITICAL);
     // A git checkout with core.autocrlf gives CRLF lines.
-    auto readLine = [](std::istream &in, std::string &line) {
-        if (!std::getline(in, line)) return false;
-        if (!line.empty() && line.back() == '\r') line.pop_back();
+    auto readLine = [](std::istream &aIn, std::string &aLine) {
+        if (!std::getline(aIn, aLine)) return false;
+        if (!aLine.empty() && aLine.back() == '\r') aLine.pop_back();
         return true;
     };
     std::ifstream f(argv[1]);
@@ -1702,13 +1720,13 @@ int main(int argc, char **argv) {
     while (readLine(f, l)) lines.push_back(l);
     char tmpl[] = "/tmp/nebport_cpp_XXXXXX";
     std::string dir = ::mkdtemp(tmpl);
-    setNebioC(&clib);
-    setClock(&fakeClock);
-    setRandom(&fakeRandom);
+    SetNebioC(&gClib);
+    SetClock(&gFakeClock);
+    SetRandom(&gFakeRandom);
     std::vector<std::string> out;
     {
         Runner r(dir);
-        out = r.run(lines);
+        out = r.Run(lines);
     }
     ::chdir("/");
     std::system(("rm -rf '" + dir + "'").c_str());

@@ -8,16 +8,16 @@
 #include <vector>
 
 #include "classlogger.h"
-#include "pyvalue.h"
+#include "textnum.h"
 
 namespace neb {
 
 // A setting: its text from the file, or a number saved since. Every pass
 // saves the controls, so the number becomes text only when it is written.
 struct Setting {
-    Setting(std::string text = "") : text(std::move(text)) {}
-    Setting(double number) : number(number) {}
-    std::string str() const { return number ? numText(*number) : text; }
+    Setting(std::string aText = "") : text(std::move(aText)) {}
+    Setting(double aNumber) : number(aNumber) {}
+    std::string Str() const { return number ? NumText(*number) : text; }
     std::string text;
     std::optional<double> number;
 };
@@ -25,40 +25,43 @@ struct Setting {
 // key -> its setting, in the file's order; an update keeps the key's place.
 class OrderedDict {
 public:
-    bool has(const std::string &k) const;
-    const Setting &at(const std::string &k) const;  // PyError KeyError
-    void set(const std::string &k, const Setting &v);
-    const std::vector<std::pair<std::string, Setting>> &items() const { return items_; }
+    bool Has(const std::string &aK) const;
+    const Setting &At(const std::string &aK) const;  // PyError KeyError
+    void Set(const std::string &aK, const Setting &aV);
+    void SetNumber(const std::string &aK, double aNumber);
+    const std::vector<std::pair<std::string, Setting>> &Items() const { return mItems; }
 
 private:
-    std::vector<std::pair<std::string, Setting>> items_;
+    size_t IndexOf(const std::string &aK) const;  // items_.size() when missing
+    std::vector<std::pair<std::string, Setting>> mItems;
+    mutable size_t mNext = 0;
 };
 
 // An instrument's nebconfig block: key -> the texts after it.
 using ConfigBlock = std::map<std::string, std::vector<std::string>>;
 
-extern bool remountFs;  // neb_globals.remount_fs
+extern bool gRemountFs;  // neb_globals.remount_fs
 // mountfs.sh rw or ro: the Pi's root file system, when remountFs.
-void mountFs(const char *mode);
+void MountFs(const char *aMode);
 
 class SettingManager {
 public:
-    explicit SettingManager(const ConfigBlock *config);  // nullptr: None
-    void read();
-    void write();
-    void update(double now);
-    // None when there is none; PyError ValueError when it is not a number.
-    std::optional<double> getDefault(const std::string &key) const;
-    std::optional<double> load(const std::string &key) const;
-    double getLastUpdate() const { return lastUpdate; }
-    bool hasSetting(const std::string &key) const { return settingDict.has(key); }
-    void save(const std::string &key, double value) { mutable_().set(key, Setting(value)); }
-    void populateDict(const std::vector<std::string> &lines, OrderedDict &dict);
-    void populateDefaultDict(const std::vector<std::string> &lines, OrderedDict &dict);
+    explicit SettingManager(const ConfigBlock *aConfig);  // nullptr: None
+    void Read();
+    void Write();
+    void Update(double aNow);
+    // None when there is none, or when it is no number.
+    std::optional<double> GetDefault(const std::string &aKey) const;
+    std::optional<double> Load(const std::string &aKey) const;
+    double GetLastUpdate() const { return lastUpdate; }
+    bool HasSetting(const std::string &aKey) const { return settingDict.Has(aKey); }
+    void Save(const std::string &aKey, double aValue) { Mutable().SetNumber(aKey, aValue); }
+    void PopulateDict(const std::vector<std::string> &aLines, OrderedDict &aDict);
+    void PopulateDefaultDict(const std::vector<std::string> &aLines, OrderedDict &aDict);
 
     OrderedDict settingDict, defaultDict, mutableSettings;
     bool haveMutable = false;  // mutableSettings exists once read() got that far
-    OrderedDict &mutable_() {
+    OrderedDict &Mutable() {
         if (!haveMutable) throw PyError("AttributeError", "'SettingManager' object has no attribute 'mutableSettings'");
         return mutableSettings;
     }
@@ -70,7 +73,7 @@ public:
     std::vector<std::string> lines;
 
 private:
-    Logger log_{"SettingManager"};
+    Logger mLog{"SettingManager"};
 };
 
 }  // namespace neb

@@ -8,23 +8,25 @@
 #include <string>
 #include <vector>
 
-#include "pyvalue.h"
+#include "textnum.h"
 
 namespace neb {
 
 class NConfig {
 public:
-    // PyError with configparser's exception names for a malformed file.
-    explicit NConfig(const std::string &path = "./nebulae.opt");
+    // A malformed file: no values, and error() says why (configparser's names).
+    explicit NConfig(const std::string &aPath = "./nebulae.opt");
+    const std::string &Error() const { return mError; }
     // The text value; none when missing or not interpolatable.
-    std::optional<std::string> getValue(const std::string &section, const std::string &var) const;
+    std::optional<std::string> GetValue(const std::string &aSection, const std::string &aVar) const;
 
 private:
-    bool lookup(const std::string &section, const std::string &key, std::string &out) const;
-    bool interpolate(const std::string &section, const std::string &raw, std::string &out, int depth) const;
+    bool Lookup(const std::string &aSection, const std::string &aKey, std::string &aOut) const;
+    bool Interpolate(const std::string &aSection, const std::string &aRaw, std::string &aOut, int aDepth) const;
 
-    std::map<std::string, std::string> defaults_;
-    std::map<std::string, std::map<std::string, std::string>> sections_;
+    std::map<std::string, std::string> mDefaults;
+    std::map<std::string, std::map<std::string, std::string>> mSections;
+    std::string mError;
 };
 
 }  // namespace neb

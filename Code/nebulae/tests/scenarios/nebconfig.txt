@@ -13,6 +13,13 @@ nc.encoderType c s:pitch
 nc.value c s:ksmps
 nc.value c s:empty
 nc.outputPeriod c
+# only bad page: lines (#10): no empty page list, the encoder stays hybrid,
+# also when the block says pages; a bad hold: line makes no empty layer
+file.write bad.scd nebconfigbegin|speed,pages|page:speed:x,/x,abc,1|page:pitch:y,/y,0|hold:record:pitch:z,/z,q,1|nebconfigend
+nc.new bp bad.scd
+nc.pages bp
+nc.encoderType bp s:speed
+nc.encoderType bp s:pitch
 # defaults: no block, page: lines imply pages, cv: without a value
 file.write b.scd SynthDef(\b)|nebconfigbegin|page:pitch:x,/x,0,1|cv:speed|cv:pitch,|ksmps,256|sr,44100|nebconfigend
 nc.new b b.scd

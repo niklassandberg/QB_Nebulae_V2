@@ -97,6 +97,31 @@ cfg.rate None i:7
 cfg.rate f:12.9 i:7
 cfg.rate s:12.9 i:7
 cfg.rate s:\_9_9\_ i:7
+# button_combo: 1-3 known buttons in order, none twice
+cfg.combo source,file,record
+cfg.combo \_reset\_,\_freeze
+cfg.combo record
+cfg.combo
+cfg.combo source,source
+cfg.combo source,file,record,reset
+cfg.combo source,,file
+cfg.combo pitch
+cfg.combo source,file,
+cfg.generation c
+cfg.setButtonCombo c s:reset,record
+cfg.buttonCombo c
+cfg.generation c
+cfg.setButtonCombo c s:reset,record
+cfg.generation c
+cfg.setButtonCombo c s:file,file
+cfg.buttonCombo c
+cfg.checked button_combo=freeze,source button_combo2=x
+cfg.checked button_combo=freeze,x
+cfg.writeRequest button_combo=file restart=nebulae
+file.read config_request
+cfg.takeRequest
+file.read configsettings.txt
+cfg.setButtonCombo c s:source,file,record
 # no config file yet: created empty
 file.rm configsettings.txt
 cfg.new c6

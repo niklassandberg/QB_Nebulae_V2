@@ -13,33 +13,33 @@ public:
         using namespace std::chrono;
         return duration<double>(system_clock::now().time_since_epoch()).count();
     }
-    void sleep(double s) override { std::this_thread::sleep_for(std::chrono::duration<double>(s)); }
+    void sleep(double aS) override { std::this_thread::sleep_for(std::chrono::duration<double>(aS)); }
 };
 
 class SystemRandom : public Random {
 public:
-    int randint(int a, int b) override { return std::uniform_int_distribution<int>(a, b)(gen_); }
-    double random() override { return std::uniform_real_distribution<double>(0.0, 1.0)(gen_); }
+    int randint(int aA, int aB) override { return std::uniform_int_distribution<int>(aA, aB)(mGen); }
+    double random() override { return std::uniform_real_distribution<double>(0.0, 1.0)(mGen); }
 
 private:
-    std::mt19937 gen_{std::random_device{}()};
+    std::mt19937 mGen{std::random_device{}()};
 };
 
-SystemClock systemClock;
-SystemRandom systemRandom;
-NebioC *g_nebio = nullptr;
-Clock *g_clock = &systemClock;
-Random *g_random = &systemRandom;
+SystemClock gSystemClock;
+SystemRandom gSystemRandom;
+NebioC *gNebio = nullptr;
+Clock *gClock = &gSystemClock;
+Random *gRandom = &gSystemRandom;
 }  // namespace
 
-NebioC &nebioC() {
-    if (!g_nebio) throw PyError("RuntimeError", "setNebioC() not called");
-    return *g_nebio;
+NebioC &TheNebioC() {
+    if (!gNebio) throw PyError("RuntimeError", "setNebioC() not called");
+    return *gNebio;
 }
-Clock &clock() { return *g_clock; }
-Random &random() { return *g_random; }
-void setNebioC(NebioC *c) { g_nebio = c; }
-void setClock(Clock *c) { g_clock = c ? c : &systemClock; }
-void setRandom(Random *r) { g_random = r ? r : &systemRandom; }
+Clock &TheClock() { return *gClock; }
+Random &random() { return *gRandom; }
+void SetNebioC(NebioC *aC) { gNebio = aC; }
+void SetClock(Clock *aC) { gClock = aC ? aC : &gSystemClock; }
+void SetRandom(Random *aR) { gRandom = aR ? aR : &gSystemRandom; }
 
 }  // namespace neb

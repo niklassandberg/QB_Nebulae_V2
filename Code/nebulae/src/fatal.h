@@ -13,19 +13,19 @@
 namespace neb {
 namespace fatal {
 
-extern bool enabled;
-extern int EXIT_CODE;
-extern std::string MARKER;
-extern std::string STICK;   // ends with "/"
-extern std::string REPORT;
-extern std::string SCRIPTS;
-extern int JOURNAL_LINES;
+extern bool gEnabled;
+extern int gExitCode;
+extern std::string gMarker;
+extern std::string gStick;   // ends with "/"
+extern std::string gReport;
+extern std::string gScripts;
+extern int gJournalLines;
 
 // nebconfig.INSTR_DIRS, in its order.
 struct InstrDir {
     std::string bank, folder, ext;  // folder ends with "/"
 };
-extern std::vector<InstrDir> INSTR_DIRS;
+extern std::vector<InstrDir> gInstrDirs;
 
 // What the tests replace (fatal.py's _log, _now, _stopNebio, _stickMounted,
 // _run, _exit). exit must not return.
@@ -37,12 +37,16 @@ struct Backend {
     std::function<std::string(const std::vector<std::string> &)> run;
     std::function<void(int)> exit;
 };
-Backend &backend();
+Backend &TheBackend();
 
-[[noreturn]] void badFile(const std::string &path, size_t pos);
+[[noreturn]] void BadFile(const std::string &aPath, size_t aPos);
+
+// A problem that does not stop Nebulae, reported as BadFile's: in the journal,
+// and (when enabled) on the stick.
+void ReportOnStick(const std::vector<std::string> &aReport);
 
 // (bank, name) when path is an instrument's file on the Pi or the stick.
-std::optional<std::pair<std::string, std::string>> instrumentOf(const std::string &path);
+std::optional<std::pair<std::string, std::string>> InstrumentOf(const std::string &aPath);
 
 }  // namespace fatal
 }  // namespace neb

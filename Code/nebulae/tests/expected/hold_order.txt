@@ -1,0 +1,22 @@
+L12 None
+L14 asound snd_mixer_open(&,n:0)
+L14 asound snd_mixer_attach(None,s:hw:sndrpiproto)
+L14 asound snd_mixer_selem_register(None,None,None)
+L14 asound snd_mixer_load(None)
+L14 asound snd_mixer_find_selem(None,s:Capture)
+L14 asound snd_mixer_selem_id_malloc(&)
+L14 asound snd_mixer_selem_id_set_name(None,s:Output Mixer HiFi)
+L14 asound snd_mixer_selem_id_set_index(None,n:0)
+L14 asound snd_mixer_find_selem(None,None)
+L14 asound snd_mixer_selem_set_capture_volume(n:1234,n:0,n:23)
+L14 asound snd_mixer_selem_set_capture_volume(n:1234,n:1,n:23)
+L14 None
+L17 None
+L18 [s:record+file,n:101,n:0,[[s:/audrey/echo_cutoff,n:799.864088724566],[s:/audrey/echo_feedback,n:0.75],[s:/audrey/echo_volume,n:0.5],[s:/audrey/echo_wownflutter,n:0.5],[s:/audrey/input,n:0.3],[s:/audrey/lfo,n:0],[s:/audrey/note,n:76],[s:/audrey/shape,n:0]],n:0]
+L21 None
+L22 [None,n:-1,n:0,[[s:/audrey/echo_cutoff,n:799.864088724566],[s:/audrey/echo_feedback,n:0.75],[s:/audrey/echo_volume,n:0.5],[s:/audrey/echo_wownflutter,n:0.5],[s:/audrey/input,n:0.3],[s:/audrey/lfo,n:0],[s:/audrey/note,n:76],[s:/audrey/shape,n:0]],n:0]
+L25 None
+L28 None
+L29 [s:record+file,n:101,n:0,[[s:/audrey/echo_cutoff,n:799.864088724566],[s:/audrey/echo_feedback,n:0.75],[s:/audrey/echo_volume,n:0.5],[s:/audrey/echo_wownflutter,n:0.5],[s:/audrey/input,n:0.3],[s:/audrey/lfo,n:0],[s:/audrey/note,n:76],[s:/audrey/shape,n:0]],n:0]
+L32 None
+L33 [None,n:-1,n:0,[[s:/audrey/echo_cutoff,n:799.864088724566],[s:/audrey/echo_feedback,n:0.75],[s:/audrey/echo_volume,n:0.5],[s:/audrey/echo_wownflutter,n:0.5],[s:/audrey/input,n:0.3],[s:/audrey/lfo,n:0],[s:/audrey/note,n:76],[s:/audrey/shape,n:0]],n:0]

@@ -1,0 +1,69 @@
+# The instr selector's own combination (config selector_combo): pressed in
+# its order, the selector opens as soon as the last button is down. Here
+# file, record, source on top of Nebulae's source, file, record. Then the
+# same as the button combination: not used (logged), file, record, source
+# again opens nothing. One step is 2.5 ms.
+file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23
+mkdir instr
+mkdir sc
+mkdir pd
+mkdir prog
+file.write instr/a.instr nebconfigbegin|ksmps,64|nebconfigend|instr 1|endin
+file.write instr/b.instr nebconfigbegin|-b,256|-B,1024|kernel,rt|nebconfigend|instr 1|endin
+file.write sc/s1.scd /*|nebconfigbegin|blocksize,64|nebconfigend|*/|s.boot;
+file.write sc/s2.scd /*|nebconfigbegin|blocksize,64|-r,44100|nebconfigend|*/
+file.write sc/s3.scd /*|nebconfigbegin|blocksize,256|nebconfigend|*/
+file.write pd/p.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_text\_20\_40\_nebconfig\_blocksize\_\,\_512;
+file.write prog/audrey.prog audrey|nebconfigbegin|run,audrey|oscport,3021|kernel,rt|blocksize,32|reset,momentary,rising|freeze,latching,rising|file,momentary,rising|osc:density,/audrey/feedback,0,1|osc:blend,/audrey/reverb_mix,0,1|osc:size,/audrey/reverb_size,0,1|osc:window,/audrey/lpf,0,1|osc:overlap,/audrey/hpf,0,1|osc:start,/audrey/body,0,1|osc:reset,/audrey/gate,0,1|osc:freeze,/audrey/drone,0,1|osc:source,/audrey/source,0,1|osc:record,/audrey/echo,0,1|osc:file,/audrey/echo_tap,0,1|page:pitch:note,/audrey/note,16,76,lin,0.4|page:pitch:shape,/audrey/shape,0,1,lin,0|page:speed:input,/audrey/input,0,1,lin,0.3|page:speed:lfo,/audrey/lfo,0,2,int,0|hold:record:speed:echo_cutoff,/audrey/echo_cutoff,100,8000,exp,0.4745|hold:record:pitch:echo_feedback,/audrey/echo_feedback,0,1.5,lin,0.5|hold:record+file:pitch:echo_volume,/audrey/echo_volume,0,1,lin,0.5|hold:record+file:speed:echo_wownflutter,/audrey/echo_wownflutter,0,1,lin,0.5|#default\_CV\_connections|cv:pitch,note|cv:speed,none|nebconfigend
+file.write prog/noport.prog nebconfigbegin|run,noport.sh|nebconfigend
+file.write prog/norun.prog nebconfigbegin|oscport,3025|nebconfigend
+calib speed,0.0|pitch,0.0|start,0.0|size,0.0|blend,0.0|density,0.0|overlap,0.0|window,0.0
+gpio 22 1
+gpio 26 1
+gpio 25 1
+gpio 4 1
+gpio 24 1
+gpio 23 1
+file.write proc_udp \_sl\_local_address\_rem_address|\_0:\_0100007F:0BC2\_00000000:0000
+ret sc_synth_is_up 1
+logs 1
+mkdir nebscripts
+file.write nebscripts/1_wifi.ui x
+file.write nebscripts/2_led_dim.ui x
+file.write nebscripts/3_hello.sh echo|hello
+encid 17 1
+encid 6 2
+neb.new
+neb.bank instr a
+neb.step 8
+calls
+neb.inputLevel
+config.selectorCombo file,record,source
+neb.step 4
+sr 128
+neb.step 4
+sr 136
+neb.step 4
+sr 168
+neb.step 4
+neb.q
+sr 0
+neb.step 8
+gpio 22 0
+neb.step 4
+gpio 22 1
+neb.step 8
+neb.q
+config.selectorCombo source,file,record
+neb.step 4
+sr 128
+neb.step 4
+sr 136
+neb.step 4
+sr 168
+neb.step 4
+neb.q
+sr 0
+neb.step 8
+config.selectorCombo x
+config.selectorCombo \_

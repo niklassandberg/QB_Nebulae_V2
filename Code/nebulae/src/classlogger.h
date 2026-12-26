@@ -10,27 +10,27 @@ namespace neb {
 
 enum LogLevel { DEBUG = 10, STATS = 15, INFO = 20, WARNING = 30, ERROR = 40, CRITICAL = 50 };
 
-int journalPriority(int levelno);                 // _priority()
-std::string levelName(int levelno);               // logging.getLevelName()
-int levelNumber(const std::string &name);         // -1: unknown
+int JournalPriority(int aLevelno);                 // _priority()
+std::string LevelName(int aLevelno);               // logging.getLevelName()
+int LevelNumber(const std::string &aName);         // -1: unknown
 // JournalFormatter.format() of "%(levelname)s [%(filename)s:%(lineno)d]: %(message)s".
-std::string journalFormat(int levelno, const std::string &pathname, int lineno,
-                          const std::string &message, bool journal);
+std::string JournalFormat(int aLevelno, const std::string &aPathname, int aLineno,
+                          const std::string &aMessage, bool aJournal);
 
 class Logger {
 public:
-    explicit Logger(std::string name) : name_(std::move(name)) {}
-    void log(int level, const char *file, int line, const char *fmt, ...) const
+    explicit Logger(std::string aName) : mName(std::move(aName)) {}
+    void Log(int aLevel, const char *aFile, int aLine, const char *aFmt, ...) const
         __attribute__((format(printf, 5, 6)));
-    const std::string &name() const { return name_; }
+    const std::string &Name() const { return mName; }
 
-    static int rootLevel();               // set once from NEB_LOG_LEVEL / configsettings
-    static void setRootLevel(int level);  // tests
+    static int RootLevel();               // set once from NEB_LOG_LEVEL / configsettings
+    static void SetRootLevel(int aLevel);  // tests
 
 private:
-    std::string name_;
+    std::string mName;
 };
 
 }  // namespace neb
 
-#define NLOG(logger, level, ...) (logger).log((level), __FILE__, __LINE__, __VA_ARGS__)
+#define NLOG(logger, level, ...) (logger).Log((level), __FILE__, __LINE__, __VA_ARGS__)

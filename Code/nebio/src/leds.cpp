@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "ledlogic.h"
 #include "log.h"
 #include "nebio_bar.h"
 
@@ -28,9 +29,7 @@ constexpr uint8_t kAutoIncrement = 0x20;
 constexpr uint8_t kSleep = 0x10;
 constexpr uint8_t kAllCall = 0x01;
 constexpr uint8_t kOutDrv = 0x04;
-constexpr uint8_t kFullBit = 0x10;  // bit 4 of LEDn_ON_H / LEDn_OFF_H
 
-constexpr int kLedOff = 4095;          // LEDs are active low
 constexpr unsigned kResetLedPin = 12;  // leddriver.py RESET_LED_PIN
 constexpr int kResetPwmHz = 150;       // leddriver.py GPIOLed
 constexpr int kAnimFrameMs = 15;
@@ -58,32 +57,11 @@ void sleepNs(int64_t ns) {
     clock_nanosleep(CLOCK_MONOTONIC, 0, &ts, nullptr);
 }
 
-// RGBLed.post_brightness_color + update: 4095 - int(color * brightness)
-int rgbOff(double color, double brightness) { return 4095 - static_cast<int>(color * brightness); }
-// ButtonLed: int((1.0 - brightness) * 4095)
-int buttonOff(double brightness) { return static_cast<int>((1.0 - brightness) * 4095); }
-// GPIOLed: ChangeDutyCycle(int((1.0 - brightness) * 100))
-int resetDuty(double brightness) {
-    int d = static_cast<int>((1.0 - brightness) * 100);
-    return d < 0 ? 0 : (d > 100 ? 100 : d);
-}
 
 // kButtonChannel order (record, next, source, freeze) on the panel.
 constexpr int kButtonPos[4] = {0, 1, 2, 4};
 constexpr int kResetPos = 3;
 
-void hsvToRgb(double h, double &r, double &g, double &b) {  // s = v = 1, colorsys
-    int i = static_cast<int>(h * 6.0);
-    double f = h * 6.0 - i, q = 1.0 - f, t = f;
-    switch (i % 6) {
-        case 0: r = 1; g = t; b = 0; break;
-        case 1: r = q; g = 1; b = 0; break;
-        case 2: r = 0; g = 1; b = t; break;
-        case 3: r = 0; g = q; b = 1; break;
-        case 4: r = t; g = 0; b = 1; break;
-        default: r = 1; g = 0; b = q; break;
-    }
-}
 
 }  // namespace
 
@@ -142,17 +120,8 @@ bool Pca9685::writeRange(const int *offValues, int first, int last, bool stagger
     int n = 0;
     buf[n++] = static_cast<uint8_t>(kLed0OnL + 4 * first);
     for (int ch = first; ch <= last; ++ch) {
-        int v = offValues[ch];
-        int on = stagger ? std::min(ch * 256, std::max(0, kLedOff - v)) : 0;
-        int off = on + v;
-        uint8_t onL = static_cast<uint8_t>(on & 0xFF), onH = static_cast<uint8_t>((on >> 8) & 0x0F);
-        uint8_t offL = static_cast<uint8_t>(off & 0xFF), offH = static_cast<uint8_t>((off >> 8) & 0x0F);
-        if (v >= kLedOff) { onL = 0; onH = kFullBit; offL = 0; offH = 0; }  // output always high: LED off
-        else if (v <= 0) { onL = 0; onH = 0; offL = 0; offH = kFullBit; }   // output always low: LED fully on
-        buf[n++] = onL;
-        buf[n++] = onH;
-        buf[n++] = offL;
-        buf[n++] = offH;
+        pwmRegisters(ch, offValues[ch], stagger, buf + n);
+        n += 4;
     }
     return ::write(fd_, buf, n) == n;
 }

@@ -4,99 +4,95 @@
 
 #include "configsettings.h"
 #include "digitaldata.h"
+#include "fastmath.h"
 #include "nebio.h"
 #include "nebmixer.h"
 
 namespace neb {
 
-const std::vector<std::string> DIGITAL_CONTROLS = {
+const std::vector<std::string> kDigitalControls = {
     "reset", "freeze", "source", "record", "file", "filestate", "sourcegate",
     "reset_alt", "freeze_alt", "source_alt", "record_alt", "file_alt"};
 
 namespace {
 
-// A setting that is not there: Python's None, not a number.
-double needNumber(std::optional<double> v) {
-    if (!v) throw PyError("TypeError", "None is not a number");
-    return *v;
-}
-
 // A value for a log line: None when there is none.
-std::string opt(std::optional<double> v) { return v ? numText(*v) : "None"; }
+std::string Opt(std::optional<double> aV) { return aV ? NumText(*aV) : "None"; }
 
 // lround: to the nearest whole number, halves away from zero.
-long long nowMs() { return std::llround(clock().time() * 1000); }
+long long NowMs() { return std::llround(TheClock().time() * 1000); }
 
-ControlChannel &find(const std::map<std::string, ControlChannel *> &dict, const std::string &name) {
-    auto it = dict.find(name);
-    if (it == dict.end()) throw PyError("KeyError", name);
+ControlChannel &Find(const std::map<std::string, ControlChannel *, std::less<>> &aDict, std::string_view aName) {
+    auto it = aDict.find(aName);
+    if (it == aDict.end()) throw PyError("KeyError", std::string(aName));
     return *it->second;
 }
 
 }  // namespace
 
-ControlHandler::ControlHandler(Csound *csound, int numberFiles, const ConfigBlock *configData,
-                               std::string instr, std::string bank, HandlerEnv env)
-    : currentInstr(std::move(instr)), currentBank(std::move(bank)), csound_(csound), numFiles_(numberFiles),
-      configData_(configData), env_(std::move(env)), settings_(configData) {
-    nebio::inputs();
-    auto rates = nebio::set_input_rates(configSettings().nebioScanHz(), configSettings().nebioDigitalHz(),
-                                        configSettings().nebioAdcHz());
-    NLOG(log_, INFO, "nebio input rates (scan, digital, adc): (%d, %d, %d)", std::get<0>(rates),
+ControlHandler::ControlHandler(Csound *aCsound, int aNumberFiles, const ConfigBlock *aConfigData,
+                               std::string aInstr, std::string aBank, HandlerEnv aEnv)
+    : currentInstr(std::move(aInstr)), currentBank(std::move(aBank)), mCsound(aCsound), mNumFiles(aNumberFiles),
+      mConfigData(aConfigData), mEnv(std::move(aEnv)), mSettings(aConfigData) {
+    nebio::Inputs();
+    auto rates = nebio::set_input_rates(TheConfigSettings().NebioScanHz(), TheConfigSettings().NebioDigitalHz(),
+                                        TheConfigSettings().NebioAdcHz());
+    NLOG(mLog, INFO, "nebio input rates (scan, digital, adc): (%d, %d, %d)", std::get<0>(rates),
          std::get<1>(rates), std::get<2>(rates));
-    if (configSettings().nebioFastGpio())
-        NLOG(log_, INFO, "nebio fast GPIO requested: %s",
+    if (TheConfigSettings().NebioFastGpio())
+        NLOG(mLog, INFO, "nebio fast GPIO requested: %s",
              nebio::set_fast_gpio(true) ? "on" : "refused, using libgpiod");
     else
-        NLOG(log_, INFO, "nebio fast GPIO: off (libgpiod)");
-    if (nebio::set_gate_interrupts(configSettings().gateInterrupts(), configSettings().gateHoldoffMs()))
-        NLOG(log_, INFO, "nebio gates: interrupts");
+        NLOG(mLog, INFO, "nebio fast GPIO: off (libgpiod)");
+    if (nebio::set_gate_interrupts(TheConfigSettings().GateInterrupts(), TheConfigSettings().GateHoldoffMs()))
+        NLOG(mLog, INFO, "nebio gates: interrupts");
     else
-        NLOG(log_, INFO, "nebio gates: polled, hold-off %.1f ms", configSettings().gateHoldoffMs());
+        NLOG(mLog, INFO, "nebio gates: polled, hold-off %.1f ms", TheConfigSettings().GateHoldoffMs());
 
-    settings_.filepath = env_.settingsDir;
-    settings_.read();
-    now = nowMs();
+    mSettings.filepath = mEnv.settingsDir;
+    mSettings.Read();
+    now = NowMs();
     updateAllLogTime = now;
-    prep_mode_change_time = now;
+    prepModeChangeTime = now;
 
-    populateDefaultConfig();
+    PopulateDefaultConfig();
     std::optional<double> output_period;
-    if (configData_ && configData_->count("output_period"))
-        output_period = pyFloat(configData_->at("output_period").at(0));
+    if (mConfigData && mConfigData->count("output_period"))
+        output_period = ParseDouble(mConfigData->at("output_period").at(0));
 
     std::map<std::string, std::vector<std::string>> digitalConfig;
-    for (auto &ctrl : DIGITAL_CONTROLS) {
-        if (configData_ && configData_->count(ctrl))
-            digitalConfig[ctrl] = configData_->at(ctrl);
+    for (auto &ctrl : kDigitalControls) {
+        if (mConfigData && mConfigData->count(ctrl))
+            digitalConfig[ctrl] = mConfigData->at(ctrl);
         else
             digitalConfig[ctrl] = defaultConfig.at(ctrl);
     }
 
-    auto make = [&](const std::string &name, std::optional<double> init, const std::string &source,
-                    ControlOptions opt) {
-        return own(std::make_unique<ControlChannel>(csound_, name, needNumber(init), source, std::move(opt)));
+    auto make = [&](const std::string &aName, std::optional<double> aInit, const std::string &aSource,
+                    ControlOptions aOpt) {
+        if (!aInit) NLOG(mLog, WARNING, "%s: no setting, 0", aName.c_str());
+        return Own(std::make_unique<ControlChannel>(mCsound, aName, aInit.value_or(0.0), aSource, std::move(aOpt)));
     };
-    auto analog = [&](const std::string &name, const std::string &source, int data_channel, int cvchn = -2,
-                      double maximum = 1) {
+    auto analog = [&](const std::string &aName, const std::string &aSource, int aDataChannel, int aCvchn = -2,
+                      double aMaximum = 1) {
         ControlOptions opt;
-        opt.data_channel = data_channel;
-        opt.cvchn = cvchn;
-        opt.maximum = maximum;
-        return make(name, settings_.load(name), source, std::move(opt));
+        opt.dataChannel = aDataChannel;
+        opt.cvchn = aCvchn;
+        opt.maximum = aMaximum;
+        return make(aName, mSettings.Load(aName), aSource, std::move(opt));
     };
-    auto digital = [&](const std::string &name, std::optional<double> init, int data_channel, int gate_pin, int button_pin,
-                       std::optional<std::vector<std::string>> config, double maximum = 1) {
+    auto digital = [&](const std::string &aName, std::optional<double> aInit, int aDataChannel, int aGatePin, int aButtonPin,
+                       std::optional<std::vector<std::string>> aConfig, double aMaximum = 1) {
         ControlOptions opt;
-        opt.data_channel = data_channel;
-        opt.sr = &shiftReg_;
-        opt.gate_pin = gate_pin;
-        opt.button_pin = button_pin;
-        opt.config = std::move(config);
-        opt.maximum = maximum;
-        return make(name, init, "digital", std::move(opt));
+        opt.dataChannel = aDataChannel;
+        opt.sr = &mShiftReg;
+        opt.gatePin = aGatePin;
+        opt.buttonPin = aButtonPin;
+        opt.config = std::move(aConfig);
+        opt.maximum = aMaximum;
+        return make(aName, aInit, "digital", std::move(opt));
     };
-    auto load = [&](const std::string &name) { return settings_.load(name); };
+    auto load = [&](const std::string &aName) { return mSettings.Load(aName); };
 
     channels = {
         analog("speed", "hybrid", 1),
@@ -107,16 +103,16 @@ ControlHandler::ControlHandler(Csound *csound, int numberFiles, const ConfigBloc
         analog("density", "analog", 2),
         analog("overlap", "analog", 7),
         analog("window", "analog", 5),
-        digital("reset", 0, BUTTON_SR_GATE_GPIO, RESET_GATE_PIN, PIN_RESET, digitalConfig["reset"]),
-        digital("freeze", load("freeze"), BUTTON_SR_GATE_GPIO, FREEZE_GATE_PIN, PIN_FREEZE, digitalConfig["freeze"]),
-        digital("record", load("record"), BUTTON_SR_GATE_GPIO, RECORD_GATE_PIN, PIN_RECORD, digitalConfig["record"]),
-        digital("file", load("file"), BUTTON_SR_GATE_GPIO, NEXT_GATE_PIN, PIN_NEXT, digitalConfig["file"], numFiles_),
-        digital("source", load("source"), BUTTON_GATE_SR, PIN_SOURCE_GATE, PIN_SOURCE, digitalConfig["source"]),
-        digital("filestate", 0, BUTTON_SR_GATE_GPIO, NEXT_GATE_PIN, PIN_NEXT, digitalConfig["filestate"]),
-        digital("sourcegate", 0, BUTTON_GATE_SR, PIN_SOURCE_GATE, PIN_SOURCE, digitalConfig["sourcegate"]),
+        digital("reset", 0, kButtonSrGateGpio, kResetGatePin, kPinReset, digitalConfig["reset"]),
+        digital("freeze", load("freeze"), kButtonSrGateGpio, kFreezeGatePin, kPinFreeze, digitalConfig["freeze"]),
+        digital("record", load("record"), kButtonSrGateGpio, kRecordGatePin, kPinRecord, digitalConfig["record"]),
+        digital("file", load("file"), kButtonSrGateGpio, kNextGatePin, kPinNext, digitalConfig["file"], mNumFiles),
+        digital("source", load("source"), kButtonGateSr, kPinSourceGate, kPinSource, digitalConfig["source"]),
+        digital("filestate", 0, kButtonSrGateGpio, kNextGatePin, kPinNext, digitalConfig["filestate"]),
+        digital("sourcegate", 0, kButtonGateSr, kPinSourceGate, kPinSource, digitalConfig["sourcegate"]),
     };
     altchannels = {
-        analog("speed_alt", "hybrid", -1, -2, 32),
+        analog("speed_alt", "hybrid", -1),
         analog("pitch_alt", "hybrid", -1),
         analog("start_alt", "analog", 0, -1),
         analog("size_alt", "analog", 6, -1),
@@ -124,121 +120,119 @@ ControlHandler::ControlHandler(Csound *csound, int numberFiles, const ConfigBloc
         analog("density_alt", "analog", 2, -1),
         analog("overlap_alt", "analog", 7, -1),
         analog("window_alt", "analog", 5, -1),
-        digital("reset_alt", load("reset_alt"), BUTTON_SR_GATE_GPIO, RESET_GATE_PIN, PIN_RESET, digitalConfig["reset_alt"]),
-        digital("freeze_alt", load("freeze_alt"), BUTTON_SR_GATE_GPIO, FREEZE_GATE_PIN, PIN_FREEZE, digitalConfig["freeze_alt"]),
-        digital("source_alt", load("source_alt"), BUTTON_GATE_SR, PIN_SOURCE_GATE, PIN_SOURCE, digitalConfig["source_alt"]),
-        digital("record_alt", load("record_alt"), BUTTON_SR_GATE_GPIO, RECORD_GATE_PIN, PIN_RECORD, digitalConfig["record_alt"]),
-        digital("file_alt", load("file_alt"), BUTTON_SR_GATE_GPIO, NEXT_GATE_PIN, PIN_NEXT, digitalConfig["file_alt"], 3),
+        digital("reset_alt", load("reset_alt"), kButtonSrGateGpio, kResetGatePin, kPinReset, digitalConfig["reset_alt"]),
+        digital("freeze_alt", load("freeze_alt"), kButtonSrGateGpio, kFreezeGatePin, kPinFreeze, digitalConfig["freeze_alt"]),
+        digital("source_alt", load("source_alt"), kButtonGateSr, kPinSourceGate, kPinSource, digitalConfig["source_alt"]),
+        digital("record_alt", load("record_alt"), kButtonSrGateGpio, kRecordGatePin, kPinRecord, digitalConfig["record_alt"]),
+        digital("file_alt", load("file_alt"), kButtonSrGateGpio, kNextGatePin, kPinNext, digitalConfig["file_alt"], 3),
     };
     std::vector<std::string> triggered = {"triggered", "falling"};
-    instr_sel_controls = {
-        digital("record_instr", 0, BUTTON_SR_GATE_NONE, -1, PIN_RECORD, triggered),
-        digital("file_instr", 0, BUTTON_SR_GATE_NONE, -1, PIN_NEXT, triggered),
-        digital("source_instr", 0, BUTTON_SR_GATE_NONE, -1, PIN_SOURCE, triggered),
-        digital("reset_instr", 0, BUTTON_SR_GATE_NONE, -1, PIN_RESET, triggered),
-        digital("freeze_instr", 0, BUTTON_SR_GATE_NONE, -1, PIN_FREEZE, triggered),
+    instrSelControls = {
+        digital("record_instr", 0, kButtonSrGateNone, -1, kPinRecord, triggered),
+        digital("file_instr", 0, kButtonSrGateNone, -1, kPinNext, triggered),
+        digital("source_instr", 0, kButtonSrGateNone, -1, kPinSource, triggered),
+        digital("reset_instr", 0, kButtonSrGateNone, -1, kPinReset, triggered),
+        digital("freeze_instr", 0, kButtonSrGateNone, -1, kPinFreeze, triggered),
     };
     if (output_period) {
         std::vector<ControlChannel *> all(channels);
         all.insert(all.end(), altchannels.begin(), altchannels.end());
         for (auto *chn : all) {
             auto it = digitalConfig.find(chn->name);
-            if (it != digitalConfig.end() && it->second.at(0) == "triggered") chn->setOutputPeriod(*output_period);
+            if (it != digitalConfig.end() && it->second.at(0) == "triggered") chn->SetOutputPeriod(*output_period);
         }
     }
 
     for (auto *chn : channels) channeldict[chn->name] = chn;
     for (auto *chn : altchannels) altchanneldict[chn->name] = chn;
-    for (auto *chn : instr_sel_controls) instrchanneldict[chn->name] = chn;
+    for (auto *chn : instrSelControls) instrchanneldict[chn->name] = chn;
     for (auto *chn : channels)
-        if (chn->source == "digital" && chn->name != "file" && chn->name != "filestate")
+        if (chn->kind == ControlChannel::Kind::Digital && chn->name != "file" && chn->name != "filestate")
             editFunctionFlag[chn->name] = false;
 
-    ControlOptions sourceState;
-    sourceState.data_channel = BUTTON_SR_GATE_NONE;
-    sourceState.sr = &shiftReg_;
-    sourceState.button_pin = PIN_SOURCE;
-    sourceState.config = std::vector<std::string>{"momentary", "rising"};
-    sourceStateCtrl_ = std::make_unique<ControlChannel>(csound_, "source_state", 0, "digital", sourceState);
-    eol_comm_ = std::make_unique<CommChannel>(csound_, "eol");
-    size_status_comm_ = std::make_unique<CommChannel>(csound_, "sizestatus");
-    record_status_comm_ = std::make_unique<CommChannel>(csound_, "recordstatus");
-    buffer_size_comm_ = std::make_unique<CommChannel>(csound_, "bufferlength");
-    channel("filestate").setIgnoreGate(true);
-    channel("sourcegate").setIgnoreHID(true);
+    // Instruments read the source button itself as gksourcebuttonstate.
+    if (mCsound) mSourceState = mCsound->ChannelPtr("source_state", kCsoundControlChannel | kCsoundInputChannel);
+    mEolComm = std::make_unique<CommChannel>(mCsound, "eol");
+    mSizeStatusComm = std::make_unique<CommChannel>(mCsound, "sizestatus");
+    mRecordStatusComm = std::make_unique<CommChannel>(mCsound, "recordstatus");
+    mBufferSizeComm = std::make_unique<CommChannel>(mCsound, "bufferlength");
+    Channel("filestate").SetIgnoreGate(true);
+    Channel("sourcegate").SetIgnoreHid(true);
+    inTicks = ClampTo(mSettings.Load("input_level").value_or(kInputLevel0Db), 0.0, kInputLevelMax);
 }
 
 ControlHandler::~ControlHandler() {
-    if (writeThread_.joinable()) writeThread_.join();
+    if (mWriteThread.joinable()) mWriteThread.join();
 }
 
-ControlChannel *ControlHandler::own(std::unique_ptr<ControlChannel> chn) {
-    owned_.push_back(std::move(chn));
-    return owned_.back().get();
+ControlChannel *ControlHandler::Own(std::unique_ptr<ControlChannel> aChn) {
+    mOwned.push_back(std::move(aChn));
+    return mOwned.back().get();
 }
 
-ControlChannel &ControlHandler::channel(const std::string &name) { return find(channeldict, name); }
-ControlChannel &ControlHandler::altChannel(const std::string &name) { return find(altchanneldict, name); }
-ControlChannel &ControlHandler::instrChannel(const std::string &name) { return find(instrchanneldict, name); }
+ControlChannel &ControlHandler::Channel(std::string_view aName) { return Find(channeldict, aName); }
+ControlChannel &ControlHandler::AltChannel(std::string_view aName) { return Find(altchanneldict, aName); }
+ControlChannel &ControlHandler::InstrChannel(std::string_view aName) { return Find(instrchanneldict, aName); }
 
-int ControlHandler::inputClipCount() { return nebio::card_clip_count(); }
+int ControlHandler::InputClipCount() { return nebio::card_clip_count(); }
 
-void ControlHandler::enterNormalMode() {
-    NLOG(log_, INFO, "entering normal");
-    for (auto *chn : channels) chn->muteCSound(false);
-    if (control_mode == "secondary controls") resistSecondarySettings();
-    saveInstrument();
-    altChannel("source_alt").setValue(0);
-    prev_control_mode = control_mode;
-    control_mode = "normal";
+void ControlHandler::EnterNormalMode() {
+    NLOG(mLog, INFO, "entering normal");
+    for (auto *chn : channels) chn->MuteCSound(false);
+    if (controlMode == "secondary controls") ResistSecondarySettings();
+    SaveInstrument();
+    AltChannel("source_alt").SetValue(0);
+    prevControlMode = controlMode;
+    controlMode = "normal";
 }
 
-void ControlHandler::enterEngineMode(const std::string &mode) {
-    prev_control_mode = control_mode;
-    if (control_mode == "secondary controls") resistSecondarySettings();
-    for (auto *chn : channels) chn->muteCSound(true);
-    control_mode = mode;
-    saveInstrument();
+void ControlHandler::EnterEngineMode(const std::string &aMode) {
+    prevControlMode = controlMode;
+    if (controlMode == "secondary controls") ResistSecondarySettings();
+    for (auto *chn : channels) chn->MuteCSound(true);
+    controlMode = aMode;
+    SaveInstrument();
 }
 
-void ControlHandler::saveInstrument() {
-    settings_.update(now);
-    settings_.write();
+void ControlHandler::SaveInstrument() {
+    mSettings.Update(now);
+    mSettings.Write();
 }
 
-void ControlHandler::enterSecondaryMode() {
-    if (control_mode == "normal" || control_mode == "puredata" || control_mode == "supercollider" ||
-        control_mode == "programs") {
-        NLOG(log_, INFO, "entering secondary");
-        resistNormalSettings();
-        prev_control_mode = control_mode;
-        control_mode = "secondary controls";
+void ControlHandler::EnterSecondaryMode() {
+    if (controlMode == "normal" || controlMode == "puredata" || controlMode == "supercollider" ||
+        controlMode == "programs") {
+        NLOG(mLog, INFO, "entering secondary");
+        ResistNormalSettings();
+        prevControlMode = controlMode;
+        controlMode = "secondary controls";
     }
-    for (auto *chn : channels) chn->setIgnoreHID(true);
-    saveInstrument();
+    for (auto *chn : channels) chn->SetIgnoreHid(true);
+    SaveInstrument();
 }
 
-void ControlHandler::enterInstrSelMode() {
-    if (control_mode == "normal" || control_mode == "puredata" || control_mode == "supercollider" ||
-        control_mode == "programs") {
-        NLOG(log_, INFO, "entering instr selector");
-        control_mode = "instr selector";
+void ControlHandler::EnterInstrSelMode() {
+    if (controlMode == "secondary controls") ResistSecondarySettings();
+    if (controlMode == "normal" || controlMode == "puredata" || controlMode == "supercollider" ||
+        controlMode == "programs" || controlMode == "secondary controls") {
+        NLOG(mLog, INFO, "entering instr selector");
+        controlMode = "instr selector";
     }
-    saveInstrument();
-    for (auto *chn : channels) chn->muteCSound(true);
+    SaveInstrument();
+    for (auto *chn : channels) chn->MuteCSound(true);
 }
 
-void ControlHandler::resistNormalSettings() {
-    for (size_t i = 0; i < 8; ++i) altchannels.at(i)->setModeChangeValue(channels.at(i)->getPotValue().value_or(0));
+void ControlHandler::ResistNormalSettings() {
+    for (size_t i = 0; i < 8; ++i) altchannels.at(i)->SetModeChangeValue(channels.at(i)->GetPotValue().value_or(0));
 }
 
-void ControlHandler::resistSecondarySettings() {
-    for (size_t i = 0; i < 8; ++i) channels.at(i)->setModeChangeValue(channels.at(i)->getPotValue().value_or(0));
+void ControlHandler::ResistSecondarySettings() {
+    for (size_t i = 0; i < 8; ++i) channels.at(i)->SetModeChangeValue(channels.at(i)->GetPotValue().value_or(0));
 }
 
-void ControlHandler::populateDefaultConfig() {
-    bool normal = control_mode == "normal" || control_mode == "secondary controls";
-    bool engine = control_mode == "puredata" || control_mode == "supercollider" || control_mode == "programs";
+void ControlHandler::PopulateDefaultConfig() {
+    bool normal = controlMode == "normal" || controlMode == "secondary controls";
+    bool engine = controlMode == "puredata" || controlMode == "supercollider" || controlMode == "programs";
     if (!normal && !engine) return;
     defaultConfig["reset"] = {"triggered", "rising"};
     defaultConfig["freeze"] = {"latching", "rising"};
@@ -256,245 +250,312 @@ void ControlHandler::populateDefaultConfig() {
     defaultConfig["sr"] = {"44100"};
 }
 
-void ControlHandler::restoreAltToDefault() {
+void ControlHandler::RestoreAltToDefault() {
     for (auto *chn : altchannels) {
-        double nowval = chn->getPotValue().value_or(0);
-        chn->setValue(needNumber(settings_.getDefault(chn->name)));
-        chn->setModeChangeValue(nowval);
+        double nowval = chn->GetPotValue().value_or(0);
+        if (auto def = mSettings.GetDefault(chn->name)) chn->SetValue(*def);
+        chn->SetModeChangeValue(nowval);
+        auto hybrid = chn->kind == ControlChannel::Kind::Hybrid ? chn->GetStaticVal() : std::nullopt;
+        mSettings.Save(chn->name, hybrid ? *hybrid : chn->GetValue());
     }
+    // Written now: the combination's reset comes with no mode change, which
+    // would write it otherwise.
+    SaveInstrument();
 }
 
-void ControlHandler::setInputLevel(double scalar) {
-    if (scalar != in_ticks) {
-        in_ticks = scalar;
-        nebmixer::inputLevel(scalar);
-    }
+void ControlHandler::SetInputLevel(double aTicks) {
+    aTicks = ClampTo(aTicks, 0.0, kInputLevelMax);
+    if (aTicks == inTicks) return;
+    inTicks = aTicks;
+    mSettings.Save("input_level", aTicks);
 }
 
-void ControlHandler::handleEndOfLoop() {
-    eol_comm_->update();
-    size_status_comm_->update();
-    if (size_status_comm_->getState() == 0)
-        nebio::set_eol(!(eol_comm_->getState() > 0));
+void ControlHandler::ApplyInputLevel() {
+    if (appliedInTicks == inTicks) return;
+    appliedInTicks = inTicks;
+    nebmixer::InputLevel(inTicks);
+}
+
+void ControlHandler::BuildCombos(const std::string &aNebulaeCombo, const std::string &aSelectorCombo) {
+    static const std::map<std::string, int, std::less<>> kPins = {{"record", kPinRecord}, {"file", kPinNext},
+                                                                {"source", kPinSource}, {"reset", kPinReset},
+                                                                {"freeze", kPinFreeze}};
+    auto pinsOf = [](const std::string &aCombo) {
+        combos::Buttons pins;
+        size_t start = 0;
+        while (start < aCombo.size()) {
+            size_t end = std::min(aCombo.find(',', start), aCombo.size());
+            auto pin = kPins.find(std::string_view(aCombo).substr(start, end - start));
+            if (pin != kPins.end()) pins.push_back(pin->second);
+            start = end + 1;
+        }
+        return pins;
+    };
+    mComboTable.Clear();
+    mComboStack.Reset();
+    mComboTable.Add({kPinSource}, kLayerSecondary);
+    if (!mComboTable.Add(pinsOf(aNebulaeCombo), kLayerNebulae))
+        NLOG(mLog, WARNING, "button combination %s: source alone is the secondary controls, not used",
+             aNebulaeCombo.c_str());
+    if (!aSelectorCombo.empty() && !mComboTable.Add(pinsOf(aSelectorCombo), kLayerSelector))
+        NLOG(mLog, WARNING, "instr selector combination %s: already another combination, not used",
+             aSelectorCombo.c_str());
+    AddInstrumentCombos(mComboTable);
+}
+
+void ControlHandler::UpdateButtonCombo() {
+    auto &cs = TheConfigSettings();
+    if (cs.Generation() != mComboGeneration) {
+        mComboGeneration = cs.Generation();
+        BuildCombos(cs.ButtonCombo(), cs.SelectorCombo());
+    }
+    // The instr selector's buttons choose: no combinations there.
+    if (controlMode == "instr selector") {
+        mComboStack.Reset();
+        return;
+    }
+    // The buttons only: the shift register also has the source gate, which
+    // reads high with no cable in it.
+    static constexpr int kButtonPins[] = {kPinRecord, kPinNext, kPinSource, kPinReset, kPinFreeze};
+    std::array<bool, combos::kPins> down{};
+    for (int pin : kButtonPins) down[static_cast<size_t>(pin)] = mShiftReg.RawState(pin);
+    mComboStack.Update(down, now);
+    for (size_t pin = 0; pin < combos::kPins; ++pin)
+        if (mComboStack.Hidden(static_cast<int>(pin))) mShiftReg.Hide(static_cast<int>(pin));
+    for (int pin : mComboStack.TakeReplays()) mShiftReg.Replay(pin);
+    if (mComboStack.ActiveLayer() == kLayerSelector) EnterInstrSelMode();
+}
+
+void ControlHandler::UpdateSourceState() {
+    if (mSourceState) mSourceState[0] = mShiftReg.RawState(kPinSource) ? 1.0 : 0.0;
+}
+
+void ControlHandler::HandleEndOfLoop() {
+    mEolComm->Update();
+    mSizeStatusComm->Update();
+    if (mSizeStatusComm->GetState() == 0)
+        nebio::set_eol(!(mEolComm->GetState() > 0));
     else
         nebio::set_eol(true);
 }
 
-void ControlHandler::handleRecordStatus() {
-    record_status_comm_->update();
-    if (record_status_comm_->fallingEdge()) {
-        NLOG(log_, INFO, "Ending recording.");
-        if (getAltValue("record_alt") == 0) {
-            setValue("record", 0);
-            if (getValue("source") == 1) {
-                setValue("pitch", 0.6);
-                setValue("speed", 0.625);
+void ControlHandler::HandleRecordStatus() {
+    mRecordStatusComm->Update();
+    if (mRecordStatusComm->FallingEdge()) {
+        NLOG(mLog, INFO, "Ending recording.");
+        if (GetAltValue("record_alt") == 0) {
+            SetValue("record", 0);
+            if (GetValue("source") == 1) {
+                SetValue("pitch", 0.6);
+                SetValue("speed", 0.625);
             }
         }
     }
 }
 
-bool ControlHandler::getEditFunctionFlag(const std::string &name) const {
-    auto it = editFunctionFlag.find(name);
+bool ControlHandler::GetEditFunctionFlag(std::string_view aName) const {
+    auto it = editFunctionFlag.find(aName);
     return it != editFunctionFlag.end() && it->second;
 }
 
-void ControlHandler::clearEditFunctionFlag(const std::string &name) {
-    auto it = editFunctionFlag.find(name);
+void ControlHandler::ClearEditFunctionFlag(std::string_view aName) {
+    auto it = editFunctionFlag.find(aName);
     if (it != editFunctionFlag.end()) it->second = false;
 }
 
-void ControlHandler::setEditFunctionFlag(const std::string &name) {
-    auto it = editFunctionFlag.find(name);
+void ControlHandler::SetEditFunctionFlag(std::string_view aName) {
+    auto it = editFunctionFlag.find(aName);
     if (it != editFunctionFlag.end()) it->second = true;
 }
 
-void ControlHandler::countUpdateAll() {
-    now = nowMs();
+void ControlHandler::CountUpdateAll() {
+    now = NowMs();
     ++updateAllCount;
     if (now - updateAllLogTime >= 10000) {
-        if (Logger::rootLevel() <= STATS) {
-            NLOG(log_, STATS, "updateAll: %.1f calls/s (total %lld)",
+        if (Logger::RootLevel() <= STATS) {
+            NLOG(mLog, STATS, "updateAll: %.1f calls/s (total %lld)",
                  (updateAllCount - updateAllLogCount) * 1000.0 / static_cast<double>(now - updateAllLogTime),
                  updateAllCount);
-            NLOG(log_, STATS, "nebio: %s", nebio::stats().c_str());
+            NLOG(mLog, STATS, "nebio: %s", nebio::stats().c_str());
         }
         updateAllLogCount = updateAllCount;
         updateAllLogTime = now;
     }
 }
 
-void ControlHandler::handleSourceHold() {
-    sourceStateCtrl_->update();
-    double value = sourceStateCtrl_->getValue(), prev = sourceStateCtrl_->getPrevValue();
-    if (value == 1 && prev == 0) {
-        prep_mode_change = true;
-        prep_mode_change_time = now;
-    } else if (value == 0) {
-        if (prev == 1) {
-            prep_mode_change = false;
-            if (control_mode == "secondary controls") enterNormalMode();
-        }
+void ControlHandler::UpdateSecondary() {
+    if (!mComboStack.HasLayer(kLayerSecondary)) {
+        prepModeChange = false;
+        if (controlMode == "secondary controls") EnterNormalMode();
+        return;
     }
-    if (prep_mode_change && now - prep_mode_change_time > 175) {
-        enterSecondaryMode();
-        prep_mode_change = false;
-        channel("source").setIgnoreNextButton();
+    if (controlMode == "secondary controls") return;
+    if (!prepModeChange) {
+        prepModeChange = true;
+        prepModeChangeTime = now;
     }
-}
-
-void ControlHandler::updateInstrSelector() {
-    for (size_t idx = 0; idx < instr_sel_controls.size(); ++idx) {
-        ControlChannel *chn = instr_sel_controls[idx];
-        chn->update();
-        if (chn->getValue() == 1) {
-            long long sel_idx = static_cast<long long>(idx) + instr_sel_offset;
-            if (sel_idx < instr_sel_numfiles) instr_sel_idx = sel_idx;
-        }
+    if (now - prepModeChangeTime > 175) {
+        prepModeChange = false;
+        EnterSecondaryMode();
+        // Held this long it was no press of source's own.
+        mComboStack.MarkUsed();
     }
 }
 
-void ControlHandler::updateAll() {
-    countUpdateAll();
-    shiftReg_.update();
-    handleSourceHold();
-    handleEndOfLoop();
-    handleRecordStatus();
+void ControlHandler::UpdateInstrSelector() {
+    for (size_t idx = 0; idx < instrSelControls.size(); ++idx) {
+        ControlChannel *chn = instrSelControls[idx];
+        chn->Update();
+        if (chn->GetValue() == 1) {
+            long long sel_idx = static_cast<long long>(idx) + instrSelOffset;
+            if (sel_idx < instrSelNumfiles) instrSelIdx = sel_idx;
+        }
+    }
+}
 
-    if (control_mode == "secondary controls") {
-        for (auto *chn : channels) chn->update();
+void ControlHandler::UpdateAll() {
+    CountUpdateAll();
+    mShiftReg.Update();
+    UpdateSourceState();
+    UpdateButtonCombo();
+    UpdateSecondary();
+    ApplyInputLevel();
+    HandleEndOfLoop();
+    HandleRecordStatus();
+
+    if (controlMode == "secondary controls") {
+        for (auto *chn : channels) chn->Update();
         for (auto *chn : altchannels) {
-            chn->update();
-            settings_.save(chn->name, chn->getValue());
+            chn->Update();
+            mSettings.Save(chn->name, chn->GetValue());
         }
         if (currentInstr == "a_granularlooper")
-            channel("file").digital()->setIncOrder(static_cast<int>(getAltValue("file_alt")));
-        setInputLevel(getAltValue("speed_alt"));
-    } else if (control_mode == "instr selector") {
-        updateInstrSelector();
+            Channel("file").Digital()->SetIncOrder(static_cast<int>(GetAltValue("file_alt")));
+    } else if (controlMode == "instr selector") {
+        UpdateInstrSelector();
     } else {
-        bool file_edit = channel("filestate").getValue() == 1;
-        double source_state = getValue("source");
+        bool file_edit = Channel("filestate").GetValue() == 1;
+        double source_state = GetValue("source");
         bool granular = currentInstr == "a_granularlooper";
-        channel("source").setIgnoreGate(getAltValue("freeze_alt") == 1 && granular);
+        Channel("source").SetIgnoreGate(GetAltValue("freeze_alt") == 1 && granular);
 
         for (auto *chn : channels) {
             const std::string &name = chn->name;
-            if (name != "sourcegate") chn->setIgnoreHID(false);
-            chn->update();
+            if (name != "sourcegate") chn->SetIgnoreHid(false);
+            chn->Update();
             if (granular && name == "file") {
                 if (source_state == 1)
-                    chn->setValue(static_file_idx);
+                    chn->SetValue(staticFileIdx);
                 else
-                    static_file_idx = chn->getValue();
+                    staticFileIdx = chn->GetValue();
             }
             if (name == "filestate") continue;
-            settings_.save(name, chn->source == "hybrid" ? *chn->getStaticVal() : chn->getValue());
-            if (file_edit && chn->source == "digital" && name != "file") {
-                if (chn->hasChanged() && chn->getTrigSource() == "button") {
+            mSettings.Save(name, chn->kind == ControlChannel::Kind::Hybrid ? *chn->GetStaticVal() : chn->GetValue());
+            if (file_edit && chn->kind == ControlChannel::Kind::Digital && name != "file") {
+                if (chn->HasChanged() && chn->GetTrigSource() == "button") {
                     if (name == "reset") {
-                        setEditFunctionFlag(name);
+                        SetEditFunctionFlag(name);
                     } else if (name == "source") {
-                        setEditFunctionFlag(name);
-                        channel(name).setIgnoreNextButton();
+                        SetEditFunctionFlag(name);
+                        Channel(name).SetIgnoreNextButton();
                     } else if (name == "freeze") {
-                        setEditFunctionFlag(name);
-                        channel(name).setIgnoreNextButton();
-                        channel(name).setValue(1 - channel(name).getValue());
-                        startWriteThread();
+                        SetEditFunctionFlag(name);
+                        Channel(name).SetIgnoreNextButton();
+                        Channel(name).SetValue(1 - Channel(name).GetValue());
+                        StartWriteThread();
                     }
-                    NLOG(log_, INFO, "channel: %s has changed.", name.c_str());
-                    channel("file").setIgnoreNextButton();
+                    NLOG(mLog, INFO, "channel: %s has changed.", name.c_str());
+                    Channel("file").SetIgnoreNextButton();
                 }
             }
         }
     }
 }
 
-void ControlHandler::startWriteThread() {
-    if (writeRunning_) {
-        NLOG(log_, INFO, "Write thread still running.");
+void ControlHandler::StartWriteThread() {
+    if (mWriteRunning) {
+        NLOG(mLog, INFO, "Write thread still running.");
         return;
     }
-    NLOG(log_, INFO, "Write Thread Starting!");
-    if (writeThread_.joinable()) writeThread_.join();
-    writeRunning_ = true;
-    if (env_.runWorker) {
-        env_.runWorker([this] { writeBufferToAudioFile(); });
-        writeRunning_ = false;
+    NLOG(mLog, INFO, "Write Thread Starting!");
+    if (mWriteThread.joinable()) mWriteThread.join();
+    mWriteRunning = true;
+    if (mEnv.runWorker) {
+        mEnv.runWorker([this] { WriteBufferToAudioFile(); });
+        mWriteRunning = false;
         return;
     }
-    writeThread_ = std::thread([this] {
+    mWriteThread = std::thread([this] {
         try {
-            writeBufferToAudioFile();
+            WriteBufferToAudioFile();
         } catch (const std::exception &e) {
-            NLOG(log_, ERROR, "Writing the buffer failed: %s", e.what());
+            NLOG(mLog, ERROR, "Writing the buffer failed: %s", e.what());
         }
-        writeRunning_ = false;
+        mWriteRunning = false;
     });
 }
 
-void ControlHandler::printAllControls() {
+void ControlHandler::PrintAllControls() {
     std::string line = "############################\nPrimary Channels:";
     for (size_t i = 0; i < channels.size(); ++i) {
         if (i % 4 == 0) line += "\n";
-        line += channels[i]->name + ": " + numText(channels[i]->getValue()) + "\t";
+        line += channels[i]->name + ": " + NumText(channels[i]->GetValue()) + "\t";
     }
     line += "\nSecondary Channels:";
     for (size_t i = 0; i < altchannels.size(); ++i) {
         if (i % 4 == 0) line += "\n";
-        line += altchannels[i]->name + ": " + numText(altchannels[i]->getValue()) + "\t";
+        line += altchannels[i]->name + ": " + NumText(altchannels[i]->GetValue()) + "\t";
     }
     line += "\n############################\n\nComm Channels:krecordstatus: " +
-            numText(record_status_comm_->getState()) + "\n\n############################\n";
-    NLOG(log_, INFO, "%s", line.c_str());
+            NumText(mRecordStatusComm->GetState()) + "\n\n############################\n";
+    NLOG(mLog, INFO, "%s", line.c_str());
 }
 
-void ControlHandler::printAllControlsVerbose() {
+void ControlHandler::PrintAllControlsVerbose() {
     std::string line = "############################\nPrimary Channel Pots:";
     for (size_t i = 0; i < channels.size(); ++i) {
         if (i % 4 == 0) line += "\n";
-        line += channels[i]->name + ": " + opt(channels[i]->getPotValue()) + "\t";
+        line += channels[i]->name + ": " + Opt(channels[i]->GetPotValue()) + "\t";
     }
     line += "\nPrimary Channel CVs:";
     for (size_t i = 0; i < channels.size(); ++i) {
         if (i % 4 == 0) line += "\n";
-        line += channels[i]->name + ": " + opt(channels[i]->getCVValue()) + "\t";
+        line += channels[i]->name + ": " + Opt(channels[i]->GetCvValue()) + "\t";
     }
     line += "\nSecondary Channels:";
     for (size_t i = 0; i < altchannels.size(); ++i) {
         if (i % 4 == 0) line += "\n";
-        line += altchannels[i]->name + ": " + numText(altchannels[i]->getValue()) + "\t";
+        line += altchannels[i]->name + ": " + NumText(altchannels[i]->GetValue()) + "\t";
     }
     line += "\n############################\n";
-    NLOG(log_, INFO, "%s", line.c_str());
+    NLOG(mLog, INFO, "%s", line.c_str());
 }
 
-void ControlHandler::writeBufferToAudioFile() {
+void ControlHandler::WriteBufferToAudioFile() {
     bool success = false;
-    if (csound_) {
-        NLOG(log_, INFO, "Started Writing Buffer");
-        writing_buffer = true;
-        buffer_size_comm_->update();
-        double length = buffer_size_comm_->getState();
+    if (mCsound) {
+        NLOG(mLog, INFO, "Started Writing Buffer");
+        writingBuffer = true;
+        mBufferSizeComm->Update();
+        double length = mBufferSizeComm->GetState();
         if (length > 0) {
-            NLOG(log_, INFO, "%s", numText(length).c_str());
-            NLOG(log_, INFO, "Getting tables from Csound");
-            std::vector<double> left = csound_->table(200), right = csound_->table(201);
-            NLOG(log_, INFO, "Jumping to WaveWriter");
-            if (env_.writer) {
-                env_.writer->pcm16 = configSettings().buffer16Bit();
-                success = env_.writer->WriteStereoWaveFile(left, right, length);
-                NLOG(log_, INFO, "Finished Writing Buffer");
+            NLOG(mLog, INFO, "%s", NumText(length).c_str());
+            NLOG(mLog, INFO, "Getting tables from Csound");
+            std::vector<double> left = mCsound->table(200), right = mCsound->table(201);
+            NLOG(mLog, INFO, "Jumping to WaveWriter");
+            if (mEnv.writer) {
+                mEnv.writer->pcm16 = TheConfigSettings().Buffer16Bit();
+                success = mEnv.writer->WriteStereoWaveFile(left, right, length);
+                NLOG(mLog, INFO, "Finished Writing Buffer");
             } else {
-                NLOG(log_, ERROR, "No WaveWriter: the buffer is not written");
+                NLOG(mLog, ERROR, "No WaveWriter: the buffer is not written");
             }
         } else {
-            NLOG(log_, INFO, "Buffer is currently empty");
+            NLOG(mLog, INFO, "Buffer is currently empty");
         }
-        writing_buffer = false;
+        writingBuffer = false;
     }
-    if (!success) buffer_failure = true;
+    if (!success) bufferFailure = true;
 }
 
 }  // namespace neb

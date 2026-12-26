@@ -46,15 +46,26 @@ L12 cs channelPtr(recordstatus,33)
 L12 cs channelPtr(bufferlength,33)
 L13 [s:normal,s:normal,n:0,n:0,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
 L14 [[s:speed,s:hybrid,n:0.625],[s:pitch,s:hybrid,n:0.6],[s:start,s:analog,n:0],[s:size,s:analog,n:0.5],[s:blend,s:analog,n:0],[s:density,s:analog,n:0],[s:overlap,s:analog,n:0],[s:window,s:analog,n:0],[s:reset,s:digital,n:0],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:0],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
-L14 [[s:speed_alt,n:23],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
+L14 [[s:speed_alt,n:0],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
 L15 s:normal
 L16 n:0
 L17 n:0
+L19 asound snd_mixer_open(&,n:0)
+L19 asound snd_mixer_attach(None,s:hw:sndrpiproto)
+L19 asound snd_mixer_selem_register(None,None,None)
+L19 asound snd_mixer_load(None)
+L19 asound snd_mixer_find_selem(None,s:Capture)
+L19 asound snd_mixer_selem_id_malloc(&)
+L19 asound snd_mixer_selem_id_set_name(None,s:Output Mixer HiFi)
+L19 asound snd_mixer_selem_id_set_index(None,n:0)
+L19 asound snd_mixer_find_selem(None,None)
+L19 asound snd_mixer_selem_set_capture_volume(n:1234,n:0,n:23)
+L19 asound snd_mixer_selem_set_capture_volume(n:1234,n:1,n:23)
 L19 None
 L20 call card_clip_count()
 L20 call set_eol(n:1)
 L22 [[s:speed,s:hybrid,n:0.625],[s:pitch,s:hybrid,n:0.6],[s:start,s:analog,n:0],[s:size,s:analog,n:0],[s:blend,s:analog,n:0],[s:density,s:analog,n:0],[s:overlap,s:analog,n:0],[s:window,s:analog,n:0],[s:reset,s:digital,n:0],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:0],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
-L22 [[s:speed_alt,n:23],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
+L22 [[s:speed_alt,n:0],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
 L27 None
 L30 None
 L33 None
@@ -98,7 +109,7 @@ L97 [s:secondary controls,s:normal,n:0,n:0,n:0,n:23,n:0,n:1,[[s:freeze,n:1],[s:r
 L100 None
 L103 None
 L104 [[s:speed,s:hybrid,n:1],[s:pitch,s:hybrid,n:1.3],[s:start,s:analog,n:1],[s:size,s:analog,n:1],[s:blend,s:analog,n:1],[s:density,s:analog,n:1],[s:overlap,s:analog,n:1],[s:window,s:analog,n:1],[s:reset,s:digital,n:1],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:0],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
-L104 [[s:speed_alt,n:23],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
+L104 [[s:speed_alt,n:0],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
 L105 call set_eol(n:1)
 L105 call set_eol(n:1)
 L105 call set_eol(n:1)
@@ -116,10 +127,10 @@ L105 call set_eol(n:1)
 L108 None
 L109 [s:normal,s:secondary controls,n:0,n:0,n:0,n:23,n:0,n:1,[[s:freeze,n:1],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
 L110 [[s:speed,s:hybrid,n:1],[s:pitch,s:hybrid,n:1.3],[s:start,s:analog,n:1],[s:size,s:analog,n:1],[s:blend,s:analog,n:1],[s:density,s:analog,n:1],[s:overlap,s:analog,n:1],[s:window,s:analog,n:1],[s:reset,s:digital,n:0],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:0],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
-L110 [[s:speed_alt,n:23],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
+L110 [[s:speed_alt,n:0],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
 L111 None
 L112 [[s:speed,s:hybrid,n:1],[s:pitch,s:hybrid,n:1.3],[s:start,s:analog,n:1],[s:size,s:analog,n:1],[s:blend,s:analog,n:1],[s:density,s:analog,n:1],[s:overlap,s:analog,n:1],[s:window,s:analog,n:1],[s:reset,s:digital,n:0],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:0],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
-L112 [[s:speed_alt,n:23],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:1],[s:record_alt,n:0],[s:file_alt,n:0]]
+L112 [[s:speed_alt,n:0],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
 L114 None
 L115 None
 L116 None
@@ -132,11 +143,13 @@ L128 n:0
 L129 [s:instr selector,s:secondary controls,n:0,n:0,n:0,n:23,n:0,n:1,[[s:freeze,n:1],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
 L130 None
 L131 None
-L132 file nebsettings.txt speed,0.625|pitch,0.6|start,1|size,1|blend,1|density,1|overlap,1|window,1|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,23|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|
+L132 file nebsettings.txt speed,0.625|pitch,0.6|start,1|size,1|blend,1|density,1|overlap,1|window,1|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23|
 L133 None
 L134 None
 L138 None
 L139 [s:normal,s:normal,n:0,n:0,n:0,n:23,n:0,n:1,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
+L146 asound snd_mixer_selem_set_capture_volume(n:1234,n:0,n:23)
+L146 asound snd_mixer_selem_set_capture_volume(n:1234,n:1,n:23)
 L146 None
 L149 None
 L150 n:1
@@ -188,7 +201,6 @@ L165 cs channelPtr(recordstatus,33)
 L165 cs channelPtr(bufferlength,33)
 L169 E
 L172 E
-L175 E
 L176 call set_eol(n:1)
 L176 call set_eol(n:1)
 L176 call set_eol(n:1)

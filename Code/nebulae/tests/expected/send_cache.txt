@@ -1,4 +1,15 @@
 L24 None
+L27 asound snd_mixer_open(&,n:0)
+L27 asound snd_mixer_attach(None,s:hw:sndrpiproto)
+L27 asound snd_mixer_selem_register(None,None,None)
+L27 asound snd_mixer_load(None)
+L27 asound snd_mixer_find_selem(None,s:Capture)
+L27 asound snd_mixer_selem_id_malloc(&)
+L27 asound snd_mixer_selem_id_set_name(None,s:Output Mixer HiFi)
+L27 asound snd_mixer_selem_id_set_index(None,n:0)
+L27 asound snd_mixer_find_selem(None,None)
+L27 asound snd_mixer_selem_set_capture_volume(n:1234,n:0,n:23)
+L27 asound snd_mixer_selem_set_capture_volume(n:1234,n:1,n:23)
 L27 None
 L29 None
 L31 None

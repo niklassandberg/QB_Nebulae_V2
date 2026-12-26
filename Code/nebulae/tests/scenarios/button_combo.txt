@@ -1,0 +1,144 @@
+# The button combination (button_combo, default source, file, record): pressed
+# in order and held. From the second button on, its buttons do nothing else
+# (they read as released, momentary ones too) until each is up; a released
+# button ends the combination. The input level is saved with the instrument
+# and reaches the mixer in updateAll. One step of the combination is 10 ms,
+# less than the source hold.
+cs.new
+mx.reset lib
+mkdir memory
+file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23
+h.new h base 3 a_granularlooper instr None
+time 2000
+h.updateAll h
+h.comboHeld h
+calls
+# source, file, record: held; record (rising edge) and file (falling) unchanged
+sr 32
+advance 0.01
+h.updateAll h
+h.comboHeld h
+sr 160
+advance 0.01
+h.updateAll h
+h.comboHeld h
+sr 168
+advance 0.01
+h.updateAll h
+h.comboHeld h
+h.state h
+# a momentary button (filestate, on file) is not held for the instrument
+h.getValue h s:filestate
+# file released first: the combination ends; nothing toggles on the releases
+sr 40
+advance 0.01
+h.updateAll h
+h.comboHeld h
+sr 0
+advance 0.01
+h.updateAll h
+h.getValue h s:source
+h.getValue h s:file
+h.getValue h s:record
+# out of order (file first): no combination; with file held the others are
+# file edits as before: record toggles, source on its release, file stays
+sr 128
+advance 0.01
+h.updateAll h
+sr 160
+advance 0.01
+h.updateAll h
+sr 168
+advance 0.01
+h.updateAll h
+h.comboHeld h
+sr 0
+advance 0.01
+h.updateAll h
+h.getValue h s:file
+h.getValue h s:record
+# held again, source released and pressed again: from the start
+sr 32
+advance 0.01
+h.updateAll h
+sr 160
+advance 0.01
+h.updateAll h
+sr 128
+advance 0.01
+h.updateAll h
+sr 136
+advance 0.01
+h.updateAll h
+h.comboHeld h
+sr 0
+advance 0.01
+h.updateAll h
+# the input level: 0-32, the mixer once per change, saved
+h.setInputLevel h i:40
+h.updateAll h
+h.updateAll h
+h.state h
+h.setInputLevel h i:-3
+h.updateAll h
+h.setInputLevel h i:12
+h.updateAll h
+calls
+h.saveInstrument h
+file.read nebsettings.txt
+h.new h2 base 3 a_granularlooper instr None
+h.state h2
+# the instrument selector from the combination: the held buttons' releases
+# choose nothing; the secondary controls (source held long) lead there too
+sr 32
+advance 0.01
+h.updateAll h
+advance 0.2
+h.updateAll h
+h.mode h
+sr 160
+advance 0.01
+h.updateAll h
+sr 168
+advance 0.01
+h.updateAll h
+h.comboHeld h
+h.enterInstrSelMode h
+h.mode h
+h.setInstrSelNumFiles h i:5
+sr 0
+advance 0.01
+h.updateAll h
+h.getInstrSelIdx h
+sr 16
+advance 0.01
+h.updateAll h
+sr 0
+advance 0.01
+h.updateAll h
+h.getInstrSelIdx h
+h.enterNormalMode h
+# another combination from the config: reset alone, then freeze, record
+config.combo reset
+sr 1
+advance 0.01
+h.updateAll h
+h.comboHeld h
+sr 0
+advance 0.01
+h.updateAll h
+h.getValue h s:record
+config.combo freeze,record
+sr 16
+advance 0.01
+h.updateAll h
+h.comboHeld h
+sr 24
+advance 0.01
+h.updateAll h
+h.comboHeld h
+h.getValue h s:record
+sr 0
+advance 0.01
+h.updateAll h
+config.combo source,file,record

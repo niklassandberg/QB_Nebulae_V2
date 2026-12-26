@@ -1,0 +1,91 @@
+L35 [s:instr,s:a]
+L35 log INFO: Nebulae Initializing
+L35 log INFO: Starting a (instr)
+L36 host quitScsynth
+L36 host leaveJack
+L36 host kernelSwitch(a)
+L36 host startCsound(-odac -B512 --realtime -m0 -d) orc 49 lines: ok
+L36 bg /home/alarm/QB_Nebulae_V2/Code/scripts/wifi.sh off
+L36 bg 
+L36 log INFO: Nebulae Starting
+L36 log INFO: Audio Directory Detected - Checking Capacity
+L36 log INFO: Total Size: 0 MB
+L36 log INFO: Printing List of Loaded Files
+L36 log INFO: =============================
+L36 log INFO: =============================
+L36 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L36 log INFO: nebio fast GPIO: off (libgpiod)
+L36 log INFO: nebio gates: polled, hold-off 5.0 ms
+L36 log INFO: Could not locate previous settings.
+L36 log INFO: LED dim 1.00
+L38 call inputs_init()
+L38 call set_input_rates(n:1200,n:400,n:400)
+L38 call input_scan_hz()
+L38 call input_digital_hz()
+L38 call input_adc_hz()
+L38 call set_gate_holdoff_us(n:5000)
+L38 call set_gate_interrupts(n:0)
+L38 call gate_interrupts()
+L38 call leds_init()
+L38 call encoder_id(n:17,n:27)
+L38 call encoder_id(n:6,n:13)
+L38 call led_set_rgb(n:0,n:4095,n:4095,n:4095,n:0)
+L38 call led_set_rgb(n:1,n:4095,n:4095,n:4095,n:0)
+L38 call led_set_rgb(n:2,n:4095,n:4095,n:4095,n:0)
+L38 call led_set_rgb(n:3,n:4095,n:4095,n:4095,n:0)
+L38 call led_set_button(n:4,n:0)
+L38 call led_set_button(n:0,n:0)
+L38 call led_set_button(n:3,n:0)
+L38 call led_set_button(n:2,n:0)
+L38 call led_set_button(n:1,n:0)
+L38 call led_set_dim(n:1)
+L38 call led_set_no_pwm(n:0)
+L38 call led_set_stagger(n:1)
+L38 call set_eol(n:1)
+L38 call led_commit()
+L38 call encoder_steps(n:1)
+L38 call encoder_steps(n:2)
+L38 call card_clip_count()
+L38 call led_set_rgb(n:2,n:2856,n:1670,n:4095,n:1)
+L38 call led_set_rgb(n:0,n:5887.000000000001,n:6142.500000000001,n:4095,n:0.33)
+L38 call set_eol(n:1)
+L38 call led_commit()
+L38 call encoder_steps(n:1)
+L38 call encoder_steps(n:2)
+L38 call card_clip_count()
+L38 call set_eol(n:1)
+L38 call encoder_steps(n:1)
+L38 call encoder_steps(n:2)
+L38 call card_clip_count()
+L38 call set_eol(n:1)
+L38 call encoder_steps(n:1)
+L38 call encoder_steps(n:2)
+L38 call card_clip_count()
+L38 call set_eol(n:1)
+L38 call encoder_steps(n:1)
+L38 call encoder_steps(n:2)
+L38 call card_clip_count()
+L38 call set_eol(n:1)
+L38 call encoder_steps(n:1)
+L38 call encoder_steps(n:2)
+L38 call card_clip_count()
+L38 call set_eol(n:1)
+L38 call encoder_steps(n:1)
+L38 call encoder_steps(n:2)
+L38 call card_clip_count()
+L38 call set_eol(n:1)
+L38 call encoder_steps(n:1)
+L38 call encoder_steps(n:2)
+L38 call card_clip_count()
+L38 call set_eol(n:1)
+L39 n:23
+L63 n:0.635
+L70 n:0.635
+L75 n:0.5675
+L78 n:0.53375
+L81 n:0.516875
+L84 n:0.5
+L87 n:0.483125
+L90 n:0.483125
+L90 host stopCsound
+L90 log INFO: Cleaning Up

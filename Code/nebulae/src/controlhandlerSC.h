@@ -12,37 +12,37 @@ namespace neb {
 
 // A /proc/net/udp(6) table (or a file like it) lists port (":0BC2") as a
 // local address.
-bool udpTableHasPort(const std::string &table, const std::string &port);
+bool UdpTableHasPort(const std::string &aTable, const std::string &aPort);
 
 class SCControlHandler : public EncoderControlHandler {
 public:
-    SCControlHandler(Csound *csound, int numberFiles, const ConfigBlock *configData,
-                     std::string instr = "a_granularlooper", std::string bank = "instr",
-                     HandlerEnv env = HandlerEnv());
+    SCControlHandler(Csound *aCsound, int aNumberFiles, const ConfigBlock *aConfigData,
+                     std::string aInstr = "a_granularlooper", std::string aBank = "instr",
+                     HandlerEnv aEnv = HandlerEnv());
 
-    void closeSockets() override;
+    void CloseSockets() override;
     // /scsynth/<name>: straight onto its control bus; anything else (also
     // /sclang/<name>) to sclang, a control without an osc: line onto its bus too.
-    void sendPath(const std::string &path, double value) override;
-    std::string enginePrefix() const override { return "/sclang"; }
-    std::set<std::string> reservedPaths() const override { return SCLANG_RESERVED_PATHS; }
-    std::string engineMode() const override { return "supercollider"; }
-    std::string engineTarget() const override { return "sclang"; }
-    void setConfig(const NebConfig &config, const std::string &pages_path) override;
-    void openEngine() override;
-    void closeEngine() override;
-    void synthIsUpStatus();
+    void SendPath(const std::string &aPath, double aValue) override;
+    std::string EnginePrefix() const override { return "/sclang"; }
+    std::set<std::string> ReservedPaths() const override { return kSclangReservedPaths; }
+    std::string EngineMode() const override { return "supercollider"; }
+    std::string EngineTarget() const override { return "sclang"; }
+    void SetConfig(const NebConfig &aConfig, const std::string &aPagesPath) override;
+    void OpenEngine() override;
+    void CloseEngine() override;
+    void SynthIsUpStatus();
     // A loadScFile sent before sclang listens is lost: the bank stays silent.
-    bool waitForSclangPort(double timeout = 30.0);
+    bool WaitForSclangPort(double aTimeout = 30.0);
     // A refused patch is not loaded: sclang frees the old one, so the bank
     // stays silent.
-    void loadScSynth(const std::string &patch);
-    void closeScSynthProcess();
+    void LoadScSynth(const std::string &aPatch);
+    void CloseScSynthProcess();
 
-    std::vector<std::pair<std::string, int>> scsynth_buses;  // name -> control bus of its "/scsynth/<name>" lines
+    std::vector<std::pair<std::string, int>> scsynthBuses;  // name -> control bus of its "/scsynth/<name>" lines
     // name -> bus of a control without an osc: line, also sent to sclang.
-    std::map<std::string, int> default_buses;
-    std::string sc_routes;                                   // for sclang, with /sclang/loadScFile
+    std::map<std::string, int, std::less<>> defaultBuses;
+    std::string scRoutes;                                   // for sclang, with /sclang/loadScFile
     // Where waitForSclangPort() looks for sclang's UDP port.
     std::vector<std::string> udpTables = {"/proc/net/udp", "/proc/net/udp6"};
 };

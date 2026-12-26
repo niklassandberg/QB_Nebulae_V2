@@ -19,61 +19,61 @@ namespace neb {
 // wavewriter.py's stick: fileloader.FileLoader.
 class FileLoaderStick : public UsbStick {
 public:
-    void mount() override { loader_.mount(); }
-    void umount() override { loader_.umount(); }
-    bool isUSBMounted() override { return loader_.isUSBMounted(); }
+    void Mount() override { mLoader.Mount(); }
+    void Umount() override { mLoader.Umount(); }
+    bool IsUsbMounted() override { return mLoader.IsUsbMounted(); }
 
 private:
-    FileLoader loader_;
+    FileLoader mLoader;
 };
 
 class PiHost : public NebulaeHost {
 public:
     PiHost();
 
-    std::vector<std::string> csoundAudioOptions() override;
-    bool startCsound(const std::vector<std::string> &options, const std::string &orc,
-                     const std::string &sco) override;
-    Csound *csound() override { return &csound_; }
-    bool csoundPlaying() override { return csound_.performing(); }
-    void stopCsound() override { csound_.stop(); }
+    std::vector<std::string> CsoundAudioOptions() override;
+    bool StartCsound(const std::vector<std::string> &aOptions, const std::string &aOrc,
+                     const std::string &aSco) override;
+    Csound *csound() override { return &mCsound; }
+    bool CsoundPlaying() override { return mCsound.Performing(); }
+    void StopCsound() override { mCsound.Stop(); }
 
-    std::vector<std::string> pdCommand(const std::string &patch) override;
-    bool startProcess(const std::vector<std::string> &command) override;
-    bool processRunning() override;
-    void stopProcess() override;
-    bool udpPortBusy(int port) override;
+    std::vector<std::string> PdCommand(const std::string &aPatch) override;
+    bool StartProcess(const std::vector<std::string> &aCommand) override;
+    bool ProcessRunning() override;
+    void StopProcess() override;
+    bool UdpPortBusy(int aPort) override;
 
-    void quitScsynth() override;
+    void QuitScsynth() override;
 
-    std::vector<int> cardRates() override;
-    std::optional<JackSettings> runningJack() override;
-    void startJack(const JackSettings &settings) override;
-    void waitForJackToStart() override;
-    void leaveJack() override;
+    std::vector<int> CardRates() override;
+    std::optional<JackSettings> RunningJack() override;
+    void StartJack(const JackSettings &aSettings) override;
+    void WaitForJackToStart() override;
+    void LeaveJack() override;
 
-    void spillBasicInfo() override { logger_.spill_basic_info(); }
-    void reloadFiles() override;
-    void reloadKeeping(const std::string &bank, const std::string &name) override;
-    void kernelSwitch(const std::string &instr, const NebConfig &config) override;
-    void killBootLedProgram() override;
+    void SpillBasicInfo() override { mLogger.SpillBasicInfo(); }
+    void ReloadFiles() override;
+    void ReloadKeeping(const std::string &aBank, const std::string &aName) override;
+    void SwitchKernel(const std::string &aInstr, const NebConfig &aConfig) override;
+    void KillBootLedProgram() override;
 
-    std::string bootInstrPath() override { return "/home/alarm/QB_Nebulae_V2/Code/config/bootinstr.txt"; }
-    void writeSystemFile(const std::string &path, const std::string &text) override;
+    std::string BootInstrPath() override { return "/home/alarm/QB_Nebulae_V2/Code/config/bootinstr.txt"; }
+    void WriteSystemFile(const std::string &aPath, const std::string &aText) override;
     // The record buffer's WAV writer, as controlhandler.py makes its own.
-    HandlerEnv handlerEnv() override;
+    HandlerEnv MakeHandlerEnv() override;
 
 private:
-    void setRealtime();
-    void stopJack();
-    void waitForJackToDie();
+    void SetRealtime();
+    void StopJack();
+    void WaitForJackToDie();
 
-    CsoundLib csound_;
-    FileLoaderStick stick_;
-    std::unique_ptr<WaveWriter> writer_;
-    NebLogger logger_;
-    pid_t engine_ = -1;
-    Logger log_{"Nebulae"};
+    CsoundLib mCsound;
+    FileLoaderStick mStick;
+    std::unique_ptr<WaveWriter> mWriter;
+    NebLogger mLogger;
+    pid_t mEngine = -1;
+    Logger mLog{"Nebulae"};
 };
 
 }  // namespace neb

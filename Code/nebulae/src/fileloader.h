@@ -1,7 +1,7 @@
 // fileloader.py: the USB stick's files copied onto the Pi when they changed.
-// Saved values next to an instrument (STATE_EXTS) are never erased by a load;
+// Saved values next to an instrument (kStateExts) are never erased by a load;
 // the stick's copy replaces them only when it is new or changed
-// (STATE_RECORD). The Pi only.
+// (kStateRecord). The Pi only.
 #pragma once
 
 #include <map>
@@ -14,12 +14,12 @@
 namespace neb {
 
 namespace fileloader {
-extern std::string USB_DIR;
-extern std::string HOME_DIR;
-extern const std::string USB_POWER;
-extern const std::vector<std::string> STATE_EXTS;
-extern const std::map<std::string, std::string> STATE_TYPES;
-extern const std::string STATE_RECORD;
+extern std::string gUsbDir;
+extern std::string gHomeDir;
+extern const std::string kUsbPower;
+extern const std::vector<std::string> kStateExts;
+extern const std::map<std::string, std::string> kStateTypes;
+extern const std::string kStateRecord;
 }  // namespace fileloader
 
 class FileLoader {
@@ -27,30 +27,30 @@ public:
     FileLoader();
 
     // Same names, sizes and mtimes as on the stick.
-    bool typeIsCurrent(const std::string &fileType);
-    bool keepLocal(const std::string &fileType, const std::string &name) const;
-    std::vector<std::string> changedStates(const std::string &fileType, const std::vector<std::string> &usb);
-    std::map<std::string, std::pair<long long, long long>> readStateRecord(const std::string &fileType);
-    void copyStates(const std::string &fileType, const std::vector<std::string> &usb, const std::string &fullDir);
-    std::string copyFile(const std::string &f, const std::string &fullDir);
-    std::vector<std::string> typeFiles(const std::string &fileType);
+    bool TypeIsCurrent(const std::string &aFileType);
+    bool KeepLocal(const std::string &aFileType, const std::string &aName) const;
+    std::vector<std::string> ChangedStates(const std::string &aFileType, const std::vector<std::string> &aUsb);
+    std::map<std::string, std::pair<long long, long long>> ReadStateRecord(const std::string &aFileType);
+    void CopyStates(const std::string &aFileType, const std::vector<std::string> &aUsb, const std::string &aFullDir);
+    std::string CopyFile(const std::string &aF, const std::string &aFullDir);
+    std::vector<std::string> TypeFiles(const std::string &aFileType);
     // A binary has no extension: it comes along with the .prog that runs it.
-    std::vector<std::string> progRunFiles(const std::vector<std::string> &progs);
-    std::string copyFileInternaly(const std::string &filepath, const std::string &destPath);
-    void reload();
-    void mount();
-    void umount(bool sync = true);
-    bool isUSBMounted();
-    void copyFileToUSB(const std::string &filepath);
-    void copyType(const std::string &fileType);
-    void launch_bootled(int mode);
+    std::vector<std::string> ProgRunFiles(const std::vector<std::string> &aProgs);
+    std::string CopyFileInternaly(const std::string &aFilepath, const std::string &aDestPath);
+    void Reload();
+    void Mount();
+    void Umount(bool aSync = true);
+    bool IsUsbMounted();
+    void CopyFileToUsb(const std::string &aFilepath);
+    void CopyType(const std::string &aFileType);
+    void LaunchBootled(int aMode);
 
     std::map<std::string, std::vector<std::string>> dirtypes;
-    bool usb_mounted = false;
-    bool led_process = false;
+    bool usbMounted = false;
+    bool ledProcess = false;
 
 private:
-    Logger log_{"FileLoader"};
+    Logger mLog{"FileLoader"};
 };
 
 }  // namespace neb

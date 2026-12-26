@@ -18,91 +18,89 @@
 namespace neb {
 
 namespace {
-void le16(std::string &out, uint16_t v) {
-    out += static_cast<char>(v & 0xff);
-    out += static_cast<char>(v >> 8);
+void Le16(std::string &aOut, uint16_t aV) {
+    aOut += static_cast<char>(aV & 0xff);
+    aOut += static_cast<char>(aV >> 8);
 }
 
-void le32(std::string &out, uint32_t v) {
-    for (int k = 0; k < 4; ++k) out += static_cast<char>((v >> (8 * k)) & 0xff);
+void Le32(std::string &aOut, uint32_t aV) {
+    for (int k = 0; k < 4; ++k) aOut += static_cast<char>((aV >> (8 * k)) & 0xff);
 }
 }  // namespace
 
-WaveWriter::WaveWriter(UsbStick &usb, std::string fpath_, std::string outpath_)
-    : fpath(std::move(fpath_)), outpath(std::move(outpath_)), usb_(usb) {
-    statvfs = [](const std::string &path) {
+WaveWriter::WaveWriter(UsbStick &aUsb, std::string aFpath, std::string aOutpath)
+    : fpath(std::move(aFpath)), outpath(std::move(aOutpath)), mUsb(aUsb) {
+    statvfs = [](const std::string &aPath) {
         struct statvfs st {};
-        if (::statvfs(path.c_str(), &st) != 0) throw PyError(errno == ENOENT ? "FileNotFoundError" : "OSError", path);
+        if (::statvfs(aPath.c_str(), &st) != 0) throw PyError(errno == ENOENT ? "FileNotFoundError" : "OSError", aPath);
         DiskSpace d;
-        d.f_bsize = st.f_bsize;
-        d.f_bfree = st.f_bfree;
+        d.fBsize = st.f_bsize;
+        d.fBfree = st.f_bfree;
         return d;
     };
     struct stat st;
     if (::stat(fpath.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0) {
-        for (const std::string &line : textfile::lines(fpath)) {
-            if (strip(line).empty()) continue;
-            auto n = pyInt(line);
+        for (const std::string &line : textfile::Lines(fpath)) {
+            if (Strip(line).empty()) continue;
+            auto n = ParseInt(line);
             if (!n) throw PyError("ValueError", "invalid literal for int()");
-            num_written = *n;
+            numWritten = *n;
         }
     } else {
-        num_written = 0;
-        writeCount();
+        numWritten = 0;
+        WriteCount();
     }
 }
 
-void WaveWriter::writeCount() {
-    if (remountFs) std::system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw");
-    std::ofstream f(fpath, std::ios::trunc);
-    if (!f) throw PyError("FileNotFoundError", fpath);
-    f << *num_written;
-    f.close();
-    if (remountFs) std::system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh ro");
+void WaveWriter::WriteCount() {
+    if (gRemountFs) std::system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw");
+    std::string err;
+    if (!textfile::WriteAtomic(fpath, std::to_string(*numWritten), err)) throw PyError("FileNotFoundError", fpath);
+    if (gRemountFs) std::system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh ro");
 }
 
-bool WaveWriter::WriteStereoWaveFile(const std::vector<double> &datal, const std::vector<double> &datar,
-                                     double lengthValue) {
+bool WaveWriter::WriteStereoWaveFile(const std::vector<double> &aDatal, const std::vector<double> &aDatar,
+                                     double aLengthValue) {
     bool success = false;
     // Csound's channel value is a float: a whole number of frames.
-    auto length = static_cast<long long>(lengthValue);
-    usb_.mount();
-    if (usb_.isUSBMounted()) {
-        NLOG(log_, INFO, "USB Mounted, proceeding");
-        if (!num_written) throw PyError("AttributeError", "'WaveWriter' object has no attribute 'num_written'");
-        std::string filename = outpath + default_name + std::to_string(*num_written) + extension;
+    auto length = static_cast<long long>(aLengthValue);
+    mUsb.Mount();
+    if (mUsb.IsUsbMounted()) {
+        NLOG(mLog, INFO, "USB Mounted, proceeding");
+        if (!numWritten) throw PyError("AttributeError", "'WaveWriter' object has no attribute 'num_written'");
+        std::string filename = outpath + defaultName + std::to_string(*numWritten) + extension;
         const int sampwidth = pcm16 ? 2 : 4;
         if (length > 0) {
             DiskSpace disk = statvfs("/mnt/memory");
             unsigned long long bytesToWrite = static_cast<unsigned long long>(length) * nchannels * sampwidth;
-            unsigned long long bytesAvailable = disk.f_bsize * disk.f_bfree;
-            NLOG(log_, INFO, "Calculated length: %lld", length);
+            unsigned long long bytesAvailable = disk.fBsize * disk.fBfree;
+            NLOG(mLog, INFO, "Calculated length: %lld", length);
             if (bytesToWrite < bytesAvailable) {
                 // datal[idx:end] as numpy slices: never past the end.
-                size_t nl = std::min<size_t>(datal.size(), length), nr = std::min<size_t>(datar.size(), length);
+                size_t nl = std::min<size_t>(aDatal.size(), length), nr = std::min<size_t>(aDatar.size(), length);
                 std::FILE *out = nl == nr ? std::fopen(filename.c_str(), "wb") : nullptr;
                 if (out) {
-                    NLOG(log_, INFO, "Writing Audio File. . . ");
+                    NLOG(mLog, INFO, "Writing Audio File. . . ");
                     uint32_t dataBytes = static_cast<uint32_t>(nl * nchannels * sampwidth);
                     std::string header;
                     header += "RIFF";
-                    le32(header, 36 + dataBytes);
+                    Le32(header, 36 + dataBytes);
                     header += "WAVEfmt ";
-                    le32(header, 16);
-                    le16(header, pcm16 ? 1 : 3);  // PCM, IEEE float
-                    le16(header, nchannels);
-                    le32(header, framerate);
-                    le32(header, framerate * nchannels * sampwidth);
-                    le16(header, nchannels * sampwidth);
-                    le16(header, sampwidth * 8);
+                    Le32(header, 16);
+                    Le16(header, pcm16 ? 1 : 3);  // PCM, IEEE float
+                    Le16(header, nchannels);
+                    Le32(header, framerate);
+                    Le32(header, framerate * nchannels * sampwidth);
+                    Le16(header, nchannels * sampwidth);
+                    Le16(header, sampwidth * 8);
                     if (!pcm16) {
                         // A float file has a fact chunk: its frames (some readers need it).
                         header += "fact";
-                        le32(header, 4);
-                        le32(header, static_cast<uint32_t>(nl));
+                        Le32(header, 4);
+                        Le32(header, static_cast<uint32_t>(nl));
                     }
                     header += "data";
-                    le32(header, dataBytes);
+                    Le32(header, dataBytes);
                     // RIFF's size: everything after its first 8 bytes.
                     uint32_t riff = static_cast<uint32_t>(header.size() - 8 + dataBytes);
                     for (int k = 0; k < 4; ++k) header[4 + k] = static_cast<char>((riff >> (8 * k)) & 0xff);
@@ -112,49 +110,49 @@ bool WaveWriter::WriteStereoWaveFile(const std::vector<double> &datal, const std
                     if (pcm16) {
                         std::vector<int16_t> frames(2 * nl);
                         for (size_t i = 0; i < nl; ++i) {
-                            frames[2 * i] = sampleToInt16(datal[i]);
-                            frames[2 * i + 1] = sampleToInt16(datar[i]);
+                            frames[2 * i] = SampleToInt16(aDatal[i]);
+                            frames[2 * i + 1] = SampleToInt16(aDatar[i]);
                         }
                         ok = ok && std::fwrite(frames.data(), sizeof(int16_t), frames.size(), out) == frames.size();
                     } else {
                         std::vector<float> frames(2 * nl);
                         for (size_t i = 0; i < nl; ++i) {
-                            frames[2 * i] = static_cast<float>(datal[i]);
-                            frames[2 * i + 1] = static_cast<float>(datar[i]);
+                            frames[2 * i] = static_cast<float>(aDatal[i]);
+                            frames[2 * i + 1] = static_cast<float>(aDatar[i]);
                         }
                         ok = ok && std::fwrite(frames.data(), sizeof(float), frames.size(), out) == frames.size();
                     }
                     ok = std::fclose(out) == 0 && ok;
                     if (ok) {
-                        NLOG(log_, INFO, "Done.");
-                        *num_written += 1;
+                        NLOG(mLog, INFO, "Done.");
+                        *numWritten += 1;
                         try {
-                            writeCount();
+                            WriteCount();
                             success = true;
                         } catch (const PyError &) {
-                            NLOG(log_, ERROR, "Could not write file!");
+                            NLOG(mLog, ERROR, "Could not write file!");
                             std::remove(filename.c_str());
                         }
                     } else {
-                        NLOG(log_, ERROR, "Could not write file!");
+                        NLOG(mLog, ERROR, "Could not write file!");
                         std::remove(filename.c_str());
                     }
                 } else {
                     // A half-written file is copied in from the stick at the
                     // next boot and Csound crashes on it.
-                    NLOG(log_, ERROR, "Could not write file!");
+                    NLOG(mLog, ERROR, "Could not write file!");
                     std::remove(filename.c_str());
                 }
             } else {
-                NLOG(log_, WARNING, "Not enough room to write file.");
+                NLOG(mLog, WARNING, "Not enough room to write file.");
             }
         } else {
-            NLOG(log_, WARNING, "Buffer is empty. Nothing valuable to write.");
+            NLOG(mLog, WARNING, "Buffer is empty. Nothing valuable to write.");
         }
     } else {
-        NLOG(log_, WARNING, "No USB Present -- not storing buffer");
+        NLOG(mLog, WARNING, "No USB Present -- not storing buffer");
     }
-    usb_.umount();
+    mUsb.Umount();
     return success;
 }
 

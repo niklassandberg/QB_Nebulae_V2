@@ -8,18 +8,18 @@ namespace neb {
 
 class EncoderWorker {
 public:
-    EncoderWorker(int pin_a, int pin_b) {
-        nebio::inputs();
-        id_ = nebio::encoder_id(pin_a, pin_b);
-        if (id_ < 0) NLOG(log_, ERROR, "No nebio encoder on pins %d/%d", pin_a, pin_b);
+    EncoderWorker(int aPinA, int aPinB) {
+        nebio::Inputs();
+        mId = nebio::encoder_id(aPinA, aPinB);
+        if (mId < 0) NLOG(mLog, ERROR, "No nebio encoder on pins %d/%d", aPinA, aPinB);
     }
-    void start() {}
-    void stop() {}
-    int get_steps() { return id_ < 0 ? 0 : nebio::encoder_steps(id_); }
+    void Start() {}
+    void Stop() {}
+    int GetSteps() { return mId < 0 ? 0 : nebio::encoder_steps(mId); }
 
 private:
-    int id_ = -1;
-    Logger log_{"Worker"};
+    int mId = -1;
+    Logger mLog{"Worker"};
 };
 
 }  // namespace neb

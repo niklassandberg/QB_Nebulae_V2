@@ -1,4 +1,4 @@
-// configsettings.py: the config settings, "key=value" lines in CONFIG_FILE:
+// configsettings.py: the config settings, "key=value" lines in gConfigFile:
 //   power_regulator=off    off | yield | shell | nohlt (nohlt: the Pi restarts)
 //   no_pwm=off             file and freeze LEDs without PWM
 //   led_stagger=on
@@ -12,9 +12,14 @@
 //   gate_interrupts=off    off: gates polled with a Schmitt trigger hold-off; on: interrupts
 //   gate_holdoff_ms=5.0    0-100, only with gate_interrupts=off
 //   buffer_16bit=off       the record buffer's WAV: off 32-bit float (as Csound has it), on 16-bit
+//   button_combo=file,record  1-3 buttons pressed in this order and held: the input level,
+//                          the alt reset and the instr selector (record, file, source, reset, freeze)
+//   selector_combo=file,record,source  0-3 buttons pressed in this order: the instr selector at
+//                          once; empty = none; not the same as button_combo
 // A missing or invalid value keeps its default.
 #pragma once
 
+#include <atomic>
 #include <condition_variable>
 #include <deque>
 #include <functional>
@@ -26,38 +31,47 @@
 #include <tuple>
 #include <vector>
 
-#include "pyvalue.h"
+#include "textnum.h"
 
 namespace neb {
 
 namespace config {
-extern std::string CONFIG_FILE;
-extern std::string SCRIPTS_DIR;
-extern std::string QUIET_SCRIPT;
-extern std::string WIFI_SCRIPT;
-extern std::string CMDLINE;
+extern std::string gConfigFile;
+extern std::string gScriptsDir;
+extern std::string gQuietScript;
+extern std::string gWifiScript;
+extern std::string gCmdline;
 // Changes from the web page (NebFile /config). Nebulae applies them: it owns
 // the LEDs, the scripts and the restart, and a direct file write would be
 // overwritten by its next save.
-extern std::string REQUEST_FILE;
-extern std::function<bool()> kernelHasNohlt;  // "nohlt" in /proc/cmdline
+extern std::string gRequestFile;
+extern std::function<bool()> gKernelHasNohlt;  // "nohlt" in /proc/cmdline
+// The same as BUTTON_COMBO_DEFAULT in the web page's configsettings.py.
+extern std::string gButtonComboDefault;
+// The same as SELECTOR_COMBO_DEFAULT there.
+extern std::string gSelectorComboDefault;
 
-constexpr double GATE_HOLDOFF_DEFAULT_MS = 5.0;
-constexpr double GATE_HOLDOFF_MAX_MS = 100.0;
-constexpr int SCAN_HZ_MIN = 100, SCAN_HZ_MAX = 2000;  // nebio's limits (inputs.cpp)
-extern const std::vector<std::string> POWER_REGULATOR;
-extern const std::vector<std::string> ON_OFF;
-extern const std::vector<std::string> NEBIO_RATES;
-extern const std::vector<std::string> LOG_LEVELS;
+constexpr double kGateHoldoffDefaultMs = 5.0;
+constexpr double kGateHoldoffMaxMs = 100.0;
+constexpr int kScanHzMin = 100, kScanHzMax = 2000;  // nebio's limits (inputs.cpp)
+extern const std::vector<std::string> kPowerRegulator;
+extern const std::vector<std::string> kButtons;  // the names button_combo takes
+// A button combination's text checked and tidied (" reset , file" -> "reset,file"):
+// 1-3 known buttons, none twice; nullopt if not.
+std::optional<std::string> ParseButtonCombo(const std::string &aText);
+// The same, and empty (no combination) is valid too.
+std::optional<std::string> ParseSelectorCombo(const std::string &aText);
+extern const std::vector<std::string> kOnOff;
+extern const std::vector<std::string> kNebioRates;
+extern const std::vector<std::string> kLogLevels;
 
 using Request = std::map<std::string, std::string>;  // key: its checked text (on/off for a switch)
 
 // The valid settings of values (key: text), as setter arguments.
-Request checkedRequest(const std::map<std::string, std::string> &values);
-Request writeRequest(const std::map<std::string, std::string> &values);
-Request takeRequest();
-std::optional<double> holdoff(const std::optional<std::string> &text);  // _holdoff()
-long long rate(const std::optional<std::string> &text, long long def);  // _rate()
+Request CheckedRequest(const std::map<std::string, std::string> &aValues);
+Request TakeRequest();
+std::optional<double> Holdoff(const std::optional<std::string> &aText);  // _holdoff()
+long long Rate(const std::optional<std::string> &aText, long long aDef);  // _rate()
 }  // namespace config
 
 // A job for the background thread: a script command, or _syncCmdline.
@@ -69,80 +83,90 @@ class ConfigSettings {
 public:
     ConfigSettings();
     ~ConfigSettings();
-    void load();
+    void Load();
 
     // Locked: the web page, the UI and the job thread use one ConfigSettings.
-    std::string powerRegulator() const { return locked(powerRegulator_); }
-    bool powerNeedsRestart() const { return wantNohlt() != config::kernelHasNohlt(); }
-    bool noPwm() const { return locked(noPwm_); }
-    bool ledStagger() const { return locked(ledStagger_); }
-    bool servicesQuiet() const { return locked(servicesQuiet_); }
-    bool wifiOn() const { return locked(wifiOn_); }
-    double ledDim() const { return locked(ledDim_); }
-    std::string logLevel() const { return locked(logLevel_); }
-    long long nebioScanHz() const { return locked(nebioScanHz_); }
-    long long nebioDigitalHz() const { return locked(nebioDigitalHz_); }
-    long long nebioAdcHz() const { return locked(nebioAdcHz_); }
-    bool nebioFastGpio() const { return locked(nebioFastGpio_); }
-    long long csoundRtPriority() const { return locked(csoundRtPriority_); }
-    bool gateInterrupts() const { return locked(gateInterrupts_); }
-    bool buffer16Bit() const { return locked(buffer16Bit_); }
-    double gateHoldoffMs() const { return locked(gateHoldoffMs_); }
+    std::string PowerRegulator() const { return Locked(mPowerRegulator); }
+    bool PowerNeedsRestart() const { return WantNohlt() != config::gKernelHasNohlt(); }
+    bool NoPwm() const { return Locked(mNoPwm); }
+    bool LedStagger() const { return Locked(mLedStagger); }
+    bool ServicesQuiet() const { return Locked(mServicesQuiet); }
+    bool WifiOn() const { return Locked(mWifiOn); }
+    double LedDim() const { return Locked(mLedDim); }
+    std::string LogLevelName() const { return Locked(mLogLevel); }
+    long long NebioScanHz() const { return Locked(mNebioScanHz); }
+    long long NebioDigitalHz() const { return Locked(mNebioDigitalHz); }
+    long long NebioAdcHz() const { return Locked(mNebioAdcHz); }
+    bool NebioFastGpio() const { return Locked(mNebioFastGpio); }
+    long long CsoundRtPriority() const { return Locked(mCsoundRtPriority); }
+    bool GateInterrupts() const { return Locked(mGateInterrupts); }
+    bool Buffer16Bit() const { return Locked(mBuffer16Bit); }
+    std::string ButtonCombo() const { return Locked(mButtonCombo); }
+    std::string SelectorCombo() const { return Locked(mSelectorCombo); }
+    // Grows with every saved change: a reader sees cheaply that a setting changed.
+    unsigned Generation() const { return mGeneration.load(); }
+    double GateHoldoffMs() const { return Locked(mGateHoldoffMs); }
 
-    void applyAtStart();
-    bool setPowerRegulator(const std::string &value);  // true: the Pi must restart
-    void setNoPwm(bool on);
-    void setBuffer16Bit(bool on);
-    void setLedStagger(bool on);
-    void setServicesQuiet(bool on);
-    void setWifiOn(bool on);
-    void setLedDim(double value);
-    void setNebioFastGpio(bool on);
-    void setGateInterrupts(bool on);
-    void setGateHoldoffMs(double ms);
+    void ApplyAtStart();
+    bool SetPowerRegulator(const std::string &aValue);  // true: the Pi must restart
+    void SetNoPwm(bool aOn);
+    void SetBuffer16Bit(bool aOn);
+    // False (nothing changed) if aText is not a valid combination.
+    bool SetButtonCombo(const std::string &aText);
+    bool SetSelectorCombo(const std::string &aText);
+    void SetLedStagger(bool aOn);
+    void SetServicesQuiet(bool aOn);
+    void SetWifiOn(bool aOn);
+    void SetLedDim(double aValue);
+    void SetNebioFastGpio(bool aOn);
+    void SetGateInterrupts(bool aOn);
+    void SetGateHoldoffMs(double aMs);
     // Missing ones keep their value. Returns the saved (scan, digital, adc).
     // None: the rate stays.
-    std::tuple<long long, long long, long long> setNebioRates(std::optional<long long> scan = std::nullopt,
-                                                              std::optional<long long> digital = std::nullopt,
-                                                              std::optional<long long> adc = std::nullopt);
-    void syncCmdline();
-    void waitUntilApplied();
+    std::tuple<long long, long long, long long> SetNebioRates(std::optional<long long> aScan = std::nullopt,
+                                                              std::optional<long long> aDigital = std::nullopt,
+                                                              std::optional<long long> aAdc = std::nullopt);
+    void SyncCmdline();
+    void WaitUntilApplied();
 
     // Tests: jobs go here instead of the background thread.
     std::function<void(const ConfigJob &)> runInBackgroundHook;
 
 private:
     template <class T>
-    T locked(const T &field) const {
-        std::lock_guard<std::mutex> lock(mutex_);
-        return field;
+    T Locked(const T &aField) const {
+        std::lock_guard<std::mutex> lock(mMutex);
+        return aField;
     }
-    bool wantNohlt() const { return locked(powerRegulator_) == "nohlt"; }
-    void save();  // called with mutex_ held
-    void runInBackground(ConfigJob job);
-    void worker();
+    bool WantNohlt() const { return Locked(mPowerRegulator) == "nohlt"; }
+    void Save();  // called with mMutex held
+    void RunInBackground(ConfigJob aJob);
+    void Worker();
 
-    std::string powerRegulator_ = "off";
-    bool noPwm_ = false, ledStagger_ = true, servicesQuiet_ = false, wifiOn_ = false;
-    double ledDim_ = 1.0;
-    std::string logLevel_ = "INFO";
-    long long nebioScanHz_ = 1200, nebioDigitalHz_ = 400, nebioAdcHz_ = 400;
-    bool nebioFastGpio_ = false;
-    long long csoundRtPriority_ = 70;  // below jackd's 75
-    bool gateInterrupts_ = false;
-    bool buffer16Bit_ = false;
-    double gateHoldoffMs_ = config::GATE_HOLDOFF_DEFAULT_MS;
+    std::string mPowerRegulator = "off";
+    bool mNoPwm = false, mLedStagger = true, mServicesQuiet = false, mWifiOn = false;
+    double mLedDim = 1.0;
+    std::string mLogLevel = "INFO";
+    long long mNebioScanHz = 1200, mNebioDigitalHz = 400, mNebioAdcHz = 400;
+    bool mNebioFastGpio = false;
+    long long mCsoundRtPriority = 70;  // below jackd's 75
+    bool mGateInterrupts = false;
+    bool mBuffer16Bit = false;
+    std::string mButtonCombo = config::gButtonComboDefault;
+    std::string mSelectorCombo = config::gSelectorComboDefault;
+    std::atomic<unsigned> mGeneration{0};
+    double mGateHoldoffMs = config::kGateHoldoffDefaultMs;
 
-    mutable std::mutex mutex_;
-    std::mutex cmdlineMutex_;  // syncCmdline: the job thread and setPowerRegulator
-    std::mutex jobsMutex_;
-    std::condition_variable jobsCv_;
-    std::deque<ConfigJob> jobs_;
-    int pending_ = 0;
-    bool started_ = false, stop_ = false;
-    std::thread thread_;
+    mutable std::mutex mMutex;
+    std::mutex mCmdlineMutex;  // syncCmdline: the job thread and setPowerRegulator
+    std::mutex mJobsMutex;
+    std::condition_variable mJobsCv;
+    std::deque<ConfigJob> mJobs;
+    int mPending = 0;
+    bool mStarted = false, mStop = false;
+    std::thread mThread;
 };
 
-ConfigSettings &configSettings();  // the module's configSettings
+ConfigSettings &TheConfigSettings();  // the module's configSettings
 
 }  // namespace neb

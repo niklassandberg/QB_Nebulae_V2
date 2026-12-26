@@ -13,25 +13,25 @@ class NebLogger {
 public:
     NebLogger();
 
-    void spill_basic_info();
-    void write_info(const std::string &path);
-    std::string cpu_data();
-    void check_usb_status();
-    void mount_usb();
-    void unmount_usb();
-    void acquireSystemData();
-    std::string getTimeStamp();
+    void SpillBasicInfo();
+    void WriteInfo(const std::string &aPath);
+    std::string CpuData();
+    void CheckUsbStatus();
+    void MountUsb();
+    void UnmountUsb();
+    void AcquireSystemData();
+    std::string GetTimeStamp();
 
-    bool usb_status = false;
-    bool write_local = true;  // requires remount
-    bool write_remote = true;
-    std::vector<std::pair<std::string, std::string>> system_data;
+    bool usbStatus = false;
+    bool writeLocal = true;  // requires remount
+    bool writeRemote = true;
+    std::vector<std::pair<std::string, std::string>> systemData;
     std::string localpath = "/home/alarm/QB_Nebulae_V2/Code/log/neb_log.txt";
     std::string remotepath = "/mnt/memory/neb_log.txt";
 };
 
 // The output of a shell command (subprocess.run(...).stdout), "" when it
 // cannot run.
-std::string commandOutput(const std::string &command);
+std::string CommandOutput(const std::string &aCommand);
 
 }  // namespace neb

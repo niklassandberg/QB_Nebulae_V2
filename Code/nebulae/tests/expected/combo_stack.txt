@@ -1,0 +1,160 @@
+L13 None
+L15 asound snd_mixer_open(&,n:0)
+L15 asound snd_mixer_attach(None,s:hw:sndrpiproto)
+L15 asound snd_mixer_selem_register(None,None,None)
+L15 asound snd_mixer_load(None)
+L15 asound snd_mixer_find_selem(None,s:Capture)
+L15 asound snd_mixer_selem_id_malloc(&)
+L15 asound snd_mixer_selem_id_set_name(None,s:Output Mixer HiFi)
+L15 asound snd_mixer_selem_id_set_index(None,n:0)
+L15 asound snd_mixer_find_selem(None,None)
+L15 asound snd_mixer_selem_set_capture_volume(n:1234,n:0,n:23)
+L15 asound snd_mixer_selem_set_capture_volume(n:1234,n:1,n:23)
+L15 None
+L19 None
+L20 n:0
+L23 None
+L25 None
+L26 n:1
+L27 call inputs_init()
+L27 call set_input_rates(n:1200,n:400,n:400)
+L27 call input_scan_hz()
+L27 call input_digital_hz()
+L27 call input_adc_hz()
+L27 call set_gate_holdoff_us(n:5000)
+L27 call set_gate_interrupts(n:0)
+L27 call gate_interrupts()
+L27 call encoder_set_click(n:1,n:0)
+L27 call encoder_set_click(n:0,n:0)
+L27 call led_clear_sc()
+L27 call engine_set(n:2,s:/st)
+L27 call osc_open(n:3022)
+L27 call osc_send_float(s:/st/save,n:1)
+L27 call osc_send_float(s:/speed,n:0.625)
+L27 call osc_send_float(s:/pitch,n:0.6)
+L27 call osc_send_float(s:/start,n:0)
+L27 call osc_send_float(s:/size,n:0)
+L27 call osc_send_float(s:/blend,n:0)
+L27 call osc_send_float(s:/density,n:0)
+L27 call osc_send_float(s:/overlap,n:0)
+L27 call osc_send_float(s:/window,n:0)
+L27 call osc_send_float(s:/reset,n:0)
+L27 call osc_send_float(s:/freeze,n:0)
+L27 call osc_send_float(s:/record,n:0)
+L27 call osc_send_float(s:/file,n:0)
+L27 call osc_send_float(s:/st/source,n:0)
+L27 call osc_send_float(s:/filestate,n:0)
+L27 call osc_send_float(s:/sourcegate,n:0)
+L27 call osc_send_float(s:/st/x,n:0.5)
+L27 call osc_send_float(s:/speed,n:1)
+L27 call osc_send_float(s:/pitch,n:1.3)
+L27 call osc_send_float(s:/start,n:1)
+L27 call osc_send_float(s:/size,n:0.5514)
+L27 call osc_send_float(s:/blend,n:0.5514)
+L27 call osc_send_float(s:/density,n:0.5514)
+L27 call osc_send_float(s:/overlap,n:0.5514)
+L27 call osc_send_float(s:/window,n:0.5514)
+L27 call osc_send_float(s:/size,n:0.6996)
+L27 call osc_send_float(s:/blend,n:0.6996)
+L27 call osc_send_float(s:/density,n:0.6996)
+L27 call osc_send_float(s:/overlap,n:0.6996)
+L27 call osc_send_float(s:/window,n:0.6996)
+L27 call osc_send_float(s:/size,n:0.7989)
+L27 call osc_send_float(s:/blend,n:0.7989)
+L27 call osc_send_float(s:/density,n:0.7989)
+L27 call osc_send_float(s:/overlap,n:0.7989)
+L27 call osc_send_float(s:/window,n:0.7989)
+L27 call osc_send_float(s:/st/source,n:1)
+L31 None
+L33 None
+L34 s:secondary controls
+L37 None
+L39 None
+L40 s:programs
+L41 n:1
+L45 None
+L48 None
+L49 n:100
+L50 [s:source+file,n:100,n:0,[[s:/st/x,n:0.5]],n:0]
+L53 None
+L54 n:1
+L55 n:1
+L56 [None,n:1,n:0,[[s:/st/x,n:0.5]],n:0]
+L59 None
+L60 n:100
+L61 [s:source+file,n:100,n:0,[[s:/st/x,n:0.5]],n:0]
+L64 None
+L65 n:-1
+L66 n:1
+L67 s:programs
+L68 call osc_send_float(s:/size,n:0.8654)
+L68 call osc_send_float(s:/blend,n:0.8654)
+L68 call osc_send_float(s:/density,n:0.8654)
+L68 call osc_send_float(s:/overlap,n:0.8654)
+L68 call osc_send_float(s:/window,n:0.8654)
+L68 call encoder_set_click(n:1,n:0)
+L68 call encoder_set_click(n:0,n:0)
+L68 call osc_send_float(s:/st/save,n:1)
+L68 call osc_send_float(s:/size,n:0.91)
+L68 call osc_send_float(s:/blend,n:0.91)
+L68 call osc_send_float(s:/density,n:0.91)
+L68 call osc_send_float(s:/overlap,n:0.91)
+L68 call osc_send_float(s:/window,n:0.91)
+L68 call osc_send_float(s:/speed_alt,n:0)
+L68 call osc_send_float(s:/pitch_alt,n:0)
+L68 call osc_send_float(s:/start_alt,n:0)
+L68 call osc_send_float(s:/size_alt,n:0)
+L68 call osc_send_float(s:/blend_alt,n:0)
+L68 call osc_send_float(s:/density_alt,n:0)
+L68 call osc_send_float(s:/overlap_alt,n:0)
+L68 call osc_send_float(s:/window_alt,n:0)
+L68 call osc_send_float(s:/reset_alt,n:0)
+L68 call osc_send_float(s:/freeze_alt,n:0)
+L68 call osc_send_float(s:/source_alt,n:0)
+L68 call osc_send_float(s:/record_alt,n:0)
+L68 call osc_send_float(s:/file_alt,n:0)
+L68 call osc_open(n:3022)
+L68 call osc_send_float(s:/st/save,n:1)
+L68 call osc_send_float(s:/size,n:0.9399)
+L68 call osc_send_float(s:/blend,n:0.9399)
+L68 call osc_send_float(s:/density,n:0.9399)
+L68 call osc_send_float(s:/overlap,n:0.9399)
+L68 call osc_send_float(s:/window,n:0.9399)
+L68 call osc_send_float(s:/size,n:0.9599)
+L68 call osc_send_float(s:/blend,n:0.9599)
+L68 call osc_send_float(s:/density,n:0.9599)
+L68 call osc_send_float(s:/overlap,n:0.9599)
+L68 call osc_send_float(s:/window,n:0.9599)
+L68 call osc_send_float(s:/size,n:0.9733)
+L68 call osc_send_float(s:/blend,n:0.9733)
+L68 call osc_send_float(s:/density,n:0.9733)
+L68 call osc_send_float(s:/overlap,n:0.9733)
+L68 call osc_send_float(s:/window,n:0.9733)
+L68 call osc_send_float(s:/size,n:0.9823)
+L68 call osc_send_float(s:/blend,n:0.9823)
+L68 call osc_send_float(s:/density,n:0.9823)
+L68 call osc_send_float(s:/overlap,n:0.9823)
+L68 call osc_send_float(s:/window,n:0.9823)
+L68 call osc_send_float(s:/size,n:0.9883)
+L68 call osc_send_float(s:/blend,n:0.9883)
+L68 call osc_send_float(s:/density,n:0.9883)
+L68 call osc_send_float(s:/overlap,n:0.9883)
+L68 call osc_send_float(s:/window,n:0.9883)
+L68 call osc_send_float(s:/size,n:1)
+L68 call osc_send_float(s:/blend,n:1)
+L68 call osc_send_float(s:/density,n:1)
+L68 call osc_send_float(s:/overlap,n:1)
+L68 call osc_send_float(s:/window,n:1)
+L73 None
+L76 None
+L78 None
+L79 s:secondary controls
+L82 None
+L85 None
+L86 n:1
+L89 None
+L90 s:programs
+L94 None
+L97 None
+L98 n:-1
+L101 None

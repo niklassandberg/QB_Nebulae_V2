@@ -13,7 +13,9 @@ L13 s:<7>STATS [c.py:1]: stats line
 L14 s:WARNING [ui.py:3]: not\njournal
 L15 s:<6>Level 25 [ui.py:3]: odd level
 L16 s:<2>CRITICAL [ui.py:3]: trailing
+L18 None
 L19 n:0.33
+L21 None
 L22 s:0.25
 L23 s:0.25
 L24 s:0.5
@@ -28,11 +30,11 @@ L32 n:1.5
 L33 n:0.33
 L34 s:1
 L35 s:yes
-L37 E
-L39 E
-L41 E
-L43 E
-L45 E
+L37 s:MissingSectionHeaderError: analog=1
+L39 s:DuplicateOptionError: x
+L41 s:DuplicateSectionError: a
+L43 s:ParsingError: novalue
+L45 s:ParsingError: =5
 L50 n:1
 L52 n:0
 L53 n:0.75
@@ -42,6 +44,5 @@ L57 n:0.2
 L59 n:0.5
 L60 n:0.6949
 L61 n:1.0049
-L62 E
 L65 n:0
 L66 n:0.33

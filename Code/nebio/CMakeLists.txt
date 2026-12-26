@@ -25,7 +25,9 @@ add_library(nebio SHARED
   src/gpiomem.cpp
   src/adc.cpp
   src/inputs.cpp
+  src/inputlogic.cpp
   src/leds.cpp
+  src/ledlogic.cpp
   src/links.cpp
   src/cardclip.cpp
 )

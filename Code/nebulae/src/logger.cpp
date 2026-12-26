@@ -6,15 +6,15 @@
 #include <fstream>
 
 #include "posix_compat.h"
-#include "pyvalue.h"
+#include "textnum.h"
 #include "settings.h"
 #include "textfile.h"
 
 namespace neb {
 
-std::string commandOutput(const std::string &command) {
+std::string CommandOutput(const std::string &aCommand) {
     std::string out;
-    FILE *pipe = popen(command.c_str(), "r");
+    FILE *pipe = popen(aCommand.c_str(), "r");
     if (!pipe) return out;
     char buf[512];
     size_t n;
@@ -23,103 +23,103 @@ std::string commandOutput(const std::string &command) {
     return out;
 }
 
-NebLogger::NebLogger() { acquireSystemData(); }
+NebLogger::NebLogger() { AcquireSystemData(); }
 
-void NebLogger::spill_basic_info() {
-    check_usb_status();
-    if (write_remote) {
-        mount_usb();
-        if (usb_status) {
-            write_info(remotepath);
-            unmount_usb();
+void NebLogger::SpillBasicInfo() {
+    CheckUsbStatus();
+    if (writeRemote) {
+        MountUsb();
+        if (usbStatus) {
+            WriteInfo(remotepath);
+            UnmountUsb();
         }
     }
-    if (write_local) {
-        mountFs("rw");
+    if (writeLocal) {
+        MountFs("rw");
         std::puts("Adding to Local Log");
-        write_info(localpath);
-        mountFs("ro");
+        WriteInfo(localpath);
+        MountFs("ro");
     }
 }
 
-void NebLogger::write_info(const std::string &path) {
-    std::string ts = getTimeStamp() + " --- ";
-    std::ofstream f(path, std::ios::binary | std::ios::app);
+void NebLogger::WriteInfo(const std::string &aPath) {
+    std::string ts = GetTimeStamp() + " --- ";
+    std::ofstream f(aPath, std::ios::binary | std::ios::app);
     if (!f) {
-        std::printf("Could not write log %s\n", path.c_str());
+        std::printf("Could not write log %s\n", aPath.c_str());
         return;
     }
-    for (auto &[key, value] : system_data) f << ts << key << ", " << pyRstrip(value) << "\n";
-    f << cpu_data();
+    for (auto &[key, value] : systemData) f << ts << key << ", " << Rstrip(value) << "\n";
+    f << CpuData();
 }
 
 // We'll log the cpu temp, and the amount of available memory
-std::string NebLogger::cpu_data() {
+std::string NebLogger::CpuData() {
     std::string out;
     try {
-        long long milli = std::stoll(textfile::read("/sys/class/thermal/thermal_zone0/temp"));
+        long long milli = std::stoll(textfile::Read("/sys/class/thermal/thermal_zone0/temp"));
         char line[64];
         std::snprintf(line, sizeof line, "CPU temp=%.1f'C\n", milli / 1000.0);
         out += line;
     } catch (const std::exception &) {
     }
-    out += commandOutput("free -h 2>/dev/null");
+    out += CommandOutput("free -h 2>/dev/null");
     return out;
 }
 
-void NebLogger::check_usb_status() {
-    usb_status = false;
+void NebLogger::CheckUsbStatus() {
+    usbStatus = false;
     std::ifstream f("/etc/mtab");
     std::string line;
     while (std::getline(f, line))
-        if (line.find("/mnt/memory") != std::string::npos) usb_status = true;
+        if (line.find("/mnt/memory") != std::string::npos) usbStatus = true;
 }
 
-void NebLogger::mount_usb() {
-    check_usb_status();
-    if (usb_status) {
+void NebLogger::MountUsb() {
+    CheckUsbStatus();
+    if (usbStatus) {
         std::puts("USB drive is already mounted");
         return;
     }
-    mountFs("rw");
+    MountFs("rw");
     std::puts("Mounting USB Device");
     // Left on: the file loader mounts right after and switches it off.
     std::system("bash /home/alarm/QB_Nebulae_V2/Code/scripts/usb_power.sh on");
     std::system("mount /dev/sda1 /mnt/memory");
-    check_usb_status();
-    if (usb_status) std::puts("USB drive is now mounted.");
-    mountFs("ro");
+    CheckUsbStatus();
+    if (usbStatus) std::puts("USB drive is now mounted.");
+    MountFs("ro");
 }
 
-void NebLogger::unmount_usb() {
-    check_usb_status();
-    if (!usb_status) {
+void NebLogger::UnmountUsb() {
+    CheckUsbStatus();
+    if (!usbStatus) {
         std::puts("USB drive is not mounted");
         return;
     }
-    mountFs("rw");
+    MountFs("rw");
     std::puts("Unmounting USB Device");
     std::system("umount /dev/sda1");
-    check_usb_status();
-    if (!usb_status) std::puts("USB drive is now safe to eject.");
-    mountFs("ro");
+    CheckUsbStatus();
+    if (!usbStatus) std::puts("USB drive is now safe to eject.");
+    MountFs("ro");
 }
 
-void NebLogger::acquireSystemData() {
+void NebLogger::AcquireSystemData() {
     try {
-        for (auto &line : textfile::lines("/home/alarm/QB_Nebulae_V2/Code/config.txt")) {
+        for (auto &line : textfile::Lines("/home/alarm/QB_Nebulae_V2/Code/config.txt")) {
             size_t eq = line.find('=');
             if (eq != std::string::npos) {
                 std::string value = line.substr(eq + 1);
                 value = value.substr(0, value.find('='));
                 std::string key = line.substr(0, eq);
                 bool found = false;
-                for (auto &kv : system_data)
+                for (auto &kv : systemData)
                     if (kv.first == key) {
                         kv.second = value;
                         found = true;
                     }
-                if (!found) system_data.emplace_back(key, value);
+                if (!found) systemData.emplace_back(key, value);
             } else {
                 std::puts("Invalid entry in config.txt:");
                 std::puts(line.c_str());
@@ -129,7 +129,7 @@ void NebLogger::acquireSystemData() {
     }
 }
 
-std::string NebLogger::getTimeStamp() {
+std::string NebLogger::GetTimeStamp() {
     std::time_t now = std::time(nullptr);
     std::tm utc{};
     gmtime_r(&now, &utc);

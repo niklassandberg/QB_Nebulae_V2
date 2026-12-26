@@ -34,28 +34,28 @@ namespace {
 
 // The stock rpi-proto driver plays only 48000 at the right speed; the
 // patched one (Resources/kernel/0002-*) runs all four.
-const char *PROTO_VERSION_FILE = "/sys/module/snd_soc_rpi_proto/version";
-const std::vector<int> PROTO_RATES = {8000, 32000, 48000, 96000};
+const char *gProtoVersionFile = "/sys/module/snd_soc_rpi_proto/version";
+const std::vector<int> kProtoRates = {8000, 32000, 48000, 96000};
 
-bool running(const char *pgrep) { return std::system(pgrep) == 0; }
+bool Running(const char *aPgrep) { return std::system(aPgrep) == 0; }
 
-std::string unit(const JackSettings &s) {
-    return "jack@" + std::to_string(std::get<0>(s)) + "-" + std::to_string(std::get<1>(s)) + "-" +
-           std::to_string(std::get<2>(s)) + ".service";
+std::string Unit(const JackSettings &aS) {
+    return "jack@" + std::to_string(std::get<0>(aS)) + "-" + std::to_string(std::get<1>(aS)) + "-" +
+           std::to_string(std::get<2>(aS)) + ".service";
 }
 
 // An OSC message with one int, as nebulae.py packs it by hand.
-void sendOscInt(int port, const std::string &address, int value) {
-    std::string msg = address;
+void SendOscInt(int aPort, const std::string &aAddress, int aValue) {
+    std::string msg = aAddress;
     msg.append(4 - msg.size() % 4, '\0');
     msg += std::string(",i\0\0", 4);
-    uint32_t be = htonl(static_cast<uint32_t>(value));
+    uint32_t be = htonl(static_cast<uint32_t>(aValue));
     msg.append(reinterpret_cast<const char *>(&be), 4);
     int sock = ::socket(AF_INET, SOCK_DGRAM, 0);
     if (sock < 0) return;
     sockaddr_in to{};
     to.sin_family = AF_INET;
-    to.sin_port = htons(static_cast<uint16_t>(port));
+    to.sin_port = htons(static_cast<uint16_t>(aPort));
     to.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     ::sendto(sock, msg.data(), msg.size(), 0, reinterpret_cast<sockaddr *>(&to), sizeof to);
     ::close(sock);
@@ -63,107 +63,107 @@ void sendOscInt(int port, const std::string &address, int value) {
 
 }  // namespace
 
-PiHost::PiHost() : csound_([this](const std::string &line) { NLOG(log_, INFO, "%s", line.c_str()); }) {
-    csound_.onPerformanceThread = [this] { setRealtime(); };
+PiHost::PiHost() : mCsound([this](const std::string &aLine) { NLOG(mLog, INFO, "%s", aLine.c_str()); }) {
+    mCsound.onPerformanceThread = [this] { SetRealtime(); };
 }
 
-std::vector<std::string> PiHost::csoundAudioOptions() {
+std::vector<std::string> PiHost::CsoundAudioOptions() {
     return {"-iadc:hw:0,0", "-odac:hw:0,0", "-+rtaudio=alsa"};
 }
 
-bool PiHost::startCsound(const std::vector<std::string> &options, const std::string &orc,
-                         const std::string &sco) {
-    return csound_.load("libcsound64.so") && csound_.start(options, orc, sco);
+bool PiHost::StartCsound(const std::vector<std::string> &aOptions, const std::string &aOrc,
+                         const std::string &aSco) {
+    return mCsound.Load("libcsound64.so") && mCsound.Start(aOptions, aOrc, aSco);
 }
 
 // At normal priority even SCHED_IDLE threads interrupt the performance
 // thread: dropouts on a Pi 3 while recording.
-void PiHost::setRealtime() {
-    int prio = static_cast<int>(configSettings().csoundRtPriority());
+void PiHost::SetRealtime() {
+    int prio = static_cast<int>(TheConfigSettings().CsoundRtPriority());
     if (prio == 0) return;
     sched_param param{};
     param.sched_priority = prio;
     int err = pthread_setschedparam(pthread_self(), SCHED_FIFO, &param);
     if (err == 0)
-        NLOG(log_, INFO, "Csound thread: real-time priority %d (SCHED_FIFO)", prio);
+        NLOG(mLog, INFO, "Csound thread: real-time priority %d (SCHED_FIFO)", prio);
     else
-        NLOG(log_, ERROR, "Csound thread: no real-time priority: %s", std::strerror(err));
+        NLOG(mLog, ERROR, "Csound thread: no real-time priority: %s", std::strerror(err));
 }
 
-std::vector<std::string> PiHost::pdCommand(const std::string &patch) {
+std::vector<std::string> PiHost::PdCommand(const std::string &aPatch) {
     std::vector<std::string> cmd = {"pd", "-jack", "-rt", "-callback", "-nogui"};
     for (const char *lib : {"else", "cyclone"}) {
         std::string libDir = std::string("/usr/lib/pd/extra/") + lib;
         std::error_code ec;
         if (fs::is_directory(libDir, ec)) cmd.insert(cmd.end(), {"-path", libDir, "-lib", lib});
     }
-    cmd.push_back(pdconvert::forNebulae(patch));
+    cmd.push_back(pdconvert::ForNebulae(aPatch));
     return cmd;
 }
 
-bool PiHost::startProcess(const std::vector<std::string> &command) {
+bool PiHost::StartProcess(const std::vector<std::string> &aCommand) {
     std::vector<char *> argv;
-    for (auto &word : command) argv.push_back(const_cast<char *>(word.c_str()));
+    for (auto &word : aCommand) argv.push_back(const_cast<char *>(word.c_str()));
     argv.push_back(nullptr);
     pid_t pid;
     if (posix_spawnp(&pid, argv[0], nullptr, nullptr, argv.data(), environ) != 0) return false;
-    engine_ = pid;
+    mEngine = pid;
     return true;
 }
 
-bool PiHost::processRunning() {
-    if (engine_ < 0) return false;
-    if (waitpid(engine_, nullptr, WNOHANG) == 0) return true;
-    engine_ = -1;
+bool PiHost::ProcessRunning() {
+    if (mEngine < 0) return false;
+    if (waitpid(mEngine, nullptr, WNOHANG) == 0) return true;
+    mEngine = -1;
     return false;
 }
 
 // terminate(), after 4 s kill().
-void PiHost::stopProcess() {
-    if (!processRunning()) return;
-    kill(engine_, SIGTERM);
+void PiHost::StopProcess() {
+    if (!ProcessRunning()) return;
+    kill(mEngine, SIGTERM);
     for (int i = 0; i < 40; ++i) {
-        if (waitpid(engine_, nullptr, WNOHANG) != 0) {
-            engine_ = -1;
+        if (waitpid(mEngine, nullptr, WNOHANG) != 0) {
+            mEngine = -1;
             return;
         }
         usleep(100000);
     }
-    NLOG(log_, ERROR, "The engine did not stop in time, killing it");
-    kill(engine_, SIGKILL);
-    waitpid(engine_, nullptr, 0);
-    engine_ = -1;
+    NLOG(mLog, ERROR, "The engine did not stop in time, killing it");
+    kill(mEngine, SIGKILL);
+    waitpid(mEngine, nullptr, 0);
+    mEngine = -1;
 }
 
-bool PiHost::udpPortBusy(int port) {
+bool PiHost::UdpPortBusy(int aPort) {
     char local[16];
-    std::snprintf(local, sizeof local, ":%04X", port);
-    return udpTableHasPort("/proc/net/udp", local) || udpTableHasPort("/proc/net/udp6", local);
+    std::snprintf(local, sizeof local, ":%04X", aPort);
+    return UdpTableHasPort("/proc/net/udp", local) || UdpTableHasPort("/proc/net/udp6", local);
 }
 
 // A scsynth killed by jackd is never rebooted by sclang: the next SC
 // instrument would stay silent.
-void PiHost::quitScsynth() {
-    if (!running("pgrep -x scsynth > /dev/null")) return;
-    NLOG(log_, INFO, "scsynth still runs on jackd: asking sclang to quit it");
-    sendOscInt(SCLANG_PORT, "/sclang/quit", 0);
+void PiHost::QuitScsynth() {
+    if (!Running("pgrep -x scsynth > /dev/null")) return;
+    NLOG(mLog, INFO, "scsynth still runs on jackd: asking sclang to quit it");
+    SendOscInt(kSclangPort, "/sclang/quit", 0);
     for (int i = 0; i < 50; ++i) {
-        if (!running("pgrep -x scsynth > /dev/null")) return;
+        if (!Running("pgrep -x scsynth > /dev/null")) return;
         usleep(100000);
     }
-    NLOG(log_, WARNING, "scsynth did not quit within 5 s");
+    NLOG(mLog, WARNING, "scsynth did not quit within 5 s");
 }
 
-std::vector<int> PiHost::cardRates() {
+std::vector<int> PiHost::CardRates() {
     try {
-        if (strip(textfile::read(PROTO_VERSION_FILE)) == "nebulae-rates-1") return PROTO_RATES;
+        if (Strip(textfile::Read(gProtoVersionFile)) == "nebulae-rates-1") return kProtoRates;
     } catch (const PyError &) {
     }
-    return {DEFAULT_SAMPLE_RATE};
+    return {kDefaultSampleRate};
 }
 
-std::optional<JackSettings> PiHost::runningJack() {
-    std::istringstream out(commandOutput(
+std::optional<JackSettings> PiHost::RunningJack() {
+    std::istringstream out(CommandOutput(
         "systemctl list-units --plain --no-legend --state=active 'jack@*.service' 2>/dev/null"));
     std::string line;
     while (std::getline(out, line)) {
@@ -178,109 +178,109 @@ std::optional<JackSettings> PiHost::runningJack() {
         std::istringstream fields(name.substr(head.size(), name.size() - head.size() - tail.size()));
         std::string field;
         while (std::getline(fields, field, '-')) {
-            auto v = pyInt(field);
+            auto v = ParseInt(field);
             if (!v) return std::nullopt;
             values.push_back(static_cast<int>(*v));
         }
         if (values.empty()) return std::nullopt;
-        return JackSettings{values[0], values.size() > 1 ? values[1] : DEFAULT_NPERIODS,
-                            values.size() > 2 ? values[2] : DEFAULT_SAMPLE_RATE};
+        return JackSettings{values[0], values.size() > 1 ? values[1] : kDefaultNperiods,
+                            values.size() > 2 ? values[2] : kDefaultSampleRate};
     }
     return std::nullopt;
 }
 
-void PiHost::startJack(const JackSettings &settings) {
-    auto current = runningJack();
-    if (current == settings) return;
-    if (current || running("pgrep jackd > /dev/null 2>&1")) {
-        NLOG(log_, INFO, "jackd %s -> %s: restarting jackd", current ? unit(*current).c_str() : "running",
-             unit(settings).c_str());
-        quitScsynth();
-        stopJack();
-        waitForJackToDie();
+void PiHost::StartJack(const JackSettings &aSettings) {
+    auto current = RunningJack();
+    if (current == aSettings) return;
+    if (current || Running("pgrep jackd > /dev/null 2>&1")) {
+        NLOG(mLog, INFO, "jackd %s -> %s: restarting jackd", current ? Unit(*current).c_str() : "running",
+             Unit(aSettings).c_str());
+        QuitScsynth();
+        StopJack();
+        WaitForJackToDie();
     }
-    NLOG(log_, DEBUG, "starting %s", unit(settings).c_str());
-    std::system(("systemctl start " + unit(settings)).c_str());
+    NLOG(mLog, DEBUG, "starting %s", Unit(aSettings).c_str());
+    std::system(("systemctl start " + Unit(aSettings)).c_str());
 }
 
 // Until jackd takes clients, not only runs: a Pd started earlier gives up
 // ("couldn't connect to server") and stays silent. jack_wait is in
 // jack-example-tools.
-void PiHost::waitForJackToStart() {
+void PiHost::WaitForJackToStart() {
     const int timeout = 10;
-    double start = clock().time();
+    double start = TheClock().time();
     if (std::system(("jack_wait -w -t " + std::to_string(timeout) + " > /dev/null 2>&1").c_str()) == 0)
-        NLOG(log_, INFO, "jackd takes clients after %.2f s", clock().time() - start);
+        NLOG(mLog, INFO, "jackd takes clients after %.2f s", TheClock().time() - start);
     else
-        NLOG(log_, ERROR, "jackd does not take clients after %d s", timeout);
+        NLOG(mLog, ERROR, "jackd does not take clients after %d s", timeout);
 }
 
-void PiHost::stopJack() { std::system("systemctl stop 'jack@*.service'"); }
+void PiHost::StopJack() { std::system("systemctl stop 'jack@*.service'"); }
 
-void PiHost::waitForJackToDie() {
+void PiHost::WaitForJackToDie() {
     int count = 0;
-    while (running("pgrep jackd > /dev/null 2>&1")) {
+    while (Running("pgrep jackd > /dev/null 2>&1")) {
         if (++count > 10) {
-            stopJack();
-            NLOG(log_, ERROR, "Error in wait_for_jack_to_die(): jackd did not die within 2 seconds");
+            StopJack();
+            NLOG(mLog, ERROR, "Error in wait_for_jack_to_die(): jackd did not die within 2 seconds");
             return;
         }
         usleep(200000);
-        NLOG(log_, DEBUG, "jackd has not died yet...");
+        NLOG(mLog, DEBUG, "jackd has not died yet...");
     }
 }
 
 // Csound opens the card itself.
-void PiHost::leaveJack() {
-    stopJack();
-    waitForJackToDie();
+void PiHost::LeaveJack() {
+    StopJack();
+    WaitForJackToDie();
 }
 
-void PiHost::reloadFiles() { FileLoader().reload(); }
+void PiHost::ReloadFiles() { FileLoader().Reload(); }
 
 // The stick's copy of the instruments replaces the device's: the one just
 // chosen stays even when the stick no longer has it.
-void PiHost::reloadKeeping(const std::string &bank, const std::string &name) {
-    std::string path = instrumentPath(bank, name);
+void PiHost::ReloadKeeping(const std::string &aBank, const std::string &aName) {
+    std::string path = InstrumentPath(aBank, aName);
     FileLoader floader;
-    std::string kept = floader.copyFileInternaly(path, "/tmp/");
+    std::string kept = floader.CopyFileInternaly(path, "/tmp/");
     nebio::led_animation_stop();
-    floader.reload();
+    floader.Reload();
     nebio::led_animation("loading", "rainbow");
     std::error_code ec;
-    if (!fs::exists(path, ec)) floader.copyFileInternaly(kept, instrumentDir(bank));
+    if (!fs::exists(path, ec)) floader.CopyFileInternaly(kept, InstrumentDir(aBank));
 }
 
 // Restarts the Pi into the kernel the instrument wants; waits for it.
-void PiHost::kernelSwitch(const std::string &instr, const NebConfig &config) {
-    if (!KernelSwitch().switchFor(instr, config)) return;
+void PiHost::SwitchKernel(const std::string &aInstr, const NebConfig &aConfig) {
+    if (!KernelSwitch().SwitchFor(aInstr, aConfig)) return;
     nebio::led_animation("loading", "rainbow");
     sleep(60);
-    NLOG(log_, ERROR, "No restart after 60 s: starting %s on this kernel", instr.c_str());
+    NLOG(mLog, ERROR, "No restart after 60 s: starting %s on this kernel", aInstr.c_str());
     nebio::led_animation_stop();
 }
 
-void PiHost::killBootLedProgram() {
-    NLOG(log_, INFO, "Killing LED program");
+void PiHost::KillBootLedProgram() {
+    NLOG(mLog, INFO, "Killing LED program");
     std::system("pkill -1 -x bootleds");
 }
 
-HandlerEnv PiHost::handlerEnv() {
-    if (!writer_) writer_ = std::make_unique<WaveWriter>(stick_);
+HandlerEnv PiHost::MakeHandlerEnv() {
+    if (!mWriter) mWriter = std::make_unique<WaveWriter>(mStick);
     HandlerEnv env;
-    env.writer = writer_.get();
+    env.writer = mWriter.get();
     return env;
 }
 
-void PiHost::writeSystemFile(const std::string &path, const std::string &text) {
-    mountFs("rw");
+void PiHost::WriteSystemFile(const std::string &aPath, const std::string &aText) {
+    MountFs("rw");
     try {
-        NebulaeHost::writeSystemFile(path, text);
+        NebulaeHost::WriteSystemFile(aPath, aText);
     } catch (...) {
-        mountFs("ro");
+        MountFs("ro");
         throw;
     }
-    mountFs("ro");
+    MountFs("ro");
 }
 
 }  // namespace neb

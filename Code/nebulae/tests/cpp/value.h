@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "pyvalue.h"
+#include "textnum.h"
 
 namespace neb {
 
@@ -20,36 +20,39 @@ struct Value {
     std::vector<Value> list;
 
     Value() = default;
-    static Value none() { return Value(); }
-    static Value boolean(bool v) { Value x; x.type = Bool; x.b = v; return x; }
+    static Value Nothing() { return Value(); }
+    static Value Boolean(bool aV) { Value x; x.type = Bool; x.b = aV; return x; }
     // Every number is a double (no int/float types as Python has).
-    static Value integer(long long v) { return real(static_cast<double>(v)); }
-    static Value real(double v) { Value x; x.type = Float; x.f = v; return x; }
-    static Value str(const std::string &v) { Value x; x.type = Str; x.s = v; return x; }
-    static Value of(std::vector<Value> v) { Value x; x.type = List; x.list = std::move(v); return x; }
+    static Value Integer(long long aV) { return Real(static_cast<double>(aV)); }
+    static Value Real(double aV) { Value x; x.type = Float; x.f = aV; return x; }
+    static Value Text(const std::string &aV) { Value x; x.type = Str; x.s = aV; return x; }
+    static Value Of(std::vector<Value> aV) { Value x; x.type = List; x.list = std::move(aV); return x; }
 
-    bool isNone() const { return type == None; }
-    bool isNumber() const { return type == Bool || type == Int || type == Float; }
-    double number() const;  // bool/int/float as a double
-    bool truthy() const;
+    bool IsNone() const { return type == None; }
+    bool IsNumber() const { return type == Bool || type == Int || type == Float; }
+    double Number() const;  // bool/int/float as a double
+    bool Truthy() const;
 };
 
 
 // Python's ==: numbers by value (1 == 1.0 == True), str by text, never str == number.
-bool operator==(const Value &a, const Value &b);
-inline bool operator!=(const Value &a, const Value &b) { return !(a == b); }
+bool operator==(const Value &aA, const Value &aB);
 
-std::string pyStr(const Value &v);  // str(v)
+// The traces' numbers as Python's repr(float) wrote them.
+std::string PyRepr(double aX);
+inline bool operator!=(const Value &aA, const Value &aB) { return !(aA == aB); }
+
+std::string PyStr(const Value &aV);  // str(v)
 
 // Python arithmetic on numbers: int op int stays int, otherwise float.
-Value add(const Value &a, const Value &b);
-Value sub(const Value &a, const Value &b);
-Value mul(const Value &a, const Value &b);
-bool lt(const Value &a, const Value &b);
-bool gt(const Value &a, const Value &b);
-long long toInt(const Value &v);             // int(v); PyError ValueError/TypeError
-double toFloat(const Value &v);              // float(v); PyError ValueError/TypeError
-inline Value F(double v) { return Value::real(v); }
-inline Value I(long long v) { return Value::integer(v); }
+Value Add(const Value &aA, const Value &aB);
+Value Sub(const Value &aA, const Value &aB);
+Value Mul(const Value &aA, const Value &aB);
+bool Lt(const Value &aA, const Value &aB);
+bool Gt(const Value &aA, const Value &aB);
+long long ToInt(const Value &aV);             // int(v); PyError ValueError/TypeError
+double ToFloat(const Value &aV);              // float(v); PyError ValueError/TypeError
+inline Value F(double aV) { return Value::Real(aV); }
+inline Value I(long long aV) { return Value::Integer(aV); }
 
 }  // namespace neb

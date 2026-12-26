@@ -2,7 +2,7 @@
 // this process, SuperCollider, Pd or a program in their own), runs the
 // handler and the UI, and starts the next one the instr selector chooses.
 // What only the machine knows (the Pi's JACK, ALSA, systemd and stick, or the
-// simulator's panel and folders) is a NebulaeHost.
+// instrument tester's panel and folders) is a NebulaeHost.
 #pragma once
 
 #include <memory>
@@ -28,112 +28,113 @@ public:
     virtual ~NebulaeHost() = default;
 
     // Csound in this process: the options are nebulae.py's without the audio
-    // device, csoundAudioOptions() adds those.
-    virtual std::vector<std::string> csoundAudioOptions() = 0;
+    // device, CsoundAudioOptions() adds those.
+    virtual std::vector<std::string> CsoundAudioOptions() = 0;
     // Frames added to the instrument's -b and -B, for a sound card slower than the Pi's.
-    virtual int extraBufferFrames() { return 0; }
-    virtual bool startCsound(const std::vector<std::string> &options, const std::string &orc,
-                             const std::string &sco) = 0;
+    virtual int ExtraBufferFrames() { return 0; }
+    virtual bool StartCsound(const std::vector<std::string> &aOptions, const std::string &aOrc,
+                             const std::string &aSco) = 0;
     virtual Csound *csound() = 0;
     // The performance thread runs (pt.status() == 0).
-    virtual bool csoundPlaying() = 0;
-    virtual void stopCsound() = 0;
+    virtual bool CsoundPlaying() = 0;
+    virtual void StopCsound() = 0;
 
     // Pd or a program in a process of its own.
-    virtual std::vector<std::string> pdCommand(const std::string &patch) = 0;
-    virtual bool startProcess(const std::vector<std::string> &command) = 0;
-    virtual bool processRunning() = 0;
+    virtual std::vector<std::string> PdCommand(const std::string &aPatch) = 0;
+    virtual bool StartProcess(const std::vector<std::string> &aCommand) = 0;
+    virtual bool ProcessRunning() = 0;
     // terminate(), after 4 s kill().
-    virtual void stopProcess() = 0;
+    virtual void StopProcess() = 0;
     // Some process listens on this UDP port.
-    virtual bool udpPortBusy(int port) = 0;
+    virtual bool UdpPortBusy(int aPort) = 0;
 
     // Before an SC instrument: the Pi's sclang is a service.
-    virtual void startSclang() {}
+    virtual void StartSclang() {}
     // A scsynth on a jackd that goes would never come back.
-    virtual void quitScsynth() {}
+    virtual void QuitScsynth() {}
     // The new handler, before it starts its engine.
-    virtual void handlerCreated(ControlHandler &) {}
+    virtual void HandlerCreated(ControlHandler &) {}
 
     // JACK of the SC and Pd banks; the Pi's only.
-    virtual std::vector<int> cardRates() { return {DEFAULT_SAMPLE_RATE}; }
-    virtual std::optional<JackSettings> runningJack() { return std::nullopt; }
-    virtual void startJack(const JackSettings &) {}
-    virtual void waitForJackToStart() {}
+    virtual std::vector<int> CardRates() { return {kDefaultSampleRate}; }
+    virtual std::optional<JackSettings> RunningJack() { return std::nullopt; }
+    virtual void StartJack(const JackSettings &) {}
+    virtual void WaitForJackToStart() {}
     // Csound opens the card itself.
-    virtual void leaveJack() {}
+    virtual void LeaveJack() {}
 
     // logger.py: system data, CPU temperature and memory into the Pi's logs.
-    virtual void spillBasicInfo() {}
+    virtual void SpillBasicInfo() {}
     // The Pi's stick (fileloader.py) and kernel switch.
-    virtual void reloadFiles() {}
-    virtual void reloadKeeping(const std::string &, const std::string &) {}
-    virtual void kernelSwitch(const std::string &, const NebConfig &) {}
-    virtual void killBootLedProgram() {}
+    virtual void ReloadFiles() {}
+    virtual void ReloadKeeping(const std::string &, const std::string &) {}
+    virtual void SwitchKernel(const std::string &, const NebConfig &) {}
+    virtual void KillBootLedProgram() {}
 
-    virtual std::string bootInstrPath() = 0;
+    virtual std::string BootInstrPath() = 0;
     // The repository: Code/instr/a_granularlooper.instr when there is no instrument.
-    virtual std::string firmwareDir() { return "/home/alarm/QB_Nebulae_V2/"; }
+    virtual std::string FirmwareDir() { return "/home/alarm/QB_Nebulae_V2/"; }
     // The Pi remounts its file system writable around it.
-    virtual void writeSystemFile(const std::string &path, const std::string &text);
+    virtual void WriteSystemFile(const std::string &aPath, const std::string &aText);
     // Before each start: where the audio files are.
-    virtual void setupConductor(Conductor &) {}
-    virtual HandlerEnv handlerEnv() { return HandlerEnv(); }
+    virtual void SetupConductor(Conductor &) {}
+    virtual HandlerEnv MakeHandlerEnv() { return HandlerEnv(); }
 };
 
 class Nebulae {
 public:
-    explicit Nebulae(NebulaeHost &host);
+    explicit Nebulae(NebulaeHost &aHost);
     ~Nebulae();
 
     // start_and_run() without the loop: the bank's start.
-    void startBank(const std::string &bank, const std::string &instr);
-    // One pass of run() / run_engine(), the reload included; false: Csound
+    void StartBank(const std::string &aBank, const std::string &aInstr);
+    // One pass of Run() / RunEngine(), the reload included; false: Csound
     // ended without a reload, the program ends.
-    bool step();
+    bool Step();
     // A reload: the running engine goes (sclang stays for an SC
     // instrument), the boot instrument is written, the new one starts.
-    void load(const std::string &bank, const std::string &instr);
+    void Load(const std::string &aBank, const std::string &aInstr);
     // The engine exits; load() starts one again.
-    void stop();
+    void Stop();
 
-    ControlHandler *handler() { return c_handle.get(); }
-    UserInterface *userInterface() { return ui.get(); }
+    ControlHandler *Handler() { return mCHandle.get(); }
+    UserInterface *GetUserInterface() { return mUi.get(); }
 
-    std::string new_bank, new_instr, currentInstr;
+    std::string newBank, newInstr, currentInstr;
 
 private:
-    std::pair<std::string, std::string> firstInstrument();
-    void start(const std::string &instr, const std::string &instr_bank, const std::string &path);
-    void start_engine(const std::string &bank, const std::string &name);
-    bool run();
-    bool run_engine();
-    void cleanup();
-    void writeBootInstr(std::optional<JackSettings> jack = std::nullopt);
-    JackSettings jackSettings(const std::string &instr, const NebConfig &config);
-    void leave_jack();
-    void start_bank_engine(const std::string &bank, const std::string &name, const NebConfig &config);
-    void wait_for_port(int port, const std::string &what, double timeout = 5.0);
-    int oscPort(const std::string &bank, const std::string &name, const NebConfig &config);
-    void close_engine();
-    std::string pagesPath(const std::string &bank, const std::string &name);
-    void loadUI();
-    void launch_bootled();
-    void kill_bootled();
-    bool isEngineBank(const std::string &bank) const;
-    bool scHandler() const;
+    std::pair<std::string, std::string> FirstInstrument();
+    void Start(const std::string &aInstr, const std::string &aInstrBank, const std::string &aPath);
+    void StartEngine(const std::string &aBank, const std::string &aName);
+    bool Run();
+    bool RunEngine();
+    void TakeReloadRequest();  // a new instrument chosen in the instr selector
+    void Cleanup();
+    void WriteBootInstr(std::optional<JackSettings> aJack = std::nullopt);
+    JackSettings JackSettingsFor(const std::string &aInstr, const NebConfig &aConfig);
+    void LeaveJack();
+    void StartBankEngine(const std::string &aBank, const std::string &aName, const NebConfig &aConfig);
+    void WaitForPort(int aPort, const std::string &aWhat, double aTimeout = 5.0);
+    int OscPort(const std::string &aBank, const std::string &aName, const NebConfig &aConfig);
+    void CloseEngine();
+    std::string PagesPath(const std::string &aBank, const std::string &aName);
+    void LoadUi();
+    void LaunchBootled();
+    void KillBootled();
+    bool IsEngineBank(const std::string &aBank) const;
+    bool ScHandler() const;
 
-    NebulaeHost &host;
-    Conductor orc_handle;
+    NebulaeHost &mHost;
+    Conductor mOrcHandle;
     // The handler keeps the block it was made with.
-    ConfigBlock configData;
-    std::unique_ptr<ControlHandler> c_handle;
-    std::unique_ptr<UserInterface> ui;
-    std::unique_ptr<LoopProfile> profile;
-    std::string instr_cfg;
-    bool first_run = true;
-    bool csound_running = false;
-    Logger log_{"Nebulae"};
+    ConfigBlock mConfigData;
+    std::unique_ptr<ControlHandler> mCHandle;
+    std::unique_ptr<UserInterface> mUi;
+    std::unique_ptr<LoopProfile> mProfile;
+    std::string mInstrCfg;
+    bool mFirstRun = true;
+    bool mCsoundRunning = false;
+    Logger mLog{"Nebulae"};
 };
 
 }  // namespace neb

@@ -11,54 +11,60 @@
 
 namespace neb {
 
-constexpr int DEFAULT_OUTPUT_PERIOD = 10;  // output to csound pulse in ms
+constexpr int kDefaultOutputPeriod = 10;  // output to csound pulse in ms
 
 class DigitalData : public InputData {
 public:
-    DigitalData(std::string name, int button_gate_mode, int gate_pin, int button_pin, ShiftRegister *sr,
-                std::string mode = "latching", std::string edge = "falling", double maximum = 1,
-                std::function<void()> longtouch_cb = nullptr, int inc_order = 0, double init_val = 0);
+    DigitalData(std::string aName, int aButtonGateMode, int aGatePin, int aButtonPin, ShiftRegister *aSr,
+                std::string aMode = "latching", std::string aEdge = "falling", double aMaximum = 1,
+                std::function<void()> aLongtouchCb = nullptr, int aIncOrder = 0, double aInitVal = 0);
 
-    void setIgnoreHID(bool state) { ignore_button = state; }
-    void setIgnoreGate(bool state) { ignore_gate = state; }
-    void setValue(double val) override { state = val; }
-    void setIncOrder(int val) { inc_order = val; }
-    void setIgnoreNextButton() { ignore_next_btrig = true; }
-    void setOutputPeriod(double ms) { output_period = ms; }
-    void setMode(const std::string &mode, const std::string &edge);
-    std::string getTrigSource() const { return trig_source; }
-    int getAction(int state, int prev_state, bool gate) const;
-    void updateLongPress(int raw_button);
-    std::pair<int, int> getRawValues(bool gate, bool skip_update = false);
-    void handle_button();
-    void handle_gate();
-    void handle_incremental_value();
-    double getValue() override;
-    double getLEDValue();
+    void SetIgnoreHid(bool aState) { ignoreButton = aState; }
+    void SetIgnoreGate(bool aState) { ignoreGate = aState; }
+    void SetValue(double aVal) override { state = aVal; }
+    void SetIncOrder(int aVal) { incOrder = aVal; }
+    void SetIgnoreNextButton() { ignoreNextBtrig = true; }
+    void SetOutputPeriod(double aMs) { outputPeriod = aMs; }
+    void SetMode(const std::string &aMode, const std::string &aEdge);
+    std::string GetTrigSource() const { return trigSource; }
+    int GetAction(int aState, int aPrevState, bool aGate) const;
+    void UpdateLongPress(int aRawButton);
+    std::pair<int, int> GetRawValues(bool aGate, bool aSkipUpdate = false);
+    void HandleButton();
+    void HandleGate();
+    void HandleIncrementalValue();
+    double GetValue() override;
+    double GetLedValue();
 
-    int b_state = 0, g_state = 0;
-    int gate_pin, button_pin;
-    double prev_state, state, led_state;
+    int bState = 0, gState = 0;
+    int gatePin, buttonPin;
+    double prevState, state, ledState;
     std::string edge, mode;
-    double gate_pulse_time, button_pulse_time, led_pulse_time;
+    double gatePulseTime, buttonPulseTime, ledPulseTime;
     double maximum;
-    int time_held = 0;
-    bool button_pressed = false;
-    int long_press_time = 300;
-    double output_period = DEFAULT_OUTPUT_PERIOD;
-    int led_period = 40;
-    bool ignore_next_btrig;
+    int timeHeld = 0;
+    bool buttonPressed = false;
+    int longPressTime = 300;
+    double outputPeriod = kDefaultOutputPeriod;
+    int ledPeriod = 40;
+    bool ignoreNextBtrig;
     std::string name;
-    bool is_alt;
-    std::function<void()> longtouch_cb;
-    int inc_order;
-    bool ignore_button = false, ignore_gate = false;
-    std::string trig_source = "button";
-    std::string gate_src, button_src;  // "GPIO", "SR", "NONE"; empty: unknown mode
+    bool isAlt;
+    std::function<void()> longtouchCb;
+    int incOrder;
+    bool ignoreButton = false, ignoreGate = false;
+    const char *trigSource = "button";
+    // mode and edge as read every pass: set by SetKinds() from the texts.
+    enum class Kind { Latching, Triggered, Momentary, Incremental, Other };
+    enum class Source { Gpio, Sr, None, Unknown };
+    Kind kind = Kind::Other;
+    bool rising = false, falling = false;
+    Source gateSrc = Source::Unknown, buttonSrc = Source::Unknown;
 
 private:
-    ShiftRegister *sr_;
-    std::unique_ptr<Switch> gateSwitch_, buttonSwitch_;
+    void SetKinds();
+    ShiftRegister *mSr;
+    std::unique_ptr<Switch> mGateSwitch, mButtonSwitch;
 };
 
 }  // namespace neb

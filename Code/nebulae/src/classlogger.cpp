@@ -11,16 +11,16 @@
 
 namespace neb {
 
-int journalPriority(int levelno) {
-    if (levelno >= CRITICAL) return 2;
-    if (levelno >= ERROR) return 3;
-    if (levelno >= WARNING) return 4;
-    if (levelno >= INFO) return 6;
+int JournalPriority(int aLevelno) {
+    if (aLevelno >= CRITICAL) return 2;
+    if (aLevelno >= ERROR) return 3;
+    if (aLevelno >= WARNING) return 4;
+    if (aLevelno >= INFO) return 6;
     return 7;
 }
 
-std::string levelName(int levelno) {
-    switch (levelno) {
+std::string LevelName(int aLevelno) {
+    switch (aLevelno) {
     case DEBUG: return "DEBUG";
     case STATS: return "STATS";
     case INFO: return "INFO";
@@ -29,26 +29,26 @@ std::string levelName(int levelno) {
     case CRITICAL: return "CRITICAL";
     case 0: return "NOTSET";
     }
-    return "Level " + std::to_string(levelno);
+    return "Level " + std::to_string(aLevelno);
 }
 
-int levelNumber(const std::string &name) {
+int LevelNumber(const std::string &aName) {
     for (int l : {DEBUG, STATS, INFO, WARNING, ERROR, CRITICAL})
-        if (levelName(l) == name) return l;
-    if (name == "WARN") return WARNING;
-    if (name == "FATAL") return CRITICAL;
-    if (name == "NOTSET") return 0;
+        if (LevelName(l) == aName) return l;
+    if (aName == "WARN") return WARNING;
+    if (aName == "FATAL") return CRITICAL;
+    if (aName == "NOTSET") return 0;
     return -1;
 }
 
-std::string journalFormat(int levelno, const std::string &pathname, int lineno,
-                          const std::string &message, bool journal) {
-    size_t slash = pathname.find_last_of('/');
-    std::string filename = slash == std::string::npos ? pathname : pathname.substr(slash + 1);
-    std::string text = levelName(levelno) + " [" + filename + ":" + std::to_string(lineno) + "]: " + message;
-    if (!journal) return text;
+std::string JournalFormat(int aLevelno, const std::string &aPathname, int aLineno,
+                          const std::string &aMessage, bool aJournal) {
+    size_t slash = aPathname.find_last_of('/');
+    std::string filename = slash == std::string::npos ? aPathname : aPathname.substr(slash + 1);
+    std::string text = LevelName(aLevelno) + " [" + filename + ":" + std::to_string(aLineno) + "]: " + aMessage;
+    if (!aJournal) return text;
     // str.splitlines(): no empty last line for a trailing newline.
-    std::string prefix = "<" + std::to_string(journalPriority(levelno)) + ">";
+    std::string prefix = "<" + std::to_string(JournalPriority(aLevelno)) + ">";
     std::vector<std::string> lines;
     size_t start = 0;
     while (start < text.size()) {
@@ -68,36 +68,36 @@ std::string journalFormat(int levelno, const std::string &pathname, int lineno,
     return out;
 }
 
-static int g_level = -2;  // -2: not read yet
-static std::mutex g_mutex;
+static int gLevel = -2;  // -2: not read yet
+static std::mutex gMutex;
 
-int Logger::rootLevel() {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    if (g_level == -2) {
+int Logger::RootLevel() {
+    std::lock_guard<std::mutex> lock(gMutex);
+    if (gLevel == -2) {
         const char *env = std::getenv("NEB_LOG_LEVEL");
-        std::string name = env && *env ? env : configSettings().logLevel();
+        std::string name = env && *env ? env : TheConfigSettings().LogLevelName();
         for (auto &c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        int l = levelNumber(name);
-        g_level = l < 0 ? INFO : l;
+        int l = LevelNumber(name);
+        gLevel = l < 0 ? INFO : l;
     }
-    return g_level;
+    return gLevel;
 }
 
-void Logger::setRootLevel(int level) {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    g_level = level;
+void Logger::SetRootLevel(int aLevel) {
+    std::lock_guard<std::mutex> lock(gMutex);
+    gLevel = aLevel;
 }
 
-void Logger::log(int level, const char *file, int line, const char *fmt, ...) const {
-    if (level < rootLevel()) return;
+void Logger::Log(int aLevel, const char *aFile, int aLine, const char *aFmt, ...) const {
+    if (aLevel < RootLevel()) return;
     char buf[2048];
     va_list ap;
-    va_start(ap, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_start(ap, aFmt);
+    std::vsnprintf(buf, sizeof buf, aFmt, ap);
     va_end(ap);
-    static const bool journal = !isatty(STDERR_FILENO);
-    std::string text = journalFormat(level, file, line, buf, journal);
-    std::lock_guard<std::mutex> lock(g_mutex);
+    static const bool kJournal = !isatty(STDERR_FILENO);
+    std::string text = JournalFormat(aLevel, aFile, aLine, buf, kJournal);
+    std::lock_guard<std::mutex> lock(gMutex);
     std::fprintf(stderr, "%s\n", text.c_str());
 }
 

@@ -1,6 +1,6 @@
 // scripts.py: the configsettings page. A script runs as root in the
 // background, output in journalctl -t nebscript-<name>. Scripts containing
-// STATUS_MARKER are asked "<script> status" for their LED: exit 0 = on, 1 = off.
+// kStatusMarker are asked "<script> status" for their LED: exit 0 = on, 1 = off.
 #pragma once
 
 #include <functional>
@@ -16,33 +16,33 @@
 
 namespace neb::scripts {
 
-extern std::string FIRMWARE_DIR;
-extern std::string USER_DIR;
-extern const std::vector<std::string> EXTENSIONS;  // .neb: any executable
+extern std::string gFirmwareDir;
+extern std::string gUserDir;
+extern const std::vector<std::string> kExtensions;  // .neb: any executable
 // .ui: handled by ui.py, mode from the name: 6_led_dim.ui -> "led_dim".
-extern const std::string UI_EXTENSION;
-constexpr double STATUS_TIMEOUT_S = 2.0;
-extern const std::string STATUS_MARKER;
+extern const std::string kUiExtension;
+constexpr double kStatusTimeoutS = 2.0;
+extern const std::string kStatusMarker;
 
-constexpr int ON = 1;
-constexpr int OFF = 0;
-constexpr int NO_STATE = -1;
+constexpr int kOn = 1;
+constexpr int kOff = 0;
+constexpr int kNoState = -1;
 
 // A started script (subprocess.Popen).
 class Process {
 public:
     virtual ~Process() = default;
-    virtual bool done() = 0;  // poll() is not None
-    virtual void wait() = 0;
+    virtual bool Done() = 0;  // poll() is not None
+    virtual void Wait() = 0;
 };
 
-// How scripts run; the tests and the simulator replace them.
+// How scripts run; the tests and the instrument tester replace them.
 // popen: PyError OSError when it cannot start.
-extern std::function<std::shared_ptr<Process>(const std::vector<std::string> &command)> popen;
+extern std::function<std::shared_ptr<Process>(const std::vector<std::string> &aCommand)> gPopen;
 // subprocess.run(..., timeout): the exit code, nullopt on OSError or timeout.
-extern std::function<std::optional<int>(const std::vector<std::string> &command, double timeout)> runStatus;
+extern std::function<std::optional<int>(const std::vector<std::string> &aCommand, double aTimeout)> gRunStatus;
 // threading.Thread(target=..., daemon=True).start()
-extern std::function<void(std::function<void()>)> startThread;
+extern std::function<void(std::function<void()>)> gStartThread;
 
 }  // namespace neb::scripts
 
@@ -52,33 +52,33 @@ class ScriptHandler : public FileList {
 public:
     ScriptHandler();
 
-    long long numFiles() const override { return fileCount; }
-    std::string getFilename(long long idx) const override;  // "" past the end (Python: None)
-    long long getIndex(const std::string &) const override { return -1; }
-    std::optional<std::string> uiMode(long long idx) const;
-    std::vector<std::string> command(long long idx, const std::vector<std::string> &args = {}) const;
-    void run(long long idx);
-    int state(long long idx);
+    long long NumFiles() const override { return fileCount; }
+    std::string GetFilename(long long aIdx) const override;  // "" past the end (Python: None)
+    long long GetIndex(const std::string &) const override { return -1; }
+    std::optional<std::string> UiMode(long long aIdx) const;
+    std::vector<std::string> Command(long long aIdx, const std::vector<std::string> &aArgs = {}) const;
+    void Run(long long aIdx);
+    int State(long long aIdx);
     // Not polled: each status call was heard in the audio.
-    void startPolling() { refresh(); }
-    void stopPolling() {}
-    void refresh();
-    void readAll();
-    int readStatus(long long idx);
+    void StartPolling() { Refresh(); }
+    void StopPolling() {}
+    void Refresh();
+    void ReadAll();
+    int ReadStatus(long long aIdx);
 
     std::vector<std::string> files;
     long long fileCount = 0;
 
 private:
-    static std::vector<std::string> find(const std::string &directory, const std::vector<std::string> &extensions);
-    static bool hasStatus(const std::string &path);
-    size_t at(long long idx) const;  // Python index (negative from the end)
+    static std::vector<std::string> Find(const std::string &aDirectory, const std::vector<std::string> &aExtensions);
+    static bool HasStatus(const std::string &aPath);
+    size_t At(long long aIdx) const;  // Python index (negative from the end)
 
-    std::vector<int> states_;
-    std::vector<bool> has_status_;
-    std::map<long long, std::shared_ptr<scripts::Process>> running_;
-    std::mutex lock_;
-    Logger log_{"ScriptHandler"};
+    std::vector<int> mStates;
+    std::vector<bool> mHasStatus;
+    std::map<long long, std::shared_ptr<scripts::Process>> mRunning;
+    std::mutex mLock;
+    Logger mLog{"ScriptHandler"};
 };
 
 }  // namespace neb

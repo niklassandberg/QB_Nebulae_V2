@@ -24,24 +24,24 @@ namespace {
 // The previous build shows the new one being built. It must not stop
 // anything (fatal) or start an engine, and it steps aside when it cannot read
 // the settings (a newer firmware may have changed them): the build goes on.
-int building(const std::string &progressFile) {
+int Building(const std::string &aProgressFile) {
     neb::Logger log("Nebulae");
-    neb::fatal::enabled = false;
+    neb::fatal::gEnabled = false;
     try {
-        auto &settings = neb::configSettings();
-        neb::nebio::led_set_dim(settings.ledDim());
-        neb::nebio::led_set_no_pwm(settings.noPwm());
-        neb::nebio::led_set_stagger(settings.ledStagger());
+        auto &settings = neb::TheConfigSettings();
+        neb::nebio::led_set_dim(settings.LedDim());
+        neb::nebio::led_set_no_pwm(settings.NoPwm());
+        neb::nebio::led_set_stagger(settings.LedStagger());
     } catch (const std::exception &e) {
         NLOG(log, neb::WARNING, "building: cannot read the settings (%s): no build LEDs", e.what());
         return 0;
     }
-    NLOG(log, neb::INFO, "building: showing %s", progressFile.c_str());
+    NLOG(log, neb::INFO, "building: showing %s", aProgressFile.c_str());
     neb::nebio::led_animation("compiling", "pulse");
     double shown = 0.0;
     neb::nebio::led_progress(shown);
     while (true) {
-        std::ifstream f(progressFile);
+        std::ifstream f(aProgressFile);
         std::string text;
         f >> text;
         if (text == "done") break;
@@ -70,17 +70,17 @@ int building(const std::string &progressFile) {
 }  // namespace
 
 int main(int argc, char **argv) {
-    neb::setNebioC(&neb::realNebioC());
-    if (argc == 3 && std::strcmp(argv[1], "--building") == 0) return building(argv[2]);
+    neb::SetNebioC(&neb::TheRealNebioC());
+    if (argc == 3 && std::strcmp(argv[1], "--building") == 0) return Building(argv[2]);
 
-    neb::fatal::enabled = true;
-    neb::nebmixer::setAsound(&neb::alsaAsound());
+    neb::fatal::gEnabled = true;
+    neb::nebmixer::SetAsound(&neb::TheAlsaAsound());
     neb::Logger log("Nebulae");
     try {
         neb::PiHost host;
         neb::Nebulae app(host);
-        app.startBank(app.new_bank, app.new_instr);
-        while (app.step()) {
+        app.StartBank(app.newBank, app.newInstr);
+        while (app.Step()) {
         }
     } catch (const std::exception &e) {
         NLOG(log, neb::CRITICAL, "Unhandled error in main execution: %s", e.what());

@@ -17,112 +17,113 @@
 
 #include "classlogger.h"
 #include "configsettings.h"
+#include "web_request.h"
 
 using namespace neb;
 
 namespace {
 
-int ROUNDS = 400;
-int failures = 0;
-std::string dir;
-std::mutex errorsMutex;
-std::vector<std::string> errors;
+int gRounds = 400;
+int gFailures = 0;
+std::string gDir;
+std::mutex gErrorsMutex;
+std::vector<std::string> gErrors;
 
-void error(const std::string &e) {
-    std::lock_guard<std::mutex> lock(errorsMutex);
-    errors.push_back(e);
+void Error(const std::string &aE) {
+    std::lock_guard<std::mutex> lock(gErrorsMutex);
+    gErrors.push_back(aE);
 }
 
-void check(bool ok, const std::string &what) {
-    if (ok) return;
-    std::printf("FAIL %s\n", what.c_str());
-    ++failures;
+void Check(bool aOk, const std::string &aWhat) {
+    if (aOk) return;
+    std::printf("FAIL %s\n", aWhat.c_str());
+    ++gFailures;
 }
 
-void checkNoErrors(const std::string &test) {
-    std::lock_guard<std::mutex> lock(errorsMutex);
-    if (!errors.empty()) {
-        std::printf("FAIL %s: %zu errors, first: %s\n", test.c_str(), errors.size(), errors[0].c_str());
-        ++failures;
+void CheckNoErrors(const std::string &aTest) {
+    std::lock_guard<std::mutex> lock(gErrorsMutex);
+    if (!gErrors.empty()) {
+        std::printf("FAIL %s: %zu errors, first: %s\n", aTest.c_str(), gErrors.size(), gErrors[0].c_str());
+        ++gFailures;
     }
-    errors.clear();
+    gErrors.clear();
 }
 
-void runThreads(const std::vector<std::function<void()>> &targets) {
+void RunThreads(const std::vector<std::function<void()>> &aTargets) {
     std::vector<std::thread> threads;
-    for (auto &t : targets) threads.emplace_back(t);
+    for (auto &t : aTargets) threads.emplace_back(t);
     for (auto &t : threads) t.join();
 }
 
-std::string readFile(const std::string &path) {
-    std::ifstream f(path);
+std::string ReadFile(const std::string &aPath) {
+    std::ifstream f(aPath);
     std::stringstream ss;
     ss << f.rdbuf();
     return ss.str();
 }
 
-void writeFile(const std::string &path, const std::string &text) { std::ofstream(path) << text; }
+void WriteFile(const std::string &aPath, const std::string &aText) { std::ofstream(aPath) << aText; }
 
-const std::string CMDLINE = "console=tty1 root=/dev/mmcblk0p2 rw rootwait";
+const std::string kCmdline = "console=tty1 root=/dev/mmcblk0p2 rw rootwait";
 
-void cmdlineJobAndPanel() {
-    writeFile(config::CMDLINE, CMDLINE + "\n");
+void CmdlineJobAndPanel() {
+    WriteFile(config::gCmdline, kCmdline + "\n");
     ConfigSettings c;
     c.runInBackgroundHook = [](const ConfigJob &) {};  // the scripts
-    runThreads({
+    RunThreads({
         [&] {
-            for (int i = 0; i < ROUNDS; ++i) try {
-                    c.syncCmdline();  // the job thread's applyAtStart job
+            for (int i = 0; i < gRounds; ++i) try {
+                    c.SyncCmdline();  // the job thread's applyAtStart job
                 } catch (const std::exception &e) {
-                    error(std::string("syncCmdline: ") + e.what());
+                    Error(std::string("syncCmdline: ") + e.what());
                 }
         },
         [&] {
-            for (int i = 0; i < ROUNDS; ++i) try {
-                    c.setPowerRegulator(i % 2 == 0 ? "nohlt" : "off");
+            for (int i = 0; i < gRounds; ++i) try {
+                    c.SetPowerRegulator(i % 2 == 0 ? "nohlt" : "off");
                 } catch (const std::exception &e) {
-                    error(std::string("setPowerRegulator: ") + e.what());
+                    Error(std::string("setPowerRegulator: ") + e.what());
                 }
         },
     });
-    std::istringstream words(readFile(config::CMDLINE));
+    std::istringstream words(ReadFile(config::gCmdline));
     std::string w, rest;
     while (words >> w) rest += (rest.empty() ? "" : " ") + w;
-    check(rest == CMDLINE, "cmdline is \"" + rest + "\"");
-    check(::access((config::CMDLINE + ".new").c_str(), F_OK) != 0, "cmdline.txt.new left");
-    checkNoErrors("cmdline job and panel");
+    Check(rest == kCmdline, "cmdline is \"" + rest + "\"");
+    Check(::access((config::gCmdline + ".new").c_str(), F_OK) != 0, "cmdline.txt.new left");
+    CheckNoErrors("cmdline job and panel");
 }
 
-void webRequestsOverlap() {
+void WebRequestsOverlap() {
     std::vector<std::function<void()>> pages;
     for (int n = 1; n <= 6; ++n)
         pages.push_back([n] {
-            for (int i = 0; i < ROUNDS; ++i) try {
-                    config::writeRequest({{"led_dim", "0." + std::to_string(n)},
+            for (int i = 0; i < gRounds; ++i) try {
+                    WebWriteRequest({{"led_dim", "0." + std::to_string(n)},
                                           {"gate_holdoff_ms", std::to_string(i % 50)}});
                 } catch (const std::exception &e) {
-                    error(std::string("writeRequest: ") + e.what());
+                    Error(std::string("writeRequest: ") + e.what());
                 }
         });
-    runThreads(pages);
-    checkNoErrors("web requests overlap");
-    check(config::takeRequest().size() == 2, "the request after overlapping saves");
+    RunThreads(pages);
+    CheckNoErrors("web requests overlap");
+    Check(config::TakeRequest().size() == 2, "the request after overlapping saves");
 }
 
-void requestTakenWhileWritten() {
-    int lost = 0, trials = ROUNDS / 4;
+void RequestTakenWhileWritten() {
+    int lost = 0, trials = gRounds / 4;
     for (int trial = 0; trial < trials; ++trial) {
         std::vector<double> taken;
         std::atomic<bool> done{false};
         double last = trial % 90 + 0.5;
         auto take = [&] {
-            auto r = config::takeRequest();
-            if (r.count("gate_holdoff_ms")) taken.push_back(*pyFloat(r["gate_holdoff_ms"]));
+            auto r = config::TakeRequest();
+            if (r.count("gate_holdoff_ms")) taken.push_back(*ParseDouble(r["gate_holdoff_ms"]));
         };
-        runThreads({
+        RunThreads({
             [&] {
-                for (int v = 0; v < 30; ++v) config::writeRequest({{"gate_holdoff_ms", std::to_string(v) + ".1"}});
-                config::writeRequest({{"gate_holdoff_ms", std::to_string(last)}});
+                for (int v = 0; v < 30; ++v) WebWriteRequest({{"gate_holdoff_ms", std::to_string(v) + ".1"}});
+                WebWriteRequest({{"gate_holdoff_ms", std::to_string(last)}});
                 done = true;
             },
             [&] {
@@ -132,63 +133,63 @@ void requestTakenWhileWritten() {
         });
         if (taken.empty() || taken.back() != last) ++lost;
     }
-    check(lost == 0, "the last save was lost in " + std::to_string(lost) + " of " + std::to_string(trials) + " trials");
+    Check(lost == 0, "the last save was lost in " + std::to_string(lost) + " of " + std::to_string(trials) + " trials");
 }
 
-void settingsFileAlwaysWhole() {
+void SettingsFileAlwaysWhole() {
     ConfigSettings c;
     c.runInBackgroundHook = [](const ConfigJob &) {};
     std::atomic<bool> stop{false};
     std::atomic<int> bad{0};
     std::thread reader([&] {
         while (!stop) {
-            std::string text = readFile(config::CONFIG_FILE);
+            std::string text = ReadFile(config::gConfigFile);
             int keys = 0;
             for (char ch : text) keys += ch == '=';
-            if (keys && keys != 15) ++bad;
+            if (keys && keys != 17) ++bad;
             // the getters beside the setters (ThreadSanitizer)
-            if (c.ledDim() < 0 || c.gateHoldoffMs() < 0 || c.powerRegulator().empty() || c.logLevel().empty())
+            if (c.LedDim() < 0 || c.GateHoldoffMs() < 0 || c.PowerRegulator().empty() || c.LogLevelName().empty())
                 ++bad;
         }
     });
-    runThreads({
+    RunThreads({
         [&] {
-            for (int i = 0; i < ROUNDS; ++i) {
-                c.setLedDim(i % 100 / 100.0);
-                c.setNoPwm(i % 2 == 0);
+            for (int i = 0; i < gRounds; ++i) {
+                c.SetLedDim(i % 100 / 100.0);
+                c.SetNoPwm(i % 2 == 0);
             }
         },
         [&] {
-            for (int i = 0; i < ROUNDS; ++i) {
-                c.setGateHoldoffMs(i % 100);
-                c.setNebioRates(1000 + i % 500);
+            for (int i = 0; i < gRounds; ++i) {
+                c.SetGateHoldoffMs(i % 100);
+                c.SetNebioRates(1000 + i % 500);
             }
         },
     });
     stop = true;
     reader.join();
-    check(bad == 0, std::to_string(bad.load()) + " torn reads of the settings");
-    checkNoErrors("settings file always whole");
+    Check(bad == 0, std::to_string(bad.load()) + " torn reads of the settings");
+    CheckNoErrors("settings file always whole");
 }
 
 }  // namespace
 
 int main() {
-    if (const char *r = std::getenv("NEB_THREAD_ROUNDS")) ROUNDS = std::atoi(r);
-    Logger::setRootLevel(CRITICAL);
+    if (const char *r = std::getenv("NEB_THREAD_ROUNDS")) gRounds = std::atoi(r);
+    Logger::SetRootLevel(CRITICAL);
     char tmpl[] = "/tmp/nebport_threads_XXXXXX";
-    dir = ::mkdtemp(tmpl);
-    config::CONFIG_FILE = dir + "/configsettings.txt";
-    config::REQUEST_FILE = dir + "/config_request";
-    config::CMDLINE = dir + "/cmdline.txt";
-    config::kernelHasNohlt = [] { return false; };
+    gDir = ::mkdtemp(tmpl);
+    config::gConfigFile = gDir + "/configsettings.txt";
+    config::gRequestFile = gDir + "/config_request";
+    config::gCmdline = gDir + "/cmdline.txt";
+    config::gKernelHasNohlt = [] { return false; };
 
-    cmdlineJobAndPanel();
-    webRequestsOverlap();
-    requestTakenWhileWritten();
-    settingsFileAlwaysWhole();
+    CmdlineJobAndPanel();
+    WebRequestsOverlap();
+    RequestTakenWhileWritten();
+    SettingsFileAlwaysWhole();
 
-    std::system(("rm -rf '" + dir + "'").c_str());
-    std::printf("%s (%d failures)\n", failures ? "FAILED" : "all thread tests passed", failures);
-    return failures ? 1 : 0;
+    std::system(("rm -rf '" + gDir + "'").c_str());
+    std::printf("%s (%d failures)\n", gFailures ? "FAILED" : "all thread tests passed", gFailures);
+    return gFailures ? 1 : 0;
 }

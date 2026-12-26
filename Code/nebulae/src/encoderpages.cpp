@@ -9,6 +9,7 @@
 #include "posix_compat.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
@@ -20,240 +21,212 @@
 
 namespace neb {
 
-const Colour PAGE_COLOURS[5] = {
+const Colour kPageColours[5] = {
     {4095, 4095, 4095},
     {4095, 0, 0},     // red
     {0, 600, 4095},   // blue
     {0, 4095, 300},   // green
     {4095, 0, 2600},  // pink
 };
-const Colour HOLD_COLOUR = {0, 4095, 4095};
-const Colour HOLD2_COLOUR = {4095, 2000, 0};
+const Colour kHoldColour = {0, 4095, 4095};
+const Colour kHold2Colour = {4095, 2000, 0};
 
 namespace {
-double clamp01(double v) { return clampTo(v, 0.0, 1.0); }
+double Clamp01(double aV) { return ClampTo(aV, 0.0, 1.0); }
 
 // Length of a str.splitlines() separator at text[i] (UTF-8), 0 if none.
-size_t lineBreak(const std::string &text, size_t i) {
-    static const char *const multi[] = {"\r\n", "\xc2\x85", "\xe2\x80\xa8", "\xe2\x80\xa9"};
-    for (const char *m : multi)
-        if (text.compare(i, std::strlen(m), m) == 0) return std::strlen(m);
-    return std::strchr("\r\n\v\f\x1c\x1d\x1e", text[i]) && text[i] ? 1 : 0;
+size_t LineBreak(const std::string &aText, size_t aI) {
+    static const char *const kMulti[] = {"\r\n", "\xc2\x85", "\xe2\x80\xa8", "\xe2\x80\xa9"};
+    for (const char *m : kMulti)
+        if (aText.compare(aI, std::strlen(m), m) == 0) return std::strlen(m);
+    return std::strchr("\r\n\v\f\x1c\x1d\x1e", aText[aI]) && aText[aI] ? 1 : 0;
 }
 
 // str.splitlines() of UTF-8 text.
-std::vector<std::string> splitlines(const std::string &text) {
+std::vector<std::string> Splitlines(const std::string &aText) {
     std::vector<std::string> out;
     size_t start = 0, i = 0;
-    while (i < text.size()) {
-        size_t n = lineBreak(text, i);
+    while (i < aText.size()) {
+        size_t n = LineBreak(aText, i);
         if (n == 0) {
             ++i;
             continue;
         }
-        out.push_back(text.substr(start, i - start));
+        out.push_back(aText.substr(start, i - start));
         i += n;
         start = i;
     }
-    if (start < text.size()) out.push_back(text.substr(start));
+    if (start < aText.size()) out.push_back(aText.substr(start));
     return out;
 }
 
-std::vector<std::string> split(const std::string &s, char sep) {
+std::vector<std::string> Split(const std::string &aS, char aSep) {
     std::vector<std::string> out;
     size_t start = 0;
     while (true) {
-        size_t p = s.find(sep, start);
-        out.push_back(s.substr(start, p == std::string::npos ? std::string::npos : p - start));
+        size_t p = aS.find(aSep, start);
+        out.push_back(aS.substr(start, p == std::string::npos ? std::string::npos : p - start));
         if (p == std::string::npos) return out;
         start = p + 1;
     }
 }
 
-const EncoderPages *find(const EncoderMap &m, const std::string &name) {
-    for (auto &kv : m)
-        if (kv.first == name) return kv.second;
+const EncoderPages *Find(const EncoderMap &aM, const std::string &aName) {
+    for (auto &kv : aM)
+        if (kv.first == aName) return kv.second;
     return nullptr;
 }
 }  // namespace
 
-double scale(double value, double lo, double hi, const std::string &curve) {
-    if (curve == "raw") return value;
-    double v = value > 0.0 ? value : 0.0;
+double Scale(double aValue, double aLo, double aHi, const std::string &aCurve) {
+    if (aCurve == "raw") return aValue;
+    double v = aValue > 0.0 ? aValue : 0.0;
     v = v < 1.0 ? v : 1.0;
-    if (curve == "exp") {
-        if (lo == 0.0) throw PyError("ZeroDivisionError", "division by zero");
-        double base = hi / lo;
-        if (base < 0 && std::floor(v) != v) throw PyError("ValueError", "math domain error");
-        double p = std::pow(base, v);
-        if (std::isinf(p) && std::isfinite(base)) throw PyError("OverflowError", "math range error");
-        return lo * p;
-    }
-    double out = lo + (hi - lo) * v;
-    if (curve == "int") {
-        if (std::isnan(out)) throw PyError("ValueError", "cannot convert float NaN to integer");
-        if (std::isinf(out)) throw PyError("OverflowError", "cannot convert float infinity to integer");
-        // + 0.0: no -0 to the engine.
-        return std::nearbyint(out) + 0.0;
-    }
+    if (aCurve == "exp") return aLo * std::pow(aHi / aLo, v);
+    double out = aLo + (aHi - aLo) * v;
+    // + 0.0: no -0 to the engine.
+    if (aCurve == "int") return std::nearbyint(out) + 0.0;
     return out;
 }
 
-double pulse(double now_ms) {
-    double phase = std::fmod(now_ms, PAGE_PULSE_MS) / static_cast<double>(PAGE_PULSE_MS);
-    return PAGE_DIM_LOW + (PAGE_DIM_HIGH - PAGE_DIM_LOW) * 0.5 * (1.0 - std::cos(2.0 * M_PI * phase));
+double Pulse(double aNowMs) {
+    double phase = std::fmod(aNowMs, kPagePulseMs) / static_cast<double>(kPagePulseMs);
+    return kPageDimLow + (kPageDimHigh - kPageDimLow) * 0.5 * (1.0 - std::cos(2.0 * M_PI * phase));
 }
 
-EncoderPages::EncoderPages(std::string encoder_, std::vector<Page *> pages_, std::optional<std::string> target,
-                           std::optional<Colour> hold_)
-    : encoder(std::move(encoder_)), pages(std::move(pages_)), hold(hold_) {
-    if (target) {
-        for (auto &n : names())
-            if (n == *target) cv_target = target;
+EncoderPages::EncoderPages(std::string aEncoder, std::vector<Page *> aPages, std::optional<std::string> aTarget,
+                           std::optional<Colour> aHold)
+    : encoder(std::move(aEncoder)), pages(std::move(aPages)), hold(aHold) {
+    if (aTarget) {
+        for (auto &n : Names())
+            if (n == *aTarget) cvTarget = aTarget;
     }
 }
 
-std::vector<std::string> EncoderPages::names() const {
+std::vector<std::string> EncoderPages::Names() const {
     std::vector<std::string> out;
     for (auto *p : pages) out.push_back(p->name);
     return out;
 }
 
-Page &EncoderPages::page() {
-    if (current >= pages.size()) throw PyError("IndexError", "list index out of range");
+Page &EncoderPages::CurrentPage() {
+    assert(current < pages.size());
     return *pages[current];
 }
 
-void EncoderPages::step(double steps) { move(steps * page().step); }
+void EncoderPages::Step(double aSteps) { Move(aSteps * CurrentPage().step); }
 
-void EncoderPages::move(double amount) {
-    Page &p = page();
-    p.value = clamp01(roundDecimals<6>(p.value + amount));
+void EncoderPages::Move(double aAmount) {
+    Page &p = CurrentPage();
+    p.value = Clamp01(RoundDecimals<6>(p.value + aAmount));
 }
 
-void EncoderPages::nextPage() {
-    if (pages.empty()) throw PyError("ZeroDivisionError", "integer modulo by zero");
+void EncoderPages::NextPage() {
+    assert(!pages.empty());
     current = (current + 1) % pages.size();
 }
 
-void EncoderPages::setCandidate(bool on) {
-    if (on) {
-        candidate = page().name;
+void EncoderPages::SetCandidate(bool aOn) {
+    if (aOn) {
+        candidate = CurrentPage().name;
     } else {
-        const std::string &shown = page().name;
+        const std::string &shown = CurrentPage().name;
         if (candidate && *candidate == shown) candidate.reset();
     }
 }
 
-bool EncoderPages::candidateShown() {
-    const std::string &shown = page().name;
+bool EncoderPages::CandidateShown() {
+    const std::string &shown = CurrentPage().name;
     return candidate && *candidate == shown;
 }
 
-bool EncoderPages::commitCandidate() {
-    bool changed = candidate != cv_target;
-    cv_target = candidate;
+bool EncoderPages::CommitCandidate() {
+    bool changed = candidate != cvTarget;
+    cvTarget = candidate;
     return changed;
 }
 
-double EncoderPages::withCV(const Page &p, double cv) const {
-    return clamp01((cv_target && p.name == *cv_target) ? p.value + cv : p.value);
+double EncoderPages::WithCv(const Page &aP, double aCv) const {
+    return Clamp01((cvTarget && aP.name == *cvTarget) ? aP.value + aCv : aP.value);
 }
 
-std::vector<std::pair<std::string, double>> EncoderPages::outputs(double cv) const {
+std::vector<std::pair<std::string, double>> EncoderPages::Outputs(double aCv) const {
     std::vector<std::pair<std::string, double>> out;
-    for (auto *p : pages) {
-        double v = withCV(*p, cv);
-        out.emplace_back(p->path, scale(v, p->lo, p->hi, p->curve));
-        for (auto &t : p->more) out.emplace_back(t.path, scale(v, t.lo, t.hi, t.curve));
-    }
+    EachOutput(aCv, [&](const std::string &aPath, double aValue) { out.emplace_back(aPath, aValue); });
     return out;
 }
 
-Colour EncoderPages::colour(long long index) const {
-    if (hold && index == 0) return *hold;
-    long long k = index % 5;
+Colour EncoderPages::PageColour(long long aIndex) const {
+    if (hold && aIndex == 0) return *hold;
+    long long k = aIndex % 5;
     if (k < 0) k += 5;
-    return PAGE_COLOURS[k];
+    return kPageColours[k];
 }
 
-void PageState::load(const EncoderMap &encoders) {
+void PageState::Load(const EncoderMap &aEncoders) {
     std::string text;
     try {
-        text = textfile::read(path);
+        text = textfile::Read(path);
     } catch (const PyError &e) {
-        if (!textfile::isOSError(e.type)) throw;
+        if (!textfile::IsOsError(e.type)) throw;
         return;
     }
-    for (const std::string &line : splitlines(text)) {
-        std::vector<std::string> parts = split(strip(line), ',');
+    for (const std::string &line : Splitlines(text)) {
+        std::vector<std::string> parts = Split(Strip(line), ',');
         if (parts.size() < 3) continue;
-        auto *pages = const_cast<EncoderPages *>(find(encoders, parts[1]));
+        auto *pages = const_cast<EncoderPages *>(Find(aEncoders, parts[1]));
         if (!pages) continue;
-        std::vector<std::string> names = pages->names();
+        std::vector<std::string> names = pages->Names();
         auto at = std::find(names.begin(), names.end(), parts[2]);
         if (parts[0] == "value" && parts.size() == 4 && at != names.end()) {
-            auto v = pyFloat(parts[3]);
-            if (v) pages->pages[at - names.begin()]->value = clamp01(*v);
+            auto v = ParseDouble(parts[3]);
+            if (v) pages->pages[at - names.begin()]->value = Clamp01(*v);
         } else if (parts[0] == "cv") {
             if (parts[2] == "none")
-                pages->cv_target.reset();
+                pages->cvTarget.reset();
             else if (at != names.end())
-                pages->cv_target = parts[2];
+                pages->cvTarget = parts[2];
         }
     }
 }
 
-void PageState::saveIfDue(double now, const EncoderMap &encoders) {
-    if (!dirty_time || now - *dirty_time < SAVE_DELAY_MS) return;
-    dirty_time.reset();
-    save(encoders);
+void PageState::SaveIfDue(double aNow, const EncoderMap &aEncoders) {
+    if (!dirtyTime || aNow - *dirtyTime < kSaveDelayMs) return;
+    dirtyTime.reset();
+    Save(aEncoders);
 }
 
-static bool fsyncWrite(const std::string &file, const std::string &text, std::string &err) {
-    int fd = ::open(file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (fd < 0) {
-        err = std::strerror(errno);
-        return false;
-    }
-    bool ok = ::write(fd, text.data(), text.size()) == static_cast<ssize_t>(text.size()) && ::fsync(fd) == 0;
-    if (!ok) err = std::strerror(errno);
-    ::close(fd);
-    return ok;
-}
-
-static bool makedirs(const std::string &dir) {
-    if (dir.empty()) return false;  // os.makedirs("") raises
+static bool Makedirs(const std::string &aDir) {
+    if (aDir.empty()) return false;  // os.makedirs("") raises
     std::string partial;
-    for (size_t i = 0; i <= dir.size(); ++i) {
-        if (i == dir.size() || dir[i] == '/') {
+    for (size_t i = 0; i <= aDir.size(); ++i) {
+        if (i == aDir.size() || aDir[i] == '/') {
             if (!partial.empty() && ::mkdir(partial.c_str(), 0777) != 0 && errno != EEXIST) return false;
         }
-        if (i < dir.size()) partial += dir[i];
+        if (i < aDir.size()) partial += aDir[i];
     }
     return true;
 }
 
-void PageState::save(const EncoderMap &encoders) {
+void PageState::Save(const EncoderMap &aEncoders) {
     std::string text;
-    for (auto &kv : encoders) {
+    for (auto &kv : aEncoders) {
         for (auto *p : kv.second->pages) {
-            text += "value," + kv.first + "," + p->name + "," + numText(roundDecimals<4>(p->value)) + "\n";
+            text += "value," + kv.first + "," + p->name + "," + NumText(RoundDecimals<4>(p->value)) + "\n";
         }
-        const auto &t = kv.second->cv_target;
+        const auto &t = kv.second->cvTarget;
         text += "cv," + kv.first + "," + (t && !t->empty() ? *t : std::string("none")) + "\n";
     }
     if (text.empty()) text = "\n";  // "\n".join([]) + "\n"
     size_t slash = path.find_last_of('/');
     std::string dir = slash == std::string::npos ? "" : path.substr(0, slash);
     std::string err;
-    if (!makedirs(dir)) {
-        NLOG(log_, ERROR, "Could not save %s: %s", path.c_str(), "makedirs");
+    if (!Makedirs(dir)) {
+        NLOG(mLog, ERROR, "Could not save %s: %s", path.c_str(), "makedirs");
         return;
     }
-    std::string tmp = path + ".tmp";
-    if (!fsyncWrite(tmp, text, err) || std::rename(tmp.c_str(), path.c_str()) != 0) {
-        NLOG(log_, ERROR, "Could not save %s: %s", path.c_str(), err.c_str());
+    if (!textfile::WriteAtomic(path, text, err)) {
+        NLOG(mLog, ERROR, "Could not save %s: %s", path.c_str(), err.c_str());
     }
 }
 

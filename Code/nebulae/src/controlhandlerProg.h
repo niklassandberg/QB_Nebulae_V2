@@ -12,7 +12,7 @@ class ProgControlHandler : public EncoderControlHandler {
 public:
     using EncoderControlHandler::EncoderControlHandler;
 
-    std::string engineMode() const override { return "programs"; }
+    std::string EngineMode() const override { return "programs"; }
 };
 
 }  // namespace neb

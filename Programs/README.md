@@ -76,7 +76,8 @@ cv:pitch,note                                    the page the encoder's CV goes 
 ```
 
 - Click = next page, turn = the value of the page shown (0..1, sent scaled like
-  `osc:`). Holding speed 1.5 s still opens the instr selector.
+  `osc:`). The instr selector opens as everywhere: the button combination
+  (config page, default source, file, record) held, then speed held 1.5 s.
 - `step`: how much of the range one encoder click moves. Default 0.01 (100
   clicks from min to max); smaller is finer: 0.002 = 500 clicks. As on pitch,
   turning faster accelerates (step × clicks³ per reading) and the first click
@@ -125,18 +126,28 @@ max, curve, default, step). Buttons: `record file reset freeze source`.
   pages, click = next). The LEDs show the value as on the pages, the dark LED
   pulses cyan. Released, the encoders show their own pages again, unchanged.
 - The button is pressed only by a short press: released within half a
-  second with no encoder turned. Such a button reacts when it is released (a
-  latching, triggered or incremental button gets the falling edge). A
-  momentary button is also on while it is down.
+  second with no encoder turned. Its press comes when it is released, as a
+  short press and release, whatever its mode (a momentary button is not on
+  while it is held).
 - A second layer on two buttons: `hold:record+file:<encoder>:<name>,...`.
   While record is held, pressing file switches to that layer (the dark LED
   pulses orange); releasing file goes back to record's layer, releasing
   record goes back to the pages. During that, file's own press does nothing
   (no tap, its LED stays dark) until it is released; file's gate still
   works. So file can stay `momentary` and follow fast gates.
+- A button on the way to a longer combination (file in Nebulae's source,
+  file, record: source + file in the secondary controls) that is released before the combination is complete gives its press back
+  on release, as a short press and release. Once the combination is found,
+  none of its buttons give a press.
 - No CV on these values. Saved with the pages (`<name>.pages`, as
   `record:speed` and `record+file:speed`).
 - Holding file + reset still chooses the CV targets.
+- The layers are the same as Nebulae's own button combination (config page,
+  default source, file, record): the buttons count in the order they are
+  pressed, and the longest combination held is the one on the encoders. So
+  with `hold:source+file:...`, pressing record on top switches to Nebulae's
+  combination (input level) and releasing record goes back to the layer.
+  Source alone is the secondary controls.
 - Works the same in a SuperCollider `.scd`.
 
 A change of the bindings is a change of the text: no compile.

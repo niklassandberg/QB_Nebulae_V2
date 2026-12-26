@@ -1,7 +1,7 @@
 // kernelswitch.py: "kernel,rt|normal|any" in an instrument restarts the Pi
-// into that kernel. The switch owns one block at the end of BOOT_FILE:
-// [all] / RT_COMMENT / RT_ARM64 / RT_LINE. MARKER (wanted kernel + boot id)
-// stops a restart loop. If the RT kernel does not boot: remove RT_LINE from
+// into that kernel. The switch owns one block at the end of gBootFile:
+// [all] / kRtComment / kRtArm64 / kRtLine. gMarker (wanted kernel + boot id)
+// stops a restart loop. If the RT kernel does not boot: remove kRtLine from
 // nebulae-image.txt on the boot partition. The Pi only.
 #pragma once
 
@@ -14,26 +14,26 @@
 namespace neb {
 
 namespace kernelswitch {
-extern std::string BOOT_FILE;
-extern const std::string RT_IMAGE;
-extern const std::string RT_LINE;
-extern const std::string RT_COMMENT;
+extern std::string gBootFile;
+extern const std::string kRtImage;
+extern const std::string kRtLine;
+extern const std::string kRtComment;
 // else a renamed kernel starts in 32-bit mode and hangs
-extern const std::string RT_ARM64;
-extern std::string MARKER;
+extern const std::string kRtArm64;
+extern std::string gMarker;
 
-bool runningRt();
-bool rtInstalled();
+bool RunningRt();
+bool RtInstalled();
 }  // namespace kernelswitch
 
 class KernelSwitch {
 public:
-    std::string wanted(const std::string &instr, const NebConfig &config);
+    std::string Wanted(const std::string &aInstr, const NebConfig &aConfig);
     // True: the Pi is restarting, the instrument must not start.
-    bool switchFor(const std::string &instr, const NebConfig &config);
+    bool SwitchFor(const std::string &aInstr, const NebConfig &aConfig);
 
 private:
-    Logger log_{"KernelSwitch"};
+    Logger mLog{"KernelSwitch"};
 };
 
 }  // namespace neb

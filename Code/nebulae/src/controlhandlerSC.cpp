@@ -8,67 +8,67 @@
 
 namespace neb {
 
-SCControlHandler::SCControlHandler(Csound *csound, int numberFiles, const ConfigBlock *configData,
-                                   std::string instr, std::string bank, HandlerEnv env)
-    : EncoderControlHandler(csound, numberFiles, configData, std::move(instr), std::move(bank), 0, std::move(env)) {}
+SCControlHandler::SCControlHandler(Csound *aCsound, int aNumberFiles, const ConfigBlock *aConfigData,
+                                   std::string aInstr, std::string aBank, HandlerEnv aEnv)
+    : EncoderControlHandler(aCsound, aNumberFiles, aConfigData, std::move(aInstr), std::move(aBank), 0, std::move(aEnv)) {}
 
-void SCControlHandler::closeSockets() {
-    closeScSynthProcess();
-    EncoderControlHandler::closeSockets();
+void SCControlHandler::CloseSockets() {
+    CloseScSynthProcess();
+    EncoderControlHandler::CloseSockets();
 }
 
-void SCControlHandler::sendPath(const std::string &path, double value) {
-    if (path.compare(0, SCSYNTH_PREFIX.size(), SCSYNTH_PREFIX) == 0) {
-        std::string name = path.substr(SCSYNTH_PREFIX.size());
-        for (auto &[bus_name, bus] : scsynth_buses)
+void SCControlHandler::SendPath(const std::string &aPath, double aValue) {
+    if (aPath.compare(0, kScsynthPrefix.size(), kScsynthPrefix) == 0) {
+        std::string_view name = std::string_view(aPath).substr(kScsynthPrefix.size());
+        for (auto &[bus_name, bus] : scsynthBuses)
             if (bus_name == name) {
-                nebio::scsynth_set(bus, value);
+                nebio::scsynth_set(bus, aValue);
                 return;
             }
     } else {
-        nebio::sc_send_path_float(path, value);
-        auto it = default_buses.find(path.substr(1));
-        if (it != default_buses.end()) nebio::scsynth_set(it->second, value);
+        nebio::sc_send_path_float(aPath, aValue);
+        auto it = defaultBuses.find(std::string_view(aPath).substr(1));
+        if (it != defaultBuses.end()) nebio::scsynth_set(it->second, aValue);
     }
 }
 
-void SCControlHandler::setConfig(const NebConfig &config, const std::string &pages_path) {
-    EncoderControlHandler::setConfig(config, pages_path);
-    scsynth_buses = config.scsynthBuses(default_names);
-    sc_routes = config.scRoutes(default_names);
-    default_buses.clear();
-    for (auto &name : default_names)
-        for (auto &[bus_name, bus] : scsynth_buses)
-            if (bus_name == name) default_buses[name] = bus;
+void SCControlHandler::SetConfig(const NebConfig &aConfig, const std::string &aPagesPath) {
+    EncoderControlHandler::SetConfig(aConfig, aPagesPath);
+    scsynthBuses = aConfig.ScsynthBuses(defaultNames);
+    scRoutes = aConfig.ScRoutes(defaultNames);
+    defaultBuses.clear();
+    for (auto &name : defaultNames)
+        for (auto &[bus_name, bus] : scsynthBuses)
+            if (bus_name == name) defaultBuses[name] = bus;
 }
 
-void SCControlHandler::openEngine() { nebio::sc_open(); }
+void SCControlHandler::OpenEngine() { nebio::sc_open(); }
 
-void SCControlHandler::closeEngine() { nebio::sc_close(); }
+void SCControlHandler::CloseEngine() { nebio::sc_close(); }
 
-void SCControlHandler::synthIsUpStatus() {
+void SCControlHandler::SynthIsUpStatus() {
     try {
         int retries = 0;
-        NLOG(log_, INFO, "Waiting for synth handshake...");
+        NLOG(mLog, INFO, "Waiting for synth handshake...");
         while (!nebio::sc_wait_synth_up(0.5)) {
-            NLOG(log_, INFO, "synth is not up yet, pinging SC...");
+            NLOG(mLog, INFO, "synth is not up yet, pinging SC...");
             if (nebio::sc_is_open()) nebio::sc_send("hasbeenloaded");
             ++retries;
             if (retries > 50) {
-                NLOG(log_, ERROR, "Synth did not respond after 50 pings, giving up!");
+                NLOG(mLog, ERROR, "Synth did not respond after 50 pings, giving up!");
                 return;
             }
         }
-        NLOG(log_, INFO, "Synth is up!");
+        NLOG(mLog, INFO, "Synth is up!");
     } catch (const std::exception &e) {
-        NLOG(log_, ERROR, "Error in synthIsUpStatus(): %s", e.what());
+        NLOG(mLog, ERROR, "Error in synthIsUpStatus(): %s", e.what());
     }
 }
 
 // A row's local address (second field) ends in the port; a row with fewer
 // fields ends the table, as Python's IndexError leaves its loop.
-bool udpTableHasPort(const std::string &table, const std::string &port) {
-    std::ifstream f(table);
+bool UdpTableHasPort(const std::string &aTable, const std::string &aPort) {
+    std::ifstream f(aTable);
     if (!f) return false;
     std::string line;
     if (!std::getline(f, line)) return false;  // header
@@ -76,44 +76,44 @@ bool udpTableHasPort(const std::string &table, const std::string &port) {
         std::istringstream fields(line);
         std::string first, local;
         if (!(fields >> first >> local)) return false;
-        if (local.size() >= port.size() && local.compare(local.size() - port.size(), port.size(), port) == 0)
+        if (local.size() >= aPort.size() && local.compare(local.size() - aPort.size(), aPort.size(), aPort) == 0)
             return true;
     }
     return false;
 }
 
-bool SCControlHandler::waitForSclangPort(double timeout) {
-    NLOG(log_, INFO, "wait until sclang listens on port %d", SCLANG_PORT);
+bool SCControlHandler::WaitForSclangPort(double aTimeout) {
+    NLOG(mLog, INFO, "wait until sclang listens on port %d", kSclangPort);
     char port[16];
-    std::snprintf(port, sizeof port, ":%04X", SCLANG_PORT);
-    double start = clock().time();
-    while (clock().time() - start < timeout) {
+    std::snprintf(port, sizeof port, ":%04X", kSclangPort);
+    double start = TheClock().time();
+    while (TheClock().time() - start < aTimeout) {
         for (auto &table : udpTables)
-            if (udpTableHasPort(table, port)) return true;
-        clock().sleep(0.1);
+            if (UdpTableHasPort(table, port)) return true;
+        TheClock().sleep(0.1);
     }
-    NLOG(log_, WARNING, "sclang does not listen on %d after %.0f s, loading anyway", SCLANG_PORT, timeout);
+    NLOG(mLog, WARNING, "sclang does not listen on %d after %.0f s, loading anyway", kSclangPort, aTimeout);
     return false;
 }
 
-void SCControlHandler::loadScSynth(const std::string &patch) {
+void SCControlHandler::LoadScSynth(const std::string &aPatch) {
     nebio::sc_open();
     nebio::engine_start_listener();
     nebio::sc_set_synth_down();
-    waitForSclangPort();
+    WaitForSclangPort();
     if (!refused.empty()) {
         nebio::sc_send("free");
         return;
     }
-    nebio::sc_load(patch, sc_routes);
-    synthIsUpStatus();
+    nebio::sc_load(aPatch, scRoutes);
+    SynthIsUpStatus();
 }
 
-void SCControlHandler::closeScSynthProcess() {
+void SCControlHandler::CloseScSynthProcess() {
     try {
         nebio::sc_send("quit");
     } catch (const std::exception &e) {
-        NLOG(log_, ERROR, "Error in closeScSynthProcess(): %s", e.what());
+        NLOG(mLog, ERROR, "Error in closeScSynthProcess(): %s", e.what());
     }
 }
 

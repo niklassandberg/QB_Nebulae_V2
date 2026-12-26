@@ -7,10 +7,16 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 add_compile_options(-Wall -Wextra)
+# ccache, when installed and not chosen already (the Pi's build scripts do).
+find_program(CCACHE_PROGRAM ccache)
+if(CCACHE_PROGRAM AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
+    set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+    set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+endif()
 
 # The port (W): no hardware, everything outside goes through nebio_api.h.
 add_library(nebport STATIC
-    src/pyvalue.cpp
+    src/textnum.cpp
     src/textfile.cpp
     src/fatal.cpp
     src/globals.cpp
@@ -26,6 +32,7 @@ add_library(nebport STATIC
     src/wavewriter.cpp
     src/nebmixer.cpp
     src/nebconfig.cpp
+    src/buttoncombos.cpp
     src/controlhandler.cpp
     src/controlhandlerEncoders.cpp
     src/conductor.cpp
@@ -54,6 +61,8 @@ target_link_libraries(scenario_runner PRIVATE nebport)
 # Plain C++ unit tests of the port.
 add_executable(unit_tests tests/cpp/unit_tests.cpp tests/cpp/value.cpp)
 target_link_libraries(unit_tests PRIVATE nebport)
+target_compile_definitions(unit_tests PRIVATE
+    NEB_WEB_CONFIGSETTINGS="${CMAKE_CURRENT_SOURCE_DIR}/../web/NebFile/configsettings.py")
 
 # ctest: the unit tests, and every scenario against its expected trace
 # (tests/expected/, recorded from the Python originals).
@@ -76,6 +85,16 @@ add_test(NAME thread_tests COMMAND thread_tests)
 add_executable(pitch_tests tests/cpp/pitch_tests.cpp tests/cpp/value.cpp)
 target_link_libraries(pitch_tests PRIVATE nebport)
 add_test(NAME pitch_tests COMMAND pitch_tests)
+
+add_executable(combo_tests tests/cpp/combo_tests.cpp)
+target_link_libraries(combo_tests PRIVATE nebport)
+add_test(NAME combo_tests COMMAND combo_tests)
+
+# nebio's input and LED logic, without its hardware (libgpiod, SPI, I2C).
+add_executable(nebio_tests ../nebio/tests/nebio_tests.cpp ../nebio/src/inputlogic.cpp
+                           ../nebio/src/ledlogic.cpp)
+target_include_directories(nebio_tests PRIVATE ../nebio/src ../nebio/include)
+add_test(NAME nebio_tests COMMAND nebio_tests)
 endif()
 
 # The programs of the Pi: nebulae (nebulae.py), bootleds and check_calibration,

@@ -94,14 +94,6 @@ ep.colour hold i:0
 ep.colour hold i:1
 ep.marked hold i:0
 ep.marked hold i:-3
-ep.new none pitch - None
-ep.state none
-ep.names none
-ep.outputs none f:0.1
-ep.nextPage none
-ep.step none i:1
-ep.setCandidate none b:True
-ep.candidateShown none
 ep.new missing pitch a nosuchpage
 ep.state missing
 # PageState: save, load, dirty timing

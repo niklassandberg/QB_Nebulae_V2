@@ -1,12 +1,14 @@
+L5 fatal log W/defaultnebsettings.txt is broken, at: name,granular,extra
+L5 fatal log Nebulae's own file: install the firmware again.
 L5 None
 L6 [[s:speed,s:0.625],[s:pitch,s:0.5],[s:start,s:0.0],[s:file,s:0],[s:speed_alt,s:1.0],[s:pitch_alt,s:0.0],[s:reset_alt,s:0],[s:name,s:granular],[s:blend,s:1]]
 L6 [[s:speed,s:0.625],[s:pitch,s:0.5],[s:start,s:0.0],[s:file,s:0],[s:speed_alt,s:1.0],[s:pitch_alt,s:0.0],[s:reset_alt,s:0],[s:name,s:granular],[s:blend,s:1]]
 L6 [[s:speed,s:0.625],[s:pitch,s:0.5],[s:start,s:0.0],[s:file,s:0],[s:speed_alt,s:1.0],[s:pitch_alt,s:0.0],[s:reset_alt,s:0],[s:name,s:granular],[s:blend,s:1]]
 L7 n:0.625
-L8 E
+L8 None
 L9 None
 L10 n:1
-L11 E
+L11 None
 L12 None
 L13 n:1
 L14 n:0
@@ -19,6 +21,8 @@ L20 [s:speed,0.75\n,s:pitch,0.5\n,s:start,0.0\n,s:file,3\n,s:speed_alt,1.0\n,s:p
 L21 n:12345
 L22 None
 L23 file nebsettings.txt speed,0.75|pitch,0.5|start,0.0|file,3|speed_alt,1.0|pitch_alt,0.0|reset_alt,0|name,granular|blend,1|
+L27 fatal log W/defaultnebsettings.txt is broken, at: name,granular,extra
+L27 fatal log Nebulae's own file: install the firmware again.
 L27 None
 L28 [[s:speed,s:0.5],[s:start,s:0.25],[s:file,s:2],[s:older,s:1],[s:pitch,s:0.5],[s:speed_alt,s:1.0],[s:pitch_alt,s:0.0],[s:reset_alt,s:0],[s:name,s:granular],[s:blend,s:1]]
 L28 [[s:speed,s:0.625],[s:pitch,s:0.5],[s:start,s:0.0],[s:file,s:0],[s:speed_alt,s:1.0],[s:pitch_alt,s:0.0],[s:reset_alt,s:0],[s:name,s:granular],[s:blend,s:1]]
@@ -35,6 +39,8 @@ L37 [s:speed,1\n,s:start,0.25\n,s:file,2\n,s:older,1\n,s:pitch,0.5\n,s:speed_alt
 L38 n:1
 L39 None
 L40 file nebsettings.txt speed,1|start,0.25|file,2|older,1|pitch,0.5|speed_alt,1.0|pitch_alt,0.0|reset_alt,0|name,granular|blend,1|
+L45 fatal log W/defaultnebsettings.txt is broken, at: name,granular,extra
+L45 fatal log Nebulae's own file: install the firmware again.
 L45 None
 L46 [[s:speed,s:0.625],[s:pitch,s:0.5],[s:start,s:0.0],[s:file,s:0],[s:speed_alt,s:1.0],[s:pitch_alt,s:0.0],[s:reset_alt,s:0],[s:name,s:granular],[s:blend,s:1]]
 L46 [[s:speed,s:0.625],[s:pitch,s:0.5],[s:start,s:0.0],[s:file,s:0],[s:speed_alt,s:2.5],[s:pitch_alt,s:0.25],[s:reset_alt,s:0],[s:name,s:granular],[s:blend,s:1]]
@@ -42,25 +48,59 @@ L46 [[s:speed,s:0.625],[s:pitch,s:0.5],[s:start,s:0.0],[s:file,s:0],[s:speed_alt
 L47 n:2.5
 L48 n:0.25
 L49 n:0
-L54 E
-L55 []
-L55 [[s:reset_alt,s:0]]
-L55 E
-L58 E
-L63 E
-L64 []
-L64 [[s:speed,s:1]]
-L64 E
-L67 E
+L54 None
+L55 [[s:reset_alt,s:0],[s:speed_alt,s:1.0]]
+L55 [[s:reset_alt,s:0],[s:speed_alt,s:1.0]]
+L55 [[s:reset_alt,s:0],[s:speed_alt,s:1.0]]
+L58 None
+L63 None
+L64 [[s:speed,s:1],[s:pitch,s:2]]
+L64 [[s:speed,s:1],[s:pitch,s:2]]
+L64 [[s:speed,s:1],[s:pitch,s:2]]
+L67 fatal log W/defaultnebsettings.txt is broken, at: pitch
+L67 fatal log Nebulae's own file: install the firmware again.
+L67 None
 L70 E
 L75 None
 L76 [[s:a,s:1],[s:b,s:2]]
 L76 [[s:a,s:1],[s:b,s:2]]
 L76 [[s:a,s:1],[s:b,s:2]]
+L79 fatal log W/nebsettings.txt is broken, at: a,5\r\nb,6\r\n
+L79 fatal log The instrument started from its defaults; the file is kept as nebsettings.txt.bad.
 L79 None
-L80 [[s:a,s:5\r\nb],[s:b,s:2]]
 L80 [[s:a,s:1],[s:b,s:2]]
-L80 [[s:a,s:5\r\nb],[s:b,s:2]]
+L80 [[s:a,s:1],[s:b,s:2]]
+L80 [[s:a,s:1],[s:b,s:2]]
 L81 []
 L82 None
-L83 [s:a,5\r\nb\n,s:b,2\n]
+L83 [s:a,1\n,s:b,2\n]
+L89 fatal log W/nebsettings.txt is broken, at: c
+L89 fatal log The instrument started from its defaults; the file is kept as nebsettings.txt.bad.
+L89 None
+L90 [[s:a,s:1],[s:b,s:2],[s:c,s:3]]
+L90 [[s:a,s:1],[s:b,s:2],[s:c,s:3]]
+L90 [[s:a,s:1],[s:b,s:2],[s:c,s:3]]
+L91 file nebsettings.txt.bad a,5|b,6|c
+L92 file nebsettings.txt missing
+L96 fatal log W/nebsettings.txt is broken, at: b,x
+L96 fatal log The instrument started from its defaults; the file is kept as nebsettings.txt.bad.
+L96 None
+L97 [[s:a,s:1],[s:b,s:2],[s:c,s:3]]
+L97 [[s:a,s:1],[s:b,s:2],[s:c,s:3]]
+L97 [[s:a,s:1],[s:b,s:2],[s:c,s:3]]
+L105 fatal log W/nebsettings.txt is broken, at: c
+L105 fatal log The instrument started from its defaults; the file is kept as nebsettings.txt.bad.
+L105 fatal run bash /home/alarm/QB_Nebulae_V2/Code/scripts/usb_power.sh on
+L105 fatal run mount /dev/sda1 W/stick
+L105 fatal run journalctl -u nebulae -n 50 --no-pager -o short-iso
+L105 fatal run umount /dev/sda1
+L105 None
+L106 [[s:a,s:1],[s:b,s:2],[s:c,s:3]]
+L106 [[s:a,s:1],[s:b,s:2],[s:c,s:3]]
+L106 [[s:a,s:1],[s:b,s:2],[s:c,s:3]]
+L107 file stick/neb_error.txt 2026-11-13 12:00:00|W/nebsettings.txt is broken, at: c|The instrument started from its defaults; the file is kept as nebsettings.txt.bad.||Last log lines:|journal line 1|journal line 2|
+L110 None
+L111 None
+L112 None
+L113 file nebsettings.txt a,9|b,2|c,3|
+L114 file nebsettings.txt.new missing

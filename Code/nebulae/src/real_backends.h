@@ -7,7 +7,7 @@
 
 namespace neb {
 
-NebioC &realNebioC();
-Asound &alsaAsound();
+NebioC &TheRealNebioC();
+Asound &TheAlsaAsound();
 
 }  // namespace neb

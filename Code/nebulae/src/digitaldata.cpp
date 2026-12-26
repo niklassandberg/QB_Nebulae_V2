@@ -1,100 +1,116 @@
 #include "digitaldata.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "classlogger.h"
 
 namespace neb {
 
-static double nowMs() { return clock().time() * 1000.0; }
+namespace {
+// In the order of DigitalData::Kind.
+const std::array<std::string, 4> kModes = {"latching", "triggered", "momentary", "incremental"};
+}  // namespace
 
-DigitalData::DigitalData(std::string name_, int button_gate_mode, int gate_pin_, int button_pin_, ShiftRegister *sr,
-                         std::string mode_, std::string edge_, double maximum_, std::function<void()> longtouch_cb_,
-                         int inc_order_, double init_val)
-    : gate_pin(gate_pin_), button_pin(button_pin_), edge(std::move(edge_)), mode(std::move(mode_)),
-      maximum(maximum_), name(std::move(name_)), longtouch_cb(std::move(longtouch_cb_)),
-      inc_order(inc_order_), sr_(sr) {
-    prev_state = state = led_state = std::trunc(init_val);
-    gate_pulse_time = button_pulse_time = led_pulse_time = nowMs();
+static double NowMs() { return TheClock().time() * 1000.0; }
+
+DigitalData::DigitalData(std::string aName, int aButtonGateMode, int aGatePin, int aButtonPin, ShiftRegister *aSr,
+                         std::string aMode, std::string aEdge, double aMaximum, std::function<void()> aLongtouchCb,
+                         int aIncOrder, double aInitVal)
+    : gatePin(aGatePin), buttonPin(aButtonPin), edge(std::move(aEdge)), mode(std::move(aMode)),
+      maximum(aMaximum), name(std::move(aName)), longtouchCb(std::move(aLongtouchCb)),
+      incOrder(aIncOrder), mSr(aSr) {
+    prevState = state = ledState = std::trunc(aInitVal);
+    gatePulseTime = buttonPulseTime = ledPulseTime = NowMs();
     if (state > maximum) state = 0;  // out of range selection at init time
-    ignore_next_btrig = edge == "falling";
-    is_alt = name.find("_alt") != std::string::npos;  // alt channels ignore the gate
-    if (name == "file") led_state = 0;  // LED stays low when file is >0 at bootup
-    switch (button_gate_mode) {
-    case BUTTON_GATE_GPIO:
-        gate_src = button_src = "GPIO";
-        gateSwitch_ = std::make_unique<Switch>(gate_pin);
-        buttonSwitch_ = std::make_unique<Switch>(button_pin);
+    SetKinds();
+    ignoreNextBtrig = falling;
+    isAlt = name.find("_alt") != std::string::npos;  // alt channels ignore the gate
+    if (name == "file") ledState = 0;  // LED stays low when file is >0 at bootup
+    switch (aButtonGateMode) {
+    case kButtonGateGpio:
+        gateSrc = buttonSrc = Source::Gpio;
+        mGateSwitch = std::make_unique<Switch>(gatePin);
+        mButtonSwitch = std::make_unique<Switch>(buttonPin);
         break;
-    case BUTTON_SR_GATE_GPIO:
-        gate_src = "GPIO";
-        button_src = "SR";
-        gateSwitch_ = std::make_unique<Switch>(gate_pin);
+    case kButtonSrGateGpio:
+        gateSrc = Source::Gpio;
+        buttonSrc = Source::Sr;
+        mGateSwitch = std::make_unique<Switch>(gatePin);
         break;
-    case BUTTON_GPIO_GATE_SR:
-        gate_src = "SR";
-        button_src = "GPIO";
-        buttonSwitch_ = std::make_unique<Switch>(button_pin);
+    case kButtonGpioGateSr:
+        gateSrc = Source::Sr;
+        buttonSrc = Source::Gpio;
+        mButtonSwitch = std::make_unique<Switch>(buttonPin);
         break;
-    case BUTTON_GATE_SR:
-        gate_src = button_src = "SR";
+    case kButtonGateSr:
+        gateSrc = buttonSrc = Source::Sr;
         break;
-    case BUTTON_GPIO_GATE_NONE:
-        gate_src = "NONE";
-        button_src = "GPIO";
-        buttonSwitch_ = std::make_unique<Switch>(button_pin);
+    case kButtonGpioGateNone:
+        gateSrc = Source::None;
+        buttonSrc = Source::Gpio;
+        mButtonSwitch = std::make_unique<Switch>(buttonPin);
         break;
-    case BUTTON_SR_GATE_NONE:
-        gate_src = "NONE";
-        button_src = "SR";
+    case kButtonSrGateNone:
+        gateSrc = Source::None;
+        buttonSrc = Source::Sr;
         break;
     }
+}
+
+void DigitalData::SetKinds() {
+    auto it = std::find(kModes.begin(), kModes.end(), mode);
+    kind = it == kModes.end() ? Kind::Other : static_cast<Kind>(it - kModes.begin());
+    rising = edge == "rising";
+    falling = edge == "falling";
 }
 
 // A new mode starts from 0, as the old state means something else in it.
-void DigitalData::setMode(const std::string &mode_, const std::string &edge_) {
-    if (mode_ != mode) {
-        mode = mode_;
-        state = prev_state = led_state = 0;
-        b_state = g_state = 0;
+void DigitalData::SetMode(const std::string &aMode, const std::string &aEdge) {
+    if (aMode != mode) {
+        mode = aMode;
+        state = prevState = ledState = 0;
+        bState = gState = 0;
     }
-    edge = edge_;
-    ignore_next_btrig = edge == "falling";
+    edge = aEdge;
+    SetKinds();
+    ignoreNextBtrig = falling;
 }
 
-int DigitalData::getAction(int st, int prev, bool gate) const {
-    if (edge == "rising" || gate) return (prev == 0 && st == 1) ? 1 : 0;
-    if (edge == "falling") return (prev == 1 && st == 0) ? 1 : 0;
+int DigitalData::GetAction(int aSt, int aPrev, bool aGate) const {
+    if (rising || aGate) return (aPrev == 0 && aSt == 1) ? 1 : 0;
+    if (falling) return (aPrev == 1 && aSt == 0) ? 1 : 0;
     return 0;
 }
 
-void DigitalData::updateLongPress(int raw_button) {
-    if (edge != "falling") return;
-    if (raw_button == 1) {
-        button_pressed = true;
-        time_held = 0;
+void DigitalData::UpdateLongPress(int aRawButton) {
+    if (!falling) return;
+    if (aRawButton == 1) {
+        buttonPressed = true;
+        timeHeld = 0;
     }
-    if (button_pressed) time_held += 1;
-    if (time_held > long_press_time) {
-        if (longtouch_cb) longtouch_cb();
-        time_held = 0;
+    if (buttonPressed) timeHeld += 1;
+    if (timeHeld > longPressTime) {
+        if (longtouchCb) longtouchCb();
+        timeHeld = 0;
     }
 }
 
-std::pair<int, int> DigitalData::getRawValues(bool gate, bool skip_update) {
-    const std::string &src = gate ? gate_src : button_src;
-    if (src.empty()) throw PyError("AttributeError", "'DigitalData' object has no attribute 'gate_src'");
-    if (src == "GPIO") {
-        Switch &sw = gate ? *gateSwitch_ : *buttonSwitch_;
-        if (!skip_update) sw.update();
-        return {sw.state() ? 1 : 0, sw.prevState() ? 1 : 0};
+std::pair<int, int> DigitalData::GetRawValues(bool aGate, bool aSkipUpdate) {
+    Source src = aGate ? gateSrc : buttonSrc;
+    if (src == Source::Unknown) throw PyError("AttributeError", "'DigitalData' object has no attribute 'gate_src'");
+    if (src == Source::Gpio) {
+        Switch &sw = aGate ? *mGateSwitch : *mButtonSwitch;
+        if (!aSkipUpdate) sw.Update();
+        return {sw.State() ? 1 : 0, sw.PrevState() ? 1 : 0};
     }
-    if (src == "SR") {
-        if (!sr_) throw PyError("AttributeError", "'NoneType' object has no attribute 'state'");
-        int pin = gate ? gate_pin : button_pin;
-        int st = sr_->state(pin) ? 1 : 0;
-        int prev = sr_->prevState(pin) ? 1 : 0;
-        if (gate) {  // flip for hardware
+    if (src == Source::Sr) {
+        if (!mSr) throw PyError("AttributeError", "'NoneType' object has no attribute 'state'");
+        int pin = aGate ? gatePin : buttonPin;
+        int st = mSr->State(pin) ? 1 : 0;
+        int prev = mSr->PrevState(pin) ? 1 : 0;
+        if (aGate) {  // flip for hardware
             st = 1 - st;
             prev = 1 - prev;
         }
@@ -103,117 +119,117 @@ std::pair<int, int> DigitalData::getRawValues(bool gate, bool skip_update) {
     return {0, 0};
 }
 
-void DigitalData::handle_button() {
-    if (ignore_button) return;
-    auto [raw_button, raw_prev_button] = getRawValues(false);
-    int action = getAction(raw_button, raw_prev_button, false);
-    if (edge == "falling") updateLongPress(raw_button);
-    if (ignore_next_btrig) {
+void DigitalData::HandleButton() {
+    if (ignoreButton) return;
+    auto [raw_button, raw_prev_button] = GetRawValues(false);
+    int action = GetAction(raw_button, raw_prev_button, false);
+    if (falling) UpdateLongPress(raw_button);
+    if (ignoreNextBtrig) {
         if (action == 1) {
             action = 0;
-            ignore_next_btrig = false;
-            time_held = 0;
-            button_pressed = false;
+            ignoreNextBtrig = false;
+            timeHeld = 0;
+            buttonPressed = false;
         } else if (raw_button == 0) {
             // Only the press going on right now is ignored. Up and nothing
             // ignored: drop it, or it eats the next real press.
-            ignore_next_btrig = false;
+            ignoreNextBtrig = false;
         }
     }
-    if (mode == "triggered") {
+    if (kind == Kind::Triggered) {
         if (action == 1) {
-            button_pulse_time = nowMs();
-            b_state = 1;
+            buttonPulseTime = NowMs();
+            bState = 1;
         }
-        if (b_state == 1 && nowMs() - button_pulse_time > output_period) b_state = 0;
-    } else if (mode == "latching") {
-        b_state = action == 1 ? 1 : 0;
-    } else if (mode == "momentary") {
-        b_state = raw_button == 1 ? 1 : 0;
-    } else if (mode == "incremental") {
-        if (action == 1) b_state = 1;
+        if (bState == 1 && NowMs() - buttonPulseTime > outputPeriod) bState = 0;
+    } else if (kind == Kind::Latching) {
+        bState = action == 1 ? 1 : 0;
+    } else if (kind == Kind::Momentary) {
+        bState = raw_button == 1 ? 1 : 0;
+    } else if (kind == Kind::Incremental) {
+        if (action == 1) bState = 1;
     }
 }
 
-void DigitalData::handle_gate() {
-    if (is_alt) ignore_gate = true;
-    if (ignore_gate) return;
-    auto [raw_gate, raw_prev_gate] = getRawValues(true);
-    int action = getAction(raw_gate, raw_prev_gate, true);
-    if (mode == "triggered") {
+void DigitalData::HandleGate() {
+    if (isAlt) ignoreGate = true;
+    if (ignoreGate) return;
+    auto [raw_gate, raw_prev_gate] = GetRawValues(true);
+    int action = GetAction(raw_gate, raw_prev_gate, true);
+    if (kind == Kind::Triggered) {
         if (action == 1) {
-            gate_pulse_time = nowMs();
-            g_state = 1;
+            gatePulseTime = NowMs();
+            gState = 1;
         }
-        if (g_state == 1 && nowMs() - gate_pulse_time > output_period) g_state = 0;
-    } else if (mode == "latching") {
-        g_state = action == 1 ? 1 : 0;
-    } else if (mode == "momentary") {
-        g_state = raw_gate == 1 ? 1 : 0;
-    } else if (mode == "incremental") {
-        if (action == 1) g_state = 1;
+        if (gState == 1 && NowMs() - gatePulseTime > outputPeriod) gState = 0;
+    } else if (kind == Kind::Latching) {
+        gState = action == 1 ? 1 : 0;
+    } else if (kind == Kind::Momentary) {
+        gState = raw_gate == 1 ? 1 : 0;
+    } else if (kind == Kind::Incremental) {
+        if (action == 1) gState = 1;
     }
 }
 
-void DigitalData::handle_incremental_value() {
-    int g = g_state, b = b_state;
-    g_state = b_state = 0;
+void DigitalData::HandleIncrementalValue() {
+    int g = gState, b = bState;
+    gState = bState = 0;
     if (g == 1 || b == 1) {
-        if (inc_order == 0) {
+        if (incOrder == 0) {
             state += 1;
             if (!(state < maximum)) state = 0;
-        } else if (inc_order == 1) {
+        } else if (incOrder == 1) {
             state -= 1;
             if (state < 0) state = maximum - 1;
-        } else if (inc_order == 2) {
+        } else if (incOrder == 2) {
             state = random().randint(0, static_cast<int>(maximum - 1));
         }
     }
     if (state > maximum) state = 0;
 }
 
-double DigitalData::getValue() {
-    prev_state = state;
-    handle_button();
-    handle_gate();
-    if (g_state == 1)
-        trig_source = "gate";
-    else if (b_state == 1)
-        trig_source = "button";
-    if (mode == "incremental") {
-        handle_incremental_value();
-    } else if (mode == "momentary" || mode == "triggered") {
-        state = (g_state == 1 || b_state == 1) ? 1 : 0;
-    } else if (mode == "latching") {
-        if (g_state == 1 || b_state == 1) {
-            g_state = b_state = 0;
+double DigitalData::GetValue() {
+    prevState = state;
+    HandleButton();
+    HandleGate();
+    if (gState == 1)
+        trigSource = "gate";
+    else if (bState == 1)
+        trigSource = "button";
+    if (kind == Kind::Incremental) {
+        HandleIncrementalValue();
+    } else if (kind == Kind::Momentary || kind == Kind::Triggered) {
+        state = (gState == 1 || bState == 1) ? 1 : 0;
+    } else if (kind == Kind::Latching) {
+        if (gState == 1 || bState == 1) {
+            gState = bState = 0;
             state = state == 1 ? 0 : 1;
         }
     }
     return state;
 }
 
-double DigitalData::getLEDValue() {
-    if (mode == "latching" || mode == "momentary") led_state = state;
-    if (mode == "triggered") {
-        if (state == 1 && prev_state == 0) {
-            led_pulse_time = nowMs();
-            led_state = 1;
+double DigitalData::GetLedValue() {
+    if (kind == Kind::Latching || kind == Kind::Momentary) ledState = state;
+    if (kind == Kind::Triggered) {
+        if (state == 1 && prevState == 0) {
+            ledPulseTime = NowMs();
+            ledState = 1;
         }
-        if (led_state == 1 && nowMs() - led_pulse_time > led_period) led_state = 0;
+        if (ledState == 1 && NowMs() - ledPulseTime > ledPeriod) ledState = 0;
     }
-    if (mode == "incremental") {
-        auto [raw_gate, raw_prev_gate] = getRawValues(true, true);
-        auto [raw_button, raw_prev_button] = getRawValues(false, true);
-        int baction = getAction(raw_button, raw_prev_button, false);
-        int gaction = getAction(raw_gate, raw_prev_gate, true);
+    if (kind == Kind::Incremental) {
+        auto [raw_gate, raw_prev_gate] = GetRawValues(true, true);
+        auto [raw_button, raw_prev_button] = GetRawValues(false, true);
+        int baction = GetAction(raw_button, raw_prev_button, false);
+        int gaction = GetAction(raw_gate, raw_prev_gate, true);
         if (baction == 1 || gaction == 1) {
-            led_pulse_time = nowMs();
-            led_state = 1;
+            ledPulseTime = NowMs();
+            ledState = 1;
         }
-        if (led_state == 1 && nowMs() - led_pulse_time > led_period) led_state = 0;
+        if (ledState == 1 && NowMs() - ledPulseTime > ledPeriod) ledState = 0;
     }
-    return led_state;
+    return ledState;
 }
 
 }  // namespace neb

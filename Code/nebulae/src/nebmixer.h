@@ -4,7 +4,7 @@
 
 #include <string>
 
-#include "pyvalue.h"
+#include "textnum.h"
 
 namespace neb {
 
@@ -14,34 +14,34 @@ namespace neb {
 class Asound {
 public:
     virtual ~Asound() = default;
-    virtual int mixer_open(void **mixer, int mode) = 0;
-    virtual int mixer_attach(void *mixer, const std::string &device) = 0;
-    virtual int mixer_detach(void *mixer, const std::string &device) = 0;
-    virtual int mixer_selem_register(void *mixer) = 0;
-    virtual int mixer_load(void *mixer) = 0;
-    virtual int mixer_close(void *mixer) = 0;
-    virtual void *mixer_find_selem_name(void *mixer, const std::string &name) = 0;  // "Capture"
-    virtual int selem_id_malloc(void **sid) = 0;
-    virtual void selem_id_set_name(void *sid, const std::string &name) = 0;
-    virtual void selem_id_set_index(void *sid, unsigned index) = 0;
-    virtual void *mixer_find_selem(void *mixer, void *sid) = 0;
-    virtual int selem_set_capture_volume(void *elem, int channel, long value) = 0;
-    virtual int selem_set_playback_switch_all(void *elem, int value) = 0;
+    virtual int MixerOpen(void **aMixer, int aMode) = 0;
+    virtual int MixerAttach(void *aMixer, const std::string &aDevice) = 0;
+    virtual int MixerDetach(void *aMixer, const std::string &aDevice) = 0;
+    virtual int MixerSelemRegister(void *aMixer) = 0;
+    virtual int MixerLoad(void *aMixer) = 0;
+    virtual int MixerClose(void *aMixer) = 0;
+    virtual void *MixerFindSelemName(void *aMixer, const std::string &aName) = 0;  // "Capture"
+    virtual int SelemIdMalloc(void **aSid) = 0;
+    virtual void SelemIdSetName(void *aSid, const std::string &aName) = 0;
+    virtual void SelemIdSetIndex(void *aSid, unsigned aIndex) = 0;
+    virtual void *MixerFindSelem(void *aMixer, void *aSid) = 0;
+    virtual int SelemSetCaptureVolume(void *aElem, int aChannel, long aValue) = 0;
+    virtual int SelemSetPlaybackSwitchAll(void *aElem, int aValue) = 0;
 };
 
 namespace nebmixer {
 
-constexpr int LEFT = 0;
-constexpr int RIGHT = 1;
+constexpr int kLeft = 0;
+constexpr int kRight = 1;
 
-void setAsound(Asound *lib);  // nullptr: libasound could not be loaded
-bool init(const std::string &device = "hw:sndrpiproto", const std::string &capturecontrol = "Capture",
-          const std::string &hifi_control_name = "Output Mixer HiFi");
-bool remove(const std::string &device = "hw:sndrpiproto");
-void enable();
-void disable();
-void inputLevel(double volume);
-void resetForTests();
+void SetAsound(Asound *aLib);  // nullptr: libasound could not be loaded
+bool Init(const std::string &aDevice = "hw:sndrpiproto", const std::string &aCapturecontrol = "Capture",
+          const std::string &aHifiControlName = "Output Mixer HiFi");
+bool Remove(const std::string &aDevice = "hw:sndrpiproto");
+void Enable();
+void Disable();
+void InputLevel(double aVolume);
+void ResetForTests();
 
 }  // namespace nebmixer
 }  // namespace neb

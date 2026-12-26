@@ -1,0 +1,101 @@
+# The button stack (buttoncombos.h) in a handler: source alone is the
+# secondary controls (after 175 ms; a short press is source's own, on release);
+# an instrument's source+file layer with Nebulae's source, file, record on top
+# of it, and back when record is up; the secondary controls under a combination.
+# Layers: 0 secondary, 1 Nebulae's, 100 on the instrument's.
+cs.none
+mx.reset lib
+file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23
+file.write st.prog nebconfigbegin|run,st|oscport,3022|source,latching,falling|osc:source,/st/source,0,1|hold:source+file:speed:x,/st/x,0,1,lin,0.5|nebconfigend
+nc.new cs st.prog
+h.new h prog 5 st programs cs
+h.setConfig h cs st.pages
+h.enterNormalMode h
+time 2000
+h.updateAll h
+# a short source press: nothing while down, source's own press on release
+sr 32
+advance 0.05
+h.updateAll h
+h.getValue h s:source
+sr 0
+advance 0.01
+h.updateAll h
+advance 0.01
+h.updateAll h
+h.getValue h s:source
+calls
+# source held: the secondary controls after 175 ms; released: no press of its own
+sr 32
+advance 0.01
+h.updateAll h
+advance 0.2
+h.updateAll h
+h.mode h
+sr 0
+advance 0.01
+h.updateAll h
+advance 0.01
+h.updateAll h
+h.mode h
+h.getValue h s:source
+# source, file: the instrument's layer; record on top: Nebulae's; record up: back
+sr 32
+advance 0.01
+h.updateAll h
+sr 160
+advance 0.01
+h.updateAll h
+h.comboLayer h
+h.enc h
+sr 168
+advance 0.01
+h.updateAll h
+h.comboLayer h
+h.comboHeld h
+h.enc h
+sr 160
+advance 0.01
+h.updateAll h
+h.comboLayer h
+h.enc h
+sr 0
+advance 0.01
+h.updateAll h
+h.comboLayer h
+h.getValue h s:source
+h.mode h
+calls
+# the source gate's bit (6) reads high with no cable, as on the hardware: it
+# is no button, the combinations and the secondary controls work the same
+sr 64
+advance 0.01
+h.updateAll h
+sr 96
+advance 0.01
+h.updateAll h
+advance 0.2
+h.updateAll h
+h.mode h
+sr 224
+advance 0.01
+h.updateAll h
+sr 232
+advance 0.01
+h.updateAll h
+h.comboLayer h
+sr 64
+advance 0.01
+h.updateAll h
+h.mode h
+# file, source: no combination (order counts)
+sr 128
+advance 0.01
+h.updateAll h
+sr 160
+advance 0.01
+h.updateAll h
+h.comboLayer h
+sr 0
+advance 0.01
+h.updateAll h

@@ -12,8 +12,8 @@ class PDControlHandler : public EncoderControlHandler {
 public:
     using EncoderControlHandler::EncoderControlHandler;
 
-    std::string engineMode() const override { return "puredata"; }
-    std::string enginePrefix() const override { return "/pd"; }
+    std::string EngineMode() const override { return "puredata"; }
+    std::string EnginePrefix() const override { return "/pd"; }
 };
 
 }  // namespace neb

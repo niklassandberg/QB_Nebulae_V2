@@ -12,6 +12,10 @@
 #   gate_interrupts=off    off: gates polled with a Schmitt trigger hold-off; on: interrupts
 #   gate_holdoff_ms=5.0    0-100, only with gate_interrupts=off
 #   buffer_16bit=off       the record buffer's WAV: off 32-bit float (as Csound has it), on 16-bit
+#   button_combo=file,record  1-3 buttons pressed in this order and held: the input level,
+#                          the alt reset and the instr selector (record, file, source, reset, freeze)
+#   selector_combo=file,record,source  0-3 buttons pressed in this order: the instr selector at
+#                          once; empty = none; not the same as button_combo
 # A missing or invalid value keeps its default.
 
 import os
@@ -35,6 +39,9 @@ REQUEST_FILE = "/tmp/nebulae_config_request"
 POWER_REGULATOR = ("off", "yield", "shell", "nohlt")
 ON_OFF = ("no_pwm", "led_stagger", "services_quiet", "wifi", "gate_interrupts", "nebio_fast_gpio",
           "buffer_16bit")
+BUTTONS = ("record", "file", "source", "reset", "freeze")
+BUTTON_COMBO_DEFAULT = "file,record"
+SELECTOR_COMBO_DEFAULT = "file,record,source"
 GATE_HOLDOFF_DEFAULT_MS = 5.0
 GATE_HOLDOFF_MAX_MS = 100.0
 # nebio's limits (inputs.cpp); digital and adc at most the scan rate.
@@ -65,6 +72,12 @@ def checkedRequest(values):
     holdoff = _holdoff(values.get("gate_holdoff_ms"))
     if holdoff is not None:
         out["gate_holdoff_ms"] = holdoff
+    combo = parseButtonCombo(values.get("button_combo"))
+    if combo is not None:
+        out["button_combo"] = combo
+    combo = parseSelectorCombo(values.get("selector_combo"))
+    if combo is not None:
+        out["selector_combo"] = combo
     # Not a setting: save the instrument, then restart Nebulae.
     if values.get("restart") == "nebulae":
         out["restart"] = "nebulae"
@@ -111,6 +124,26 @@ def _kernelHasNohlt():
 LOG_LEVELS = ("DEBUG", "STATS", "INFO", "WARNING", "ERROR", "CRITICAL")
 
 
+def parseButtonCombo(text):
+    """A button combination's text checked and tidied (" reset , file" -> "reset,file"):
+    1-3 known buttons, none twice; None if not."""
+    if not isinstance(text, str):
+        return None
+    names = [name.strip() for name in text.split(",")]
+    if not 1 <= len(names) <= 3 or len(set(names)) != len(names):
+        return None
+    if any(name not in BUTTONS for name in names):
+        return None
+    return ",".join(names)
+
+
+def parseSelectorCombo(text):
+    """As parseButtonCombo, and empty (no combination) is valid too."""
+    if isinstance(text, str) and not text.strip():
+        return ""
+    return parseButtonCombo(text)
+
+
 def _holdoff(text):
     try:
         ms = float(text)
@@ -146,6 +179,8 @@ class ConfigSettings(object):
         self._csoundRtPriority = 70  # below jackd's 75
         self._gateInterrupts = False
         self._buffer16Bit = False
+        self._buttonCombo = BUTTON_COMBO_DEFAULT
+        self._selectorCombo = SELECTOR_COMBO_DEFAULT
         self._gateHoldoffMs = GATE_HOLDOFF_DEFAULT_MS
         self._lock = threading.Lock()
         # The job thread (applyAtStart) and setPowerRegulator both sync it.
@@ -198,6 +233,12 @@ class ConfigSettings(object):
                 self._gateInterrupts = gate == "on"
             if values.get("buffer_16bit") in ("on", "off"):
                 self._buffer16Bit = values["buffer_16bit"] == "on"
+            combo = parseButtonCombo(values.get("button_combo"))
+            if combo is not None:
+                self._buttonCombo = combo
+            combo = parseSelectorCombo(values.get("selector_combo"))
+            if combo is not None:
+                self._selectorCombo = combo
             holdoff = _holdoff(values.get("gate_holdoff_ms"))
             if holdoff is not None:
                 self._gateHoldoffMs = holdoff
@@ -267,6 +308,14 @@ class ConfigSettings(object):
     @property
     def buffer16Bit(self):
         return self._buffer16Bit
+
+    @property
+    def buttonCombo(self):
+        return self._buttonCombo
+
+    @property
+    def selectorCombo(self):
+        return self._selectorCombo
 
     @property
     def gateHoldoffMs(self):
@@ -405,7 +454,9 @@ class ConfigSettings(object):
                 + "csound_rt_priority=%d\n" % self._csoundRtPriority
                 + "gate_interrupts=%s\n" % ("on" if self._gateInterrupts else "off")
                 + "gate_holdoff_ms=%.1f\n" % self._gateHoldoffMs
-                + "buffer_16bit=%s\n" % ("on" if self._buffer16Bit else "off"))
+                + "buffer_16bit=%s\n" % ("on" if self._buffer16Bit else "off")
+                + "button_combo=%s\n" % self._buttonCombo
+                + "selector_combo=%s\n" % self._selectorCombo)
         tmp = CONFIG_FILE + ".new"
         try:
             with open(tmp, "w", encoding="utf-8") as f:

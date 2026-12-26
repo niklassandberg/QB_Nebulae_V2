@@ -15,81 +15,81 @@
 #endif
 
 #include "configsettings.h"
-#include "pyvalue.h"
+#include "textnum.h"
 
 namespace neb::scripts {
 
-std::string FIRMWARE_DIR = "/home/alarm/QB_Nebulae_V2/Code/nebscripts/";
-std::string USER_DIR = "/home/alarm/scripts/";
-const std::vector<std::string> EXTENSIONS = {".sh", ".neb"};
-const std::string UI_EXTENSION = ".ui";
-const std::string STATUS_MARKER = "nebulae-status";
+std::string gFirmwareDir = "/home/alarm/QB_Nebulae_V2/Code/nebscripts/";
+std::string gUserDir = "/home/alarm/scripts/";
+const std::vector<std::string> kExtensions = {".sh", ".neb"};
+const std::string kUiExtension = ".ui";
+const std::string kStatusMarker = "nebulae-status";
 
 namespace {
 
-const std::map<std::string, std::function<bool()>> UI_STATES = {
-    {"wifi", [] { return configSettings().wifiOn(); }},
-    {"power_regulator", [] { return configSettings().powerRegulator() != "off"; }},
-    {"no_pwm", [] { return configSettings().noPwm(); }},
-    {"led_stagger", [] { return configSettings().ledStagger(); }},
-    {"services_quiet", [] { return configSettings().servicesQuiet(); }},
-    {"gate_interrupts", [] { return configSettings().gateInterrupts(); }},
-    {"nebio_fast_gpio", [] { return configSettings().nebioFastGpio(); }}};
+const std::map<std::string, std::function<bool()>> kUiStates = {
+    {"wifi", [] { return TheConfigSettings().WifiOn(); }},
+    {"power_regulator", [] { return TheConfigSettings().PowerRegulator() != "off"; }},
+    {"no_pwm", [] { return TheConfigSettings().NoPwm(); }},
+    {"led_stagger", [] { return TheConfigSettings().LedStagger(); }},
+    {"services_quiet", [] { return TheConfigSettings().ServicesQuiet(); }},
+    {"gate_interrupts", [] { return TheConfigSettings().GateInterrupts(); }},
+    {"nebio_fast_gpio", [] { return TheConfigSettings().NebioFastGpio(); }}};
 
-std::string shellLine(const std::vector<std::string> &command) {
+std::string ShellLine(const std::vector<std::string> &aCommand) {
     std::string line;
-    for (auto &arg : command) line += (line.empty() ? "\"" : " \"") + arg + "\"";
+    for (auto &arg : aCommand) line += (line.empty() ? "\"" : " \"") + arg + "\"";
     return line;
 }
 
-int exitCode(int status) {
+int ExitCode(int aStatus) {
 #ifdef _WIN32
-    return status;
+    return aStatus;
 #else
-    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+    return WIFEXITED(aStatus) ? WEXITSTATUS(aStatus) : -1;
 #endif
 }
 
 // A shell command on a thread of its own, done when it returns.
 class SystemProcess : public Process {
 public:
-    explicit SystemProcess(std::string line) {
-        auto done = done_;
-        thread_ = std::thread([line = std::move(line), done] {
+    explicit SystemProcess(std::string aLine) {
+        auto done = mDone;
+        mThread = std::thread([line = std::move(aLine), done] {
             std::system(line.c_str());
             *done = true;
         });
     }
     ~SystemProcess() override {
-        if (thread_.joinable()) thread_.detach();
+        if (mThread.joinable()) mThread.detach();
     }
-    bool done() override { return *done_; }
-    void wait() override {
-        if (thread_.joinable()) thread_.join();
+    bool Done() override { return *mDone; }
+    void Wait() override {
+        if (mThread.joinable()) mThread.join();
     }
 
 private:
-    std::shared_ptr<std::atomic<bool>> done_ = std::make_shared<std::atomic<bool>>(false);
-    std::thread thread_;
+    std::shared_ptr<std::atomic<bool>> mDone = std::make_shared<std::atomic<bool>>(false);
+    std::thread mThread;
 };
 
 }  // namespace
 
-std::function<std::shared_ptr<Process>(const std::vector<std::string> &)> popen =
-    [](const std::vector<std::string> &command) -> std::shared_ptr<Process> {
-    return std::make_shared<SystemProcess>(shellLine(command));
+std::function<std::shared_ptr<Process>(const std::vector<std::string> &)> gPopen =
+    [](const std::vector<std::string> &aCommand) -> std::shared_ptr<Process> {
+    return std::make_shared<SystemProcess>(ShellLine(aCommand));
 };
 
 // The shell has no timeout: a status call that hangs keeps its thread.
-std::function<std::optional<int>(const std::vector<std::string> &, double)> runStatus =
-    [](const std::vector<std::string> &command, double) -> std::optional<int> {
-    int status = std::system(shellLine(command).c_str());
+std::function<std::optional<int>(const std::vector<std::string> &, double)> gRunStatus =
+    [](const std::vector<std::string> &aCommand, double) -> std::optional<int> {
+    int status = std::system(ShellLine(aCommand).c_str());
     if (status == -1) return std::nullopt;
-    return exitCode(status);
+    return ExitCode(status);
 };
 
-std::function<void(std::function<void()>)> startThread = [](std::function<void()> target) {
-    std::thread(std::move(target)).detach();
+std::function<void(std::function<void()>)> gStartThread = [](std::function<void()> aTarget) {
+    std::thread(std::move(aTarget)).detach();
 };
 
 }  // namespace neb::scripts
@@ -100,149 +100,149 @@ namespace fs = std::filesystem;
 
 namespace {
 
-std::string basename(const std::string &path) { return fs::path(path).filename().string(); }
+std::string Basename(const std::string &aPath) { return fs::path(aPath).filename().string(); }
 
-std::string stem(const std::string &path) {
-    std::string name = basename(path);
+std::string Stem(const std::string &aPath) {
+    std::string name = Basename(aPath);
     size_t dot = name.rfind('.');
     return dot == std::string::npos || dot == 0 ? name : name.substr(0, dot);
 }
 
-bool endsWith(const std::string &s, const std::string &end) {
-    return s.size() >= end.size() && s.compare(s.size() - end.size(), end.size(), end) == 0;
+bool EndsWith(const std::string &aS, const std::string &aEnd) {
+    return aS.size() >= aEnd.size() && aS.compare(aS.size() - aEnd.size(), aEnd.size(), aEnd) == 0;
 }
 
-std::string upper(std::string s) {
-    for (auto &c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    return s;
+std::string Upper(std::string aS) {
+    for (auto &c : aS) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return aS;
 }
 
 // By the number in front (10_ after 9_), then by name.
-std::tuple<double, std::string, bool> order(const std::string &path) {
-    std::string name = basename(path);
+std::tuple<double, std::string, bool> Order(const std::string &aPath) {
+    std::string name = Basename(aPath);
     std::string number = name.substr(0, name.find('_'));
-    bool digits = !number.empty() && std::all_of(number.begin(), number.end(), [](unsigned char c) {
-        return std::isdigit(c);
+    bool digits = !number.empty() && std::all_of(number.begin(), number.end(), [](unsigned char aC) {
+        return std::isdigit(aC);
     });
     double n = digits ? std::stod(number) : std::numeric_limits<double>::infinity();
-    return {n, upper(name), !name.empty() && std::islower(static_cast<unsigned char>(name[0]))};
+    return {n, Upper(name), !name.empty() && std::islower(static_cast<unsigned char>(name[0]))};
 }
 
 }  // namespace
 
 ScriptHandler::ScriptHandler() {
-    auto ui = scripts::EXTENSIONS;
-    ui.push_back(scripts::UI_EXTENSION);
-    files = find(scripts::FIRMWARE_DIR, ui);
-    auto user = find(scripts::USER_DIR, scripts::EXTENSIONS);
+    auto ui = scripts::kExtensions;
+    ui.push_back(scripts::kUiExtension);
+    files = Find(scripts::gFirmwareDir, ui);
+    auto user = Find(scripts::gUserDir, scripts::kExtensions);
     files.insert(files.end(), user.begin(), user.end());
     fileCount = static_cast<long long>(files.size());
-    states_.assign(files.size(), scripts::NO_STATE);
-    for (auto &f : files) has_status_.push_back(hasStatus(f));
+    mStates.assign(files.size(), scripts::kNoState);
+    for (auto &f : files) mHasStatus.push_back(HasStatus(f));
 }
 
-std::vector<std::string> ScriptHandler::find(const std::string &directory, const std::vector<std::string> &extensions) {
+std::vector<std::string> ScriptHandler::Find(const std::string &aDirectory, const std::vector<std::string> &aExtensions) {
     std::vector<std::string> out;
-    for (auto &ext : extensions) {
-        auto found = globEnding(directory, ext);
+    for (auto &ext : aExtensions) {
+        auto found = GlobEnding(aDirectory, ext);
         out.insert(out.end(), found.begin(), found.end());
     }
-    std::stable_sort(out.begin(), out.end(), [](const std::string &a, const std::string &b) { return order(a) < order(b); });
+    std::stable_sort(out.begin(), out.end(), [](const std::string &aA, const std::string &aB) { return Order(aA) < Order(aB); });
     return out;
 }
 
-bool ScriptHandler::hasStatus(const std::string &path) {
-    std::ifstream f(path, std::ios::binary);
+bool ScriptHandler::HasStatus(const std::string &aPath) {
+    std::ifstream f(aPath, std::ios::binary);
     if (!f) return false;
     std::string head(4096, '\0');
     f.read(&head[0], static_cast<std::streamsize>(head.size()));
     head.resize(static_cast<size_t>(f.gcount()));
-    return head.find(scripts::STATUS_MARKER) != std::string::npos;
+    return head.find(scripts::kStatusMarker) != std::string::npos;
 }
 
-size_t ScriptHandler::at(long long idx) const {
+size_t ScriptHandler::At(long long aIdx) const {
     long long n = static_cast<long long>(files.size());
-    if (idx < -n) throw PyError("IndexError", "list index out of range");
-    return static_cast<size_t>(idx < 0 ? n + idx : idx);
+    if (aIdx < -n) throw PyError("IndexError", "list index out of range");
+    return static_cast<size_t>(aIdx < 0 ? n + aIdx : aIdx);
 }
 
-std::string ScriptHandler::getFilename(long long idx) const {
-    if (idx >= fileCount) return "";
-    return stem(files[at(idx)]);
+std::string ScriptHandler::GetFilename(long long aIdx) const {
+    if (aIdx >= fileCount) return "";
+    return Stem(files[At(aIdx)]);
 }
 
-std::optional<std::string> ScriptHandler::uiMode(long long idx) const {
-    if (idx < fileCount && endsWith(files[at(idx)], scripts::UI_EXTENSION)) {
-        std::string name = getFilename(idx);
+std::optional<std::string> ScriptHandler::UiMode(long long aIdx) const {
+    if (aIdx < fileCount && EndsWith(files[At(aIdx)], scripts::kUiExtension)) {
+        std::string name = GetFilename(aIdx);
         size_t underscore = name.find('_');
         return underscore == std::string::npos ? name : name.substr(underscore + 1);
     }
     return std::nullopt;
 }
 
-std::vector<std::string> ScriptHandler::command(long long idx, const std::vector<std::string> &args) const {
-    const std::string &path = files[at(idx)];
+std::vector<std::string> ScriptHandler::Command(long long aIdx, const std::vector<std::string> &aArgs) const {
+    const std::string &path = files[At(aIdx)];
     std::vector<std::string> out;
-    if (endsWith(path, ".sh")) out.push_back("/bin/bash");
+    if (EndsWith(path, ".sh")) out.push_back("/bin/bash");
     out.push_back(path);
-    out.insert(out.end(), args.begin(), args.end());
+    out.insert(out.end(), aArgs.begin(), aArgs.end());
     return out;
 }
 
-void ScriptHandler::run(long long idx) {
-    if (idx >= fileCount || uiMode(idx)) return;
-    std::string name = getFilename(idx);
-    auto it = running_.find(idx);
-    if (it != running_.end() && it->second && !it->second->done()) {
-        NLOG(log_, INFO, "Script %s is still running, not started again", name.c_str());
+void ScriptHandler::Run(long long aIdx) {
+    if (aIdx >= fileCount || UiMode(aIdx)) return;
+    std::string name = GetFilename(aIdx);
+    auto it = mRunning.find(aIdx);
+    if (it != mRunning.end() && it->second && !it->second->Done()) {
+        NLOG(mLog, INFO, "Script %s is still running, not started again", name.c_str());
         return;
     }
-    NLOG(log_, INFO, "Running script %s", files[at(idx)].c_str());
+    NLOG(mLog, INFO, "Running script %s", files[At(aIdx)].c_str());
     try {
         std::vector<std::string> cmd = {"systemd-cat", "-t", "nebscript-" + name};
-        auto script = command(idx);
+        auto script = Command(aIdx);
         cmd.insert(cmd.end(), script.begin(), script.end());
-        auto proc = scripts::popen(cmd);
-        running_[idx] = proc;
-        scripts::startThread([this, proc] {
-            proc->wait();
-            readAll();
+        auto proc = scripts::gPopen(cmd);
+        mRunning[aIdx] = proc;
+        scripts::gStartThread([this, proc] {
+            proc->Wait();
+            ReadAll();
         });
     } catch (const PyError &e) {
-        NLOG(log_, ERROR, "Could not run script %s: %s", name.c_str(), e.what());
+        NLOG(mLog, ERROR, "Could not run script %s: %s", name.c_str(), e.what());
     }
 }
 
-int ScriptHandler::state(long long idx) {
-    std::lock_guard<std::mutex> lock(lock_);
-    return idx < fileCount ? states_[at(idx)] : scripts::NO_STATE;
+int ScriptHandler::State(long long aIdx) {
+    std::lock_guard<std::mutex> lock(mLock);
+    return aIdx < fileCount ? mStates[At(aIdx)] : scripts::kNoState;
 }
 
-void ScriptHandler::refresh() {
-    scripts::startThread([this] { readAll(); });
+void ScriptHandler::Refresh() {
+    scripts::gStartThread([this] { ReadAll(); });
 }
 
-void ScriptHandler::readAll() {
+void ScriptHandler::ReadAll() {
     for (long long idx = 0; idx < fileCount; ++idx) {
-        if (!has_status_[static_cast<size_t>(idx)]) continue;
-        int s = readStatus(idx);
-        std::lock_guard<std::mutex> lock(lock_);
-        states_[static_cast<size_t>(idx)] = s;
+        if (!mHasStatus[static_cast<size_t>(idx)]) continue;
+        int s = ReadStatus(idx);
+        std::lock_guard<std::mutex> lock(mLock);
+        mStates[static_cast<size_t>(idx)] = s;
     }
 }
 
-int ScriptHandler::readStatus(long long idx) {
-    auto mode = uiMode(idx);
+int ScriptHandler::ReadStatus(long long aIdx) {
+    auto mode = UiMode(aIdx);
     if (mode) {
-        auto it = scripts::UI_STATES.find(*mode);
-        if (it == scripts::UI_STATES.end()) return scripts::NO_STATE;
-        return it->second() ? scripts::ON : scripts::OFF;
+        auto it = scripts::kUiStates.find(*mode);
+        if (it == scripts::kUiStates.end()) return scripts::kNoState;
+        return it->second() ? scripts::kOn : scripts::kOff;
     }
-    auto code = scripts::runStatus(command(idx, {"status"}), scripts::STATUS_TIMEOUT_S);
-    if (!code) return scripts::NO_STATE;
-    if (*code == 0) return scripts::ON;
-    if (*code == 1) return scripts::OFF;
-    return scripts::NO_STATE;
+    auto code = scripts::gRunStatus(Command(aIdx, {"status"}), scripts::kStatusTimeoutS);
+    if (!code) return scripts::kNoState;
+    if (*code == 0) return scripts::kOn;
+    if (*code == 1) return scripts::kOff;
+    return scripts::kNoState;
 }
 
 }  // namespace neb

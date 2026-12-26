@@ -81,3 +81,34 @@ set.dicts s11
 set.lines s11
 set.update s11 i:0
 set.lines s11
+# a saved file cut off by a power cut while saving: none of it is used (the
+# values may belong together), it is kept as .bad, the report goes to the stick
+file.write defaultnebsettings.txt a,1|b,2|c,3
+file.write nebsettings.txt a,5|b,6|c
+set.new s12
+set.read s12
+set.dicts s12
+file.read nebsettings.txt.bad
+file.read nebsettings.txt
+# a value that is no number: the same
+file.write nebsettings.txt a,5|b,x|c,7
+set.new s13
+set.read s13
+set.dicts s13
+# with the report on the stick (mounted for it, then unmounted)
+fatal.on
+stick.mounted 0
+stick.mountable 1
+mkdir stick
+file.write nebsettings.txt a,5|b,6|c
+set.new s14
+set.read s14
+set.dicts s14
+file.read stick/neb_error.txt
+fatal.off
+# saved atomically: no .new file is left
+set.save s14 s:a f:9
+set.update s14 i:0
+set.write s14
+file.read nebsettings.txt
+file.read nebsettings.txt.new

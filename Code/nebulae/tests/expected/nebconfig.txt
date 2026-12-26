@@ -12,26 +12,30 @@ L12 s:rawencoder
 L13 s:64
 L14 None
 L15 n:100
-L19 [[s:cv:pitch,[s:]],[s:cv:speed,[]],[s:ksmps,[s:256]],[s:page:pitch:x,[s:/x,s:0,s:1]],[s:sr,[s:44100]]]
-L20 s:hybrid
-L21 s:pages
-L22 [[s:pitch,None]]
-L23 n:435.3741496598639
-L26 E
-L29 E
-L32 n:100
+L20 []
+L20 [s:page:speed:x,/x,abc,1: could not convert string to float: 'abc',s:page:pitch:y,/y,0: page:<speed|pitch>:<name>,<path>,<min>,<max>[,curve[,default[,step]]]]
+L21 s:hybrid
+L22 s:hybrid
+L26 [[s:cv:pitch,[s:]],[s:cv:speed,[]],[s:ksmps,[s:256]],[s:page:pitch:x,[s:/x,s:0,s:1]],[s:sr,[s:44100]]]
+L27 s:hybrid
+L28 s:pages
+L29 [[s:pitch,None]]
+L30 n:435.3741496598639
 L33 E
-L37 [[s:file,s:/sclang/file,n:0,n:1,s:raw],[s:density,s:/scsynth/level,n:0,n:1,s:lin],[s:density,s:/sclang/lvl,n:0,n:2,s:lin],[s:blend,s:/scsynth/blend,n:0,n:1,s:lin],[s:reset,s:/sclang/quit,n:0,n:1,s:lin],[s:file,s:/sclang/save,n:0,n:1,s:lin],[s:freeze,s:/sclang/free2,n:0,n:1,s:lin],[s:x,s:/scsynth/,n:0,n:1,s:lin],[s:y,s:/scsynth/level,n:0,n:3,s:lin],[s:z,s:/sclang/enc/speed/click,n:0,n:1,s:lin],[s:w,s:/sclang/enc/other,n:0,n:1,s:lin],[s:v,s:/rt/save,n:0,n:1,s:lin]]
-L37 []
-L38 [[s:speed,[[s:note,s:/scsynth/note,n:24,n:84,s:lin,n:0.5,n:0.01,[[s:/sclang/note,n:0,n:1,s:lin]]]]],[s:pitch,[[s:v,s:/x/v2,n:0,n:1,s:lin,n:0,n:0.01,[[s:/scsynth/v,n:0,n:4,s:int]]]]]]
-L38 [s:page:speed:note,/x/bad: page:<speed|pitch>:<name>,<path>,<min>,<max>[,curve[,default[,step]]],s:page:pitch:v,/x/v,a,1: could not convert string to float: 'a']
-L39 [[s:record,[[s:pitch,[[s:fb,s:/sclang/fb,n:0,n:1,s:lin,n:0,n:0.01,[[s:/scsynth/fb,n:0,n:2,s:int]]]]]]]]
-L39 []
-L40 [s:level,s:blend,s:note,s:v,s:fb]
-L41 [s:file,s:lvl,s:note,s:fb,s:quit,s:save,s:free2,s:enc/speed/click,s:enc/other]
-L42 [s:/sclang/quit,s:/sclang/save,s:/sclang/enc/speed/click]
-L43 [s:/rt/save]
-L44 s:scsynth:level=16000 scsynth:blend=16001 scsynth:note=16002 scsynth:v=16003 scsynth:fb=16004 sclang:file sclang:lvl sclang:note sclang:fb sclang:quit sclang:save sclang:free2 sclang:enc/speed/click sclang:enc/other
-L45 []
+L36 E
+L39 n:100
+L40 E
+L44 [[s:file,s:/sclang/file,n:0,n:1,s:raw],[s:density,s:/scsynth/level,n:0,n:1,s:lin],[s:density,s:/sclang/lvl,n:0,n:2,s:lin],[s:blend,s:/scsynth/blend,n:0,n:1,s:lin],[s:reset,s:/sclang/quit,n:0,n:1,s:lin],[s:file,s:/sclang/save,n:0,n:1,s:lin],[s:freeze,s:/sclang/free2,n:0,n:1,s:lin],[s:x,s:/scsynth/,n:0,n:1,s:lin],[s:y,s:/scsynth/level,n:0,n:3,s:lin],[s:z,s:/sclang/enc/speed/click,n:0,n:1,s:lin],[s:w,s:/sclang/enc/other,n:0,n:1,s:lin],[s:v,s:/rt/save,n:0,n:1,s:lin]]
+L44 []
+L45 [[s:speed,[[s:note,s:/scsynth/note,n:24,n:84,s:lin,n:0.5,n:0.01,[[s:/sclang/note,n:0,n:1,s:lin]]]]],[s:pitch,[[s:v,s:/x/v2,n:0,n:1,s:lin,n:0,n:0.01,[[s:/scsynth/v,n:0,n:4,s:int]]]]]]
+L45 [s:page:speed:note,/x/bad: page:<speed|pitch>:<name>,<path>,<min>,<max>[,curve[,default[,step]]],s:page:pitch:v,/x/v,a,1: could not convert string to float: 'a']
+L46 [[s:record,[[s:pitch,[[s:fb,s:/sclang/fb,n:0,n:1,s:lin,n:0,n:0.01,[[s:/scsynth/fb,n:0,n:2,s:int]]]]]]]]
 L46 []
-L47 s:
+L47 [s:level,s:blend,s:note,s:v,s:fb]
+L48 [s:file,s:lvl,s:note,s:fb,s:quit,s:save,s:free2,s:enc/speed/click,s:enc/other]
+L49 [s:/sclang/quit,s:/sclang/save,s:/sclang/enc/speed/click]
+L50 [s:/rt/save]
+L51 s:scsynth:level=16000 scsynth:blend=16001 scsynth:note=16002 scsynth:v=16003 scsynth:fb=16004 sclang:file sclang:lvl sclang:note sclang:fb sclang:quit sclang:save sclang:free2 sclang:enc/speed/click sclang:enc/other
+L52 []
+L53 []
+L54 s:

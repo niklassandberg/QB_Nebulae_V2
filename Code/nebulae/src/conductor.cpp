@@ -9,7 +9,7 @@
 
 namespace neb {
 
-const char *const ORC_HEADER = R"(
+const char *const kOrcHeader = R"(
 ; File-Looping Orc
 nchnls=2
 0dbfs=1
@@ -55,14 +55,14 @@ gisr[] init 100
 gipeak[] init 100
             )";
 
-void Conductor::generate_orc(const std::string &instr_, const std::string &instr_bank, const NebConfig &config_) {
-    refreshFileHandler();
-    instr = instr_;
-    orcheader = ORC_HEADER;
-    source = instr_bank;
-    config = config_;
-    preamble = "ksmps = " + config->value("ksmps", "128") + "\n";
-    preamble += "sr = " + config->value("sr", "48000") + "\n";
+void Conductor::GenerateOrc(const std::string &aInstr, const std::string &aInstrBank, const NebConfig &aConfig) {
+    RefreshFileHandler();
+    instr = aInstr;
+    orcheader = kOrcHeader;
+    source = aInstrBank;
+    mConfig = aConfig;
+    preamble = "ksmps = " + mConfig->Value("ksmps", "128") + "\n";
+    preamble += "sr = " + mConfig->Value("sr", "48000") + "\n";
     // The longest possible score, i1 running all of it.
     std::string isco = std::string("f 0 2147483641\n") + "i1 1 -10\n";
     std::string fsco, init = "\n";
@@ -76,12 +76,12 @@ void Conductor::generate_orc(const std::string &instr_, const std::string &instr
         init += "gisr[" + n + "] filesr \"" + f + "\"\n";
         init += "gipeak[" + n + "] filepeak \"" + f + "\"\n";
     }
-    init += "ginumfiles init " + std::to_string(numFiles()) + "\n";
+    init += "ginumfiles init " + std::to_string(NumFiles()) + "\n";
     arrayinitlines = init;
-    curOrc = preamble + orcheader + arrayinitlines + config->body;
+    curOrc = preamble + orcheader + arrayinitlines + mConfig->body;
     curSco = isco + fsco;
 
-    if (remountFs) std::system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw");
+    if (gRemountFs) std::system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw");
     std::error_code ec;
     auto logDir = std::filesystem::path(logPath).parent_path();
     if (!std::filesystem::is_directory(logDir, ec)) std::filesystem::create_directories(logDir, ec);
@@ -92,10 +92,10 @@ void Conductor::generate_orc(const std::string &instr_, const std::string &instr
     }
     f << "Beginning of generated CSOUND Score/Orchestra" << curSco << curOrc << "End of generated CSOUND Score/Orchestra";
     f.close();
-    if (remountFs) std::system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh ro");
+    if (gRemountFs) std::system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh ro");
 }
 
-void Conductor::refreshFileHandler() {
+void Conductor::RefreshFileHandler() {
     filehandler = std::make_unique<FileHandler>(dir, std::vector<std::string>{".wav", ".aif", ".aiff", ".flac"});
 }
 

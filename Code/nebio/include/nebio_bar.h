@@ -1,5 +1,5 @@
 /* The button LEDs as a bar or a point (nebio_led_progress, nebio_led_point):
- * also used by the desktop simulator, so both show the same. */
+ * also used by the instrument tester, so both show the same. */
 #ifndef NEBIO_BAR_H
 #define NEBIO_BAR_H
 

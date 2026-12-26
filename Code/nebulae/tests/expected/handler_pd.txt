@@ -15,6 +15,17 @@ L25 None
 L26 [s:puredata,s:normal,n:0,n:0,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
 L27 call osc_open(n:3000)
 L27 call osc_send_float(s:/pd/save,n:1)
+L30 asound snd_mixer_open(&,n:0)
+L30 asound snd_mixer_attach(None,s:hw:sndrpiproto)
+L30 asound snd_mixer_selem_register(None,None,None)
+L30 asound snd_mixer_load(None)
+L30 asound snd_mixer_find_selem(None,s:Capture)
+L30 asound snd_mixer_selem_id_malloc(&)
+L30 asound snd_mixer_selem_id_set_name(None,s:Output Mixer HiFi)
+L30 asound snd_mixer_selem_id_set_index(None,n:0)
+L30 asound snd_mixer_find_selem(None,None)
+L30 asound snd_mixer_selem_set_capture_volume(n:1234,n:0,n:23)
+L30 asound snd_mixer_selem_set_capture_volume(n:1234,n:1,n:23)
 L30 None
 L31 [[s:/blend,n:0],[s:/density,n:0],[s:/file,n:0],[s:/filestate,n:0],[s:/freeze,n:0],[s:/overlap,n:0],[s:/pitch,n:0.6],[s:/record,n:0],[s:/reset,n:0],[s:/size,n:0],[s:/source,n:0],[s:/sourcegate,n:0],[s:/speed,n:0.625],[s:/start,n:0],[s:/window,n:0]]
 L32 call osc_send_float(s:/speed,n:0.625)
@@ -86,7 +97,7 @@ L101 call osc_send_float(s:/density,n:0.8304)
 L101 call encoder_set_click(n:1,n:0)
 L101 call encoder_set_click(n:0,n:0)
 L101 call osc_send_float(s:/pd/save,n:1)
-L101 call osc_send_float(s:/speed_alt,n:23)
+L101 call osc_send_float(s:/speed_alt,n:0)
 L101 call osc_send_float(s:/pitch_alt,n:0)
 L101 call osc_send_float(s:/start_alt,n:0)
 L101 call osc_send_float(s:/size_alt,n:0)
@@ -119,10 +130,12 @@ L119 call encoder_set_click(n:1,n:0)
 L119 call encoder_set_click(n:0,n:0)
 L119 call osc_send_float(s:/pd/save,n:1)
 L119 call osc_close()
-L120 file nebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,23|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|
+L120 file nebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23|
 L124 [[s:blocksize,[s:256]],[s:freeze,[s:triggered,s:rising ; x$1]],[s:kernel,[s:rt]],[s:last,[s:1]],[s:reset,[s:triggered,s:falling;\r #X text 20 120 NEBCONFIG no]],[s:width,[s:f 2x]]]
 L125 s:hybrid
 L131 None
+L133 asound snd_mixer_selem_set_capture_volume(n:1234,n:0,n:23)
+L133 asound snd_mixer_selem_set_capture_volume(n:1234,n:1,n:23)
 L133 None
 L134 [n:3000,None,[s:/pd/save],[[s:/blend,n:0],[s:/fb,n:0],[s:/file,n:0],[s:/filestate,n:0],[s:/freeze,n:0],[s:/overlap,n:0],[s:/record,n:1],[s:/reset,n:0],[s:/size,n:0],[s:/source,n:0],[s:/sourcegate,n:0],[s:/speed,n:0.625],[s:/start,n:0],[s:/window,n:0]],[[s:blend,[[s:/blend,n:0,n:1,s:raw]]],[s:blend_alt,[[s:/blend_alt,n:0,n:1,s:raw]]],[s:density,[[s:/fb,n:0,n:2,s:lin]]],[s:density_alt,[[s:/density_alt,n:0,n:1,s:raw]]],[s:file,[[s:/file,n:0,n:1,s:raw]]],[s:file_alt,[[s:/file_alt,n:0,n:1,s:raw]]],[s:filestate,[[s:/filestate,n:0,n:1,s:raw]]],[s:freeze,[[s:/freeze,n:0,n:1,s:raw]]],[s:freeze_alt,[[s:/freeze_alt,n:0,n:1,s:raw]]],[s:overlap,[[s:/overlap,n:0,n:1,s:raw]]],[s:overlap_alt,[[s:/overlap_alt,n:0,n:1,s:raw]]],[s:pitch,[[s:/pitch,n:0,n:1,s:raw]]],[s:pitch_alt,[[s:/pitch_alt,n:0,n:1,s:raw]]],[s:record,[[s:/record,n:0,n:1,s:raw]]],[s:record_alt,[[s:/record_alt,n:0,n:1,s:raw]]],[s:reset,[[s:/reset,n:0,n:1,s:raw]]],[s:reset_alt,[[s:/reset_alt,n:0,n:1,s:raw]]],[s:size,[[s:/size,n:0,n:1,s:raw]]],[s:size_alt,[[s:/size_alt,n:0,n:1,s:raw]]],[s:source,[[s:/source,n:0,n:1,s:raw]]],[s:source_alt,[[s:/source_alt,n:0,n:1,s:raw]]],[s:sourcegate,[[s:/sourcegate,n:0,n:1,s:raw]]],[s:speed,[[s:/speed,n:0,n:1,s:raw]]],[s:speed_alt,[[s:/speed_alt,n:0,n:1,s:raw]]],[s:start,[[s:/start,n:0,n:1,s:raw]]],[s:start_alt,[[s:/start_alt,n:0,n:1,s:raw]]],[s:window,[[s:/window,n:0,n:1,s:raw]]],[s:window_alt,[[s:/window_alt,n:0,n:1,s:raw]]],[s:x,[[s:/pd/save,n:0,n:1,s:lin]]]]]
 L135 [[s:pitch,n:0,None,None,[n:0.5],None]]
@@ -166,7 +179,7 @@ L147 [s:speed]
 L148 n:1
 L149 None
 L150 None
-L151 [None,n:0,[],[],n:0,[],n:1,[],[]]
+L151 [None,n:-1,n:0,[],n:1]
 L152 call set_input_rates(n:1200,n:400,n:400)
 L152 call input_scan_hz()
 L152 call input_digital_hz()

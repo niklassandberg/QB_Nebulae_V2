@@ -6,18 +6,16 @@ the classes they use (here called **B**), translated to C++ (**W**),
 with tests that run both on the same scenarios and require identical
 results. The Python originals are removed now; this is Nebulae.
 
-The port is faithful first: where Python is dynamic (int or float values, a
-dict's order) the C++ copies it, mostly through `neb::Value` (`src/pyvalue.h`).
-The handlers use plain C++ types where Python's types are fixed anyway.
-Taking out the rest of the Python shape comes after, with these tests as the
-safety net.
+The port was faithful first, then the Python shape was taken out with these
+tests as the safety net: Nebulae uses plain C++ types (`neb::Value` is only
+the scenario runner's, `tests/cpp/value.h`).
 
 ## B → W
 
 The Python files are removed (git history: `Code/nebulae/*.py`; this folder
 was `cpp_port/`), except the ones the web pages import, now in
 `Code/web/NebFile`: `configsettings.py`, `textfile.py`, `fatal.py`,
-`nebconfig.py`, `classlogger.py`, `neb_globals.py`. `nebio.py` and `nebmixer.py` are in `Code/nebio/tools` for
+`nebconfig.py`, `classlogger.py`, `neb_globals.py`. `nebio.py` and `nebmixer.py` are in `Code/python_test_that_needs_to_be_cpp` for
 the Python tools (`hwtest.py`, `ledwalk.py`, the noise scripts).
 
 | Python (B) | C++ (W) | |
@@ -56,7 +54,7 @@ the Python tools (`hwtest.py`, `ledwalk.py`, the noise scripts).
 | `loopprofile.py` | `src/loopprofile.*` | passes per second and pass times (no cProfile in C++) |
 | `endtimer.py` | `src/endtimer.h` | |
 | `fatal.py`: stop on a file that is not UTF-8 | `src/fatal.*` | LEDs, stick, journal, exit behind `fatal::Backend` |
-| Python semantics: `round`, `repr(float)`, `float()`/`int()` of a text, `str.strip()` with Unicode spaces, int/float types | `src/pyvalue.*` | |
+| numbers in text, `str.strip()` | `src/textnum.*` | `std::from_chars`/`to_chars`: no `_` in numbers; strip keeps Unicode spaces (pasted text), not `\x1c`-`\x1f` |
 
 Everything outside goes through interfaces in `src/nebio_api.h`: nebio's C
 functions (`NebioC`), Csound's channels, the clock and random numbers, and in

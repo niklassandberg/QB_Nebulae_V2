@@ -2,7 +2,7 @@
 # encoder sources, pages, hold layers, CV assign, the modes, sclang handshakes
 cs.none
 mx.reset lib
-file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,23|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0
+file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23
 file.write p.scd /*|nebconfigbegin|speed,pages|page:speed:cut,/p/cut,100,8000,exp,0.5|page:speed:res,/p/res,0,1,lin,0.2,0.05|cv:speed,cut|hold:record:pitch:echo,/p/echo,0,1,lin,0.3|hold:record:speed:fb,/p/fb,0,2|hold:record+file:pitch:vol,/p/vol,0,10,int,0.5|freeze,triggered,rising|record,momentary,rising|reset,toggle,rising|output_period,50|nebconfigend|*/|SynthDef(\p)
 nc.new c p.scd
 adc 1 1 2000
@@ -83,7 +83,6 @@ sr 136
 advance 0.002
 h.updateAll h
 h.enc h
-h.buttonBlocked h s:file
 h.pageStep h s:pitch i:4
 h.pages h
 sr 8

@@ -4,7 +4,7 @@
 #include <cctype>
 #include <filesystem>
 
-#include "pyvalue.h"
+#include "textnum.h"
 
 namespace neb {
 
@@ -12,90 +12,90 @@ namespace fs = std::filesystem;
 
 namespace {
 
-std::string upper(std::string s) {
-    for (auto &c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    return s;
+std::string Upper(std::string aS) {
+    for (auto &c : aS) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return aS;
 }
 
 }  // namespace
 
-std::vector<std::string> globEnding(const std::string &directory, const std::string &ext) {
+std::vector<std::string> GlobEnding(const std::string &aDirectory, const std::string &aExt) {
     std::vector<std::string> out;
     std::error_code ec;
-    for (auto &entry : fs::directory_iterator(directory.empty() ? "." : directory, ec)) {
+    for (auto &entry : fs::directory_iterator(aDirectory.empty() ? "." : aDirectory, ec)) {
         std::string name = entry.path().filename().string();
-        if (name.empty() || name[0] == '.' || name.size() < ext.size()) continue;
-        if (name.compare(name.size() - ext.size(), ext.size(), ext) == 0) out.push_back(directory + name);
+        if (name.empty() || name[0] == '.' || name.size() < aExt.size()) continue;
+        if (name.compare(name.size() - aExt.size(), aExt.size(), aExt) == 0) out.push_back(aDirectory + name);
     }
     return out;
 }
 
 namespace {
 
-std::string stem(const std::string &path) {
-    std::string name = fs::path(path).filename().string();
+std::string Stem(const std::string &aPath) {
+    std::string name = fs::path(aPath).filename().string();
     size_t dot = name.rfind('.');
     return dot == std::string::npos || dot == 0 ? name : name.substr(0, dot);
 }
 
 }  // namespace
 
-FileHandler::FileHandler(std::string directory, const std::vector<std::string> &extensions)
-    : dir(std::move(directory)) {
-    for (auto &ext : extensions) {
-        auto found = globEnding(dir, ext);
+FileHandler::FileHandler(std::string aDirectory, const std::vector<std::string> &aExtensions)
+    : dir(std::move(aDirectory)) {
+    for (auto &ext : aExtensions) {
+        auto found = GlobEnding(dir, ext);
         files.insert(files.end(), found.begin(), found.end());
     }
     // key=lambda v: (v.upper(), v[0].islower())
-    std::stable_sort(files.begin(), files.end(), [](const std::string &a, const std::string &b) {
-        auto ua = upper(a), ub = upper(b);
+    std::stable_sort(files.begin(), files.end(), [](const std::string &aA, const std::string &aB) {
+        auto ua = Upper(aA), ub = Upper(aB);
         if (ua != ub) return ua < ub;
-        bool la = !a.empty() && std::islower(static_cast<unsigned char>(a[0]));
-        bool lb = !b.empty() && std::islower(static_cast<unsigned char>(b[0]));
+        bool la = !aA.empty() && std::islower(static_cast<unsigned char>(aA[0]));
+        bool lb = !aB.empty() && std::islower(static_cast<unsigned char>(aB[0]));
         return la < lb;
     });
     fileCount = static_cast<long long>(files.size());
     if (dir.find("audio") != std::string::npos) {
-        NLOG(log_, INFO, "Audio Directory Detected - Checking Capacity");
-        conformToSize();
-        files = files_to_load;
+        NLOG(mLog, INFO, "Audio Directory Detected - Checking Capacity");
+        ConformToSize();
+        files = filesToLoad;
         fileCount = static_cast<long long>(files.size());
     }
 }
 
-void FileHandler::conformToSize() {
+void FileHandler::ConformToSize() {
     for (auto &f : files) {
         std::error_code ec;
         double b = static_cast<double>(fs::file_size(f, ec)) / 1024.0 / 1024.0;
-        NLOG(log_, INFO, "File: %s is %s MB", f.c_str(), numText(b).c_str());
-        if (totalsize + b < maximum_capacity) {
+        NLOG(mLog, INFO, "File: %s is %s MB", f.c_str(), NumText(b).c_str());
+        if (totalsize + b < maximumCapacity) {
             totalsize += b;
-            files_to_load.push_back(f);
+            filesToLoad.push_back(f);
         }
     }
-    NLOG(log_, INFO, "Total Size: %s MB", numText(totalsize).c_str());
-    NLOG(log_, INFO, "Printing List of Loaded Files");
-    NLOG(log_, INFO, "=============================");
-    for (auto &f : files_to_load) NLOG(log_, INFO, "%s", f.c_str());
-    NLOG(log_, INFO, "=============================");
+    NLOG(mLog, INFO, "Total Size: %s MB", NumText(totalsize).c_str());
+    NLOG(mLog, INFO, "Printing List of Loaded Files");
+    NLOG(mLog, INFO, "=============================");
+    for (auto &f : filesToLoad) NLOG(mLog, INFO, "%s", f.c_str());
+    NLOG(mLog, INFO, "=============================");
 }
 
-std::vector<std::string> FileHandler::getFileNames() const {
+std::vector<std::string> FileHandler::GetFileNames() const {
     std::vector<std::string> out;
-    for (auto &f : files) out.push_back(stem(f));
+    for (auto &f : files) out.push_back(Stem(f));
     return out;
 }
 
-std::string FileHandler::getFilename(long long idx) const {
+std::string FileHandler::GetFilename(long long aIdx) const {
     long long n = static_cast<long long>(files.size());
-    if (idx >= n) return "";
-    if (idx < -n) throw PyError("IndexError", "list index out of range");
-    return stem(files[idx < 0 ? n + idx : idx]);
+    if (aIdx >= n) return "";
+    if (aIdx < -n) throw PyError("IndexError", "list index out of range");
+    return Stem(files[aIdx < 0 ? n + aIdx : aIdx]);
 }
 
-long long FileHandler::getIndex(const std::string &name) const {
+long long FileHandler::GetIndex(const std::string &aName) const {
     for (size_t i = 0; i < files.size(); ++i)
-        if (stem(files[i]) == name) return static_cast<long long>(i);
+        if (Stem(files[i]) == aName) return static_cast<long long>(i);
     return -1;
 }
 

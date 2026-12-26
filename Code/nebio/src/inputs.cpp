@@ -29,9 +29,6 @@ const std::vector<unsigned> kGates = {4, 25, 23, 24};  // freeze, reset, next, r
 // NOTE: GPIO 7/8 (POT/CV select in control.py) are the SPI chip selects and
 // are owned by the spidev driver, so they are deliberately not touched here.
 
-constexpr int kMinScanHz = 100;
-constexpr int kMaxScanHz = 2000;
-constexpr int kButtonDebounceUs = 8000;  // buttons/clicks, kept at 8 ms for any scan rate
 constexpr int kSrGateBit = 6;        // source gate arrives through the shift register
 constexpr uint32_t kSpiHz = 1000000;  // MCP3208.py
 // POT channels 3 and 4 have no knob: not read.
@@ -55,73 +52,7 @@ bool isGate(unsigned pin) {
     return false;
 }
 
-int seqDirection(int a, int b, int c) {
-    static const int fwd[4][3] = {{0, 1, 3}, {1, 3, 2}, {3, 2, 0}, {2, 0, 1}};
-    static const int rev[4][3] = {{0, 2, 3}, {2, 3, 1}, {3, 1, 0}, {1, 0, 2}};
-    for (int i = 0; i < 4; ++i) {
-        if (fwd[i][0] == a && fwd[i][1] == b && fwd[i][2] == c) return 1;
-        if (rev[i][0] == a && rev[i][1] == b && rev[i][2] == c) return -1;
-    }
-    return 0;
-}
-
 }  // namespace
-
-int Debounce::feed(int v) {
-    if (v == raw) {
-        if (count < need) ++count;
-    } else {
-        raw = v;
-        count = 0;
-    }
-    if (count >= need) stable = raw;
-    return stable;
-}
-
-int GateHoldoff::feed(int v, int64_t nowNs, int64_t holdNs) {
-    if (nowNs >= untilNs && v != stable) {
-        stable = v;
-        untilNs = nowNs + holdNs;
-    }
-    return stable;
-}
-
-void StretchBit::reset(int v) {
-    current = reported = v;
-    pending = 0;
-}
-
-void StretchBit::transition(int v) {
-    if (v == current) return;
-    current = v;
-    ++pending;
-    if (pending > 2) pending -= 2;  // drop a whole pulse, keep the parity
-}
-
-int StretchBit::consume() {
-    if (pending > 0) {
-        reported ^= 1;
-        --pending;
-    } else {
-        reported = current;
-    }
-    return reported;
-}
-
-void Encoder::reset(int state) {
-    hist[0] = state;
-    histLen = 1;
-}
-
-void Encoder::update(int state) {
-    if (hist[histLen - 1] == state) return;
-    hist[histLen++] = state;
-    if (histLen != 3) return;
-    steps += seqDirection(hist[0], hist[1], hist[2]);
-    hist[0] = hist[1];
-    hist[1] = hist[2];
-    histLen = 2;
-}
 
 Inputs &Inputs::instance() {
     static Inputs *inputs = new Inputs();  // never destroyed, see GpioChip
@@ -129,24 +60,18 @@ Inputs &Inputs::instance() {
 }
 
 int Inputs::setRates(int scanHz, int digitalHz, int adcHz) {
-    if (scanHz < kMinScanHz || scanHz > kMaxScanHz || digitalHz < 1 || digitalHz > scanHz ||
-        adcHz < 1 || adcHz > scanHz) {
+    InputRates rates;
+    if (!inputRates(scanHz, digitalHz, adcHz, rates)) {
         logError("invalid input rates: scan %d Hz (allowed %d-%d), digital %d Hz and adc %d Hz "
                  "(allowed 1-scan)", scanHz, kMinScanHz, kMaxScanHz, digitalHz, adcHz);
         return -1;
     }
-    int periodUs = 1000000 / scanHz;
-    // Digital inputs and ADC run every nth scan, rounded.
-    int digitalNth = (scanHz + digitalHz / 2) / digitalHz;
-    int adcNth = (scanHz + adcHz / 2) / adcHz;
-    if (digitalNth < 1) digitalNth = 1;
-    if (adcNth < 1) adcNth = 1;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        scanPeriodUs_.store(periodUs, std::memory_order_relaxed);
-        digitalEveryNth_.store(digitalNth, std::memory_order_relaxed);
-        adcEveryNth_.store(adcNth, std::memory_order_relaxed);
-        applyDebounce(periodUs, digitalNth);
+        scanPeriodUs_.store(rates.scanPeriodUs, std::memory_order_relaxed);
+        digitalEveryNth_.store(rates.digitalNth, std::memory_order_relaxed);
+        adcEveryNth_.store(rates.adcNth, std::memory_order_relaxed);
+        applyDebounce(rates.scanPeriodUs, rates.digitalNth);
     }
     logInfo("input rates: scan (encoders) %d Hz, digital %d Hz, adc %d Hz", this->scanHz(),
             this->digitalHz(), this->adcHz());
@@ -168,9 +93,7 @@ int Inputs::adcHz() const {
 // Debounce counts are in digital reads; keep the button debounce time at
 // kButtonDebounceUs whatever the rates are. Caller holds mutex_.
 void Inputs::applyDebounce(int scanPeriodUs, int digitalNth) {
-    const int readUs = scanPeriodUs * digitalNth;
-    int need = (kButtonDebounceUs + readUs / 2) / readUs;
-    if (need < 1) need = 1;
+    int need = debounceReads(scanPeriodUs, digitalNth);
     for (int i = 0; i < 8; ++i) srDebounce_[i].need = i == kSrGateBit ? 0 : need;
     for (int s = 0; s < slotCount_; ++s)
         if (pinDebounce_[s].need > 0) pinDebounce_[s].need = need;

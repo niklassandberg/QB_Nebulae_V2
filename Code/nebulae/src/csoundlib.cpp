@@ -9,118 +9,118 @@ namespace {
 // handlers ignore SIGTERM: systemd would wait 90 s for SIGKILL.
 constexpr int kInitFlags = 1 | 2;
 
-std::string trimEnd(std::string s) {
-    while (!s.empty() && (s.back() == '\n' || s.back() == '\r' || s.back() == ' ')) s.pop_back();
-    return s;
+std::string TrimEnd(std::string aS) {
+    while (!aS.empty() && (aS.back() == '\n' || aS.back() == '\r' || aS.back() == ' ')) aS.pop_back();
+    return aS;
 }
 }  // namespace
 
-CsoundLib::CsoundLib(Log log) : log_(std::move(log)) {}
+CsoundLib::CsoundLib(Log aLog) : mLog(std::move(aLog)) {}
 
 CsoundLib::~CsoundLib() {
-    stop();
-    if (library_) closeLibrary(library_);
+    Stop();
+    if (mLibrary) CloseLibrary(mLibrary);
 }
 
 template <typename F>
-bool CsoundLib::bind(F &fn, const char *name) {
-    fn = reinterpret_cast<F>(librarySymbol(library_, name));
-    if (!fn) log_(std::string("Csound: no ") + name + " in " + loaded_);
-    return fn != nullptr;
+bool CsoundLib::Bind(F &aFn, const char *aName) {
+    aFn = reinterpret_cast<F>(LibrarySymbol(mLibrary, aName));
+    if (!aFn) mLog(std::string("Csound: no ") + aName + " in " + mLoaded);
+    return aFn != nullptr;
 }
 
-bool CsoundLib::load(const std::string &library) {
-    if (loaded_ == library && library_) return true;
-    stop();
-    if (library_) closeLibrary(library_);
-    loaded_ = library;
-    library_ = openLibrary(library.c_str());
-    if (!library_) {
-        log_("Csound: cannot load " + library);
-        loaded_.clear();
+bool CsoundLib::Load(const std::string &aLibrary) {
+    if (mLoaded == aLibrary && mLibrary) return true;
+    Stop();
+    if (mLibrary) CloseLibrary(mLibrary);
+    mLoaded = aLibrary;
+    mLibrary = OpenLibrary(aLibrary.c_str());
+    if (!mLibrary) {
+        mLog("Csound: cannot load " + aLibrary);
+        mLoaded.clear();
         return false;
     }
-    bool ok = bind(initialize_, "csoundInitialize") && bind(create_, "csoundCreate") &&
-              bind(destroy_, "csoundDestroy") && bind(setOption_, "csoundSetOption") &&
-              bind(compileOrc_, "csoundCompileOrc") && bind(readScore_, "csoundReadScore") &&
-              bind(start_, "csoundStart") && bind(performKsmps_, "csoundPerformKsmps") &&
-              bind(cleanup_, "csoundCleanup") && bind(getChannelPtr_, "csoundGetChannelPtr") &&
-              bind(setControlChannel_, "csoundSetControlChannel") && bind(getTable_, "csoundGetTable") &&
-              bind(createMessageBuffer_, "csoundCreateMessageBuffer") &&
-              bind(getFirstMessage_, "csoundGetFirstMessage") && bind(popFirstMessage_, "csoundPopFirstMessage") &&
-              bind(getMessageCnt_, "csoundGetMessageCnt");
+    bool ok = Bind(mInitialize, "csoundInitialize") && Bind(mCreate, "csoundCreate") &&
+              Bind(mDestroy, "csoundDestroy") && Bind(mSetOption, "csoundSetOption") &&
+              Bind(mCompileOrc, "csoundCompileOrc") && Bind(mReadScore, "csoundReadScore") &&
+              Bind(mStart, "csoundStart") && Bind(mPerformKsmps, "csoundPerformKsmps") &&
+              Bind(mCleanup, "csoundCleanup") && Bind(mGetChannelPtr, "csoundGetChannelPtr") &&
+              Bind(mSetControlChannel, "csoundSetControlChannel") && Bind(mGetTable, "csoundGetTable") &&
+              Bind(mCreateMessageBuffer, "csoundCreateMessageBuffer") &&
+              Bind(mGetFirstMessage, "csoundGetFirstMessage") && Bind(mPopFirstMessage, "csoundPopFirstMessage") &&
+              Bind(mGetMessageCnt, "csoundGetMessageCnt");
     if (!ok) {
-        closeLibrary(library_);
-        library_ = nullptr;
-        loaded_.clear();
+        CloseLibrary(mLibrary);
+        mLibrary = nullptr;
+        mLoaded.clear();
         return false;
     }
-    initialize_(kInitFlags);
+    mInitialize(kInitFlags);
     return true;
 }
 
-bool CsoundLib::start(const std::vector<std::string> &options, const std::string &orc, const std::string &sco) {
-    stop();
-    if (!library_) return false;
-    csound_ = create_(nullptr);
-    if (!csound_) return false;
-    createMessageBuffer_(csound_, 0);
-    for (auto &o : options) setOption_(csound_, o.c_str());
-    bool ok = compileOrc_(csound_, orc.c_str()) == 0 && readScore_(csound_, sco.c_str()) == 0 && start_(csound_) == 0;
-    pumpMessages();
+bool CsoundLib::Start(const std::vector<std::string> &aOptions, const std::string &aOrc, const std::string &aSco) {
+    Stop();
+    if (!mLibrary) return false;
+    mCsound = mCreate(nullptr);
+    if (!mCsound) return false;
+    mCreateMessageBuffer(mCsound, 0);
+    for (auto &o : aOptions) mSetOption(mCsound, o.c_str());
+    bool ok = mCompileOrc(mCsound, aOrc.c_str()) == 0 && mReadScore(mCsound, aSco.c_str()) == 0 && mStart(mCsound) == 0;
+    PumpMessages();
     if (!ok) {
-        log_("Csound: the orchestra did not start");
-        destroy_(csound_);
-        csound_ = nullptr;
+        mLog("Csound: the orchestra did not start");
+        mDestroy(mCsound);
+        mCsound = nullptr;
         return false;
     }
-    stop_ = false;
-    performing_ = true;
-    thread_ = std::thread([this] { perform(); });
+    mStop = false;
+    mPerforming = true;
+    mThread = std::thread([this] { Perform(); });
     return true;
 }
 
-void CsoundLib::stop() {
-    if (!csound_) return;
-    stop_ = true;
-    if (thread_.joinable()) thread_.join();
-    cleanup_(csound_);
-    pumpMessages();
-    destroy_(csound_);
-    csound_ = nullptr;
+void CsoundLib::Stop() {
+    if (!mCsound) return;
+    mStop = true;
+    if (mThread.joinable()) mThread.join();
+    mCleanup(mCsound);
+    PumpMessages();
+    mDestroy(mCsound);
+    mCsound = nullptr;
 }
 
-void CsoundLib::perform() {
+void CsoundLib::Perform() {
     if (onPerformanceThread) onPerformanceThread();
     int n = 0;
-    while (!stop_ && performKsmps_(csound_) == 0)
-        if (++n % 64 == 0) pumpMessages();
-    pumpMessages();
-    performing_ = false;
+    while (!mStop && mPerformKsmps(mCsound) == 0)
+        if (++n % 64 == 0) PumpMessages();
+    PumpMessages();
+    mPerforming = false;
 }
 
-void CsoundLib::pumpMessages() {
-    if (!csound_) return;
-    while (getMessageCnt_(csound_) > 0) {
-        std::string line = trimEnd(getFirstMessage_(csound_));
-        popFirstMessage_(csound_);
-        if (!line.empty()) log_("csound: " + line);
+void CsoundLib::PumpMessages() {
+    if (!mCsound) return;
+    while (mGetMessageCnt(mCsound) > 0) {
+        std::string line = TrimEnd(mGetFirstMessage(mCsound));
+        mPopFirstMessage(mCsound);
+        if (!line.empty()) mLog("csound: " + line);
     }
 }
 
-double *CsoundLib::channelPtr(const std::string &name, int flags) {
+double *CsoundLib::ChannelPtr(const std::string &aName, int aFlags) {
     double *p = nullptr;
-    if (!csound_ || getChannelPtr_(csound_, &p, name.c_str(), flags) != 0) return nullptr;
+    if (!mCsound || mGetChannelPtr(mCsound, &p, aName.c_str(), aFlags) != 0) return nullptr;
     return p;
 }
 
-void CsoundLib::setControlChannel(const std::string &name, double value) {
-    if (csound_) setControlChannel_(csound_, name.c_str(), value);
+void CsoundLib::SetControlChannel(const std::string &aName, double aValue) {
+    if (mCsound) mSetControlChannel(mCsound, aName.c_str(), aValue);
 }
 
-std::vector<double> CsoundLib::table(int number) {
+std::vector<double> CsoundLib::table(int aNumber) {
     double *t = nullptr;
-    int n = csound_ ? getTable_(csound_, &t, number) : -1;
+    int n = mCsound ? mGetTable(mCsound, &t, aNumber) : -1;
     if (n <= 0 || !t) return {};
     return std::vector<double>(t, t + n);
 }

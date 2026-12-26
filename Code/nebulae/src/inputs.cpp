@@ -4,26 +4,31 @@
 
 namespace neb {
 
-Switch::Switch(int pin) : pin_(pin) { nebio::inputs(); }
+Switch::Switch(int aPin) : mPin(aPin) { nebio::Inputs(); }
 
-void Switch::update() {
-    prev_ = current_;
-    current_ = nebio::gpio_level(pin_);
+void Switch::Update() {
+    mPrev = mCurrent;
+    mCurrent = nebio::gpio_level(mPin);
 }
 
-ShiftRegister::ShiftRegister() { nebio::inputs(); }
+ShiftRegister::ShiftRegister() { nebio::Inputs(); }
 
-void ShiftRegister::update() {
-    for (int i = 0; i < 8; ++i) prev_[i] = values_[i];
+void ShiftRegister::Update() {
+    for (int i = 0; i < 8; ++i) mPrev[i] = mValues[i];
+    mPulseEnd = mPulse;
+    mPulse = 0;
     nebio::snapshot();
     int bits = nebio::sr_bits();
-    for (int i = 0; i < 8; ++i) values_[i] = (bits >> i) & 1;
+    for (int i = 0; i < 8; ++i) {
+        mValues[i] = (bits >> i) & 1;
+        if (mValues[i] == 0 && mPrev[i] == 0) mHidden &= ~(1u << i);
+    }
 }
 
-int ShiftRegister::at(const int (&v)[8], int index) {
-    if (index < 0) index += 8;
-    if (index < 0 || index >= 8) throw PyError("IndexError", "list index out of range");
-    return v[index];
+int ShiftRegister::Slot(int aIndex) {
+    if (aIndex < 0) aIndex += 8;
+    if (aIndex < 0 || aIndex >= 8) throw PyError("IndexError", "list index out of range");
+    return aIndex;
 }
 
 }  // namespace neb

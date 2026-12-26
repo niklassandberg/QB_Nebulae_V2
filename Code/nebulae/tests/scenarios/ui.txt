@@ -1,9 +1,10 @@
 # ui.py through Nebulae: the encoders and clicks in normal mode, secondary
-# controls (source held), the instr selector (speed click held 1.5 s: the five
-# buttons choose, speed turns to the next bank, a click loads), the configsettings page
-# (Wi-Fi, LED dim, a script) and what goes out: LEDs, OSC, Csound channels,
-# the boot instrument, the scripts. One step is 2.5 ms.
-file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,23|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0
+# controls (source held), the instr selector (source, file and record held, then
+# a speed click held 1.5 s: the five buttons choose, speed turns to the next
+# bank, a click loads), the configsettings page (Wi-Fi, LED dim, a script) and
+# what goes out: LEDs, OSC, Csound channels, the boot instrument, the scripts.
+# One step is 2.5 ms.
+file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23
 mkdir instr
 mkdir sc
 mkdir pd
@@ -64,11 +65,19 @@ neb.step 8
 sr 0
 neb.step 8
 calls
-# The instr selector: speed click held 1.6 s, the file button (the second
+# The instr selector: the button combination, a speed click held 1.6 s, the file button (the second
 # instrument), a click loads it.
+sr 32
+neb.step 4
+sr 160
+neb.step 4
+sr 168
+neb.step 4
 gpio 26 0
 neb.step 640
 gpio 26 1
+neb.step 8
+sr 0
 neb.step 8
 sr 128
 neb.step 4
@@ -81,9 +90,17 @@ neb.step 8
 neb.q
 calls
 # Again: speed turned nine steps to the next bank (supercollider), a click.
+sr 32
+neb.step 4
+sr 160
+neb.step 4
+sr 168
+neb.step 4
 gpio 26 0
 neb.step 640
 gpio 26 1
+neb.step 8
+sr 0
 neb.step 8
 turn 2 1 1 1 1 1 1 1 1 1
 neb.step 12
@@ -98,11 +115,59 @@ turn 1 1 1
 turn 2 -1
 neb.step 8
 calls
+# Speed pressed and turned: octave steps (the first one after a change of
+# direction ignored, 125 ms apart) from rate -1.008: -2.016, not past -4, back
+# up to 0, the mirror +0.126, down to 0 and -0.126; the release is no click.
+neb.static speed
+gpio 26 0
+neb.step 2
+turn 2 -1
+neb.step 60
+neb.static speed
+turn 2 -1
+neb.step 60
+neb.static speed
+turn 2 1 1
+neb.step 60
+neb.static speed
+turn 2 1
+neb.step 60
+neb.static speed
+turn 2 1
+neb.step 60
+neb.static speed
+turn 2 1
+neb.step 60
+neb.static speed
+turn 2 1
+neb.step 60
+neb.static speed
+turn 2 1
+neb.step 60
+neb.static speed
+turn 2 -1 -1
+neb.step 60
+neb.static speed
+turn 2 -1
+neb.step 60
+neb.static speed
+gpio 26 1
+neb.step 8
+neb.static speed
+calls
 # Speed turned left goes back: instr, then the configsettings page (the
 # last); right forward again and back.
+sr 32
+neb.step 4
+sr 160
+neb.step 4
+sr 168
+neb.step 4
 gpio 26 0
 neb.step 640
 gpio 26 1
+neb.step 8
+sr 0
 neb.step 8
 turn 2 -1 -1 -1 -1 -1 -1 -1 -1 -1
 neb.step 12
@@ -125,9 +190,17 @@ gpio 26 1
 neb.step 8
 calls
 # LED dim (second, file): speed down three steps, a click.
+sr 32
+neb.step 4
+sr 160
+neb.step 4
+sr 168
+neb.step 4
 gpio 26 0
 neb.step 640
 gpio 26 1
+neb.step 8
+sr 0
 neb.step 8
 sr 128
 neb.step 4
@@ -145,9 +218,17 @@ gpio 26 1
 neb.step 8
 calls
 # The script (third, source).
+sr 32
+neb.step 4
+sr 160
+neb.step 4
+sr 168
+neb.step 4
 gpio 26 0
 neb.step 640
 gpio 26 1
+neb.step 8
+sr 0
 neb.step 8
 sr 32
 neb.step 4
@@ -159,9 +240,17 @@ gpio 26 1
 neb.step 8
 calls
 # Back to an instrument: the next bank is instr, the first one.
+sr 32
+neb.step 4
+sr 160
+neb.step 4
+sr 168
+neb.step 4
 gpio 26 0
 neb.step 640
 gpio 26 1
+neb.step 8
+sr 0
 neb.step 8
 turn 2 1 1 1 1 1 1 1 1 1
 neb.step 12

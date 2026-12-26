@@ -17,52 +17,52 @@ class CsoundLib : public Csound {
 public:
     using Log = std::function<void(const std::string &)>;
 
-    explicit CsoundLib(Log log);
+    explicit CsoundLib(Log aLog);
     ~CsoundLib() override;
 
     // The library at path; false (and a log line) when it or a function is missing.
-    bool load(const std::string &library);
+    bool Load(const std::string &aLibrary);
     // Compiles and starts the performance; false on a Csound error.
-    bool start(const std::vector<std::string> &options, const std::string &orc, const std::string &sco);
-    void stop();
-    bool performing() const { return performing_; }
+    bool Start(const std::vector<std::string> &aOptions, const std::string &aOrc, const std::string &aSco);
+    void Stop();
+    bool Performing() const { return mPerforming; }
     // Runs first on the performance thread: the Pi gives it real-time priority.
     std::function<void()> onPerformanceThread;
 
-    double *channelPtr(const std::string &name, int flags) override;
-    void setControlChannel(const std::string &name, double value) override;
-    std::vector<double> table(int number) override;
+    double *ChannelPtr(const std::string &aName, int aFlags) override;
+    void SetControlChannel(const std::string &aName, double aValue) override;
+    std::vector<double> table(int aNumber) override;
 
 private:
-    void perform();
-    void pumpMessages();
+    void Perform();
+    void PumpMessages();
 
     template <typename F>
-    bool bind(F &fn, const char *name);
+    bool Bind(F &aFn, const char *aName);
 
-    Log log_;
-    void *library_ = nullptr;
-    std::string loaded_;
-    void *csound_ = nullptr;
-    std::thread thread_;
-    std::atomic<bool> stop_{false}, performing_{false};
+    Log mLog;
+    void *mLibrary = nullptr;
+    std::string mLoaded;
+    void *mCsound = nullptr;
+    std::thread mThread;
+    std::atomic<bool> mStop{false}, mPerforming{false};
 
-    int (*initialize_)(int) = nullptr;
-    void *(*create_)(void *) = nullptr;
-    void (*destroy_)(void *) = nullptr;
-    int (*setOption_)(void *, const char *) = nullptr;
-    int (*compileOrc_)(void *, const char *) = nullptr;
-    int (*readScore_)(void *, const char *) = nullptr;
-    int (*start_)(void *) = nullptr;
-    int (*performKsmps_)(void *) = nullptr;
-    int (*cleanup_)(void *) = nullptr;
-    int (*getChannelPtr_)(void *, double **, const char *, int) = nullptr;
-    void (*setControlChannel_)(void *, const char *, double) = nullptr;
-    int (*getTable_)(void *, double **, int) = nullptr;
-    void (*createMessageBuffer_)(void *, int) = nullptr;
-    const char *(*getFirstMessage_)(void *) = nullptr;
-    void (*popFirstMessage_)(void *) = nullptr;
-    int (*getMessageCnt_)(void *) = nullptr;
+    int (*mInitialize)(int) = nullptr;
+    void *(*mCreate)(void *) = nullptr;
+    void (*mDestroy)(void *) = nullptr;
+    int (*mSetOption)(void *, const char *) = nullptr;
+    int (*mCompileOrc)(void *, const char *) = nullptr;
+    int (*mReadScore)(void *, const char *) = nullptr;
+    int (*mStart)(void *) = nullptr;
+    int (*mPerformKsmps)(void *) = nullptr;
+    int (*mCleanup)(void *) = nullptr;
+    int (*mGetChannelPtr)(void *, double **, const char *, int) = nullptr;
+    void (*mSetControlChannel)(void *, const char *, double) = nullptr;
+    int (*mGetTable)(void *, double **, int) = nullptr;
+    void (*mCreateMessageBuffer)(void *, int) = nullptr;
+    const char *(*mGetFirstMessage)(void *) = nullptr;
+    void (*mPopFirstMessage)(void *) = nullptr;
+    int (*mGetMessageCnt)(void *) = nullptr;
 };
 
 }  // namespace neb

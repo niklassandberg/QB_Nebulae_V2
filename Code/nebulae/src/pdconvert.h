@@ -10,15 +10,15 @@
 
 namespace neb::pdconvert {
 
-constexpr int PORT = 3000;
+constexpr int kPort = 3000;
 
-// The patch text for OSC, nullopt when it needs nothing; PyError ValueError
-// saying why it cannot be converted.
-std::optional<std::string> convert(const std::string &text);
-std::string copyPath(const std::string &path);
+// The patch text for OSC, nullopt when it needs nothing, or when it cannot be
+// converted: then error says why.
+std::optional<std::string> Convert(const std::string &aText, std::string &aError);
+std::string CopyPath(const std::string &aPath);
 // The patch Pd should open: the original, or its OSC copy (written when
 // missing or older). In the same folder, as the patch's samples and
 // abstractions are found relative to it.
-std::string forNebulae(const std::string &path);
+std::string ForNebulae(const std::string &aPath);
 
 }  // namespace neb::pdconvert

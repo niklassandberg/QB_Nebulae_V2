@@ -1,10 +1,47 @@
 #include "value.h"
 
+#include <charconv>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 namespace neb {
 
-double Value::number() const {
+std::string PyRepr(double aX) {
+    if (std::isnan(aX)) return "nan";
+    if (std::isinf(aX)) return aX > 0 ? "inf" : "-inf";
+    if (aX == 0.0) return std::signbit(aX) ? "-0.0" : "0.0";
+    // Shortest digits that read back to x (as Python's repr).
+    char buf[64];
+    auto res = std::to_chars(buf, buf + sizeof buf, aX, std::chars_format::scientific);
+    std::string sci(buf, res.ptr);
+    bool neg = sci[0] == '-';
+    if (neg) sci.erase(0, 1);
+    size_t e = sci.find('e');
+    std::string mant = sci.substr(0, e);
+    int exp10 = std::atoi(sci.c_str() + e + 1);
+    std::string digits;
+    for (char c : mant)
+        if (c != '.') digits += c;
+    int decpt = exp10 + 1;  // digits[0] is at 10^(decpt-1)
+    std::string out;
+    if (decpt <= -4 || decpt > 16) {
+        out = digits.substr(0, 1);
+        if (digits.size() > 1) out += "." + digits.substr(1);
+        char eb[16];
+        std::snprintf(eb, sizeof eb, "e%c%02d", exp10 < 0 ? '-' : '+', std::abs(exp10));
+        out += eb;
+    } else if (decpt <= 0) {
+        out = "0." + std::string(-decpt, '0') + digits;
+    } else if (static_cast<size_t>(decpt) >= digits.size()) {
+        out = digits + std::string(decpt - digits.size(), '0') + ".0";
+    } else {
+        out = digits.substr(0, decpt) + "." + digits.substr(decpt);
+    }
+    return neg ? "-" + out : out;
+}
+
+double Value::Number() const {
     switch (type) {
     case Bool: return b ? 1.0 : 0.0;
     case Int: return static_cast<double>(i);
@@ -13,7 +50,7 @@ double Value::number() const {
     }
 }
 
-bool Value::truthy() const {
+bool Value::Truthy() const {
     switch (type) {
     case None: return false;
     case Bool: return b;
@@ -25,34 +62,34 @@ bool Value::truthy() const {
     return false;
 }
 
-bool operator==(const Value &a, const Value &b) {
-    if (a.isNumber() && b.isNumber()) {
-        if (a.type != Value::Float && b.type != Value::Float)
-            return (a.type == Value::Bool ? a.b : a.i) == (b.type == Value::Bool ? b.b : b.i);
-        return a.number() == b.number();
+bool operator==(const Value &aA, const Value &aB) {
+    if (aA.IsNumber() && aB.IsNumber()) {
+        if (aA.type != Value::Float && aB.type != Value::Float)
+            return (aA.type == Value::Bool ? aA.b : aA.i) == (aB.type == Value::Bool ? aB.b : aB.i);
+        return aA.Number() == aB.Number();
     }
-    if (a.type != b.type) return false;
-    switch (a.type) {
+    if (aA.type != aB.type) return false;
+    switch (aA.type) {
     case Value::None: return true;
-    case Value::Str: return a.s == b.s;
-    case Value::List: return a.list == b.list;
+    case Value::Str: return aA.s == aB.s;
+    case Value::List: return aA.list == aB.list;
     default: return false;
     }
 }
 
-std::string pyStr(const Value &v) {
-    switch (v.type) {
+std::string PyStr(const Value &aV) {
+    switch (aV.type) {
     case Value::None: return "None";
-    case Value::Bool: return v.b ? "True" : "False";
-    case Value::Int: return std::to_string(v.i);
-    case Value::Float: return numText(v.f);
-    case Value::Str: return v.s;
+    case Value::Bool: return aV.b ? "True" : "False";
+    case Value::Int: return std::to_string(aV.i);
+    case Value::Float: return NumText(aV.f);
+    case Value::Str: return aV.s;
     case Value::List: {
         std::string out = "[";
-        for (size_t k = 0; k < v.list.size(); ++k) {
+        for (size_t k = 0; k < aV.list.size(); ++k) {
             if (k) out += ", ";
-            const Value &x = v.list[k];
-            out += x.type == Value::Str ? "'" + x.s + "'" : pyStr(x);
+            const Value &x = aV.list[k];
+            out += x.type == Value::Str ? "'" + x.s + "'" : PyStr(x);
         }
         return out + "]";
     }
@@ -60,42 +97,42 @@ std::string pyStr(const Value &v) {
     return "";
 }
 
-static bool bothInts(const Value &a, const Value &b) {
-    if (!a.isNumber() || !b.isNumber()) throw PyError("TypeError", "unsupported operand");
-    return a.type != Value::Float && b.type != Value::Float;
+static bool BothInts(const Value &aA, const Value &aB) {
+    if (!aA.IsNumber() || !aB.IsNumber()) throw PyError("TypeError", "unsupported operand");
+    return aA.type != Value::Float && aB.type != Value::Float;
 }
 
-static long long asInt(const Value &v) { return v.type == Value::Bool ? (v.b ? 1 : 0) : v.i; }
+static long long AsInt(const Value &aV) { return aV.type == Value::Bool ? (aV.b ? 1 : 0) : aV.i; }
 
-Value add(const Value &a, const Value &b) {
-    return bothInts(a, b) ? I(asInt(a) + asInt(b)) : F(a.number() + b.number());
+Value Add(const Value &aA, const Value &aB) {
+    return BothInts(aA, aB) ? I(AsInt(aA) + AsInt(aB)) : F(aA.Number() + aB.Number());
 }
 
-Value sub(const Value &a, const Value &b) {
-    return bothInts(a, b) ? I(asInt(a) - asInt(b)) : F(a.number() - b.number());
+Value Sub(const Value &aA, const Value &aB) {
+    return BothInts(aA, aB) ? I(AsInt(aA) - AsInt(aB)) : F(aA.Number() - aB.Number());
 }
 
-Value mul(const Value &a, const Value &b) {
-    return bothInts(a, b) ? I(asInt(a) * asInt(b)) : F(a.number() * b.number());
+Value Mul(const Value &aA, const Value &aB) {
+    return BothInts(aA, aB) ? I(AsInt(aA) * AsInt(aB)) : F(aA.Number() * aB.Number());
 }
 
-bool lt(const Value &a, const Value &b) {
-    if (bothInts(a, b)) return asInt(a) < asInt(b);
-    return a.number() < b.number();
+bool Lt(const Value &aA, const Value &aB) {
+    if (BothInts(aA, aB)) return AsInt(aA) < AsInt(aB);
+    return aA.Number() < aB.Number();
 }
 
-bool gt(const Value &a, const Value &b) { return lt(b, a); }
+bool Gt(const Value &aA, const Value &aB) { return Lt(aB, aA); }
 
-long long toInt(const Value &v) {
-    switch (v.type) {
-    case Value::Bool: return v.b ? 1 : 0;
-    case Value::Int: return v.i;
+long long ToInt(const Value &aV) {
+    switch (aV.type) {
+    case Value::Bool: return aV.b ? 1 : 0;
+    case Value::Int: return aV.i;
     case Value::Float:
-        if (std::isnan(v.f)) throw PyError("ValueError", "int(nan)");
-        if (std::isinf(v.f)) throw PyError("OverflowError", "int(inf)");
-        return static_cast<long long>(std::trunc(v.f));
+        if (std::isnan(aV.f)) throw PyError("ValueError", "int(nan)");
+        if (std::isinf(aV.f)) throw PyError("OverflowError", "int(inf)");
+        return static_cast<long long>(std::trunc(aV.f));
     case Value::Str: {
-        auto i = pyInt(v.s);
+        auto i = ParseInt(aV.s);
         if (!i) throw PyError("ValueError", "int()");
         return *i;
     }
@@ -103,10 +140,10 @@ long long toInt(const Value &v) {
     }
 }
 
-double toFloat(const Value &v) {
-    if (v.isNumber()) return v.number();
-    if (v.type == Value::Str) {
-        auto f = pyFloat(v.s);
+double ToFloat(const Value &aV) {
+    if (aV.IsNumber()) return aV.Number();
+    if (aV.type == Value::Str) {
+        auto f = ParseDouble(aV.s);
         if (!f) throw PyError("ValueError", "float()");
         return *f;
     }

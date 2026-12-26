@@ -12,15 +12,15 @@
 namespace neb {
 
 // The orchestra's channel exports and data buffers.
-extern const char *const ORC_HEADER;
+extern const char *const kOrcHeader;
 
 class Conductor {
 public:
     // config: the instrument's nebconfig block (read once by nebulae.py).
-    void generate_orc(const std::string &instr, const std::string &instr_bank, const NebConfig &config);
-    long long numFiles() const { return filehandler->numFiles(); }
-    ConfigBlock getConfigDict() const { return config->asDict(); }
-    void refreshFileHandler();
+    void GenerateOrc(const std::string &aInstr, const std::string &aInstrBank, const NebConfig &aConfig);
+    long long NumFiles() const { return filehandler->NumFiles(); }
+    ConfigBlock GetConfigDict() const { return mConfig->AsDict(); }
+    void RefreshFileHandler();
 
     std::string source = "instr";
     std::string instr = "granular_test";
@@ -31,7 +31,7 @@ public:
     std::unique_ptr<FileHandler> filehandler;
 
 private:
-    std::optional<NebConfig> config;
+    std::optional<NebConfig> mConfig;
 };
 
 }  // namespace neb

@@ -1,4 +1,4 @@
-// The POSIX calls the port uses that Windows (MinGW: the desktop simulator)
+// The POSIX calls the port uses that Windows (MinGW: the instrument tester)
 // lacks or names differently.
 #pragma once
 
@@ -21,14 +21,14 @@ struct statvfs {
 // posix_compat_win.cpp: <windows.h> stays out of the port's headers.
 int statvfs(const char *path, struct statvfs *st);
 // The library's own DLLs next to it are found too.
-void *openLibrary(const char *path);
-void *librarySymbol(void *library, const char *name);
-void closeLibrary(void *library);
+void *OpenLibrary(const char *aPath);
+void *LibrarySymbol(void *aLibrary, const char *aName);
+void CloseLibrary(void *aLibrary);
 #else
 #include <dlfcn.h>
 #include <sys/statvfs.h>
 
-inline void *openLibrary(const char *path) { return dlopen(path, RTLD_NOW | RTLD_LOCAL); }
-inline void *librarySymbol(void *library, const char *name) { return dlsym(library, name); }
-inline void closeLibrary(void *library) { dlclose(library); }
+inline void *OpenLibrary(const char *aPath) { return dlopen(aPath, RTLD_NOW | RTLD_LOCAL); }
+inline void *LibrarySymbol(void *aLibrary, const char *aName) { return dlsym(aLibrary, aName); }
+inline void CloseLibrary(void *aLibrary) { dlclose(aLibrary); }
 #endif

@@ -11,22 +11,22 @@
 
 namespace neb {
 
-extern std::string PROFILE_FLAG;
-extern std::string PROFILE_OUT;
+extern std::string gProfileFlag;
+extern std::string gProfileOut;
 
 class LoopProfile {
 public:
-    explicit LoopProfile(Logger &log);
+    explicit LoopProfile(Logger &aLog);
     // Once per loop pass.
-    void tick();
+    void Tick();
 
 private:
-    Logger &log_;
-    bool active_ = false;
-    double duration_ = 60.0;
-    double start_ = 0.0, last_ = 0.0;
-    long long passes_ = 0;
-    std::vector<double> times_;
+    Logger &mLog;
+    bool mActive = false;
+    double mDuration = 60.0;
+    double mStart = 0.0, mLast = 0.0;
+    long long mPasses = 0;
+    std::vector<double> mTimes;
 };
 
 }  // namespace neb

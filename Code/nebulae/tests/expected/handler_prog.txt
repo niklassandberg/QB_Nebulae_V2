@@ -11,7 +11,7 @@ L16 call set_gate_holdoff_us(n:5000)
 L16 call set_gate_interrupts(n:0)
 L16 call gate_interrupts()
 L18 [n:3021,None,[],[],[[s:blend,[[s:/audrey/reverb_mix,n:0,n:1,s:lin]]],[s:blend_alt,[[s:/blend_alt,n:0,n:1,s:raw]]],[s:density,[[s:/audrey/feedback,n:0,n:1,s:lin]]],[s:density_alt,[[s:/density_alt,n:0,n:1,s:raw]]],[s:file,[[s:/audrey/echo_tap,n:0,n:1,s:lin]]],[s:file_alt,[[s:/file_alt,n:0,n:1,s:raw]]],[s:filestate,[[s:/filestate,n:0,n:1,s:raw]]],[s:freeze,[[s:/audrey/drone,n:0,n:1,s:lin]]],[s:freeze_alt,[[s:/freeze_alt,n:0,n:1,s:raw]]],[s:overlap,[[s:/audrey/hpf,n:0,n:1,s:lin]]],[s:overlap_alt,[[s:/overlap_alt,n:0,n:1,s:raw]]],[s:pitch,[[s:/pitch,n:0,n:1,s:raw]]],[s:pitch_alt,[[s:/pitch_alt,n:0,n:1,s:raw]]],[s:record,[[s:/audrey/echo,n:0,n:1,s:lin]]],[s:record_alt,[[s:/record_alt,n:0,n:1,s:raw]]],[s:reset,[[s:/audrey/gate,n:0,n:1,s:lin]]],[s:reset_alt,[[s:/reset_alt,n:0,n:1,s:raw]]],[s:size,[[s:/audrey/reverb_size,n:0,n:1,s:lin]]],[s:size_alt,[[s:/size_alt,n:0,n:1,s:raw]]],[s:source,[[s:/audrey/source,n:0,n:1,s:lin]]],[s:source_alt,[[s:/source_alt,n:0,n:1,s:raw]]],[s:sourcegate,[[s:/sourcegate,n:0,n:1,s:raw]]],[s:speed,[[s:/speed,n:0,n:1,s:raw]]],[s:speed_alt,[[s:/speed_alt,n:0,n:1,s:raw]]],[s:start,[[s:/audrey/body,n:0,n:1,s:lin]]],[s:start_alt,[[s:/start_alt,n:0,n:1,s:raw]]],[s:window,[[s:/audrey/lpf,n:0,n:1,s:lin]]],[s:window_alt,[[s:/window_alt,n:0,n:1,s:raw]]]]]
-L19 [None,n:0,[],[],n:0,[],n:0,[s:record],[s:file,s:record]]
+L19 [None,n:-1,n:0,[],n:0]
 L20 [[s:pitch,n:0,s:note,None,[n:0.4,n:0],None],[s:speed,n:0,None,None,[n:0.3,n:0],None],[s:record:speed,n:0,None,None,[n:0.4745],[n:0,n:4095,n:4095]],[s:record:pitch,n:0,None,None,[n:0.5],[n:0,n:4095,n:4095]],[s:record+file:pitch,n:0,None,None,[n:0.5],[n:4095,n:2000,n:0]],[s:record+file:speed,n:0,None,None,[n:0.5],[n:4095,n:2000,n:0]]]
 L21 None
 L22 [s:programs,s:normal,n:0,n:0,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
@@ -21,6 +21,17 @@ L23 call led_clear_sc()
 L23 call engine_set(n:2,s:/audrey)
 L23 call osc_open(n:3021)
 L23 call osc_send_float(s:/audrey/save,n:1)
+L26 asound snd_mixer_open(&,n:0)
+L26 asound snd_mixer_attach(None,s:hw:sndrpiproto)
+L26 asound snd_mixer_selem_register(None,None,None)
+L26 asound snd_mixer_load(None)
+L26 asound snd_mixer_find_selem(None,s:Capture)
+L26 asound snd_mixer_selem_id_malloc(&)
+L26 asound snd_mixer_selem_id_set_name(None,s:Output Mixer HiFi)
+L26 asound snd_mixer_selem_id_set_index(None,n:0)
+L26 asound snd_mixer_find_selem(None,None)
+L26 asound snd_mixer_selem_set_capture_volume(n:1234,n:0,n:23)
+L26 asound snd_mixer_selem_set_capture_volume(n:1234,n:1,n:23)
 L26 None
 L27 call osc_send_float(s:/audrey/body,n:0)
 L27 call osc_send_float(s:/audrey/reverb_size,n:0)
@@ -95,21 +106,19 @@ L61 call osc_send_float(s:/audrey/reverb_size,n:0.9599)
 L61 call osc_send_float(s:/audrey/reverb_mix,n:0.9599)
 L61 call osc_send_float(s:/audrey/hpf,n:0.9599)
 L61 call osc_send_float(s:/audrey/lpf,n:0.9599)
-L61 call osc_send_float(s:/filestate,n:1)
 L61 call osc_send_float(s:/audrey/reverb_size,n:0.9733)
 L61 call osc_send_float(s:/audrey/reverb_mix,n:0.9733)
 L61 call osc_send_float(s:/audrey/hpf,n:0.9733)
 L61 call osc_send_float(s:/audrey/lpf,n:0.9733)
 L61 call osc_send_float(s:/audrey/echo_wownflutter,n:0.54)
-L62 [s:record+file,n:1,[s:file],[[s:file,n:2001012],[s:record,n:2001008]],n:0,[[s:/audrey/echo_cutoff,n:732.7475906167155],[s:/audrey/echo_feedback,n:0.8250000000000001],[s:/audrey/echo_volume,n:0.5],[s:/audrey/echo_wownflutter,n:0.54],[s:/audrey/input,n:0.3],[s:/audrey/lfo,n:0],[s:/audrey/note,n:48.508],[s:/audrey/shape,n:0]],n:0,[s:record],[s:file,s:record]]
+L62 [s:record+file,n:101,n:0,[[s:/audrey/echo_cutoff,n:732.7475906167155],[s:/audrey/echo_feedback,n:0.8250000000000001],[s:/audrey/echo_volume,n:0.5],[s:/audrey/echo_wownflutter,n:0.54],[s:/audrey/input,n:0.3],[s:/audrey/lfo,n:0],[s:/audrey/note,n:48.508],[s:/audrey/shape,n:0]],n:0]
 L65 None
 L68 None
-L69 [None,n:1,[],[],n:0,[[s:/audrey/echo_cutoff,n:732.7475906167155],[s:/audrey/echo_feedback,n:0.8250000000000001],[s:/audrey/echo_volume,n:0.5],[s:/audrey/echo_wownflutter,n:0.54],[s:/audrey/input,n:0.3],[s:/audrey/lfo,n:0],[s:/audrey/note,n:48.508],[s:/audrey/shape,n:0]],n:0,[s:record],[s:file,s:record]]
+L69 [None,n:-1,n:0,[[s:/audrey/echo_cutoff,n:732.7475906167155],[s:/audrey/echo_feedback,n:0.8250000000000001],[s:/audrey/echo_volume,n:0.5],[s:/audrey/echo_wownflutter,n:0.54],[s:/audrey/input,n:0.3],[s:/audrey/lfo,n:0],[s:/audrey/note,n:48.508],[s:/audrey/shape,n:0]],n:0]
 L70 call osc_send_float(s:/audrey/reverb_size,n:0.9823)
 L70 call osc_send_float(s:/audrey/reverb_mix,n:0.9823)
 L70 call osc_send_float(s:/audrey/hpf,n:0.9823)
 L70 call osc_send_float(s:/audrey/lpf,n:0.9823)
-L70 call osc_send_float(s:/filestate,n:0)
 L70 call osc_send_float(s:/audrey/reverb_size,n:0.9883)
 L70 call osc_send_float(s:/audrey/reverb_mix,n:0.9883)
 L70 call osc_send_float(s:/audrey/hpf,n:0.9883)
@@ -134,7 +143,7 @@ L99 [s:secondary controls,s:programs,n:0,n:0,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s
 L100 call encoder_set_click(n:1,n:0)
 L100 call encoder_set_click(n:0,n:0)
 L100 call osc_send_float(s:/audrey/save,n:1)
-L100 call osc_send_float(s:/speed_alt,n:23)
+L100 call osc_send_float(s:/speed_alt,n:0)
 L100 call osc_send_float(s:/pitch_alt,n:0)
 L100 call osc_send_float(s:/start_alt,n:0)
 L100 call osc_send_float(s:/size_alt,n:0)
@@ -155,7 +164,7 @@ L109 call osc_send_float(s:/audrey/save,n:1)
 L110 None
 L111 None
 L112 file audrey.pages value,pitch,note,0.43|value,pitch,shape,0|cv,pitch,note|value,speed,input,0.3|value,speed,lfo,0.01|cv,speed,none|value,record:speed,echo_cutoff,0.4545|cv,record:speed,none|value,record:pitch,echo_feedback,0.55|cv,record:pitch,none|value,record+file:pitch,echo_volume,0.5|cv,record+file:pitch,none|value,record+file:speed,echo_wownflutter,0.54|cv,record+file:speed,none|
-L113 file nebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,23|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|
+L113 file nebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23|
 L114 call osc_send_float(s:/audrey/save,n:1)
 L115 None
 L116 call encoder_set_click(n:1,n:0)
@@ -163,6 +172,8 @@ L116 call encoder_set_click(n:0,n:0)
 L116 call osc_send_float(s:/audrey/save,n:1)
 L116 call osc_close()
 L122 None
+L126 asound snd_mixer_selem_set_capture_volume(n:1234,n:0,n:23)
+L126 asound snd_mixer_selem_set_capture_volume(n:1234,n:1,n:23)
 L126 None
 L127 call set_input_rates(n:1200,n:400,n:400)
 L127 call input_scan_hz()
@@ -209,7 +220,7 @@ L137 call osc_send_float(s:/miRings/save,n:1)
 L137 call osc_send_float(s:/rings/structure,n:0.6996)
 L137 call osc_send_float(s:/rings/damping,n:0.7125)
 L137 call osc_send_float(s:/rings/brightness,n:0.6996)
-L137 call osc_send_float(s:/speed_alt,n:23)
+L137 call osc_send_float(s:/speed_alt,n:0)
 L137 call osc_send_float(s:/pitch_alt,n:0)
 L137 call osc_send_float(s:/start_alt,n:0)
 L137 call osc_send_float(s:/size_alt,n:0)
@@ -231,6 +242,8 @@ L142 E
 L143 s:playback
 L146 [n:3020,s:playback,[],[],[[s:blend,[[s:/blend,n:0,n:1,s:raw]]],[s:blend_alt,[[s:/blend_alt,n:0,n:1,s:raw]]],[s:density,[[s:/density,n:0,n:1,s:raw]]],[s:density_alt,[[s:/density_alt,n:0,n:1,s:raw]]],[s:file,[[s:/file,n:0,n:1,s:raw]]],[s:file_alt,[[s:/file_alt,n:0,n:1,s:raw]]],[s:filestate,[[s:/filestate,n:0,n:1,s:raw]]],[s:freeze,[[s:/freeze,n:0,n:1,s:raw]]],[s:freeze_alt,[[s:/freeze_alt,n:0,n:1,s:raw]]],[s:overlap,[[s:/overlap,n:0,n:1,s:raw]]],[s:overlap_alt,[[s:/overlap_alt,n:0,n:1,s:raw]]],[s:pitch,[[s:/pitch,n:0,n:1,s:raw]]],[s:pitch_alt,[[s:/pitch_alt,n:0,n:1,s:raw]]],[s:record,[[s:/record,n:0,n:1,s:raw]]],[s:record_alt,[[s:/record_alt,n:0,n:1,s:raw]]],[s:reset,[[s:/reset,n:0,n:1,s:raw]]],[s:reset_alt,[[s:/reset_alt,n:0,n:1,s:raw]]],[s:size,[[s:/size,n:0,n:1,s:raw]]],[s:size_alt,[[s:/size_alt,n:0,n:1,s:raw]]],[s:source,[[s:/source,n:0,n:1,s:raw]]],[s:source_alt,[[s:/source_alt,n:0,n:1,s:raw]]],[s:sourcegate,[[s:/sourcegate,n:0,n:1,s:raw]]],[s:speed,[[s:/p/speed,n:-2,n:2,s:lin]]],[s:speed_alt,[[s:/speed_alt,n:0,n:1,s:raw]]],[s:start,[[s:/p/st,n:1,n:8,s:exp]]],[s:start_alt,[[s:/start_alt,n:0,n:1,s:raw]]],[s:window,[[s:/window,n:0,n:1,s:raw]]],[s:window_alt,[[s:/window_alt,n:0,n:1,s:raw]]]]]
 L147 None
+L148 asound snd_mixer_selem_set_capture_volume(n:1234,n:0,n:23)
+L148 asound snd_mixer_selem_set_capture_volume(n:1234,n:1,n:23)
 L148 None
 L149 n:0.5
 L150 None
