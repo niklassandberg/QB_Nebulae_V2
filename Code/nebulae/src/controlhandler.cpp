@@ -1,4 +1,5 @@
 #include "controlhandler.h"
+#include "nebassert.h"
 
 #include <cmath>
 
@@ -22,9 +23,9 @@ std::string Opt(std::optional<double> aV) { return aV ? NumText(*aV) : "None"; }
 // lround: to the nearest whole number, halves away from zero.
 long long NowMs() { return std::llround(TheClock().time() * 1000); }
 
-ControlChannel &Find(const std::map<std::string, ControlChannel *, std::less<>> &aDict, std::string_view aName) {
-    auto it = aDict.find(aName);
-    if (it == aDict.end()) throw PyError("KeyError", std::string(aName));
+ControlChannel &Find(const std::map<std::string, ControlChannel *, std::less<>> &aChannels, std::string_view aName) {
+    auto it = aChannels.find(aName);
+    NEB_ASSERT(it != aChannels.end(), "no channel %.*s", static_cast<int>(aName.size()), aName.data());
     return *it->second;
 }
 
@@ -143,9 +144,9 @@ ControlHandler::ControlHandler(Csound *aCsound, int aNumberFiles, const ConfigBl
         }
     }
 
-    for (auto *chn : channels) channeldict[chn->name] = chn;
-    for (auto *chn : altchannels) altchanneldict[chn->name] = chn;
-    for (auto *chn : instrSelControls) instrchanneldict[chn->name] = chn;
+    for (auto *chn : channels) channelByName[chn->name] = chn;
+    for (auto *chn : altchannels) altChannelByName[chn->name] = chn;
+    for (auto *chn : instrSelControls) instrChannelByName[chn->name] = chn;
     for (auto *chn : channels)
         if (chn->kind == ControlChannel::Kind::Digital && chn->name != "file" && chn->name != "filestate")
             editFunctionFlag[chn->name] = false;
@@ -170,9 +171,9 @@ ControlChannel *ControlHandler::Own(std::unique_ptr<ControlChannel> aChn) {
     return mOwned.back().get();
 }
 
-ControlChannel &ControlHandler::Channel(std::string_view aName) { return Find(channeldict, aName); }
-ControlChannel &ControlHandler::AltChannel(std::string_view aName) { return Find(altchanneldict, aName); }
-ControlChannel &ControlHandler::InstrChannel(std::string_view aName) { return Find(instrchanneldict, aName); }
+ControlChannel &ControlHandler::Channel(std::string_view aName) { return Find(channelByName, aName); }
+ControlChannel &ControlHandler::AltChannel(std::string_view aName) { return Find(altChannelByName, aName); }
+ControlChannel &ControlHandler::InstrChannel(std::string_view aName) { return Find(instrChannelByName, aName); }
 
 int ControlHandler::InputClipCount() { return nebio::card_clip_count(); }
 

@@ -1,4 +1,5 @@
 #include "control.h"
+#include "nebassert.h"
 
 #include "fastmath.h"
 
@@ -63,7 +64,7 @@ double AddHysteresis(double aCur, double aNewVal, double aDistance) {
 
 // Where a chip's channel is in nebio::adc_codes().
 static int AdcIndex(int aDevice, int aChannel) {
-    if (!(0 <= aChannel && aChannel <= 7)) throw PyError("AssertionError", "ADC number must be a value of 0-7!");
+    NEB_ASSERT(0 <= aChannel && aChannel <= 7, "ADC channel %d, not 0-7", aChannel);
     return aDevice * 8 + aChannel;
 }
 
@@ -287,7 +288,7 @@ ControlChannel::~ControlChannel() = default;
 DigitalData *ControlChannel::Digital() const { return dynamic_cast<DigitalData *>(mInput.get()); }
 
 InputData &ControlChannel::Input() {
-    if (!mInput) throw PyError("AttributeError", "'ControlChannel' object has no attribute 'input'");
+    NEB_ASSERT(mInput, "channel %s has no input", name.c_str());
     return *mInput;
 }
 

@@ -1,4 +1,5 @@
 #include "inputs.h"
+#include "nebassert.h"
 
 #include "nebio.h"
 
@@ -27,7 +28,7 @@ void ShiftRegister::Update() {
 
 int ShiftRegister::Slot(int aIndex) {
     if (aIndex < 0) aIndex += 8;
-    if (aIndex < 0 || aIndex >= 8) throw PyError("IndexError", "list index out of range");
+    NEB_ASSERT(aIndex >= 0 && aIndex < 8, "shift register bit %d", aIndex);
     return aIndex;
 }
 

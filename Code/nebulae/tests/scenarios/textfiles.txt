@@ -54,7 +54,7 @@ file.bytes defaultnebsettings.txt efbbbf 73706565642c302e3632350a 6e616d652c6772
 cfgdata None
 set.new s
 set.read s
-set.dicts s
+set.maps s
 file.bytes nebulae.opt efbbbf 5b615d0a 62203d2031 e38080 0a 63203d c2a0 320a
 ini.new i
 ini.get i a b None

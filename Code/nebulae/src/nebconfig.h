@@ -93,7 +93,7 @@ public:
     const std::vector<std::string> *Entry(const std::string &aName) const;  // nullptr: no such key
     std::optional<std::string> Value(const std::string &aName) const;
     std::string Value(const std::string &aName, const std::string &aFallback) const;
-    ConfigBlock AsDict() const;  // as the handlers' configData
+    ConfigBlock AsConfigBlock() const;  // as the handlers' configData
 
     std::string EncoderType(const std::string &aName) const;  // rawencoder, pages or hybrid
     double OutputPeriod() const;                              // PyError ValueError: ksmps/sr not an int

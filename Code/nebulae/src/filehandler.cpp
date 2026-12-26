@@ -1,4 +1,5 @@
 #include "filehandler.h"
+#include "nebassert.h"
 
 #include <algorithm>
 #include <cctype>
@@ -89,7 +90,7 @@ std::vector<std::string> FileHandler::GetFileNames() const {
 std::string FileHandler::GetFilename(long long aIdx) const {
     long long n = static_cast<long long>(files.size());
     if (aIdx >= n) return "";
-    if (aIdx < -n) throw PyError("IndexError", "list index out of range");
+    NEB_ASSERT(aIdx >= -n, "file %lld of %lld", aIdx, n);
     return Stem(files[aIdx < 0 ? n + aIdx : aIdx]);
 }
 

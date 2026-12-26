@@ -2,6 +2,7 @@
 #include <random>
 #include <thread>
 
+#include "nebassert.h"
 #include "nebio_api.h"
 
 namespace neb {
@@ -33,7 +34,7 @@ Random *gRandom = &gSystemRandom;
 }  // namespace
 
 NebioC &TheNebioC() {
-    if (!gNebio) throw PyError("RuntimeError", "setNebioC() not called");
+    NEB_ASSERT(gNebio, "SetNebioC() not called");
     return *gNebio;
 }
 Clock &TheClock() { return *gClock; }

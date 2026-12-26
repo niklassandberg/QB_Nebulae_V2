@@ -1,4 +1,5 @@
 #include "scripts.h"
+#include "nebassert.h"
 
 #include <algorithm>
 #include <atomic>
@@ -163,7 +164,7 @@ bool ScriptHandler::HasStatus(const std::string &aPath) {
 
 size_t ScriptHandler::At(long long aIdx) const {
     long long n = static_cast<long long>(files.size());
-    if (aIdx < -n) throw PyError("IndexError", "list index out of range");
+    NEB_ASSERT(aIdx >= -n, "script %lld of %lld", aIdx, n);
     return static_cast<size_t>(aIdx < 0 ? n + aIdx : aIdx);
 }
 

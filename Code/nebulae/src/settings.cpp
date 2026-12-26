@@ -20,7 +20,7 @@ void MountFs(const char *aMode) {
 
 // Every pass saves the controls in the file's order: the one after the last
 // found is nearly always the next.
-size_t OrderedDict::IndexOf(const std::string &aK) const {
+size_t OrderedMap::IndexOf(const std::string &aK) const {
     if (mNext < mItems.size() && mItems[mNext].first == aK) return mNext++;
     for (size_t i = 0; i < mItems.size(); ++i)
         if (mItems[i].first == aK) {
@@ -30,15 +30,15 @@ size_t OrderedDict::IndexOf(const std::string &aK) const {
     return mItems.size();
 }
 
-bool OrderedDict::Has(const std::string &aK) const { return IndexOf(aK) < mItems.size(); }
+bool OrderedMap::Has(const std::string &aK) const { return IndexOf(aK) < mItems.size(); }
 
-const Setting &OrderedDict::At(const std::string &aK) const {
+const Setting &OrderedMap::At(const std::string &aK) const {
     size_t i = IndexOf(aK);
-    if (i == mItems.size()) throw PyError("KeyError", aK);
+    NEB_ASSERT(i < mItems.size(), "no setting %s", aK.c_str());
     return mItems[i].second;
 }
 
-void OrderedDict::Set(const std::string &aK, const Setting &aV) {
+void OrderedMap::Set(const std::string &aK, const Setting &aV) {
     size_t i = IndexOf(aK);
     if (i < mItems.size())
         mItems[i].second = aV;
@@ -46,7 +46,7 @@ void OrderedDict::Set(const std::string &aK, const Setting &aV) {
         mItems.emplace_back(aK, aV);
 }
 
-void OrderedDict::SetNumber(const std::string &aK, double aNumber) {
+void OrderedMap::SetNumber(const std::string &aK, double aNumber) {
     size_t i = IndexOf(aK);
     if (i == mItems.size()) {
         mItems.emplace_back(aK, Setting(aNumber));
@@ -93,7 +93,7 @@ void SettingManager::Read() {
     if (auto broken = BrokenLine(defaultList))
         fatal::ReportOnStick({filepath + defaultsfilename + " is broken, at: " + *broken,
                               "Nebulae's own file: install the firmware again."});
-    PopulateDefaultDict(defaultList, defaultDict);
+    ParseDefaultsInto(defaultList, defaultSettings);
     std::string fpath = filepath + filename;
     std::vector<std::string> settingList;
     if (IsFileWithData(fpath)) {
@@ -111,16 +111,16 @@ void SettingManager::Read() {
     }
     if (!settingList.empty()) {
         NLOG(mLog, INFO, "Found Previously saved settings");
-        PopulateDict(settingList, settingDict);
+        ParseInto(settingList, savedSettings);
         // Settings added later are missing from an older file; without them
         // they would never be saved.
-        for (auto &kv : defaultDict.Items())
-            if (!settingDict.Has(kv.first)) settingDict.Set(kv.first, kv.second);
+        for (auto &kv : defaultSettings.Items())
+            if (!savedSettings.Has(kv.first)) savedSettings.Set(kv.first, kv.second);
     } else {
         NLOG(mLog, INFO, "Could not locate previous settings.");
-        PopulateDict(defaultList, settingDict);
+        ParseInto(defaultList, savedSettings);
     }
-    mutableSettings = settingDict;
+    mutableSettings = savedSettings;
     haveMutable = true;
 }
 
@@ -136,32 +136,32 @@ void SettingManager::Write() {
 void SettingManager::Update(double aNow) {
     lastUpdate = aNow;
     lines.clear();
-    for (auto &kv : settingDict.Items()) {
+    for (auto &kv : savedSettings.Items()) {
         const Setting &v = Mutable().At(kv.first);
-        settingDict.Set(kv.first, v);
+        savedSettings.Set(kv.first, v);
         lines.push_back(kv.first + "," + v.Str() + "\n");
     }
 }
 
 std::optional<double> SettingManager::GetDefault(const std::string &aKey) const {
-    if (!defaultDict.Has(aKey)) return std::nullopt;
-    return Number(defaultDict.At(aKey));
+    if (!defaultSettings.Has(aKey)) return std::nullopt;
+    return Number(defaultSettings.At(aKey));
 }
 
 std::optional<double> SettingManager::Load(const std::string &aKey) const {
-    if (!settingDict.Has(aKey)) return std::nullopt;
-    NLOG(mLog, DEBUG, "Loading %s value: %s", aKey.c_str(), settingDict.At(aKey).Str().c_str());
-    return Number(settingDict.At(aKey));
+    if (!savedSettings.Has(aKey)) return std::nullopt;
+    NLOG(mLog, DEBUG, "Loading %s value: %s", aKey.c_str(), savedSettings.At(aKey).Str().c_str());
+    return Number(savedSettings.At(aKey));
 }
 
-void SettingManager::PopulateDict(const std::vector<std::string> &aList, OrderedDict &aDict) {
+void SettingManager::ParseInto(const std::vector<std::string> &aList, OrderedMap &aSettings) {
     std::pair<std::string, std::string> kv;
     for (auto &line : aList)
-        if (KeyValue(line, kv)) aDict.Set(kv.first, kv.second);
+        if (KeyValue(line, kv)) aSettings.Set(kv.first, kv.second);
 }
 
 // The defaults; an instrument's nebconfig block can set the _alt ones.
-void SettingManager::PopulateDefaultDict(const std::vector<std::string> &aList, OrderedDict &aDict) {
+void SettingManager::ParseDefaultsInto(const std::vector<std::string> &aList, OrderedMap &aSettings) {
     std::pair<std::string, std::string> kv;
     for (auto &line : aList) {
         if (!KeyValue(line, kv)) continue;
@@ -171,12 +171,12 @@ void SettingManager::PopulateDefaultDict(const std::vector<std::string> &aList, 
             if (auto f = ParseDouble(c->second[0])) {
                 std::string text = NumText(*f);
                 NLOG(mLog, DEBUG, "setting %s to: %s", kv.first.c_str(), text.c_str());
-                aDict.Set(kv.first, text);
+                aSettings.Set(kv.first, text);
                 continue;
             }
             NLOG(mLog, WARNING, "complex alt settings are not yet supported.");
         }
-        aDict.Set(kv.first, kv.second);
+        aSettings.Set(kv.first, kv.second);
     }
 }
 

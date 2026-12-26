@@ -340,7 +340,7 @@ std::string NebConfig::Value(const std::string &aName, const std::string &aFallb
     return Value(aName).value_or(aFallback);
 }
 
-ConfigBlock NebConfig::AsDict() const {
+ConfigBlock NebConfig::AsConfigBlock() const {
     ConfigBlock d;
     for (auto &kv : mEntries) d[kv.first] = kv.second;
     return d;

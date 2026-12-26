@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "classlogger.h"
+#include "nebassert.h"
 #include "textnum.h"
 
 namespace neb {
@@ -23,7 +24,7 @@ struct Setting {
 };
 
 // key -> its setting, in the file's order; an update keeps the key's place.
-class OrderedDict {
+class OrderedMap {
 public:
     bool Has(const std::string &aK) const;
     const Setting &At(const std::string &aK) const;  // PyError KeyError
@@ -54,15 +55,15 @@ public:
     std::optional<double> GetDefault(const std::string &aKey) const;
     std::optional<double> Load(const std::string &aKey) const;
     double GetLastUpdate() const { return lastUpdate; }
-    bool HasSetting(const std::string &aKey) const { return settingDict.Has(aKey); }
+    bool HasSetting(const std::string &aKey) const { return savedSettings.Has(aKey); }
     void Save(const std::string &aKey, double aValue) { Mutable().SetNumber(aKey, aValue); }
-    void PopulateDict(const std::vector<std::string> &aLines, OrderedDict &aDict);
-    void PopulateDefaultDict(const std::vector<std::string> &aLines, OrderedDict &aDict);
+    void ParseInto(const std::vector<std::string> &aLines, OrderedMap &aSettings);
+    void ParseDefaultsInto(const std::vector<std::string> &aLines, OrderedMap &aSettings);
 
-    OrderedDict settingDict, defaultDict, mutableSettings;
+    OrderedMap savedSettings, defaultSettings, mutableSettings;
     bool haveMutable = false;  // mutableSettings exists once read() got that far
-    OrderedDict &Mutable() {
-        if (!haveMutable) throw PyError("AttributeError", "'SettingManager' object has no attribute 'mutableSettings'");
+    OrderedMap &Mutable() {
+        NEB_ASSERT(haveMutable, "settings used before Read()");
         return mutableSettings;
     }
     const ConfigBlock *configData;

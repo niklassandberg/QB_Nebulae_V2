@@ -1,4 +1,5 @@
 #include "encoderpages.h"
+#include "nebassert.h"
 
 #include "fastmath.h"
 
@@ -9,7 +10,6 @@
 #include "posix_compat.h"
 
 #include <algorithm>
-#include <cassert>
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
@@ -110,7 +110,7 @@ std::vector<std::string> EncoderPages::Names() const {
 }
 
 Page &EncoderPages::CurrentPage() {
-    assert(current < pages.size());
+    NEB_ASSERT(current < pages.size(), "page %zu of %zu", current, pages.size());
     return *pages[current];
 }
 
@@ -122,7 +122,7 @@ void EncoderPages::Move(double aAmount) {
 }
 
 void EncoderPages::NextPage() {
-    assert(!pages.empty());
+    NEB_ASSERT(!pages.empty(), "%s: no pages", encoder.c_str());
     current = (current + 1) % pages.size();
 }
 

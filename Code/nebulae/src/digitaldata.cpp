@@ -1,4 +1,5 @@
 #include "digitaldata.h"
+#include "nebassert.h"
 
 #include <algorithm>
 #include <array>
@@ -99,14 +100,14 @@ void DigitalData::UpdateLongPress(int aRawButton) {
 
 std::pair<int, int> DigitalData::GetRawValues(bool aGate, bool aSkipUpdate) {
     Source src = aGate ? gateSrc : buttonSrc;
-    if (src == Source::Unknown) throw PyError("AttributeError", "'DigitalData' object has no attribute 'gate_src'");
+    NEB_ASSERT(src != Source::Unknown, "%s: no %s source", name.c_str(), aGate ? "gate" : "button");
     if (src == Source::Gpio) {
         Switch &sw = aGate ? *mGateSwitch : *mButtonSwitch;
         if (!aSkipUpdate) sw.Update();
         return {sw.State() ? 1 : 0, sw.PrevState() ? 1 : 0};
     }
     if (src == Source::Sr) {
-        if (!mSr) throw PyError("AttributeError", "'NoneType' object has no attribute 'state'");
+        NEB_ASSERT(mSr, "%s: no shift register", name.c_str());
         int pin = aGate ? gatePin : buttonPin;
         bool raw = readHidden && !aGate;
         int st = (raw ? mSr->RawState(pin) : mSr->State(pin)) ? 1 : 0;

@@ -124,7 +124,7 @@ public:
 
     std::vector<ControlChannel *> channels, altchannels, instrSelControls;
     // std::less<>: a name given as text is found without a std::string made of it.
-    std::map<std::string, ControlChannel *, std::less<>> channeldict, altchanneldict, instrchanneldict;
+    std::map<std::string, ControlChannel *, std::less<>> channelByName, altChannelByName, instrChannelByName;
     std::map<std::string, std::vector<std::string>> defaultConfig;
     std::map<std::string, bool, std::less<>> editFunctionFlag;
 

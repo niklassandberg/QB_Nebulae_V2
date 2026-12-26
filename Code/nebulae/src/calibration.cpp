@@ -29,7 +29,7 @@ void CalibrationCollector::Collect(const std::string &aPath) {
     std::map<std::string, double> avgs;
     for (int i = 0; i < numSamps; ++i) {
         ch.UpdateAll();
-        for (auto *name : names) avgs[name] += *ch.channeldict.at(name)->GetRawCvValue();
+        for (auto *name : names) avgs[name] += *ch.channelByName.at(name)->GetRawCvValue();
     }
     if (!mountfs.empty()) std::system((mountfs + " rw").c_str());
     std::string text, err;

@@ -29,6 +29,7 @@
 #include "classlogger.h"
 #include "conductor.h"
 #include "configsettings.h"
+#include "nebassert.h"
 #include "control.h"
 #include "controlhandler.h"
 #include "controlhandlerPD.h"
@@ -333,7 +334,7 @@ struct Obj {
     std::unique_ptr<NebConfig> nc;
     std::unique_ptr<FileHandler> fh;
     std::unique_ptr<Conductor> cd;
-    std::unique_ptr<ConfigBlock> ncDict;  // the handler's configData lives as long as it
+    std::unique_ptr<ConfigBlock> ncBlock;  // the handler's configData lives as long as it
     std::unique_ptr<WaveWriter> hWriter;
     std::unique_ptr<ControlHandler> h;
 };
@@ -430,7 +431,7 @@ private:
         return *p;
     }
 
-    EncoderMap PagesDict(const std::string &aSpec) {
+    EncoderMap PagesMap(const std::string &aSpec) {
         EncoderMap m;
         if (aSpec == "-") return m;
         size_t start = 0;
@@ -896,10 +897,10 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
                p.candidate ? S(*p.candidate) : Value(), L(values)}));
     }
     else if (aOp == "ps.new") { mObjs[aA.at(0)].ps = std::make_unique<PageState>(Path(aA.at(1))); }
-    else if (aOp == "ps.load") { O(aA.at(0)).ps->Load(PagesDict(aA.at(1))); }
-    else if (aOp == "ps.save") { O(aA.at(0)).ps->Save(PagesDict(aA.at(1))); }
+    else if (aOp == "ps.load") { O(aA.at(0)).ps->Load(PagesMap(aA.at(1))); }
+    else if (aOp == "ps.save") { O(aA.at(0)).ps->Save(PagesMap(aA.at(1))); }
     else if (aOp == "ps.changed") { O(aA.at(0)).ps->Changed(ToFloat(Val(aA.at(1)))); }
-    else if (aOp == "ps.saveIfDue") { O(aA.at(0)).ps->SaveIfDue(ToFloat(Val(aA.at(1))), PagesDict(aA.at(2))); }
+    else if (aOp == "ps.saveIfDue") { O(aA.at(0)).ps->SaveIfDue(ToFloat(Val(aA.at(1))), PagesMap(aA.at(2))); }
     else if (aOp == "ps.dirty") { Put(O(aA.at(0)).ps->dirtyTime); }
     // --- settings.py --------------------------------------------------------------
     else if (aOp == "cfgdata") {
@@ -926,9 +927,9 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
         for (auto &x : O(aA.at(0)).set->lines) l.push_back(S(x));
         Put(L(l));
     }
-    else if (aOp == "set.dicts") {
+    else if (aOp == "set.maps") {
         SettingManager &s = *O(aA.at(0)).set;
-        for (auto *d : {&s.settingDict, &s.defaultDict, &s.mutableSettings}) {
+        for (auto *d : {&s.savedSettings, &s.defaultSettings, &s.mutableSettings}) {
             if (d == &s.mutableSettings) s.Mutable();
             std::vector<Value> items;
             for (auto &kv : d->Items()) items.push_back(L({S(kv.first), S(kv.second.Str())}));
@@ -1211,14 +1212,14 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
         };
         std::ifstream f(c.logPath, std::ios::binary);
         std::string logged((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-        std::vector<Value> dict;
-        for (auto &[key, texts] : c.GetConfigDict()) dict.push_back(L({S(key), Strs(texts)}));
-        Put(L({S(hide(c.curOrc)), S(hide(c.curSco)), I(c.NumFiles()), L(dict), S(hide(logged))}));
+        std::vector<Value> block;
+        for (auto &[key, texts] : c.GetConfigBlock()) block.push_back(L({S(key), Strs(texts)}));
+        Put(L({S(hide(c.curOrc)), S(hide(c.curSco)), I(c.NumFiles()), L(block), S(hide(logged))}));
     }
     else if (aOp == "nc.new") { mObjs[aA.at(0)].nc = std::make_unique<NebConfig>(NebConfig::ReadFile(Path(aA.at(1)))); }
     else if (aOp == "nc.entries") {
         std::vector<Value> l;
-        for (auto &[key, texts] : O(aA.at(0)).nc->AsDict()) l.push_back(L({S(key), Strs(texts)}));
+        for (auto &[key, texts] : O(aA.at(0)).nc->AsConfigBlock()) l.push_back(L({S(key), Strs(texts)}));
         Put(L(l));
     }
     else if (aOp == "nc.pages") {
@@ -1255,8 +1256,8 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
     else if (aOp == "h.new") {
         Obj &ob = mObjs[aA.at(0)];
         ob.h.reset();
-        ob.ncDict.reset();
-        if (aA.at(5) != "None") ob.ncDict = std::make_unique<ConfigBlock>(O(aA[5]).nc->AsDict());
+        ob.ncBlock.reset();
+        if (aA.at(5) != "None") ob.ncBlock = std::make_unique<ConfigBlock>(O(aA[5]).nc->AsConfigBlock());
         ob.hWriter = MakeWriter();
         HandlerEnv env;
         env.settingsDir = mDir + "/";
@@ -1282,14 +1283,14 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
                     }
                 }
                 if (aA.at(1) == "pd")
-                    ob.h = std::make_unique<PDControlHandler>(cs, Ival(aA.at(2)), ob.ncDict.get(), aA.at(3), aA.at(4), port, env);
+                    ob.h = std::make_unique<PDControlHandler>(cs, Ival(aA.at(2)), ob.ncBlock.get(), aA.at(3), aA.at(4), port, env);
                 else
-                    ob.h = std::make_unique<ProgControlHandler>(cs, Ival(aA.at(2)), ob.ncDict.get(), aA.at(3), aA.at(4), port, env);
+                    ob.h = std::make_unique<ProgControlHandler>(cs, Ival(aA.at(2)), ob.ncBlock.get(), aA.at(3), aA.at(4), port, env);
             }
             else if (aA.at(1) == "base")
-                ob.h = std::make_unique<ControlHandler>(cs, Ival(aA.at(2)), ob.ncDict.get(), aA.at(3), aA.at(4), env);
+                ob.h = std::make_unique<ControlHandler>(cs, Ival(aA.at(2)), ob.ncBlock.get(), aA.at(3), aA.at(4), env);
             else if (aA.at(1) == "sc") {
-                auto h = std::make_unique<SCControlHandler>(cs, Ival(aA.at(2)), ob.ncDict.get(), aA.at(3), aA.at(4), env);
+                auto h = std::make_unique<SCControlHandler>(cs, Ival(aA.at(2)), ob.ncBlock.get(), aA.at(3), aA.at(4), env);
                 h->udpTables = {Path("proc_udp"), Path("proc_udp6")};
                 ob.h = std::move(h);
             }
@@ -1711,6 +1712,9 @@ int main(int argc, char **argv) {
         return 2;
     }
     Logger::SetRootLevel(CRITICAL);
+    // The scenarios call Nebulae's parts with impossible values on purpose: a
+    // failed NEB_ASSERT is the error they expect, not a stop.
+    gAssertHook = [](const std::string &aWhat) { throw PyError("AssertionError", aWhat); };
     // A git checkout with core.autocrlf gives CRLF lines.
     auto readLine = [](std::istream &aIn, std::string &aLine) {
         if (!std::getline(aIn, aLine)) return false;

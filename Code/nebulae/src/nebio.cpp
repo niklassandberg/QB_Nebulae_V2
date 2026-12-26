@@ -1,4 +1,5 @@
 #include "nebio.h"
+#include "nebassert.h"
 
 #include <array>
 #include <cmath>
@@ -21,8 +22,8 @@ int gGpio[kGpioPins] = {};
 
 int EncoderIndex(const std::string &aName) {
     if (aName == "pitch") return 0;
-    if (aName == "speed") return 1;
-    throw PyError("KeyError", aName);
+    NEB_ASSERT(aName == "speed", "no encoder %s", aName.c_str());
+    return 1;
 }
 
 }  // namespace
@@ -61,7 +62,7 @@ int adc_code(int aDevice, int aChannel) {
     if (!gInputsReady) Inputs();
     int k = aDevice * 8 + aChannel;
     if (k < 0) k += 16;
-    if (k < 0 || k >= 16) throw PyError("IndexError", "invalid index");
+    NEB_ASSERT(k >= 0 && k < 16, "ADC %d channel %d", aDevice, aChannel);
     return gAdc[k];
 }
 
@@ -101,8 +102,8 @@ void encoder_set_click(const std::string &aName, bool aOn) {
 namespace {
 int EngineTarget(const std::string &aTarget) {
     if (aTarget == "sclang") return 1;
-    if (aTarget == "osc") return 2;
-    throw PyError("KeyError", aTarget);
+    NEB_ASSERT(aTarget == "osc", "no engine target %s", aTarget.c_str());
+    return 2;
 }
 }  // namespace
 

@@ -1,4 +1,5 @@
 #include "controlhandlerEncoders.h"
+#include "nebassert.h"
 
 #include <algorithm>
 
@@ -31,9 +32,10 @@ EncoderPages *Lookup(const EncoderMap &aMap, const std::string &aKey) {
 }  // namespace
 
 int HoldPin(const std::string &aButton) {
+    // NebConfig checks the hold: buttons when it reads them.
     for (auto &kv : kHoldPins)
         if (kv.first == aButton) return kv.second;
-    throw PyError("KeyError", aButton);
+    NEB_ASSERT(false, "no hold button %s", aButton.c_str());
 }
 
 EncoderControlHandler::EncoderControlHandler(Csound *aCsound, int aNumberFiles, const ConfigBlock *aConfigData,
@@ -66,7 +68,7 @@ void EncoderControlHandler::SetConfig(const NebConfig &aConfig, const std::strin
         if (now_ != old) {
             // Same index: resistNormalSettings() pairs channels[i] with altchannels[i].
             *std::find(channels.begin(), channels.end(), old) = now_;
-            channeldict[name] = now_;
+            channelByName[name] = now_;
         }
         NLOG(mLog, INFO, "%s: %s", name.c_str(), source.c_str());
     }
@@ -137,10 +139,10 @@ void EncoderControlHandler::SetButtonConfig(const NebConfig &aNebConfig) {
     double output_period = aNebConfig.OutputPeriod();
     for (auto &ctrl : kDigitalControls) {
         ControlChannel *chn = nullptr;
-        if (channeldict.count(ctrl))
-            chn = channeldict.at(ctrl);
-        else if (altchanneldict.count(ctrl))
-            chn = altchanneldict.at(ctrl);
+        if (channelByName.count(ctrl))
+            chn = channelByName.at(ctrl);
+        else if (altChannelByName.count(ctrl))
+            chn = altChannelByName.at(ctrl);
         const std::vector<std::string> *config = aNebConfig.Entry(ctrl);
         if ((!config || config->empty()) && defaultConfig.count(ctrl)) config = &defaultConfig.at(ctrl);
         if (!chn || !config || config->size() < 2) continue;
@@ -281,8 +283,8 @@ std::vector<ControlChannel *> EncoderControlHandler::RawChannels() const {
 }
 
 bool EncoderControlHandler::IsRaw(std::string_view aName) {
-    auto it = channeldict.find(aName);
-    return it != channeldict.end() && it->second->kind == ControlChannel::Kind::RawEncoder;
+    auto it = channelByName.find(aName);
+    return it != channelByName.end() && it->second->kind == ControlChannel::Kind::RawEncoder;
 }
 
 // The engine has the encoders (raw) and its button LED bar or point
@@ -345,14 +347,14 @@ void EncoderControlHandler::NextPage(const std::string &aEncoder) { TouchedPages
 
 EncoderPages &EncoderControlHandler::TouchedPages(const std::string &aEncoder) {
     EncoderPages *p = GetEncoderPages(aEncoder);
-    if (!p) throw PyError("AttributeError", "'NoneType' object has no attribute 'hold'");
+    NEB_ASSERT(p, "encoder %s has no pages", aEncoder.c_str());
     if (p->hold) mComboStack.MarkUsed();
     return *p;
 }
 
 void EncoderControlHandler::SetCvOn(const std::string &aEncoder, bool aOn) {
     EncoderPages *p = Lookup(pages, aEncoder);
-    if (!p) throw PyError("KeyError", aEncoder);
+    NEB_ASSERT(p, "encoder %s has no pages", aEncoder.c_str());
     p->SetCandidate(aOn);
 }
 
@@ -422,7 +424,7 @@ bool EncoderControlHandler::SendsControl(const std::string &aName) const {
 double EncoderControlHandler::EncoderCv(const std::string &aEncoder) {
     ControlChannel &chn = Channel(aEncoder);
     auto staticVal = chn.GetStaticVal();
-    if (!staticVal) throw PyError("TypeError", "unsupported operand");
+    NEB_ASSERT(staticVal, "encoder %s has no static value", aEncoder.c_str());
     return chn.GetValue() - *staticVal;
 }
 

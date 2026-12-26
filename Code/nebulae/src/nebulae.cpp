@@ -158,7 +158,7 @@ void Nebulae::Start(const std::string &aInstr, const std::string &aInstrBank, co
         NebConfig config = NebConfig::ReadFile(aPath);
         mHost.SwitchKernel(aInstr, config);
         mOrcHandle.GenerateOrc(aInstr, aInstrBank, config);
-        mConfigData = mOrcHandle.GetConfigDict();
+        mConfigData = mOrcHandle.GetConfigBlock();
 
         std::vector<std::string> options = mCsoundOnJack ? CsoundOnJack(aInstr, config) : CsoundOnCard();
         options.push_back("--realtime");
@@ -406,7 +406,7 @@ void Nebulae::StartEngine(const std::string &aBank, const std::string &aName) {
         if (!reuse) {
             if (mUi) mUi->controlhandler = nullptr;
             mCHandle.reset();
-            mConfigData = config.AsDict();
+            mConfigData = config.AsConfigBlock();
             mConfigData["output_period"] = {NumText(config.OutputPeriod())};
             int files = mOrcHandle.NumFiles();
             if (aBank == "supercollider")
