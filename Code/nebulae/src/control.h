@@ -1,4 +1,4 @@
-// control.py: the knob/CV (AdcData), encoder+CV (HybridData), fixed
+// The knob/CV (AdcData), encoder+CV (HybridData), fixed
 // (StaticData) and digital inputs behind one ControlChannel, and CommChannel
 // for values Csound sends back.
 #pragma once
@@ -24,8 +24,8 @@ constexpr int kButtonGpioGateSr = 3;
 constexpr int kButtonGpioGateNone = 4;
 constexpr int kButtonSrGateNone = 5;
 
-// Filter coefficients from ./nebulae.opt [filterCoeff], read once like the
-// module-level code of control.py; reloadDefaults() reads them again.
+// Filter coefficients from ./nebulae.opt [filterCoeff], read once at start;
+// ReloadDefaults() reads them again.
 struct ControlDefaults {
     double smooth = 0.33, hybrid = 0.43, pitch = 0.95, start = 0.95;
 };
@@ -48,33 +48,33 @@ class AdcData : public InputData {
 public:
     AdcData(int aPotChannel, int aCvChannel, std::string aName, double aMinimum, double aMaximum,
             double aInitVal = 0.0);
-    void SetIgnoreHid(bool aState) { ignoringPot = aState; }
+    void SetIgnoreHid(bool aState) { mIgnoringPot = aState; }
     static double ConvertRawCv(double aCvIn) { return ((4095 - aCvIn) - 2047) / 2047.0; }
-    void SetResistVal(double aValue) { resistingChange = true; resistVal = aValue; }
-    void ClearResistVal() { resistingChange = false; }
-    bool IsResisting() const { return resistingChange; }
-    double GetRawPotValue() const { return rawPot; }
-    double GetRawCvValue() const { return rawCv; }
-    double GetPotValue() const { return filtPotVal; }
-    double GetCvValue() const { return rawCv - cvOffset; }
+    void SetResistVal(double aValue) { mResistingChange = true; mResistVal = aValue; }
+    void ClearResistVal() { mResistingChange = false; }
+    bool IsResisting() const { return mResistingChange; }
+    double GetRawPotValue() const { return mRawPot; }
+    double GetRawCvValue() const { return mRawCv; }
+    double GetPotValue() const { return mFiltPotVal; }
+    double GetCvValue() const { return mRawCv - mCvOffset; }
     double GetValue() override;
     double GetCv();
     double GetPot();
     double ClipControl(double aVal) const;
-    void SetCvOffset(double aValue) { cvOffset = aValue; }
-    void SetValue(double aVal) override { staticPot = aVal; SetResistVal(aVal); }
+    void SetCvOffset(double aValue) { mCvOffset = aValue; }
+    void SetValue(double aVal) override { mStaticPot = aVal; SetResistVal(aVal); }
 
-    std::string name;
-    double minimum, maximum, range, curVal;
-    double cvOffset = 0.011;
-    int potChannel, cvChannel;
-    double rawPot, rawCv, staticPot, resistVal = 0.0;
-    bool resistingChange = false, ignoringPot = false;
-    double filtPotVal = 0.0, filtCVVal = 0.0;
-    double smoothCoeff, hystAmt = 0.002;
-    bool stablized = true;
-    double stableDelta = 0.0;
-    double lastIn = 0.0;
+    std::string mName;
+    double mMinimum, mMaximum, mRange, mCurVal;
+    double mCvOffset = 0.011;
+    int mPotChannel, mCvChannel;
+    double mRawPot, mRawCv, mStaticPot, mResistVal = 0.0;
+    bool mResistingChange = false, mIgnoringPot = false;
+    double mFiltPotVal = 0.0, mFiltCvVal = 0.0;
+    double mSmoothCoeff, mHystAmt = 0.002;
+    bool mStablized = true;
+    double mStableDelta = 0.0;
+    double mLastIn = 0.0;
 
 private:
     const int *mCodes = nullptr;  // nebio::adc_codes(), filled by every snapshot
@@ -83,36 +83,36 @@ private:
 
 class StaticData : public InputData {
 public:
-    explicit StaticData(double aInit) : curVal(aInit) {}
-    double GetValue() override { return curVal; }
-    void SetValue(double aV) override { curVal = aV; }
-    double curVal;
+    explicit StaticData(double aInit) : mCurVal(aInit) {}
+    double GetValue() override { return mCurVal; }
+    void SetValue(double aV) override { mCurVal = aV; }
+    double mCurVal;
 };
 
 class HybridData : public InputData {
 public:
     HybridData(int aChannel, std::string aName, double aMinimum, double aMaximum, double aInitVal);
     double GetValue() override;
-    void SetCvOffset(double aValue) { offset = aValue; }
-    void SetIgnoreHid(bool aState) { ignoreEnc = aState; }
+    void SetCvOffset(double aValue) { mOffset = aValue; }
+    void SetIgnoreHid(bool aState) { mIgnoreEnc = aState; }
     void SetValue(double aValue) override {
-        if (!ignoreEnc) staticVal = aValue;
+        if (!mIgnoreEnc) mStaticVal = aValue;
     }
-    double GetStaticVal() const { return staticVal; }
-    double GetRawCvValue() const { return rawCv; }
-    double GetCvValue() const { return rawCv - offset; }
+    double GetStaticVal() const { return mStaticVal; }
+    double GetRawCvValue() const { return mRawCv; }
+    double GetCvValue() const { return mRawCv - mOffset; }
 
-    std::string name;
-    double init, curVal, hystVal, minimum, maximum, range;
-    double offset, scaling, filtCoeff;
-    int channel;
-    double analogVal = 0.0, filtVal = 0.0;
-    double rawCv = 0.0;
-    double stableDelta = 0.0;
-    bool stablized = true;
-    double lastIn = 0.0;
-    double staticVal;
-    bool ignoreEnc = false;
+    std::string mName;
+    double mInit, mCurVal, mHystVal, mMinimum, mMaximum, mRange;
+    double mOffset, mScaling, mFiltCoeff;
+    int mChannel;
+    double mAnalogVal = 0.0, mFiltVal = 0.0;
+    double mRawCv = 0.0;
+    double mStableDelta = 0.0;
+    bool mStablized = true;
+    double mLastIn = 0.0;
+    double mStaticVal;
+    bool mIgnoreEnc = false;
 
 private:
     const int *mCodes = nullptr;
@@ -122,12 +122,12 @@ private:
 // rawencoder: sclang owns the value and LEDs; this only switches the routing.
 class RawEncoderData : public InputData {
 public:
-    explicit RawEncoderData(std::string aName) : name(std::move(aName)) {}
+    explicit RawEncoderData(std::string aName) : mName(std::move(aName)) {}
     void SetActive(bool aState);
     double GetValue() override { return 0.0; }
     void SetValue(double) override {}
     void SetIgnoreHid(bool) {}
-    std::string name;
+    std::string mName;
 };
 
 // One value Csound sends back.
@@ -135,13 +135,13 @@ class CommChannel {
 public:
     CommChannel(Csound *aCsound, std::string aName);
     void Update();
-    double GetState() const { return state; }
-    bool RisingEdge() const { return state == 1 && prevState == 0; }
-    bool FallingEdge() const { return state == 0 && prevState == 1; }
+    double GetState() const { return mState; }
+    bool RisingEdge() const { return mState == 1 && mPrevState == 0; }
+    bool FallingEdge() const { return mState == 0 && mPrevState == 1; }
     void ClearState();
 
-    double prevState = 0.0, state = 0.0;
-    bool risingEdgeFlag = false;
+    double mPrevState = 0.0, mState = 0.0;
+    bool mRisingEdgeFlag = false;
 
 private:
     Csound *mCsound;
@@ -169,9 +169,9 @@ public:
     ~ControlChannel();
 
     void SetValue(double aVal);
-    double GetValue() const { return curVal; }
-    double GetPrevValue() const { return prevVal; }
-    // None (nullopt) for a source that has none.
+    double GetValue() const { return mCurVal; }
+    double GetPrevValue() const { return mPrevVal; }
+    // nullopt for a source that has none.
     std::optional<double> GetPotValue();
     std::optional<double> GetRawCvValue();
     std::optional<double> GetCvValue();
@@ -183,12 +183,12 @@ public:
     void SetModeChangeValue(double aValueToResist);
     void ClearResistVal();
     bool IsResisting();
-    bool HasChanged() const { return curVal != prevVal; }
+    bool HasChanged() const { return mCurVal != mPrevVal; }
     void SetIgnoreHid(bool aState);
     void SetIgnoreGate(bool aState);
     std::string GetTrigSource();
-    void MuteCSound(bool aState) { muteCsound = aState; }
-    bool IsCSoundMuted() const { return muteCsound; }
+    void MuteCSound(bool aState) { mMuteCsound = aState; }
+    bool IsCSoundMuted() const { return mMuteCsound; }
     double GetLedValue();
     double GatherOffset(const std::string &aName);
     void Update();
@@ -196,10 +196,10 @@ public:
 
     // source as read every pass, in the order KindOf() knows the names.
     enum class Kind { Analog, Static, Digital, Hybrid, RawEncoder, Other };
-    const std::string name, source;
-    const Kind kind;
-    double curVal, prevVal;
-    bool muteCsound = false;
+    const std::string mName, mSource;
+    const Kind mKind;
+    double mCurVal, mPrevVal;
+    bool mMuteCsound = false;
 
     AdcData *Adc() const { return dynamic_cast<AdcData *>(mInput.get()); }
     HybridData *Hybrid() const { return dynamic_cast<HybridData *>(mInput.get()); }
@@ -207,7 +207,7 @@ public:
     RawEncoderData *Raw() const { return dynamic_cast<RawEncoderData *>(mInput.get()); }
 
 private:
-    InputData &Input();  // PyError AttributeError: no input for this source
+    InputData &Input();  // NEB_ASSERT: no input for this source
     void WriteChannel();
 
     Csound *mCsound;

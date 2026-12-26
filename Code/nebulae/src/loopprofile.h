@@ -1,6 +1,6 @@
-// loopprofile.py: an opt-in profile of the main loop, only while the flag file
-// exists (optional content: seconds, default 60). Python's cProfile has no
-// C++ counterpart: this writes the passes per second and the pass times;
+// An opt-in profile of the main loop, only while the flag file
+// exists (optional content: seconds, default 60): the passes per second and
+// the pass times;
 // perf record shows where a pass spends them.
 #pragma once
 

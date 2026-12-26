@@ -1,4 +1,4 @@
-// nebconfig.py: the nebconfig block of an instrument, one
+// The nebconfig block of an instrument, one
 // "key,value[,value...]" per line (in a .pd: one comment box per entry,
 // "nebconfig key,value"). The JACK, kernel and run keys are not ported yet.
 #pragma once
@@ -88,7 +88,8 @@ public:
     // A key given twice keeps its first place and the last values, except
     // osc:, page: and hold: lines, which all count.
     explicit NebConfig(const std::vector<std::string> &aEntries, std::string aBody = "");
-    static NebConfig ReadFile(const std::string &aPath);  // PyError of textfile::read
+    // nullopt and aError when the file cannot be read.
+    static std::optional<NebConfig> ReadFile(const std::string &aPath, std::string *aError = nullptr);
 
     const std::vector<std::string> *Entry(const std::string &aName) const;  // nullptr: no such key
     std::optional<std::string> Value(const std::string &aName) const;
@@ -96,19 +97,20 @@ public:
     ConfigBlock AsConfigBlock() const;  // as the handlers' configData
 
     std::string EncoderType(const std::string &aName) const;  // rawencoder, pages or hybrid
-    double OutputPeriod() const;                              // PyError ValueError: ksmps/sr not an int
-    // Always empty, as in nebconfig.py.
+    // The checks below: nullopt and aError (what is wrong with the line) when
+    // the value is not valid.
+    std::optional<double> OutputPeriod(std::string *aError = nullptr) const;  // ksmps/sr whole numbers
     std::string Kernel() const;  // "normal" without a kernel line
-    // PyError ValueError: not one of kBlockSizes, kNperiods, a positive rate.
-    int BlockSize() const;
-    int NPeriods() const;
-    int SampleRate() const;
+    // One of kBlockSizes, kNperiods, a positive rate.
+    std::optional<int> BlockSize(std::string *aError = nullptr) const;
+    std::optional<int> NPeriods(std::string *aError = nullptr) const;
+    std::optional<int> SampleRate(std::string *aError = nullptr) const;
     // The program a programs instrument runs, in the programs folder unless
     // absolute; nullopt: no run line.
     std::optional<std::string> Run() const;
     // "playback": speed's osc: value is a playback speed, shown on the speed LEDs.
     std::optional<std::string> SpeedLeds() const;
-    int OscPort(int aDef = kProgPort) const;  // PyError ValueError: not 1024..65535
+    std::optional<int> OscPort(int aDef = kProgPort, std::string *aError = nullptr) const;  // 1024..65535
     std::pair<std::vector<OscBinding>, std::vector<std::string>> OscBindings() const;
     std::pair<EncoderPageSpecs, std::vector<std::string>> PageSpecs() const;
     std::pair<HoldPageSpecs, std::vector<std::string>> HoldPages() const;
@@ -126,10 +128,11 @@ public:
     // Encoder -> its CV page; nullopt inside: "none". Only the encoders with a cv: line.
     std::vector<std::pair<std::string, std::optional<std::string>>> CvTargets() const;
 
-    std::string body;
+    std::string mBody;
 
 private:
-    int Choice(const std::string &aKey, const std::vector<int> &aChoices, int aDef) const;
+    std::optional<int> Choice(const std::string &aKey, const std::vector<int> &aChoices, int aDef,
+                              std::string *aError) const;
 
     std::vector<std::pair<std::string, std::vector<std::string>>> mEntries;
     std::vector<std::pair<std::string, std::vector<std::string>>> mLines;  // every entry in block order

@@ -23,13 +23,13 @@ constexpr int kReset = 0, kRecord = 3, kFreeze = 4, kSource = 5, kFile = 7;
 
 // Buttons pressed and released one pass at a time, 10 ms apart.
 struct Hand {
-    Stack &stack;
-    std::array<bool, kPins> down{};
-    long long now = 1000;
-    void Press(int aPin) { down[aPin] = true; Pass(); }
-    void Release(int aPin) { down[aPin] = false; Pass(); }
-    void Wait(long long aMs) { now += aMs; stack.Update(down, now); }
-    void Pass() { now += 10; stack.Update(down, now); }
+    Stack &mStack;
+    std::array<bool, kPins> mDown{};
+    long long mNow = 1000;
+    void Press(int aPin) { mDown[aPin] = true; Pass(); }
+    void Release(int aPin) { mDown[aPin] = false; Pass(); }
+    void Wait(long long aMs) { mNow += aMs; mStack.Update(mDown, mNow); }
+    void Pass() { mNow += 10; mStack.Update(mDown, mNow); }
 };
 
 }  // namespace
@@ -158,10 +158,10 @@ int main() {
     Check(stack.Active().empty(), "all up");
 
     // Two buttons down in one pass: in pin order (source 5 before file 7).
-    hand.down[kSource] = hand.down[kFile] = true;
+    hand.mDown[kSource] = hand.mDown[kFile] = true;
     hand.Pass();
     Check(stack.ActiveLayer() == 1, "source and file in one pass: source, file");
-    hand.down[kSource] = hand.down[kFile] = false;
+    hand.mDown[kSource] = hand.mDown[kFile] = false;
     hand.Pass();
 
     // Acting combinations: file+reset acts when found; file+freeze is also the
@@ -197,11 +197,11 @@ int main() {
 
     // file and reset down in one pass: reset's pin comes first, but file, reset
     // is the combination.
-    hand3.down[kFile] = hand3.down[kReset] = true;
+    hand3.mDown[kFile] = hand3.mDown[kReset] = true;
     hand3.Pass();
     actions = act.TakeActions();
     Check(actions.size() == 1 && actions[0] == 10, "file and reset in one pass: file, reset");
-    hand3.down[kFile] = hand3.down[kReset] = false;
+    hand3.mDown[kFile] = hand3.mDown[kReset] = false;
     hand3.Pass();
 
     // Reset forgets the path.

@@ -1,4 +1,4 @@
-// switch.py and shiftregister.py: the GPIO inputs and the CD4021 shift
+// The GPIO inputs and the CD4021 shift
 // register, read from nebio's snapshot.
 #pragma once
 
@@ -55,7 +55,7 @@ public:
     void Replay(int aIndex) { mPulse |= 1u << Slot(aIndex); }
 
 private:
-    static int Slot(int aIndex);  // Python list index (negative from the end)
+    static int Slot(int aIndex);  // the bit, 0-7
     static int At(const int (&aV)[8], int aIndex) { return aV[Slot(aIndex)]; }
     static bool Bit(unsigned aBits, int aIndex) { return aBits & (1u << Slot(aIndex)); }
     int mValues[8] = {-1, -1, -1, -1, -1, -1, -1, -1};

@@ -6,7 +6,7 @@ namespace neb::nebmixer {
 
 namespace {
 Asound *gLib = nullptr;
-bool gHaveMixer = false;  // _mixer is not None
+bool gHaveMixer = false;
 void *gMixer = nullptr;
 void *gCapture = nullptr;
 void *gHifi = nullptr;

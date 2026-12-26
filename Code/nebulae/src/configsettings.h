@@ -1,4 +1,4 @@
-// configsettings.py: the config settings, "key=value" lines in gConfigFile:
+// The config settings, "key=value" lines in gConfigFile:
 //   power_regulator=off    off | yield | shell | nohlt (nohlt: the Pi restarts)
 //   no_pwm=off             file and freeze LEDs without PWM
 //   led_stagger=on
@@ -128,15 +128,16 @@ public:
     void SetGateInterrupts(bool aOn);
     void SetGateHoldoffMs(double aMs);
     // Missing ones keep their value. Returns the saved (scan, digital, adc).
-    // None: the rate stays.
+    // nullopt: the rate stays.
     std::tuple<long long, long long, long long> SetNebioRates(std::optional<long long> aScan = std::nullopt,
                                                               std::optional<long long> aDigital = std::nullopt,
                                                               std::optional<long long> aAdc = std::nullopt);
-    void SyncCmdline();
+    // False (logged) when /boot/cmdline.txt cannot be read or written.
+    bool SyncCmdline();
     void WaitUntilApplied();
 
     // Tests: jobs go here instead of the background thread.
-    std::function<void(const ConfigJob &)> runInBackgroundHook;
+    std::function<void(const ConfigJob &)> mRunInBackgroundHook;
 
 private:
     template <class T>

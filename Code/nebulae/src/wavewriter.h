@@ -1,4 +1,4 @@
-// wavewriter.py: the record buffer as a 16-bit stereo 48 kHz WAV on the USB
+// The record buffer as a 16-bit stereo 48 kHz WAV on the USB
 // stick (neb_buffer_<n>.wav), n counted in buffer_cnt.txt.
 #pragma once
 
@@ -32,17 +32,18 @@ public:
     bool WriteStereoWaveFile(const std::vector<double> &aDatal, const std::vector<double> &aDatar,
                              double aLength);
 
-    std::string fpath, outpath;
-    std::optional<long long> numWritten;  // unset: buffer_cnt.txt had only blank lines
-    std::string defaultName = "neb_buffer_", extension = ".wav";
+    std::string mFpath, mOutpath;
+    long long mNumWritten = 0;  // buffer_cnt.txt: the next buffer's number
+    std::string mDefaultName = "neb_buffer_", mExtension = ".wav";
     // false: 32-bit float samples as Csound has them (lossless, peaks above
     // 0 dBFS kept); true: 16 bits, rounded and clipped to the range.
-    bool pcm16 = false;
-    int nchannels = 2, framerate = 48000;
-    std::function<DiskSpace(const std::string &)> statvfs;  // os.statvfs("/mnt/memory")
+    bool mPcm16 = false;
+    int mNchannels = 2, mFramerate = 48000;
+    // The stick's free space (/mnt/memory); nullopt when it cannot be read.
+    std::function<std::optional<DiskSpace>(const std::string &)> mStatvfs;
 
 private:
-    void WriteCount();
+    bool WriteCount();  // false (logged) when it cannot be written
     UsbStick &mUsb;
     Logger mLog{"WaveWriter"};
 };

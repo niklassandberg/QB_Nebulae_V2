@@ -43,7 +43,7 @@ bool IsFile(const std::string &aPath) {
     return ::stat(aPath.c_str(), &st) == 0 && S_ISREG(st.st_mode);
 }
 
-// os.path.abspath
+// The path from the working folder, with . and .. resolved.
 std::string AbsPath(const std::string &aPath) {
     std::string full = aPath;
     if (full.empty() || full[0] != '/') {
@@ -79,7 +79,7 @@ std::string BaseName(const std::string &aPath) {
     return slash == std::string::npos ? aPath : aPath.substr(slash + 1);
 }
 
-// os.path.splitext of a base name: leading dots are not an extension.
+// A base name split at its extension: leading dots are not an extension.
 std::pair<std::string, std::string> SplitExt(const std::string &aName) {
     size_t lead = 0;
     while (lead < aName.size() && aName[lead] == '.') ++lead;
@@ -94,7 +94,7 @@ bool IsStateExt(const std::string &aExt) {
     return false;
 }
 
-// str() of Python's OSError for a file.
+// An error text for a file: "[Errno N] message: 'path'".
 std::string OsErrorText(int aErr, const std::string &aPath) {
     return "[Errno " + std::to_string(aErr) + "] " + std::strerror(aErr) + ": '" + aPath + "'";
 }
@@ -188,12 +188,7 @@ Backend MakeDefault() {
         std::strftime(buf, sizeof buf, "%Y-%m-%d %H:%M:%S", std::localtime(&t));
         return std::string(buf);
     };
-    b.stopNebio = [] {
-        try {
-            TheNebioC().shutdown();
-        } catch (const PyError &) {
-        }
-    };
+    b.stopNebio = [] { TheNebioC().Shutdown(); };
     b.stickMounted = [] {
         std::ifstream f("/proc/mounts");
         std::string dev, point, rest;
@@ -276,12 +271,8 @@ void ReportOnStick(const std::vector<std::string> &aReport) {
 }
 
 void BadFile(const std::string &aPath, size_t aPos) {
-    if (!gEnabled) throw PyError("BadTextFile", aPath + " is not UTF-8 (byte " + std::to_string(aPos) + ")");
-    try {
-        Stop(aPath, aPos);
-    } catch (const std::exception &e) {  // a step that fails must not change the exit code
-        Log(std::string("Could not finish the stop: ") + e.what());
-    }
+    if (!gEnabled) return;
+    Stop(aPath, aPos);
     TheBackend().exit(gExitCode);
     std::_Exit(gExitCode);
 }

@@ -69,7 +69,7 @@ const std::string kCmdline = "console=tty1 root=/dev/mmcblk0p2 rw rootwait";
 void CmdlineJobAndPanel() {
     WriteFile(config::gCmdline, kCmdline + "\n");
     ConfigSettings c;
-    c.runInBackgroundHook = [](const ConfigJob &) {};  // the scripts
+    c.mRunInBackgroundHook = [](const ConfigJob &) {};  // the scripts
     RunThreads({
         [&] {
             for (int i = 0; i < gRounds; ++i) try {
@@ -138,7 +138,7 @@ void RequestTakenWhileWritten() {
 
 void SettingsFileAlwaysWhole() {
     ConfigSettings c;
-    c.runInBackgroundHook = [](const ConfigJob &) {};
+    c.mRunInBackgroundHook = [](const ConfigJob &) {};
     std::atomic<bool> stop{false};
     std::atomic<int> bad{0};
     std::thread reader([&] {

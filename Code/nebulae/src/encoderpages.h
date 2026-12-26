@@ -1,4 +1,4 @@
-// encoderpages.py: several values on the speed or pitch encoder ("page:" and
+// Several values on the speed or pitch encoder ("page:" and
 // "cv:" lines in the nebconfig block), saved in <name>.pages.
 #pragma once
 
@@ -64,7 +64,7 @@ public:
     void Step(double aSteps);
     void Move(double aAmount);
     void NextPage();
-    void StartChoosing() { candidate = cvTarget; }
+    void StartChoosing() { mCandidate = mCvTarget; }
     void SetCandidate(bool aOn);  // on: the CV goes to the page shown; off: to none, if it went here
     bool CandidateShown();
     bool CommitCandidate();
@@ -73,20 +73,20 @@ public:
     // f(path, value) for each output, without the vector of outputs().
     template <class F>
     void EachOutput(double aCv, F &&aF) const {
-        for (auto *p : pages) {
+        for (auto *p : mPages) {
             double v = WithCv(*p, aCv);
             aF(p->path, Scale(v, p->lo, p->hi, p->curve));
             for (auto &t : p->more) aF(t.path, Scale(v, t.lo, t.hi, t.curve));
         }
     }
     Colour PageColour(long long aIndex) const;
-    bool Marked(long long aIndex) const { return aIndex > 0 || hold; }
+    bool Marked(long long aIndex) const { return aIndex > 0 || mHold; }
 
-    std::string encoder;
-    std::vector<Page *> pages;
-    size_t current = 0;
-    std::optional<std::string> cvTarget, candidate;
-    std::optional<Colour> hold;  // a hold: layer (its colour): no CV
+    std::string mEncoder;
+    std::vector<Page *> mPages;
+    size_t mCurrent = 0;
+    std::optional<std::string> mCvTarget, mCandidate;
+    std::optional<Colour> mHold;  // a hold: layer (its colour): no CV
 };
 
 using EncoderMap = std::vector<std::pair<std::string, EncoderPages *>>;  // in insertion order
@@ -94,14 +94,14 @@ using EncoderMap = std::vector<std::pair<std::string, EncoderPages *>>;  // in i
 // Lines "value,<encoder>,<page>,<0..1>" and "cv,<encoder>,<page|none>".
 class PageState {
 public:
-    explicit PageState(std::string aPath) : path(std::move(aPath)) {}
+    explicit PageState(std::string aPath) : mPath(std::move(aPath)) {}
     void Load(const EncoderMap &aEncoders);
-    void Changed(double aNow) { dirtyTime = aNow; }
+    void Changed(double aNow) { mDirtyTime = aNow; }
     void SaveIfDue(double aNow, const EncoderMap &aEncoders);
     void Save(const EncoderMap &aEncoders);
 
-    std::string path;
-    std::optional<double> dirtyTime;  // none: nothing to save
+    std::string mPath;
+    std::optional<double> mDirtyTime;  // none: nothing to save
 
 private:
     Logger mLog{"PageState"};

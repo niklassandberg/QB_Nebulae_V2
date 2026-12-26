@@ -36,22 +36,22 @@ static int failures = 0;
 
 int main() {
     // repr(float)
-    CHECK_EQ(PyRepr(0.1), std::string("0.1"));
-    CHECK_EQ(PyRepr(1.0), std::string("1.0"));
-    CHECK_EQ(PyRepr(-0.0), std::string("-0.0"));
-    CHECK_EQ(PyRepr(1e16), std::string("1e+16"));
-    CHECK_EQ(PyRepr(1234567890123456.0), std::string("1234567890123456.0"));
-    CHECK_EQ(PyRepr(0.0001), std::string("0.0001"));
-    CHECK_EQ(PyRepr(0.00001), std::string("1e-05"));
-    CHECK_EQ(PyRepr(1.5e-7), std::string("1.5e-07"));
-    CHECK_EQ(PyRepr(123.456), std::string("123.456"));
-    CHECK_EQ(PyRepr(1.0 / 3.0), std::string("0.3333333333333333"));
-    CHECK_EQ(PyRepr(2.0 / 3.0), std::string("0.6666666666666666"));
-    CHECK_EQ(PyRepr(1e300 * 10), std::string("1e+301"));
-    CHECK_EQ(PyRepr(INFINITY), std::string("inf"));
-    CHECK_EQ(PyRepr(NAN), std::string("nan"));
-    CHECK_EQ(PyRepr(5e-324), std::string("5e-324"));
-    CHECK_EQ(PyRepr(0.1 + 0.2), std::string("0.30000000000000004"));
+    CHECK_EQ(TraceNumber(0.1), std::string("0.1"));
+    CHECK_EQ(TraceNumber(1.0), std::string("1.0"));
+    CHECK_EQ(TraceNumber(-0.0), std::string("-0.0"));
+    CHECK_EQ(TraceNumber(1e16), std::string("1e+16"));
+    CHECK_EQ(TraceNumber(1234567890123456.0), std::string("1234567890123456.0"));
+    CHECK_EQ(TraceNumber(0.0001), std::string("0.0001"));
+    CHECK_EQ(TraceNumber(0.00001), std::string("1e-05"));
+    CHECK_EQ(TraceNumber(1.5e-7), std::string("1.5e-07"));
+    CHECK_EQ(TraceNumber(123.456), std::string("123.456"));
+    CHECK_EQ(TraceNumber(1.0 / 3.0), std::string("0.3333333333333333"));
+    CHECK_EQ(TraceNumber(2.0 / 3.0), std::string("0.6666666666666666"));
+    CHECK_EQ(TraceNumber(1e300 * 10), std::string("1e+301"));
+    CHECK_EQ(TraceNumber(INFINITY), std::string("inf"));
+    CHECK_EQ(TraceNumber(NAN), std::string("nan"));
+    CHECK_EQ(TraceNumber(5e-324), std::string("5e-324"));
+    CHECK_EQ(TraceNumber(0.1 + 0.2), std::string("0.30000000000000004"));
 
     // roundDecimals: halves to even
     CHECK_EQ(RoundDecimals<2>(0.125), 0.12);

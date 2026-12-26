@@ -16,7 +16,7 @@
 
 namespace neb {
 
-// wavewriter.py's stick: fileloader.FileLoader.
+// The WAV writer's stick: the FileLoader's.
 class FileLoaderStick : public UsbStick {
 public:
     void Mount() override { mLoader.Mount(); }
@@ -35,7 +35,7 @@ public:
     std::vector<std::string> CsoundJackOptions() override;
     bool StartCsound(const std::vector<std::string> &aOptions, const std::string &aOrc,
                      const std::string &aSco) override;
-    Csound *csound() override { return &mCsound; }
+    Csound *GetCsound() override { return &mCsound; }
     bool CsoundPlaying() override { return mCsound.Performing(); }
     void StopCsound() override { mCsound.Stop(); }
 
@@ -60,8 +60,8 @@ public:
     void KillBootLedProgram() override;
 
     std::string BootInstrPath() override { return "/home/alarm/QB_Nebulae_V2/Code/config/bootinstr.txt"; }
-    void WriteSystemFile(const std::string &aPath, const std::string &aText) override;
-    // The record buffer's WAV writer, as controlhandler.py makes its own.
+    bool WriteSystemFile(const std::string &aPath, const std::string &aText, std::string &aError) override;
+    // The record buffer's WAV writer.
     HandlerEnv MakeHandlerEnv() override;
 
 private:

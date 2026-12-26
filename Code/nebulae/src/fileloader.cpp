@@ -44,16 +44,16 @@ std::string Basename(const std::string &aPath) { return fs::path(aPath).filename
 
 std::string Join(const std::string &aDir, const std::string &aName) { return (fs::path(aDir) / aName).string(); }
 
-// (size, int(mtime)); PyError OSError when it cannot be read.
-std::pair<long long, long long> SizeAndTime(const std::string &aPath) {
+// (size, mtime in whole seconds); nullopt when it cannot be read.
+std::optional<std::pair<long long, long long>> SizeAndTime(const std::string &aPath) {
     struct stat st {};
-    if (::stat(aPath.c_str(), &st) != 0) throw PyError("OSError", aPath);
-    return {static_cast<long long>(st.st_size), static_cast<long long>(st.st_mtime)};
+    if (::stat(aPath.c_str(), &st) != 0) return std::nullopt;
+    return std::make_pair(static_cast<long long>(st.st_size), static_cast<long long>(st.st_mtime));
 }
 
 void FsyncPath(const std::string &aPath) {
     int fd = ::open(aPath.c_str(), O_RDONLY);
-    if (fd < 0) throw PyError("OSError", aPath);
+    if (fd < 0) return;
     ::fsync(fd);
     ::close(fd);
 }
@@ -61,38 +61,36 @@ void FsyncPath(const std::string &aPath) {
 }  // namespace
 
 FileLoader::FileLoader() {
-    dirtypes["audio"] = {".wav", ".aif", ".aiff", ".flac"};
-    dirtypes["instr"] = {".instr"};
-    dirtypes["pd"] = {".pd", ".pd_linux"};
-    dirtypes["csd"] = {".csd"};
-    dirtypes["sc"] = {".scd", ".sc"};
-    dirtypes["scripts"] = {".sh", ".neb"};
-    dirtypes["prog"] = {".prog"};
-    dirtypes["other"] = {".c", ".cpp", ".cc"};
-    usbMounted = IsUsbMounted();
+    mDirtypes["audio"] = {".wav", ".aif", ".aiff", ".flac"};
+    mDirtypes["instr"] = {".instr"};
+    mDirtypes["pd"] = {".pd", ".pd_linux"};
+    mDirtypes["csd"] = {".csd"};
+    mDirtypes["sc"] = {".scd", ".sc"};
+    mDirtypes["scripts"] = {".sh", ".neb"};
+    mDirtypes["prog"] = {".prog"};
+    mDirtypes["other"] = {".c", ".cpp", ".cc"};
+    mUsbMounted = IsUsbMounted();
 }
 
 bool FileLoader::TypeIsCurrent(const std::string &aFileType) {
     std::string fullDir = gHomeDir + "/" + aFileType;
-    try {
-        std::set<std::string> local;
-        std::error_code ec;
-        fs::directory_iterator it(fullDir, ec);
-        if (ec) return false;
-        for (auto &entry : it) {
-            std::string name = entry.path().filename().string();
-            if (!KeepLocal(aFileType, name)) local.insert(name);
-        }
-        std::vector<std::string> usb = TypeFiles(aFileType);
-        std::set<std::string> names;
-        for (auto &f : usb) names.insert(Basename(f));
-        if (local != names) return false;
-        for (auto &f : usb)
-            if (SizeAndTime(f) != SizeAndTime(Join(fullDir, Basename(f)))) return false;
-        return ChangedStates(aFileType, usb).empty();
-    } catch (const PyError &) {
-        return false;
+    std::set<std::string> local;
+    std::error_code ec;
+    fs::directory_iterator it(fullDir, ec);
+    if (ec) return false;
+    for (auto &entry : it) {
+        std::string name = entry.path().filename().string();
+        if (!KeepLocal(aFileType, name)) local.insert(name);
     }
+    std::vector<std::string> usb = TypeFiles(aFileType);
+    std::set<std::string> names;
+    for (auto &f : usb) names.insert(Basename(f));
+    if (local != names) return false;
+    for (auto &f : usb) {
+        auto stick = SizeAndTime(f), pi = SizeAndTime(Join(fullDir, Basename(f)));
+        if (!stick || !pi || *stick != *pi) return false;
+    }
+    return ChangedStates(aFileType, usb).empty();
 }
 
 bool FileLoader::KeepLocal(const std::string &aFileType, const std::string &aName) const {
@@ -111,8 +109,8 @@ std::vector<std::string> FileLoader::ChangedStates(const std::string &aFileType,
     auto record = ReadStateRecord(aFileType);
     for (auto &f : aUsb) {
         if (!EndsWith(f, ext)) continue;
-        for (auto &state_ext : kStateExts) {
-            std::string state = f.substr(0, f.size() - ext.size()) + state_ext;
+        for (auto &stateExt : kStateExts) {
+            std::string state = f.substr(0, f.size() - ext.size()) + stateExt;
             std::error_code ec;
             if (!fs::is_regular_file(state, ec)) continue;
             auto it = record.find(Basename(state));
@@ -133,7 +131,7 @@ std::map<std::string, std::pair<long long, long long>> FileLoader::ReadStateReco
         while (in >> word) parts.push_back(word);
         if (parts.size() != 3) continue;
         auto size = ParseInt(parts[1]), mtime = ParseInt(parts[2]);
-        // ValueError ends the reading, as in fileloader.py.
+        // A line that is not a number ends the reading.
         if (!size || !mtime) break;
         record[parts[0]] = {*size, *mtime};
     }
@@ -146,13 +144,14 @@ void FileLoader::CopyStates(const std::string &aFileType, const std::vector<std:
     if (changed.empty()) return;
     auto record = ReadStateRecord(aFileType);
     for (auto &f : changed) {
-        try {
-            CopyFile(f, aFullDir);
-            record[Basename(f)] = SizeAndTime(f);
-            NLOG(mLog, INFO, "Saved values from the stick: %s", Basename(f).c_str());
-        } catch (const std::exception &e) {
-            NLOG(mLog, ERROR, "Could not copy %s: %s", f.c_str(), e.what());
+        std::string error;
+        auto st = SizeAndTime(f);
+        if (!CopyFile(f, aFullDir, error) || !st) {
+            NLOG(mLog, ERROR, "Could not copy %s: %s", f.c_str(), error.c_str());
+            continue;
         }
+        record[Basename(f)] = *st;
+        NLOG(mLog, INFO, "Saved values from the stick: %s", Basename(f).c_str());
     }
     std::string text, err;
     for (auto &[name, st] : record) text += name + " " + std::to_string(st.first) + " " + std::to_string(st.second) + "\n";
@@ -161,18 +160,23 @@ void FileLoader::CopyStates(const std::string &aFileType, const std::vector<std:
 }
 
 // shutil.copy2 (contents, mode, mtime) and fsync.
-std::string FileLoader::CopyFile(const std::string &aF, const std::string &aFullDir) {
-    std::string dest = fs::is_directory(aFullDir) ? Join(aFullDir, Basename(aF)) : aFullDir;
-    fs::copy_file(aF, dest, fs::copy_options::overwrite_existing);
-    fs::permissions(dest, fs::status(aF).permissions());
-    fs::last_write_time(dest, fs::last_write_time(aF));
+std::optional<std::string> FileLoader::CopyFile(const std::string &aF, const std::string &aFullDir,
+                                                std::string &aError) {
+    std::error_code ec;
+    std::string dest = fs::is_directory(aFullDir, ec) ? Join(aFullDir, Basename(aF)) : aFullDir;
+    if (!fs::copy_file(aF, dest, fs::copy_options::overwrite_existing, ec) || ec) {
+        aError = ec.message();
+        return std::nullopt;
+    }
+    fs::permissions(dest, fs::status(aF, ec).permissions(), ec);
+    fs::last_write_time(dest, fs::last_write_time(aF, ec), ec);
     FsyncPath(dest);
     return dest;
 }
 
 std::vector<std::string> FileLoader::TypeFiles(const std::string &aFileType) {
     std::vector<std::string> files;
-    for (auto &ext : dirtypes[aFileType]) {
+    for (auto &ext : mDirtypes[aFileType]) {
         std::vector<std::string> found;
         std::error_code ec;
         for (auto &entry : fs::directory_iterator(gUsbDir, ec)) {
@@ -192,13 +196,13 @@ std::vector<std::string> FileLoader::TypeFiles(const std::string &aFileType) {
 std::vector<std::string> FileLoader::ProgRunFiles(const std::vector<std::string> &aProgs) {
     std::vector<std::string> runs;
     for (auto &prog : aProgs) {
-        std::string run;
-        try {
-            run = Strip(NebConfig::ReadFile(prog).Value("run", ""));
-        } catch (const PyError &e) {
-            NLOG(mLog, ERROR, "Could not read %s: %s", prog.c_str(), e.what());
+        std::string error;
+        auto config = NebConfig::ReadFile(prog, &error);
+        if (!config) {
+            NLOG(mLog, ERROR, "Could not read %s", error.c_str());
             continue;
         }
+        std::string run = Strip(config->Value("run", ""));
         std::string path = Join(gUsbDir, run);
         std::error_code ec;
         if (!run.empty() && run.find('/') == std::string::npos && fs::is_regular_file(path, ec) &&
@@ -224,7 +228,7 @@ void FileLoader::Reload() {
     MountFs("rw");
     EndTimer t;
     Mount();
-    if (usbMounted) {
+    if (mUsbMounted) {
         std::vector<std::string> changed;
         for (const char *ft : {"audio", "instr", "pd", "sc", "scripts", "prog"})
             if (!TypeFiles(ft).empty() && !TypeIsCurrent(ft)) changed.push_back(ft);
@@ -242,9 +246,9 @@ void FileLoader::Reload() {
         Umount(false);
         NLOG(mLog, INFO, "Time it took: %lld", t.End());
     }
-    if (ledProcess) {
-        nebio::led_animation_stop();
-        ledProcess = false;
+    if (mLedProcess) {
+        nebio::LedAnimationStop();
+        mLedProcess = false;
     }
     MountFs("ro");
 }
@@ -253,7 +257,7 @@ void FileLoader::Mount() {
     NLOG(mLog, INFO, "Mounting USB Device");
     std::system((kUsbPower + " on").c_str());
     std::system("mount /dev/sda1 /mnt/memory");
-    usbMounted = IsUsbMounted();
+    mUsbMounted = IsUsbMounted();
 }
 
 void FileLoader::Umount(bool aSync) {
@@ -263,7 +267,7 @@ void FileLoader::Umount(bool aSync) {
         NLOG(mLog, INFO, "Sync filebuffers to disk.");
         std::system("sync");
     }
-    usbMounted = IsUsbMounted();
+    mUsbMounted = IsUsbMounted();
     if (TheConfigSettings().ServicesQuiet()) std::system((kUsbPower + " off").c_str());
 }
 
@@ -303,26 +307,24 @@ void FileLoader::CopyType(const std::string &aFileType) {
         if (!KeepLocal(aFileType, name) && entry.is_regular_file()) fs::remove(entry.path(), ec);
     }
     for (auto &f : files) {
-        try {
-            std::string dest = CopyFile(f, fullDir);
-            if (aFileType == "prog" && !EndsWith(dest, ".prog"))
-                fs::permissions(dest, fs::perms::owner_all | fs::perms::group_read | fs::perms::group_exec |
-                                          fs::perms::others_read | fs::perms::others_exec);
-        } catch (const std::exception &e) {
-            NLOG(mLog, ERROR, "Could not copy %s: %s", f.c_str(), e.what());
+        std::string error;
+        auto dest = CopyFile(f, fullDir, error);
+        if (!dest) {
+            NLOG(mLog, ERROR, "Could not copy %s: %s", f.c_str(), error.c_str());
+            continue;
         }
+        if (aFileType == "prog" && !EndsWith(*dest, ".prog"))
+            fs::permissions(*dest, fs::perms::owner_all | fs::perms::group_read | fs::perms::group_exec |
+                                       fs::perms::others_read | fs::perms::others_exec, ec);
     }
     CopyStates(aFileType, files, fullDir);
-    try {
-        FsyncPath(fullDir);
-    } catch (const PyError &) {
-    }
+    FsyncPath(fullDir);
 }
 
 void FileLoader::LaunchBootled(int aMode) {
     NLOG(mLog, INFO, "Starting loading LED animation");
-    nebio::led_animation(aMode == 0 ? "loading" : "loadingusb");
-    ledProcess = true;
+    nebio::LedAnimation(aMode == 0 ? "loading" : "loadingusb");
+    mLedProcess = true;
 }
 
 }  // namespace neb

@@ -29,34 +29,36 @@ void Le32(std::string &aOut, uint32_t aV) {
 }  // namespace
 
 WaveWriter::WaveWriter(UsbStick &aUsb, std::string aFpath, std::string aOutpath)
-    : fpath(std::move(aFpath)), outpath(std::move(aOutpath)), mUsb(aUsb) {
-    statvfs = [](const std::string &aPath) {
+    : mFpath(std::move(aFpath)), mOutpath(std::move(aOutpath)), mUsb(aUsb) {
+    mStatvfs = [](const std::string &aPath) -> std::optional<DiskSpace> {
         struct statvfs st {};
-        if (::statvfs(aPath.c_str(), &st) != 0) throw PyError(errno == ENOENT ? "FileNotFoundError" : "OSError", aPath);
+        if (::statvfs(aPath.c_str(), &st) != 0) return std::nullopt;
         DiskSpace d;
         d.fBsize = st.f_bsize;
         d.fBfree = st.f_bfree;
         return d;
     };
     struct stat st;
-    if (::stat(fpath.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0) {
-        for (const std::string &line : textfile::Lines(fpath)) {
+    if (::stat(mFpath.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0) {
+        for (const std::string &line : textfile::Lines(mFpath).value_or(std::vector<std::string>())) {
             if (Strip(line).empty()) continue;
-            auto n = ParseInt(line);
-            if (!n) throw PyError("ValueError", "invalid literal for int()");
-            numWritten = *n;
+            if (auto n = ParseInt(line))
+                mNumWritten = *n;
+            else
+                NLOG(mLog, WARNING, "%s: not a number: %s", mFpath.c_str(), Strip(line).c_str());
         }
     } else {
-        numWritten = 0;
         WriteCount();
     }
 }
 
-void WaveWriter::WriteCount() {
+bool WaveWriter::WriteCount() {
     if (gRemountFs) std::system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw");
     std::string err;
-    if (!textfile::WriteAtomic(fpath, std::to_string(*numWritten), err)) throw PyError("FileNotFoundError", fpath);
+    bool ok = textfile::WriteAtomic(mFpath, std::to_string(mNumWritten), err);
     if (gRemountFs) std::system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh ro");
+    if (!ok) NLOG(mLog, ERROR, "Could not write %s: %s", mFpath.c_str(), err.c_str());
+    return ok;
 }
 
 bool WaveWriter::WriteStereoWaveFile(const std::vector<double> &aDatal, const std::vector<double> &aDatar,
@@ -67,12 +69,11 @@ bool WaveWriter::WriteStereoWaveFile(const std::vector<double> &aDatal, const st
     mUsb.Mount();
     if (mUsb.IsUsbMounted()) {
         NLOG(mLog, INFO, "USB Mounted, proceeding");
-        if (!numWritten) throw PyError("AttributeError", "'WaveWriter' object has no attribute 'num_written'");
-        std::string filename = outpath + defaultName + std::to_string(*numWritten) + extension;
-        const int sampwidth = pcm16 ? 2 : 4;
+        std::string filename = mOutpath + mDefaultName + std::to_string(mNumWritten) + mExtension;
+        const int sampwidth = mPcm16 ? 2 : 4;
         if (length > 0) {
-            DiskSpace disk = statvfs("/mnt/memory");
-            unsigned long long bytesToWrite = static_cast<unsigned long long>(length) * nchannels * sampwidth;
+            DiskSpace disk = mStatvfs("/mnt/memory").value_or(DiskSpace());
+            unsigned long long bytesToWrite = static_cast<unsigned long long>(length) * mNchannels * sampwidth;
             unsigned long long bytesAvailable = disk.fBsize * disk.fBfree;
             NLOG(mLog, INFO, "Calculated length: %lld", length);
             if (bytesToWrite < bytesAvailable) {
@@ -81,19 +82,19 @@ bool WaveWriter::WriteStereoWaveFile(const std::vector<double> &aDatal, const st
                 std::FILE *out = nl == nr ? std::fopen(filename.c_str(), "wb") : nullptr;
                 if (out) {
                     NLOG(mLog, INFO, "Writing Audio File. . . ");
-                    uint32_t dataBytes = static_cast<uint32_t>(nl * nchannels * sampwidth);
+                    uint32_t dataBytes = static_cast<uint32_t>(nl * mNchannels * sampwidth);
                     std::string header;
                     header += "RIFF";
                     Le32(header, 36 + dataBytes);
                     header += "WAVEfmt ";
                     Le32(header, 16);
-                    Le16(header, pcm16 ? 1 : 3);  // PCM, IEEE float
-                    Le16(header, nchannels);
-                    Le32(header, framerate);
-                    Le32(header, framerate * nchannels * sampwidth);
-                    Le16(header, nchannels * sampwidth);
+                    Le16(header, mPcm16 ? 1 : 3);  // PCM, IEEE float
+                    Le16(header, mNchannels);
+                    Le32(header, mFramerate);
+                    Le32(header, mFramerate * mNchannels * sampwidth);
+                    Le16(header, mNchannels * sampwidth);
                     Le16(header, sampwidth * 8);
-                    if (!pcm16) {
+                    if (!mPcm16) {
                         // A float file has a fact chunk: its frames (some readers need it).
                         header += "fact";
                         Le32(header, 4);
@@ -107,7 +108,7 @@ bool WaveWriter::WriteStereoWaveFile(const std::vector<double> &aDatal, const st
                     // The samples as they lie in memory: WAV is little-endian, like the Pi and the PC.
                     static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "WAV samples need a little-endian CPU");
                     bool ok = std::fwrite(header.data(), 1, header.size(), out) == header.size();
-                    if (pcm16) {
+                    if (mPcm16) {
                         std::vector<int16_t> frames(2 * nl);
                         for (size_t i = 0; i < nl; ++i) {
                             frames[2 * i] = SampleToInt16(aDatal[i]);
@@ -125,11 +126,10 @@ bool WaveWriter::WriteStereoWaveFile(const std::vector<double> &aDatal, const st
                     ok = std::fclose(out) == 0 && ok;
                     if (ok) {
                         NLOG(mLog, INFO, "Done.");
-                        *numWritten += 1;
-                        try {
-                            WriteCount();
+                        mNumWritten += 1;
+                        if (WriteCount()) {
                             success = true;
-                        } catch (const PyError &) {
+                        } else {
                             NLOG(mLog, ERROR, "Could not write file!");
                             std::remove(filename.c_str());
                         }

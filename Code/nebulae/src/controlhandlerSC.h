@@ -1,4 +1,4 @@
-// controlhandlerSC.py: the SuperCollider bank. The engine is sclang, which
+// The SuperCollider bank. The engine is sclang, which
 // loads the patches (/sclang/loadScFile) and answers /neb/sc/up; /scsynth/ routes
 // go straight onto scsynth's control buses.
 #pragma once
@@ -26,7 +26,7 @@ public:
     void SendPath(const std::string &aPath, double aValue) override;
     std::string EnginePrefix() const override { return "/sclang"; }
     std::set<std::string> ReservedPaths() const override { return kSclangReservedPaths; }
-    std::string EngineMode() const override { return "supercollider"; }
+    ControlMode EngineMode() const override { return ControlMode::SuperCollider; }
     std::string EngineTarget() const override { return "sclang"; }
     void SetConfig(const NebConfig &aConfig, const std::string &aPagesPath) override;
     void OpenEngine() override;
@@ -39,12 +39,12 @@ public:
     void LoadScSynth(const std::string &aPatch);
     void CloseScSynthProcess();
 
-    std::vector<std::pair<std::string, int>> scsynthBuses;  // name -> control bus of its "/scsynth/<name>" lines
+    std::vector<std::pair<std::string, int>> mScsynthBuses;  // name -> control bus of its "/scsynth/<name>" lines
     // name -> bus of a control without an osc: line, also sent to sclang.
-    std::map<std::string, int, std::less<>> defaultBuses;
-    std::string scRoutes;                                   // for sclang, with /sclang/loadScFile
+    std::map<std::string, int, std::less<>> mDefaultBuses;
+    std::string mScRoutes;                                   // for sclang, with /sclang/loadScFile
     // Where waitForSclangPort() looks for sclang's UDP port.
-    std::vector<std::string> udpTables = {"/proc/net/udp", "/proc/net/udp6"};
+    std::vector<std::string> mUdpTables = {"/proc/net/udp", "/proc/net/udp6"};
 };
 
 }  // namespace neb

@@ -1,4 +1,4 @@
-// settings.py: the instrument's saved control values (nebsettings.txt, one
+// The instrument's saved control values (nebsettings.txt, one
 // "key,value" per line) over its defaults (defaultnebsettings.txt).
 #pragma once
 
@@ -16,18 +16,18 @@ namespace neb {
 // A setting: its text from the file, or a number saved since. Every pass
 // saves the controls, so the number becomes text only when it is written.
 struct Setting {
-    Setting(std::string aText = "") : text(std::move(aText)) {}
-    Setting(double aNumber) : number(aNumber) {}
-    std::string Str() const { return number ? NumText(*number) : text; }
-    std::string text;
-    std::optional<double> number;
+    Setting(std::string aText = "") : mText(std::move(aText)) {}
+    Setting(double aNumber) : mNumber(aNumber) {}
+    std::string Str() const { return mNumber ? NumText(*mNumber) : mText; }
+    std::string mText;
+    std::optional<double> mNumber;
 };
 
 // key -> its setting, in the file's order; an update keeps the key's place.
 class OrderedMap {
 public:
     bool Has(const std::string &aK) const;
-    const Setting &At(const std::string &aK) const;  // PyError KeyError
+    const Setting &At(const std::string &aK) const;  // NEB_ASSERT: unknown key
     void Set(const std::string &aK, const Setting &aV);
     void SetNumber(const std::string &aK, double aNumber);
     const std::vector<std::pair<std::string, Setting>> &Items() const { return mItems; }
@@ -47,31 +47,31 @@ void MountFs(const char *aMode);
 
 class SettingManager {
 public:
-    explicit SettingManager(const ConfigBlock *aConfig);  // nullptr: None
+    explicit SettingManager(const ConfigBlock *aConfig);  // nullptr: no nebconfig
     void Read();
     void Write();
     void Update(double aNow);
-    // None when there is none, or when it is no number.
+    // nullopt when there is none, or when it is no number.
     std::optional<double> GetDefault(const std::string &aKey) const;
     std::optional<double> Load(const std::string &aKey) const;
-    double GetLastUpdate() const { return lastUpdate; }
-    bool HasSetting(const std::string &aKey) const { return savedSettings.Has(aKey); }
+    double GetLastUpdate() const { return mLastUpdate; }
+    bool HasSetting(const std::string &aKey) const { return mSavedSettings.Has(aKey); }
     void Save(const std::string &aKey, double aValue) { Mutable().SetNumber(aKey, aValue); }
     void ParseInto(const std::vector<std::string> &aLines, OrderedMap &aSettings);
     void ParseDefaultsInto(const std::vector<std::string> &aLines, OrderedMap &aSettings);
 
-    OrderedMap savedSettings, defaultSettings, mutableSettings;
-    bool haveMutable = false;  // mutableSettings exists once read() got that far
+    OrderedMap mSavedSettings, mDefaultSettings, mMutableSettings;
+    bool mHaveMutable = false;  // mutableSettings exists once read() got that far
     OrderedMap &Mutable() {
-        NEB_ASSERT(haveMutable, "settings used before Read()");
-        return mutableSettings;
+        NEB_ASSERT(mHaveMutable, "settings used before Read()");
+        return mMutableSettings;
     }
-    const ConfigBlock *configData;
-    std::string filename = "nebsettings.txt";
-    std::string defaultsfilename = "defaultnebsettings.txt";
-    std::string filepath = "/home/alarm/QB_Nebulae_V2/Code/config/";
-    double lastUpdate = 0;
-    std::vector<std::string> lines;
+    const ConfigBlock *mConfigData;
+    std::string mFilename = "nebsettings.txt";
+    std::string mDefaultsfilename = "defaultnebsettings.txt";
+    std::string mFilepath = "/home/alarm/QB_Nebulae_V2/Code/config/";
+    double mLastUpdate = 0;
+    std::vector<std::string> mLines;
 
 private:
     Logger mLog{"SettingManager"};

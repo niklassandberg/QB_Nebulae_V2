@@ -10,6 +10,8 @@
 #include <map>
 #include <string>
 #include <thread>
+
+#include "value.h"
 #include <vector>
 
 #include "configsettings.h"
@@ -36,10 +38,10 @@ inline config::Request WebWriteRequest(const std::map<std::string, std::string> 
     std::string tmp = gRequestFile + "." + std::to_string(::getpid()) + "." +
                       std::to_string(std::hash<std::thread::id>()(std::this_thread::get_id())) + ".new";
     std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-    if (!f) throw PyError("FileNotFoundError", tmp);
+    if (!f) throw ScenarioError("FileNotFoundError", tmp);
     f << text;
     f.close();
-    if (std::rename(tmp.c_str(), gRequestFile.c_str()) != 0) throw PyError("OSError", gRequestFile);
+    if (std::rename(tmp.c_str(), gRequestFile.c_str()) != 0) throw ScenarioError("OSError", gRequestFile);
     return request;
 }
 

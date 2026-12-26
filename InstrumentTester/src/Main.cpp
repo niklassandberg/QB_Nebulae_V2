@@ -32,12 +32,12 @@ public:
     const juce::String getApplicationName() override { return "Nebulae Instrument Tester"; }
     const juce::String getApplicationVersion() override { return "0.1"; }
     void initialise(const juce::String &) override {
-        window_ = std::make_unique<MainWindow>(getCommandLineParameterArray());
+        mWindow = std::make_unique<MainWindow>(getCommandLineParameterArray());
     }
-    void shutdown() override { window_.reset(); }
+    void shutdown() override { mWindow.reset(); }
 
 private:
-    std::unique_ptr<MainWindow> window_;
+    std::unique_ptr<MainWindow> mWindow;
 };
 
 }  // namespace

@@ -107,7 +107,7 @@ std::optional<std::string> Convert(const std::string &aText, std::string &aError
     };
     std::string nl = aText.find("\r\n") != std::string::npos ? "\r\n" : "\n";
     std::vector<Part> list = Statements(aText);
-    std::vector<int> canvas_of, stack;
+    std::vector<int> canvasOf, stack;
     std::vector<Canvas> canvases;
     // (canvas, object number, statement)
     std::vector<std::tuple<int, int, int>> tcp;
@@ -117,16 +117,16 @@ std::optional<std::string> Convert(const std::string &aText, std::string &aError
         if (StartsWith(t, "#N canvas")) {
             canvases.push_back(Canvas());
             stack.push_back(static_cast<int>(canvases.size()) - 1);
-            canvas_of.push_back(stack.back());
+            canvasOf.push_back(stack.back());
             continue;
         }
         if (StartsWith(t, "#X restore") && stack.size() > 1) {
-            canvases[stack.back()].close = static_cast<int>(canvas_of.size());
+            canvases[stack.back()].close = static_cast<int>(canvasOf.size());
             stack.pop_back();
         }
         if (stack.empty()) return fail("not a Pd patch");
         int c = stack.back();
-        canvas_of.push_back(c);
+        canvasOf.push_back(c);
         bool object = false;
         for (auto *o : kObjects) object = object || StartsWith(t, o);
         if (object) {
@@ -135,23 +135,23 @@ std::optional<std::string> Convert(const std::string &aText, std::string &aError
             if (std::regex_match(bare, m, kNetreceive)) {
                 std::vector<std::string> args = Split(m[3].str());
                 if (IsTcp(args))
-                    tcp.emplace_back(c, canvases[c].objects, static_cast<int>(canvas_of.size()) - 1);
+                    tcp.emplace_back(c, canvases[c].objects, static_cast<int>(canvasOf.size()) - 1);
                 else if (IsOsc(args))
                     ++osc;
             }
             canvases[c].objects += 1;
-            canvases[c].lastObj = static_cast<int>(canvas_of.size()) - 1;
+            canvases[c].lastObj = static_cast<int>(canvasOf.size()) - 1;
         }
     }
     if (tcp.empty()) return std::nullopt;
     if (tcp.size() > 1 || osc) return fail("more than one [netreceive " + std::to_string(kPort) + "]");
-    auto [k, nr, nr_index] = tcp[0];
+    auto [k, nr, nrIndex] = tcp[0];
     Canvas &c = canvases[k];
     std::vector<int> links;
     for (size_t i = 0; i < list.size(); ++i) {
         std::smatch m;
         std::string t = Norm(list[i].first);
-        if (canvas_of[i] != k || !std::regex_match(t, m, kConnect)) continue;
+        if (canvasOf[i] != k || !std::regex_match(t, m, kConnect)) continue;
         int src = std::stoi(m[1]), outlet = std::stoi(m[2]), dst = std::stoi(m[3]);
         if (dst == nr) return fail("something is connected into [netreceive " + std::to_string(kPort) + "]");
         if (src == nr) {
@@ -163,9 +163,9 @@ std::optional<std::string> Convert(const std::string &aText, std::string &aError
     int oscparse = c.objects, trim = c.objects + 1;
     std::string term = ";" + nl;
     std::vector<std::optional<Part>> parts(list.begin(), list.end());
-    std::string stmt = parts[nr_index]->first;
+    std::string stmt = parts[nrIndex]->first;
     static const std::regex kTcpArgs(R"(netreceive 3000( 0)?(?=\s|,|$))");
-    parts[nr_index]->first =
+    parts[nrIndex]->first =
         std::regex_replace(stmt, kTcpArgs, "netreceive -u -b 3000", std::regex_constants::format_first_only);
     std::smatch at;
     std::string normalised = Norm(stmt);
@@ -179,14 +179,14 @@ std::optional<std::string> Convert(const std::string &aText, std::string &aError
         moved.emplace_back(Part("#X connect " + std::to_string(trim) + " 0 " + m[1].str() + " " + m[2].str(), term));
         parts[i].reset();
     }
-    std::vector<std::optional<Part>> new_links = {
+    std::vector<std::optional<Part>> newLinks = {
         Part("#X connect " + std::to_string(nr) + " 0 " + std::to_string(oscparse) + " 0", term),
         Part("#X connect " + std::to_string(oscparse) + " 0 " + std::to_string(trim) + " 0", term)};
-    new_links.insert(new_links.end(), moved.begin(), moved.end());
+    newLinks.insert(newLinks.end(), moved.begin(), moved.end());
     size_t close = c.close >= 0 ? static_cast<size_t>(c.close) : parts.size();
     // a last statement without its ";"
     if (close == parts.size() && parts.back() && parts.back()->second.empty()) parts.back()->second = term;
-    parts.insert(parts.begin() + static_cast<long>(close), new_links.begin(), new_links.end());
+    parts.insert(parts.begin() + static_cast<long>(close), newLinks.begin(), newLinks.end());
     std::vector<std::optional<Part>> added = {
         Part("#X obj " + std::to_string(x) + " " + std::to_string(y + 25) + " oscparse", term),
         Part("#X obj " + std::to_string(x) + " " + std::to_string(y + 50) + " list trim", term)};
@@ -211,7 +211,12 @@ std::string ForNebulae(const std::string &aPath) {
     if (!ec1 && !ec2 && copyTime >= pathTime) return copy;
     std::string name = fs::path(aPath).filename().string();
     std::string error;
-    std::optional<std::string> converted = Convert(textfile::Read(aPath), error);
+    auto text = textfile::Read(aPath);
+    if (!text) {
+        NLOG(Log(), WARNING, "%s: cannot be read: it gets no values", name.c_str());
+        return aPath;
+    }
+    std::optional<std::string> converted = Convert(*text, error);
     if (!error.empty())
         NLOG(Log(), WARNING, "%s: cannot use it over OSC (%s): it gets no values", name.c_str(), error.c_str());
     if (!converted) return aPath;

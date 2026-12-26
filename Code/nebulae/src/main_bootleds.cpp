@@ -1,4 +1,4 @@
-// bootleds.py: an LED animation until the program is stopped (pkill -1 -x
+// bootleds: an LED animation until the program is stopped (pkill -1 -x
 // bootleds). Usage: bootleds <booting|loading|loadingusb|updating|error|
 // calibration|wifi|compiling> [cycle|pulse|rainbow]
 #include <chrono>
@@ -111,9 +111,9 @@ int main(int argc, char **argv) {
         ledDriver.SetButtonLed("source", bright[2]);
         ledDriver.SetButtonLed("reset", bright[3]);
         ledDriver.SetButtonLed("freeze", bright[4]);
-        // Python's loop is slow enough to be the frame rate; C++ would
-        // rewrite the LEDs thousands of times a second. The brightness comes
-        // from the clock, so the speed of the animation stays the same.
+        // Without a pause the loop would rewrite the LEDs thousands of times a
+        // second. The brightness comes from the clock, so the speed of the
+        // animation stays the same.
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
 }

@@ -48,40 +48,38 @@ std::optional<long long> CsoundBuffer(const ConfigBlock &aConfig, const char *aK
 
 }  // namespace
 
-void NebulaeHost::WriteSystemFile(const std::string &aPath, const std::string &aText) {
+bool NebulaeHost::WriteSystemFile(const std::string &aPath, const std::string &aText, std::string &aError) {
     std::string err;
-    if (!textfile::WriteAtomic(aPath, aText, err)) throw PyError("OSError", "cannot write " + aPath + ": " + err);
+    if (textfile::WriteAtomic(aPath, aText, err)) return true;
+    aError = "cannot write " + aPath + ": " + err;
+    return false;
 }
 
 Nebulae::Nebulae(NebulaeHost &aHost) : mHost(aHost) {
-    try {
-        NLOG(mLog, INFO, "Nebulae Initializing");
-        mInstrCfg = mHost.BootInstrPath();
-        std::error_code ec;
-        if (fs::is_regular_file(mInstrCfg, ec) && fs::file_size(mInstrCfg, ec) > 0) {
-            NLOG(mLog, INFO, "Reading bootinstr.txt");
-            for (std::string line : textfile::Lines(mInstrCfg)) {
-                line = Strip(line);
-                size_t comma = line.find(',');
-                if (comma == std::string::npos) continue;
-                std::string key = line.substr(0, comma), value = line.substr(comma + 1);
-                value = value.substr(0, value.find(','));
-                if (key == "bank") newBank = value;
-                if (key == "instr") newInstr = value;
-            }
+    NLOG(mLog, INFO, "Nebulae Initializing");
+    mInstrCfg = mHost.BootInstrPath();
+    std::error_code ec;
+    if (fs::is_regular_file(mInstrCfg, ec) && fs::file_size(mInstrCfg, ec) > 0) {
+        NLOG(mLog, INFO, "Reading bootinstr.txt");
+        for (std::string line : textfile::Lines(mInstrCfg).value_or(std::vector<std::string>())) {
+            line = Strip(line);
+            size_t comma = line.find(',');
+            if (comma == std::string::npos) continue;
+            std::string key = line.substr(0, comma), value = line.substr(comma + 1);
+            value = value.substr(0, value.find(','));
+            if (key == "bank") mNewBank = value;
+            if (key == "instr") mNewInstr = value;
         }
-        bool known = std::any_of(gInstrDirs.begin(), gInstrDirs.end(),
-                                 [&](const auto &aKv) { return aKv.first == newBank; });
-        if (!known || newInstr.empty() || !fs::is_regular_file(InstrumentPath(newBank, newInstr), ec)) {
-            if (!newBank.empty())
-                NLOG(mLog, INFO, "Boot instrument %s (%s) not found", newInstr.c_str(), newBank.c_str());
-            std::tie(newBank, newInstr) = FirstInstrument();
-        }
-        currentInstr = newInstr;
-        nebmixer::Disable();
-    } catch (const std::exception &e) {
-        NLOG(mLog, ERROR, "Error in __init__: %s", e.what());
     }
+    bool known = std::any_of(gInstrDirs.begin(), gInstrDirs.end(),
+                             [&](const auto &aKv) { return aKv.first == mNewBank; });
+    if (!known || mNewInstr.empty() || !fs::is_regular_file(InstrumentPath(mNewBank, mNewInstr), ec)) {
+        if (!mNewBank.empty())
+            NLOG(mLog, INFO, "Boot instrument %s (%s) not found", mNewInstr.c_str(), mNewBank.c_str());
+        std::tie(mNewBank, mNewInstr) = FirstInstrument();
+    }
+    mCurrentInstr = mNewInstr;
+    nebmixer::Disable();
 }
 
 Nebulae::~Nebulae() { Stop(); }
@@ -130,89 +128,86 @@ void Nebulae::StartBank(const std::string &aBank, const std::string &aInstr) {
 void Nebulae::Load(const std::string &aBank, const std::string &aInstr) {
     nebmixer::Disable();
     // An engine's progress bar (/neb/led/progress): the LEDs back to the UI.
-    nebio::led_progress(-1);
+    nebio::LedProgress(-1);
     if (mCHandle) mFirstRun = false;
     if (mCsoundRunning) {
         Cleanup();
     } else if (mCHandle && !(aBank == "supercollider" && ScHandler())) {
         CloseEngine();
     }
-    newBank = aBank;
-    newInstr = aInstr;
-    NLOG(mLog, INFO, "Reloading %s from %s", newInstr.c_str(), newBank.c_str());
+    mNewBank = aBank;
+    mNewInstr = aInstr;
+    NLOG(mLog, INFO, "Reloading %s from %s", mNewInstr.c_str(), mNewBank.c_str());
     WriteBootInstr();
-    StartBank(newBank, newInstr);
+    StartBank(mNewBank, mNewInstr);
 }
 
 void Nebulae::Start(const std::string &aInstr, const std::string &aInstrBank, const std::string &aPath) {
-    try {
-        // On the card it is Csound's: jackd goes first, as before.
-        mCsoundOnJack = TheConfigSettings().CsoundJack();
-        if (!mCsoundOnJack) LeaveJack();
-        NLOG(mLog, INFO, "Nebulae Starting");
-        bool reset_settings_flag = currentInstr != newInstr;
-        currentInstr = aInstr;
-        mHost.SpillBasicInfo();
-        mHost.ReloadFiles();
-        mHost.SetupConductor(mOrcHandle);
-        NebConfig config = NebConfig::ReadFile(aPath);
-        mHost.SwitchKernel(aInstr, config);
-        mOrcHandle.GenerateOrc(aInstr, aInstrBank, config);
-        mConfigData = mOrcHandle.GetConfigBlock();
+    // On the card it is Csound's: jackd goes first, as before.
+    mCsoundOnJack = TheConfigSettings().CsoundJack();
+    if (!mCsoundOnJack) LeaveJack();
+    NLOG(mLog, INFO, "Nebulae Starting");
+    bool resetSettings = mCurrentInstr != mNewInstr;
+    mCurrentInstr = aInstr;
+    mHost.SpillBasicInfo();
+    mHost.ReloadFiles();
+    mHost.SetupConductor(mOrcHandle);
+    std::string error;
+    auto read = NebConfig::ReadFile(aPath, &error);
+    if (!read) {
+        NLOG(mLog, ERROR, "Could not start the Csound instrument: %s", error.c_str());
+        return;
+    }
+    const NebConfig &config = *read;
+    mHost.SwitchKernel(aInstr, config);
+    mOrcHandle.GenerateOrc(aInstr, aInstrBank, config);
+    mConfigData = mOrcHandle.GetConfigBlock();
 
-        std::vector<std::string> options = mCsoundOnJack ? CsoundOnJack(aInstr, config) : CsoundOnCard();
-        options.push_back("--realtime");
-        options.push_back("-m0");
-        options.push_back("-d");
-        bool started = mHost.StartCsound(options, mOrcHandle.curOrc, mOrcHandle.curSco);
-        if (!started && !mCsoundOnJack) {
-            // A jackd that came up after LeaveJack() (startup.sh starts one
-            // early) can hold the card.
-            NLOG(mLog, WARNING, "Csound did not start %s: leaving JACK, once more", aInstr.c_str());
-            LeaveJack();
-            started = mHost.StartCsound(options, mOrcHandle.curOrc, mOrcHandle.curSco);
+    std::vector<std::string> options = mCsoundOnJack ? CsoundOnJack(aInstr, config) : CsoundOnCard();
+    options.push_back("--realtime");
+    options.push_back("-m0");
+    options.push_back("-d");
+    bool started = mHost.StartCsound(options, mOrcHandle.mCurOrc, mOrcHandle.mCurSco);
+    if (!started && !mCsoundOnJack) {
+        // A jackd that came up after LeaveJack() (startup.sh starts one
+        // early) can hold the card.
+        NLOG(mLog, WARNING, "Csound did not start %s: leaving JACK, once more", aInstr.c_str());
+        LeaveJack();
+        started = mHost.StartCsound(options, mOrcHandle.mCurOrc, mOrcHandle.mCurSco);
+    }
+    if (!started) {
+        NLOG(mLog, ERROR, "Csound did not start %s", aInstr.c_str());
+        // The old handler's channels point into the Csound that went.
+        if (mUi) mUi->mControlhandler = nullptr;
+        mCHandle.reset();
+        std::string factory = mHost.FirmwareDir() + kFactoryInstr;
+        if (aPath != factory) {
+            NLOG(mLog, WARNING, "Starting the factory granular looper instead");
+            mNewBank = "instr";
+            mNewInstr = "a_granularlooper";
+            Start(mNewInstr, mNewBank, factory);
+        } else {
+            nebio::LedAnimation("error", "pulse");
         }
-        if (!started) {
-            NLOG(mLog, ERROR, "Csound did not start %s", aInstr.c_str());
-            // The old handler's channels point into the Csound that went.
-            if (mUi) mUi->controlhandler = nullptr;
-            mCHandle.reset();
-            std::string factory = mHost.FirmwareDir() + kFactoryInstr;
-            if (aPath != factory) {
-                NLOG(mLog, WARNING, "Starting the factory granular looper instead");
-                newBank = "instr";
-                newInstr = "a_granularlooper";
-                Start(newInstr, newBank, factory);
-            } else {
-                nebio::led_animation("error", "pulse");
-            }
-            return;
-        }
-        mCsoundRunning = true;
-        mCHandle = std::make_unique<ControlHandler>(mHost.csound(), mOrcHandle.NumFiles(), &mConfigData,
-                                                    newInstr, newBank, mHost.MakeHandlerEnv());
-        LoadUi();
-        nebmixer::Init();
-        nebmixer::Enable();
-        mCHandle->UpdateAll();
-        if (reset_settings_flag) {
-            NLOG(mLog, INFO, "Changing Instr File -- Resetting Secondary Settings");
-            mCHandle->RestoreAltToDefault();
-        }
-    } catch (const std::exception &e) {
-        NLOG(mLog, ERROR, "Error in start(): %s", e.what());
+        return;
+    }
+    mCsoundRunning = true;
+    mCHandle = std::make_unique<ControlHandler>(mHost.GetCsound(), mOrcHandle.NumFiles(), &mConfigData,
+                                                mNewInstr, mNewBank, mHost.MakeHandlerEnv());
+    LoadUi();
+    nebmixer::Init();
+    nebmixer::Enable();
+    mCHandle->UpdateAll();
+    if (resetSettings) {
+        NLOG(mLog, INFO, "Changing Instr File -- Resetting Secondary Settings");
+        mCHandle->RestoreAltToDefault();
     }
 }
 
 bool Nebulae::Step() {
     if (!mCHandle || !mUi) return true;
     if (mProfile) mProfile->Tick();
-    try {
-        return mCsoundRunning ? Run() : RunEngine();
-    } catch (const std::exception &e) {
-        NLOG(mLog, ERROR, "Error in run(): %s", e.what());
-        return true;
-    }
+    return mCsoundRunning ? Run() : RunEngine();
 }
 
 bool Nebulae::Run() {
@@ -233,7 +228,7 @@ void Nebulae::TakeReloadRequest() {
     NLOG(mLog, INFO, "Received Reload Request from UI");
     auto instr = mUi->GetNewInstr();
     std::string bank = mCHandle->GetInstrSelBank();
-    mUi->reloadFlag = false;
+    mUi->mReloadFlag = false;
     if (instr)
         Load(bank, *instr);
     else
@@ -259,56 +254,45 @@ void Nebulae::Stop() {
         Cleanup();
     else if (mCHandle)
         CloseEngine();
-    if (mUi) mUi->controlhandler = nullptr;
+    if (mUi) mUi->mControlhandler = nullptr;
     mCHandle.reset();
 }
 
 // The jack line lets startup.sh start jackd (and sclang scsynth) early.
 void Nebulae::WriteBootInstr(std::optional<JackSettings> aJack) {
-    try {
-        std::string text = "bank," + newBank + "\n" + "instr," + newInstr + "\n";
-        if (aJack)
-            text += "jack," + std::to_string(std::get<0>(*aJack)) + "-" + std::to_string(std::get<1>(*aJack)) +
-                    "-" + std::to_string(std::get<2>(*aJack)) + "\n";
-        try {
-            if (textfile::Read(mInstrCfg) == text) return;
-        } catch (const PyError &) {
-        }
-        mHost.WriteSystemFile(mInstrCfg, text);
-    } catch (const std::exception &e) {
-        NLOG(mLog, ERROR, "Could not write config file: %s", e.what());
-    }
+    std::string text = "bank," + mNewBank + "\n" + "instr," + mNewInstr + "\n";
+    if (aJack)
+        text += "jack," + std::to_string(std::get<0>(*aJack)) + "-" + std::to_string(std::get<1>(*aJack)) +
+                "-" + std::to_string(std::get<2>(*aJack)) + "\n";
+    if (textfile::Read(mInstrCfg) == text) return;
+    std::string error;
+    if (!mHost.WriteSystemFile(mInstrCfg, text, error))
+        NLOG(mLog, ERROR, "Could not write config file: %s", error.c_str());
 }
 
 // The boot instrument stays (also when Start() falls back to the factory one).
 void Nebulae::DropBootJack() {
-    std::string text;
-    try {
-        text = textfile::Read(mInstrCfg);
-    } catch (const PyError &) {
-        return;
-    }
+    auto read = textfile::Read(mInstrCfg);
+    if (!read) return;
+    const std::string &text = *read;
     std::string kept, line;
     std::istringstream lines(text);
     while (std::getline(lines, line))
         if (line.compare(0, 5, "jack,") != 0) kept += line + "\n";
     if (kept == text) return;
-    try {
-        mHost.WriteSystemFile(mInstrCfg, kept);
-    } catch (const std::exception &e) {
-        NLOG(mLog, ERROR, "Could not write config file: %s", e.what());
-    }
+    std::string error;
+    if (!mHost.WriteSystemFile(mInstrCfg, kept, error))
+        NLOG(mLog, ERROR, "Could not write config file: %s", error.c_str());
 }
 
 // (period, periods, rate); the rate snapped to one the card runs.
 JackSettings Nebulae::JackSettingsFor(const std::string &aInstr, const NebConfig &aConfig) {
-    auto read = [&](int (NebConfig::*aGet)() const, int aDef) {
-        try {
-            return (aConfig.*aGet)();
-        } catch (const PyError &e) {
-            NLOG(mLog, WARNING, "%s: %s, using %d", aInstr.c_str(), e.what(), aDef);
-            return aDef;
-        }
+    auto read = [&](std::optional<int> (NebConfig::*aGet)(std::string *) const, int aDef) {
+        std::string error;
+        auto value = (aConfig.*aGet)(&error);
+        if (value) return *value;
+        NLOG(mLog, WARNING, "%s: %s, using %d", aInstr.c_str(), error.c_str(), aDef);
+        return aDef;
     };
     int period = read(&NebConfig::BlockSize, kDefaultBlockSize);
     int periods = read(&NebConfig::NPeriods, kDefaultNperiods);
@@ -370,85 +354,85 @@ std::vector<std::string> Nebulae::CsoundOnJack(const std::string &aInstr, const 
 
 // The same steps for SC, Pd and programs; only StartBankEngine is the bank's own.
 void Nebulae::StartEngine(const std::string &aBank, const std::string &aName) {
-    try {
-        mHost.SpillBasicInfo();
-        LaunchBootled();
-        // Csound's instance is used up: start() makes a new one.
-        if (mCsoundRunning) Cleanup();
-        mHost.ReloadKeeping(aBank, aName);
-        mHost.SetupConductor(mOrcHandle);
-        mOrcHandle.RefreshFileHandler();
-        NebConfig config({});
-        try {
-            config = NebConfig::ReadFile(InstrumentPath(aBank, aName));
-        } catch (const PyError &e) {
-            NLOG(mLog, WARNING, "No nebconfig from %s: %s", aName.c_str(), e.what());
-        }
+    mHost.SpillBasicInfo();
+    LaunchBootled();
+    // Csound's instance is used up: start() makes a new one.
+    if (mCsoundRunning) Cleanup();
+    mHost.ReloadKeeping(aBank, aName);
+    mHost.SetupConductor(mOrcHandle);
+    mOrcHandle.RefreshFileHandler();
+    NebConfig config({});
+    std::string error;
+    if (auto read = NebConfig::ReadFile(InstrumentPath(aBank, aName), &error))
+        config = *read;
+    else
+        NLOG(mLog, WARNING, "No nebconfig from %s: %s", aName.c_str(), error.c_str());
 
-        // sclang and its scsynth stay from one patch to the next, unless
-        // the JACK settings change.
-        bool reuse = aBank == "supercollider" && ScHandler();
-        mHost.SwitchKernel(aName, config);
-        JackSettings jack = JackSettingsFor(aName, config);
-        auto running = mHost.RunningJack();
-        if (reuse && running && *running != jack) {
-            NLOG(mLog, INFO, "%s wants %s: restarting scsynth", aName.c_str(), JackUnit(jack).c_str());
-            CloseEngine();
-            reuse = false;
-        }
-        // After close_engine(), which logs the instrument it stops.
-        currentInstr = aName;
-        WriteBootInstr(jack);
-        if (aBank != "supercollider") mHost.QuitScsynth();
-        mHost.StartJack(jack);
-        mHost.WaitForJackToStart();
-
-        if (!reuse) {
-            if (mUi) mUi->controlhandler = nullptr;
-            mCHandle.reset();
-            mConfigData = config.AsConfigBlock();
-            mConfigData["output_period"] = {NumText(config.OutputPeriod())};
-            int files = mOrcHandle.NumFiles();
-            if (aBank == "supercollider")
-                mCHandle = std::make_unique<SCControlHandler>(nullptr, files, &mConfigData, newInstr, aBank,
-                                                              mHost.MakeHandlerEnv());
-            else if (aBank == "puredata")
-                mCHandle = std::make_unique<PDControlHandler>(nullptr, files, &mConfigData, newInstr, aBank,
-                                                              OscPort(aBank, aName, config), mHost.MakeHandlerEnv());
-            else
-                mCHandle = std::make_unique<ProgControlHandler>(nullptr, files, &mConfigData, newInstr, aBank,
-                                                                OscPort(aBank, aName, config), mHost.MakeHandlerEnv());
-            mHost.HandlerCreated(*mCHandle);
-        }
-        auto &enc = static_cast<EncoderControlHandler &>(*mCHandle);
-        enc.SetConfig(config, PagesPath(aBank, aName));
-        enc.EnterNormalMode();
-        if (!enc.refused.empty())
-            NLOG(mLog, ERROR, "%s not started: its nebconfig block uses %s, reserved for Nebulae",
-                 InstrumentPath(aBank, aName).c_str(), Joined(enc.refused).c_str());
-        StartBankEngine(aBank, aName, config);
-        enc.StartRawEncoders();
-
-        KillBootled();
-        if (!enc.refused.empty()) nebio::led_animation("error", "pulse");
-        LoadUi();
-        enc.SendAll();
-        enc.UpdateAll();
-        nebmixer::Init();
-        nebmixer::Enable();
-    } catch (const std::exception &e) {
-        NLOG(mLog, ERROR, "Error in start_engine(%s): %s", aBank.c_str(), e.what());
+    // sclang and its scsynth stay from one patch to the next, unless
+    // the JACK settings change.
+    bool reuse = aBank == "supercollider" && ScHandler();
+    mHost.SwitchKernel(aName, config);
+    JackSettings jack = JackSettingsFor(aName, config);
+    auto running = mHost.RunningJack();
+    if (reuse && running && *running != jack) {
+        NLOG(mLog, INFO, "%s wants %s: restarting scsynth", aName.c_str(), JackUnit(jack).c_str());
+        CloseEngine();
+        reuse = false;
     }
+    // After close_engine(), which logs the instrument it stops.
+    mCurrentInstr = aName;
+    WriteBootInstr(jack);
+    if (aBank != "supercollider") mHost.QuitScsynth();
+    mHost.StartJack(jack);
+    mHost.WaitForJackToStart();
+
+    if (!reuse) {
+        if (mUi) mUi->mControlhandler = nullptr;
+        mCHandle.reset();
+        mConfigData = config.AsConfigBlock();
+        auto period = config.OutputPeriod(&error);
+        if (!period) {
+            NLOG(mLog, ERROR, "Could not start the %s instrument: %s", aBank.c_str(), error.c_str());
+            return;
+        }
+        mConfigData["output_period"] = {NumText(*period)};
+        int files = mOrcHandle.NumFiles();
+        if (aBank == "supercollider")
+            mCHandle = std::make_unique<SCControlHandler>(nullptr, files, &mConfigData, mNewInstr, aBank,
+                                                          mHost.MakeHandlerEnv());
+        else if (aBank == "puredata")
+            mCHandle = std::make_unique<PDControlHandler>(nullptr, files, &mConfigData, mNewInstr, aBank,
+                                                          OscPort(aBank, aName, config), mHost.MakeHandlerEnv());
+        else
+            mCHandle = std::make_unique<ProgControlHandler>(nullptr, files, &mConfigData, mNewInstr, aBank,
+                                                            OscPort(aBank, aName, config), mHost.MakeHandlerEnv());
+        mHost.HandlerCreated(*mCHandle);
+    }
+    auto &enc = static_cast<EncoderControlHandler &>(*mCHandle);
+    enc.SetConfig(config, PagesPath(aBank, aName));
+    enc.EnterNormalMode();
+    if (!enc.mRefused.empty())
+        NLOG(mLog, ERROR, "%s not started: its nebconfig block uses %s, reserved for Nebulae",
+             InstrumentPath(aBank, aName).c_str(), Joined(enc.mRefused).c_str());
+    StartBankEngine(aBank, aName, config);
+    enc.StartRawEncoders();
+
+    KillBootled();
+    if (!enc.mRefused.empty()) nebio::LedAnimation("error", "pulse");
+    LoadUi();
+    enc.SendAll();
+    enc.UpdateAll();
+    nebmixer::Init();
+    nebmixer::Enable();
 }
 
 int Nebulae::OscPort(const std::string &aBank, const std::string &aName, const NebConfig &aConfig) {
     int def = aBank == "puredata" ? kPdPort : kProgPort;
-    try {
-        return aConfig.OscPort(def);
-    } catch (const PyError &e) {
-        NLOG(mLog, ERROR, "%s: %s", aName.c_str(), e.what());
-        return def;
-    }
+    std::string error;
+    auto port = aConfig.OscPort(def, &error);
+    if (port) return *port;
+    NLOG(mLog, ERROR, "%s: %s", aName.c_str(), error.c_str());
+    return def;
 }
 
 void Nebulae::StartBankEngine(const std::string &aBank, const std::string &aName, const NebConfig &aConfig) {
@@ -459,7 +443,7 @@ void Nebulae::StartBankEngine(const std::string &aBank, const std::string &aName
         static_cast<SCControlHandler &>(enc).LoadScSynth(path);
         return;
     }
-    if (!enc.refused.empty()) return;
+    if (!enc.mRefused.empty()) return;
     std::vector<std::string> cmd;
     if (aBank == "puredata") {
         cmd = mHost.PdCommand(path);
@@ -469,7 +453,7 @@ void Nebulae::StartBankEngine(const std::string &aBank, const std::string &aName
             NLOG(mLog, ERROR, "%s has no run entry: nothing started", path.c_str());
             return;
         }
-        cmd = {*program, "--port", std::to_string(enc.oscPort), path};
+        cmd = {*program, "--port", std::to_string(enc.mOscPort), path};
         std::error_code ec;
         if (EndsWith(*program, ".sh")) {
             cmd.insert(cmd.begin(), "sh");
@@ -486,36 +470,32 @@ void Nebulae::StartBankEngine(const std::string &aBank, const std::string &aName
         NLOG(mLog, ERROR, "Could not start %s", cmd.front().c_str());
         return;
     }
-    WaitForPort(enc.oscPort, aName);
+    WaitForPort(enc.mOscPort, aName);
 }
 
 // Until Pd or the program listens on its OSC port: what is sent before is
 // lost (UDP), what comes after waits in the socket until it is read.
 void Nebulae::WaitForPort(int aPort, const std::string &aWhat, double aTimeout) {
-    double start = TheClock().time();
-    while (TheClock().time() - start < aTimeout) {
+    double start = TheClock().Time();
+    while (TheClock().Time() - start < aTimeout) {
         if (!mHost.ProcessRunning()) {
             NLOG(mLog, ERROR, "%s exited during startup", aWhat.c_str());
             return;
         }
         if (mHost.UdpPortBusy(aPort)) {
-            NLOG(mLog, INFO, "%s listening after %.2f s", aWhat.c_str(), TheClock().time() - start);
+            NLOG(mLog, INFO, "%s listening after %.2f s", aWhat.c_str(), TheClock().Time() - start);
             return;
         }
-        TheClock().sleep(0.02);
+        TheClock().Sleep(0.02);
     }
     NLOG(mLog, WARNING, "%s not listening on port %d after %.1f s", aWhat.c_str(), aPort, aTimeout);
 }
 
 void Nebulae::CloseEngine() {
-    try {
-        mCHandle->CloseSockets();
-        if (mHost.ProcessRunning()) {
-            NLOG(mLog, INFO, "Stopping %s", currentInstr.c_str());
-            mHost.StopProcess();
-        }
-    } catch (const std::exception &e) {
-        NLOG(mLog, ERROR, "Error in close_engine(): %s", e.what());
+    mCHandle->CloseSockets();
+    if (mHost.ProcessRunning()) {
+        NLOG(mLog, INFO, "Stopping %s", mCurrentInstr.c_str());
+        mHost.StopProcess();
     }
 }
 
@@ -524,30 +504,26 @@ std::string Nebulae::PagesPath(const std::string &aBank, const std::string &aNam
 }
 
 void Nebulae::LoadUi() {
-    try {
-        mHost.KillBootLedProgram();
-        if (!mUi) {
-            TheConfigSettings().ApplyAtStart();
-            mUi = std::make_unique<UserInterface>(mCHandle.get());
-        } else {
-            mUi->controlhandler = mCHandle.get();
-            mUi->ClearAllLeDs();
-        }
-        mCHandle->SetInstrSelBank(newBank);
-        mUi->SetCurrentInstr(newInstr);
-    } catch (const std::exception &e) {
-        NLOG(mLog, ERROR, "Error in loadUI(): %s", e.what());
+    mHost.KillBootLedProgram();
+    if (!mUi) {
+        TheConfigSettings().ApplyAtStart();
+        mUi = std::make_unique<UserInterface>(mCHandle.get());
+    } else {
+        mUi->mControlhandler = mCHandle.get();
+        mUi->ClearAllLeDs();
     }
+    mCHandle->SetInstrSelBank(mNewBank);
+    mUi->SetCurrentInstr(mNewInstr);
 }
 
 void Nebulae::LaunchBootled() {
     NLOG(mLog, INFO, "Starting loading LED animation");
-    nebio::led_animation("loading", "rainbow");
+    nebio::LedAnimation("loading", "rainbow");
 }
 
 void Nebulae::KillBootled() {
     NLOG(mLog, INFO, "Stopping loading LED animation");
-    nebio::led_animation_stop();
+    nebio::LedAnimationStop();
 }
 
 }  // namespace neb

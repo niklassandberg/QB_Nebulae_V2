@@ -28,11 +28,11 @@ void drawJack(juce::Graphics &g, juce::Point<float> c) {
 // A potentiometer: drag up/down or turn the wheel.
 class Panel::Knob : public juce::Component {
 public:
-    Knob(SimNebio &nebio, int channel) : nebio_(nebio), channel_(channel) { nebio_.setPot(channel_, value_); }
-    int channel() const { return channel_; }
+    Knob(SimNebio &nebio, int channel) : mNebio(nebio), mChannel(channel) { mNebio.setPot(mChannel, mValue); }
+    int channel() const { return mChannel; }
     void set(double v) {
-        value_ = juce::jlimit(0.0, 1.0, v);
-        nebio_.setPot(channel_, value_);
+        mValue = juce::jlimit(0.0, 1.0, v);
+        mNebio.setPot(mChannel, mValue);
         repaint();
     }
 
@@ -43,22 +43,22 @@ public:
         auto cap = r.reduced(r.getWidth() * 0.18f);
         g.setColour(kCap);
         g.fillEllipse(cap);
-        float angle = juce::MathConstants<float>::pi * (1.5f * value_ - 0.75f);
+        float angle = juce::MathConstants<float>::pi * (1.5f * mValue - 0.75f);
         auto c = cap.getCentre();
         g.setColour(juce::Colours::black);
         g.drawLine({c, c.getPointOnCircumference(cap.getWidth() * 0.45f, angle)}, 2.5f);
     }
-    void mouseDown(const juce::MouseEvent &) override { start_ = value_; }
-    void mouseDrag(const juce::MouseEvent &e) override { set(start_ - e.getDistanceFromDragStartY() / 150.0); }
+    void mouseDown(const juce::MouseEvent &) override { mStart = mValue; }
+    void mouseDrag(const juce::MouseEvent &e) override { set(mStart - e.getDistanceFromDragStartY() / 150.0); }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override {
-        set(value_ + w.deltaY * 0.1);
+        set(mValue + w.deltaY * 0.1);
     }
     void mouseDoubleClick(const juce::MouseEvent &) override { set(0.5); }
 
 private:
-    SimNebio &nebio_;
-    int channel_;
-    double value_ = 0.5, start_ = 0.5;
+    SimNebio &mNebio;
+    int mChannel;
+    double mValue = 0.5, mStart = 0.5;
 };
 
 // A rotary encoder with its click. Left drag or the wheel turns it,
@@ -66,13 +66,13 @@ private:
 // can be pressed or released during the drag.
 class Panel::Encoder : public juce::Component {
 public:
-    Encoder(SimNebio &nebio, int id) : nebio_(nebio), id_(id) {}
+    Encoder(SimNebio &nebio, int id) : mNebio(nebio), mId(id) {}
 
     void paint(juce::Graphics &g) override {
         auto r = getLocalBounds().toFloat().reduced(2);
         g.setColour(kSkirt);
         g.fillEllipse(r);
-        g.setColour(pressed_ ? kCap.darker(0.25f) : kCap);
+        g.setColour(mPressed ? kCap.darker(0.25f) : kCap);
         g.fillEllipse(r.reduced(r.getWidth() * 0.16f));
     }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override {
@@ -80,59 +80,59 @@ public:
     }
     void mouseDown(const juce::MouseEvent &e) override {
         if (!e.mods.isLeftButtonDown()) return;
-        dragging_ = true;
-        lastY_ = 0;
+        mDragging = true;
+        mLastY = 0;
         setPressed(e.mods.isShiftDown());
     }
     void mouseDrag(const juce::MouseEvent &e) override {
-        if (!dragging_) return;
+        if (!mDragging) return;
         setPressed(e.mods.isShiftDown());
         int y = -e.getDistanceFromDragStartY() / 8;
-        if (y != lastY_) turn(y - lastY_);
-        lastY_ = y;
+        if (y != mLastY) turn(y - mLastY);
+        mLastY = y;
     }
     void mouseUp(const juce::MouseEvent &) override {
-        dragging_ = false;
+        mDragging = false;
         setPressed(false);
     }
     // Shift pressed or released during a drag, without moving the mouse.
     void modifierKeysChanged(const juce::ModifierKeys &mods) override {
-        if (dragging_) setPressed(mods.isShiftDown());
+        if (mDragging) setPressed(mods.isShiftDown());
     }
 
 private:
     void setPressed(bool down) {
-        if (down == pressed_) return;
-        pressed_ = down;
-        nebio_.setEncoderPressed(id_, down);
+        if (down == mPressed) return;
+        mPressed = down;
+        mNebio.setEncoderPressed(mId, down);
         repaint();
     }
     void turn(int steps) {
-        nebio_.turnEncoder(id_, steps);
+        mNebio.turnEncoder(mId, steps);
     }
 
-    SimNebio &nebio_;
-    int id_;
-    bool pressed_ = false, dragging_ = false;
-    int lastY_ = 0;
+    SimNebio &mNebio;
+    int mId;
+    bool mPressed = false, mDragging = false;
+    int mLastY = 0;
 };
 
 // A push button with its LED.
 class Panel::Button : public juce::Component {
 public:
-    Button(SimNebio &nebio, int bit) : nebio_(nebio), bit_(bit) {}
+    Button(SimNebio &nebio, int bit) : mNebio(nebio), mBit(bit) {}
 
     void setLed(float brightness) {
-        if (std::abs(brightness - led_) > 0.01f) {
-            led_ = brightness;
+        if (std::abs(brightness - mLed) > 0.01f) {
+            mLed = brightness;
             repaint();
         }
     }
     void paint(juce::Graphics &g) override {
         auto r = getLocalBounds().toFloat().reduced(1);
-        g.setColour(juce::Colour(0xff9a9a9a).interpolatedWith(juce::Colours::white, led_));
+        g.setColour(juce::Colour(0xff9a9a9a).interpolatedWith(juce::Colours::white, mLed));
         g.fillEllipse(r);
-        if (down_) {
+        if (mDown) {
             g.setColour(juce::Colours::black.withAlpha(0.3f));
             g.fillEllipse(r);
         }
@@ -140,26 +140,26 @@ public:
     void mouseDown(const juce::MouseEvent &) override { press(true); }
     void mouseUp(const juce::MouseEvent &) override { press(false); }
     void press(bool down) {
-        down_ = down;
-        nebio_.setButton(bit_, down);
+        mDown = down;
+        mNebio.setButton(mBit, down);
         repaint();
     }
 
 private:
-    SimNebio &nebio_;
-    int bit_;
-    bool down_ = false;
-    float led_ = 0;
+    SimNebio &mNebio;
+    int mBit;
+    bool mDown = false;
+    float mLed = 0;
 };
 
 // A gate input jack: high while the mouse holds it.
 class Panel::Gate : public juce::Component {
 public:
-    Gate(SimNebio &nebio, int pin) : nebio_(nebio), pin_(pin) {}
+    Gate(SimNebio &nebio, int pin) : mNebio(nebio), mPin(pin) {}
 
     void paint(juce::Graphics &g) override {
         drawJack(g, getLocalBounds().toFloat().getCentre());
-        if (high_) {
+        if (mHigh) {
             g.setColour(juce::Colours::orange.withAlpha(0.7f));
             g.drawEllipse(getLocalBounds().toFloat().reduced(1), 2);
         }
@@ -169,13 +169,13 @@ public:
 
 private:
     void set(bool high) {
-        high_ = high;
-        nebio_.setGate(pin_, high);
+        mHigh = high;
+        mNebio.setGate(mPin, high);
         repaint();
     }
-    SimNebio &nebio_;
-    int pin_;
-    bool high_ = false;
+    SimNebio &mNebio;
+    int mPin;
+    bool mHigh = false;
 };
 
 Panel::Panel(juce::File repoDir, juce::File dataDir) {
@@ -183,25 +183,25 @@ Panel::Panel(juce::File repoDir, juce::File dataDir) {
     options.applicationName = "NebulaeInstrumentTester";
     options.filenameSuffix = ".settings";
     options.folderName = dataDir.getFullPathName();
-    settings_ = std::make_unique<juce::PropertiesFile>(dataDir.getChildFile("paths.settings"), options);
-    logFile_ = dataDir.getChildFile("sim.log");
-    logFile_.replaceWithText({});
+    mSettings = std::make_unique<juce::PropertiesFile>(dataDir.getChildFile("paths.settings"), options);
+    mLogFile = dataDir.getChildFile("sim.log");
+    mLogFile.replaceWithText({});
 
-    nebulae_ = std::make_unique<NebulaeThread>(nebio_, repoDir, dataDir, [this](const juce::String &l) { addLog(l); });
+    mNebulae = std::make_unique<NebulaeThread>(mNebio, repoDir, dataDir, [this](const juce::String &l) { addLog(l); });
 
     for (int ch : {kStart, kSize, kDensity, kOverlap, kBlend, kWindow})
-        addAndMakeVisible(knobs_.add(new Knob(nebio_, ch)));
-    for (int id : {kSpeed, kPitch}) addAndMakeVisible(encoders_.add(new Encoder(nebio_, id)));
+        addAndMakeVisible(mKnobs.add(new Knob(mNebio, ch)));
+    for (int id : {kSpeed, kPitch}) addAndMakeVisible(mEncoders.add(new Encoder(mNebio, id)));
     for (int bit : {kRecord, kFile, kSource, kReset, kFreeze})
-        addAndMakeVisible(buttons_.add(new Button(nebio_, bit)));
-    for (int pin : {24, 23, 6, 25, 4}) addAndMakeVisible(gates_.add(new Gate(nebio_, pin)));
+        addAndMakeVisible(mButtons.add(new Button(mNebio, bit)));
+    for (int pin : {24, 23, 6, 25, 4}) addAndMakeVisible(mGates.add(new Gate(mNebio, pin)));
 
     auto field = [this](juce::Label &label, juce::TextEditor &editor, juce::TextButton &browse, const char *key,
                         const juce::String &fallback, bool folder, const juce::String &pattern) {
         label.setColour(juce::Label::textColourId, kText);
         addAndMakeVisible(label);
         // A saved path that is gone (an engine moved or updated): the one found now.
-        auto value = settings_->getValue(key, fallback);
+        auto value = mSettings->getValue(key, fallback);
         if (!juce::File(value).exists() && juce::File(fallback).exists()) value = fallback;
         editor.setText(value, false);
         editor.onTextChange = [this] { saveSettings(); };
@@ -209,38 +209,38 @@ Panel::Panel(juce::File repoDir, juce::File dataDir) {
         browse.onClick = [this, &editor, folder, pattern] { choose(editor, folder, pattern); };
         addAndMakeVisible(browse);
     };
-    field(instrumentLabel_, instrument_, instrumentBrowse_, "instrument",
+    field(mInstrumentLabel, mInstrument, mInstrumentBrowse, "instrument",
           repoDir.getChildFile("Supercollider").getFullPathName(), false, "*.scd;*.pd;*.instr");
-    field(audioLabel_, audio_, audioBrowse_, "audio", {}, true, {});
-    field(sclangLabel_, sclang_, sclangBrowse_, "sclang", platform::defaultSclang().getFullPathName(), false, {});
-    field(pdLabel_, pd_, pdBrowse_, "pd", platform::defaultPd().getFullPathName(), false, {});
-    field(csoundLabel_, csound_, csoundBrowse_, "csound", platform::defaultCsound().getFullPathName(), false, {});
+    field(mAudioLabel, mAudio, mAudioBrowse, "audio", {}, true, {});
+    field(mSclangLabel, mSclang, mSclangBrowse, "sclang", platform::defaultSclang().getFullPathName(), false, {});
+    field(mPdLabel, mPd, mPdBrowse, "pd", platform::defaultPd().getFullPathName(), false, {});
+    field(mCsoundLabel, mCsound, mCsoundBrowse, "csound", platform::defaultCsound().getFullPathName(), false, {});
 
-    extraBufferLabel_.setColour(juce::Label::textColourId, kText);
-    addAndMakeVisible(extraBufferLabel_);
-    extraBuffer_.addItem("0 (as on the Pi)", 1);
+    mExtraBufferLabel.setColour(juce::Label::textColourId, kText);
+    addAndMakeVisible(mExtraBufferLabel);
+    mExtraBuffer.addItem("0 (as on the Pi)", 1);
     // Added to the instrument's Csound -b and -B at the next Load.
     for (int frames : {64, 128, 256, 512, 1024, 2048})
-        extraBuffer_.addItem("+" + juce::String(frames) + " frames", frames + 1);
-    extraBuffer_.setSelectedId(settings_->getIntValue("extraBuffer", 0) + 1, juce::dontSendNotification);
-    if (extraBuffer_.getSelectedId() == 0) extraBuffer_.setSelectedId(1, juce::dontSendNotification);
-    extraBuffer_.onChange = [this] { saveSettings(); };
-    extraBuffer_.setWantsKeyboardFocus(false);
-    addAndMakeVisible(extraBuffer_);
+        mExtraBuffer.addItem("+" + juce::String(frames) + " frames", frames + 1);
+    mExtraBuffer.setSelectedId(mSettings->getIntValue("extraBuffer", 0) + 1, juce::dontSendNotification);
+    if (mExtraBuffer.getSelectedId() == 0) mExtraBuffer.setSelectedId(1, juce::dontSendNotification);
+    mExtraBuffer.onChange = [this] { saveSettings(); };
+    mExtraBuffer.setWantsKeyboardFocus(false);
+    addAndMakeVisible(mExtraBuffer);
 
-    load_.onClick = [this] { loadInstrument(); };
-    addAndMakeVisible(load_);
-    stop_.onClick = [this] { nebulae_->stop(); };
-    addAndMakeVisible(stop_);
+    mLoad.onClick = [this] { loadInstrument(); };
+    addAndMakeVisible(mLoad);
+    mStop.onClick = [this] { mNebulae->stop(); };
+    addAndMakeVisible(mStop);
     // The panel keeps the keyboard (the button hotkeys).
-    load_.setWantsKeyboardFocus(false);
-    stop_.setWantsKeyboardFocus(false);
-    status_.setColour(juce::Label::textColourId, kText);
-    addAndMakeVisible(status_);
-    log_.setMultiLine(true);
-    log_.setReadOnly(true);
-    log_.setFont(juce::Font(juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::plain));
-    addAndMakeVisible(log_);
+    mLoad.setWantsKeyboardFocus(false);
+    mStop.setWantsKeyboardFocus(false);
+    mStatus.setColour(juce::Label::textColourId, kText);
+    addAndMakeVisible(mStatus);
+    mLog.setMultiLine(true);
+    mLog.setReadOnly(true);
+    mLog.setFont(juce::Font(juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::plain));
+    addAndMakeVisible(mLog);
 
     setSize(kPanelW + 520, kPanelH);
     // Clicks on the panel take the keyboard from the text fields.
@@ -250,7 +250,7 @@ Panel::Panel(juce::File repoDir, juce::File dataDir) {
 
 Panel::~Panel() {
     stopTimer();
-    nebulae_.reset();
+    mNebulae.reset();
 }
 
 juce::Rectangle<int> Panel::usbSlot() const {
@@ -314,7 +314,7 @@ void Panel::paint(juce::Graphics &g) {
     // An unlit LED is dark grey. The square root brightens low PWM levels as
     // the eye sees a real LED; a glow around a lit one.
     auto led = [&](int id, float x, float y) {
-        auto rgb = nebio_.rgbLed(id);
+        auto rgb = mNebio.rgbLed(id);
         float level = std::max({rgb[0], rgb[1], rgb[2]});
         auto lit = [](float c) { return 0.23f + 0.77f * std::sqrt(c); };
         auto colour = juce::Colour::fromFloatRGBA(lit(rgb[0]), lit(rgb[1]), lit(rgb[2]), 1.0f);
@@ -345,19 +345,19 @@ void Panel::resized() {
     const juce::Point<float> knobAt[6] = {at(115, 150), at(735, 150), at(115, 365),
                                           at(735, 365), at(245, 540), at(605, 540)};
     const float knobSize[6] = {110, 110, 110, 110, 90, 90};
-    for (int i = 0; i < 6; ++i) place(*knobs_[i], knobAt[i], knobSize[i]);
-    place(*encoders_[0], at(425, 165), 165);
-    place(*encoders_[1], at(425, 385), 165);
+    for (int i = 0; i < 6; ++i) place(*mKnobs[i], knobAt[i], knobSize[i]);
+    place(*mEncoders[0], at(425, 165), 165);
+    place(*mEncoders[1], at(425, 385), 165);
     const float columns[5] = {180, 302, 425, 550, 672};
     for (int i = 0; i < 5; ++i) {
-        place(*buttons_[i], at(columns[i], 968), 72);
-        place(*gates_[i], at(columns[i], 840), 60);
+        place(*mButtons[i], at(columns[i], 968), 72);
+        place(*mGates[i], at(columns[i], 840), 60);
     }
 
     auto r = getLocalBounds().withTrimmedLeft(kPanelW).reduced(10);
-    for (auto row : {std::tie(instrumentLabel_, instrument_, instrumentBrowse_), std::tie(audioLabel_, audio_, audioBrowse_),
-                     std::tie(sclangLabel_, sclang_, sclangBrowse_), std::tie(pdLabel_, pd_, pdBrowse_),
-                     std::tie(csoundLabel_, csound_, csoundBrowse_)}) {
+    for (auto row : {std::tie(mInstrumentLabel, mInstrument, mInstrumentBrowse), std::tie(mAudioLabel, mAudio, mAudioBrowse),
+                     std::tie(mSclangLabel, mSclang, mSclangBrowse), std::tie(mPdLabel, mPd, mPdBrowse),
+                     std::tie(mCsoundLabel, mCsound, mCsoundBrowse)}) {
         auto line = r.removeFromTop(26);
         std::get<0>(row).setBounds(line.removeFromLeft(80));
         std::get<2>(row).setBounds(line.removeFromRight(30));
@@ -365,20 +365,20 @@ void Panel::resized() {
         r.removeFromTop(4);
     }
     auto bufferLine = r.removeFromTop(26);
-    extraBufferLabel_.setBounds(bufferLine.removeFromLeft(80));
-    extraBuffer_.setBounds(bufferLine.removeFromLeft(180).reduced(2, 0));
+    mExtraBufferLabel.setBounds(bufferLine.removeFromLeft(80));
+    mExtraBuffer.setBounds(bufferLine.removeFromLeft(180).reduced(2, 0));
     r.removeFromTop(4);
     auto line = r.removeFromTop(28);
-    load_.setBounds(line.removeFromLeft(80));
+    mLoad.setBounds(line.removeFromLeft(80));
     line.removeFromLeft(6);
-    stop_.setBounds(line.removeFromLeft(80));
-    status_.setBounds(line.reduced(6, 0));
+    mStop.setBounds(line.removeFromLeft(80));
+    mStatus.setBounds(line.reduced(6, 0));
     r.removeFromTop(6);
-    log_.setBounds(r);
+    mLog.setBounds(r);
 }
 
 void Panel::mouseDown(const juce::MouseEvent &e) {
-    if (usbSlot().contains(e.getPosition())) choose(audio_, true, {});
+    if (usbSlot().contains(e.getPosition())) choose(mAudio, true, {});
 }
 
 namespace {
@@ -395,9 +395,9 @@ bool Panel::keyStateChanged(bool) {
     bool used = false;
     for (int i = 0; i < 5; ++i) {
         bool down = juce::KeyPress::isKeyCurrentlyDown(kButtonKeys[i]);
-        if (down == keyDown_[i]) continue;
-        keyDown_[i] = down;
-        buttons_[i]->press(down);
+        if (down == mKeyDown[i]) continue;
+        mKeyDown[i] = down;
+        mButtons[i]->press(down);
         used = true;
     }
     return used;
@@ -406,18 +406,18 @@ bool Panel::keyStateChanged(bool) {
 // A key let go in another window would leave its button held.
 void Panel::focusLost(FocusChangeType) {
     for (int i = 0; i < 5; ++i)
-        if (keyDown_[i]) {
-            keyDown_[i] = false;
-            buttons_[i]->press(false);
+        if (mKeyDown[i]) {
+            mKeyDown[i] = false;
+            mButtons[i]->press(false);
         }
 }
 
 void Panel::choose(juce::TextEditor &field, bool folder, const juce::String &pattern) {
     juce::File start(field.getText());
-    chooser_ = std::make_unique<juce::FileChooser>("Choose", start, pattern);
+    mChooser = std::make_unique<juce::FileChooser>("Choose", start, pattern);
     auto flags = juce::FileBrowserComponent::openMode |
                  (folder ? juce::FileBrowserComponent::canSelectDirectories : juce::FileBrowserComponent::canSelectFiles);
-    chooser_->launchAsync(flags, [this, &field](const juce::FileChooser &c) {
+    mChooser->launchAsync(flags, [this, &field](const juce::FileChooser &c) {
         if (c.getResult() == juce::File()) return;
         field.setText(c.getResult().getFullPathName());
         repaint();
@@ -425,31 +425,31 @@ void Panel::choose(juce::TextEditor &field, bool folder, const juce::String &pat
 }
 
 void Panel::saveSettings() {
-    settings_->setValue("instrument", instrument_.getText());
-    settings_->setValue("audio", audio_.getText());
-    settings_->setValue("sclang", sclang_.getText());
-    settings_->setValue("pd", pd_.getText());
-    settings_->setValue("csound", csound_.getText());
-    settings_->setValue("extraBuffer", extraBuffer_.getSelectedId() - 1);
-    settings_->saveIfNeeded();
+    mSettings->setValue("instrument", mInstrument.getText());
+    mSettings->setValue("audio", mAudio.getText());
+    mSettings->setValue("sclang", mSclang.getText());
+    mSettings->setValue("pd", mPd.getText());
+    mSettings->setValue("csound", mCsound.getText());
+    mSettings->setValue("extraBuffer", mExtraBuffer.getSelectedId() - 1);
+    mSettings->saveIfNeeded();
 }
 
 void Panel::loadInstrument() {
     saveSettings();
-    Paths paths{juce::File(instrument_.getText()), juce::File(audio_.getText()), juce::File(sclang_.getText()),
-                juce::File(pd_.getText()), juce::File(csound_.getText())};
-    paths.extraBuffer = extraBuffer_.getSelectedId() - 1;
+    Paths paths{juce::File(mInstrument.getText()), juce::File(mAudio.getText()), juce::File(mSclang.getText()),
+                juce::File(mPd.getText()), juce::File(mCsound.getText())};
+    paths.extraBuffer = mExtraBuffer.getSelectedId() - 1;
     if (!paths.instrument.existsAsFile()) {
-        addLog("No instrument file: " + instrument_.getText());
+        addLog("No instrument file: " + mInstrument.getText());
         return;
     }
-    nebulae_->load(paths);
+    mNebulae->load(paths);
 }
 
 void Panel::addLog(const juce::String &line) {
-    const juce::ScopedLock lock(logLock_);
-    pendingLog_.add(line);
-    logFile_.appendText(line + "\n");
+    const juce::ScopedLock lock(mLogLock);
+    mPendingLog.add(line);
+    mLogFile.appendText(line + "\n");
 }
 
 void Panel::applyArguments(const juce::StringArray &args) {
@@ -459,14 +459,14 @@ void Panel::applyArguments(const juce::StringArray &args) {
     for (int i = 0; i + 1 < args.size(); ++i) {
         auto value = args[i + 1].unquoted();
         if (args[i] == "--load") {
-            instrument_.setText(value);
+            mInstrument.setText(value);
             load = true;
         } else if (args[i] == "--audio") {
-            audio_.setText(value);
+            mAudio.setText(value);
         } else if (args[i] == "--pot") {
             for (auto &[name, channel] : kPots)
                 if (value.upToFirstOccurrenceOf("=", false, false) == name)
-                    for (auto *k : knobs_)
+                    for (auto *k : mKnobs)
                         if (k->channel() == channel) k->set(value.fromFirstOccurrenceOf("=", false, false).getDoubleValue());
         }
     }
@@ -475,23 +475,23 @@ void Panel::applyArguments(const juce::StringArray &args) {
 
 void Panel::timerCallback() {
     // The keys work from the start, before a click on the panel.
-    if (!focusSet_ && isShowing()) {
+    if (!mFocusSet && isShowing()) {
         grabKeyboardFocus();
-        focusSet_ = true;
+        mFocusSet = true;
     }
     juce::StringArray lines;
     {
-        const juce::ScopedLock lock(logLock_);
-        lines.swapWith(pendingLog_);
+        const juce::ScopedLock lock(mLogLock);
+        lines.swapWith(mPendingLog);
     }
     for (auto &l : lines) {
-        log_.moveCaretToEnd();
-        log_.insertTextAtCaret(l + "\n");
+        mLog.moveCaretToEnd();
+        mLog.insertTextAtCaret(l + "\n");
     }
-    status_.setText(nebulae_->status(), juce::dontSendNotification);
+    mStatus.setText(mNebulae->status(), juce::dontSendNotification);
     // Panel order record, file, source, reset, freeze as NEBIO_LED_* ids.
     const int kLedId[5] = {0, 1, 2, 4, 3};
-    for (int i = 0; i < 5; ++i) buttons_[i]->setLed(nebio_.buttonLed(kLedId[i]));
+    for (int i = 0; i < 5; ++i) mButtons[i]->setLed(mNebio.buttonLed(kLedId[i]));
     repaint(0, 0, kPanelW, kPanelH);
 }
 

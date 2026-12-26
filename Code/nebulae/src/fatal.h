@@ -1,7 +1,7 @@
-// fatal.py: a text file that is not UTF-8 stops Nebulae. Red LEDs
+// A text file that is not UTF-8 stops Nebulae. Red LEDs
 // (nebulae_leds.sh), a report on the stick, an instrument's files taken out
 // (deleted on the Pi, renamed .bad on the stick), exit code 3. Only with
-// enabled; otherwise PyError BadTextFile.
+// gEnabled; otherwise the file only counts as unreadable.
 #pragma once
 
 #include <functional>
@@ -27,8 +27,7 @@ struct InstrDir {
 };
 extern std::vector<InstrDir> gInstrDirs;
 
-// What the tests replace (fatal.py's _log, _now, _stopNebio, _stickMounted,
-// _run, _exit). exit must not return.
+// What the tests replace. exit must not return.
 struct Backend {
     std::function<void(const std::string &)> log;
     std::function<std::string()> now;
@@ -39,7 +38,9 @@ struct Backend {
 };
 Backend &TheBackend();
 
-[[noreturn]] void BadFile(const std::string &aPath, size_t aPos);
+// Stops Nebulae when enabled; without (the tests, the build step) it returns,
+// and the file counts as unreadable.
+void BadFile(const std::string &aPath, size_t aPos);
 
 // A problem that does not stop Nebulae, reported as BadFile's: in the journal,
 // and (when enabled) on the stick.

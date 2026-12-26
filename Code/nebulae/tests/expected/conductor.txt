@@ -1,6 +1,6 @@
 L12 [[s:A.wav,s:b.wav,s:c.aif,s:e.f.wav],n:4,[s:A,s:b,s:c,s:e.f],n:0]
 L13 s:A
-L14 s:e.f
+L14 E
 L15 None
 L16 n:1
 L17 n:3

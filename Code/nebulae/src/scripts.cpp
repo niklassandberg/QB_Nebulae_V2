@@ -135,12 +135,12 @@ std::tuple<double, std::string, bool> Order(const std::string &aPath) {
 ScriptHandler::ScriptHandler() {
     auto ui = scripts::kExtensions;
     ui.push_back(scripts::kUiExtension);
-    files = Find(scripts::gFirmwareDir, ui);
+    mFiles = Find(scripts::gFirmwareDir, ui);
     auto user = Find(scripts::gUserDir, scripts::kExtensions);
-    files.insert(files.end(), user.begin(), user.end());
-    fileCount = static_cast<long long>(files.size());
-    mStates.assign(files.size(), scripts::kNoState);
-    for (auto &f : files) mHasStatus.push_back(HasStatus(f));
+    mFiles.insert(mFiles.end(), user.begin(), user.end());
+    mFileCount = static_cast<long long>(mFiles.size());
+    mStates.assign(mFiles.size(), scripts::kNoState);
+    for (auto &f : mFiles) mHasStatus.push_back(HasStatus(f));
 }
 
 std::vector<std::string> ScriptHandler::Find(const std::string &aDirectory, const std::vector<std::string> &aExtensions) {
@@ -163,18 +163,18 @@ bool ScriptHandler::HasStatus(const std::string &aPath) {
 }
 
 size_t ScriptHandler::At(long long aIdx) const {
-    long long n = static_cast<long long>(files.size());
-    NEB_ASSERT(aIdx >= -n, "script %lld of %lld", aIdx, n);
-    return static_cast<size_t>(aIdx < 0 ? n + aIdx : aIdx);
+    long long n = static_cast<long long>(mFiles.size());
+    NEB_ASSERT(aIdx >= 0 && aIdx < n, "script %lld of %lld", aIdx, n);
+    return static_cast<size_t>(aIdx);
 }
 
 std::string ScriptHandler::GetFilename(long long aIdx) const {
-    if (aIdx >= fileCount) return "";
-    return Stem(files[At(aIdx)]);
+    if (aIdx >= mFileCount) return "";
+    return Stem(mFiles[At(aIdx)]);
 }
 
 std::optional<std::string> ScriptHandler::UiMode(long long aIdx) const {
-    if (aIdx < fileCount && EndsWith(files[At(aIdx)], scripts::kUiExtension)) {
+    if (aIdx < mFileCount && EndsWith(mFiles[At(aIdx)], scripts::kUiExtension)) {
         std::string name = GetFilename(aIdx);
         size_t underscore = name.find('_');
         return underscore == std::string::npos ? name : name.substr(underscore + 1);
@@ -183,7 +183,7 @@ std::optional<std::string> ScriptHandler::UiMode(long long aIdx) const {
 }
 
 std::vector<std::string> ScriptHandler::Command(long long aIdx, const std::vector<std::string> &aArgs) const {
-    const std::string &path = files[At(aIdx)];
+    const std::string &path = mFiles[At(aIdx)];
     std::vector<std::string> out;
     if (EndsWith(path, ".sh")) out.push_back("/bin/bash");
     out.push_back(path);
@@ -192,32 +192,28 @@ std::vector<std::string> ScriptHandler::Command(long long aIdx, const std::vecto
 }
 
 void ScriptHandler::Run(long long aIdx) {
-    if (aIdx >= fileCount || UiMode(aIdx)) return;
+    if (aIdx >= mFileCount || UiMode(aIdx)) return;
     std::string name = GetFilename(aIdx);
     auto it = mRunning.find(aIdx);
     if (it != mRunning.end() && it->second && !it->second->Done()) {
         NLOG(mLog, INFO, "Script %s is still running, not started again", name.c_str());
         return;
     }
-    NLOG(mLog, INFO, "Running script %s", files[At(aIdx)].c_str());
-    try {
-        std::vector<std::string> cmd = {"systemd-cat", "-t", "nebscript-" + name};
-        auto script = Command(aIdx);
-        cmd.insert(cmd.end(), script.begin(), script.end());
-        auto proc = scripts::gPopen(cmd);
-        mRunning[aIdx] = proc;
-        scripts::gStartThread([this, proc] {
-            proc->Wait();
-            ReadAll();
-        });
-    } catch (const PyError &e) {
-        NLOG(mLog, ERROR, "Could not run script %s: %s", name.c_str(), e.what());
-    }
+    NLOG(mLog, INFO, "Running script %s", mFiles[At(aIdx)].c_str());
+    std::vector<std::string> cmd = {"systemd-cat", "-t", "nebscript-" + name};
+    auto script = Command(aIdx);
+    cmd.insert(cmd.end(), script.begin(), script.end());
+    auto proc = scripts::gPopen(cmd);
+    mRunning[aIdx] = proc;
+    scripts::gStartThread([this, proc] {
+        proc->Wait();
+        ReadAll();
+    });
 }
 
 int ScriptHandler::State(long long aIdx) {
     std::lock_guard<std::mutex> lock(mLock);
-    return aIdx < fileCount ? mStates[At(aIdx)] : scripts::kNoState;
+    return aIdx < mFileCount ? mStates[At(aIdx)] : scripts::kNoState;
 }
 
 void ScriptHandler::Refresh() {
@@ -225,7 +221,7 @@ void ScriptHandler::Refresh() {
 }
 
 void ScriptHandler::ReadAll() {
-    for (long long idx = 0; idx < fileCount; ++idx) {
+    for (long long idx = 0; idx < mFileCount; ++idx) {
         if (!mHasStatus[static_cast<size_t>(idx)]) continue;
         int s = ReadStatus(idx);
         std::lock_guard<std::mutex> lock(mLock);

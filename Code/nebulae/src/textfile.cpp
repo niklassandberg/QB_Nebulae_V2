@@ -19,7 +19,7 @@ namespace {
 const std::string kBom = "\xef\xbb\xbf";
 
 // Length of the UTF-8 sequence at data[i], 0 when it is not valid: the same
-// bytes Python's strict decoder rejects (overlong forms, surrogates, > U+10FFFF).
+// bytes a strict decoder rejects (overlong forms, surrogates, > U+10FFFF).
 size_t Utf8Length(const std::string &aData, size_t aI) {
     auto at = [&](size_t aK) { return static_cast<unsigned char>(aData[aK]); };
     unsigned char c = at(aI);
@@ -40,7 +40,7 @@ size_t Utf8Length(const std::string &aData, size_t aI) {
         return 0;
     }
     if (aI + n > aData.size()) {
-        // Python reports a truncated sequence at its first byte as well.
+        // A truncated sequence is reported at its first byte too.
         return 0;
     }
     if (at(aI + 1) < lo || at(aI + 1) > hi) return 0;
@@ -49,20 +49,20 @@ size_t Utf8Length(const std::string &aData, size_t aI) {
     return n;
 }
 
-PyError OsError(int aErr, const std::string &aPath) {
-    const char *type = aErr == ENOENT ? "FileNotFoundError"
-                       : (aErr == EACCES || aErr == EPERM) ? "PermissionError"
-                       : aErr == EISDIR ? "IsADirectoryError"
-                                       : "OSError";
-    return PyError(type, aPath + ": " + std::strerror(aErr));
+std::nullopt_t Fail(ReadError *aError, int aCode, const std::string &aText) {
+    if (aError) *aError = {aCode, aText};
+    return std::nullopt;
 }
 }  // namespace
 
-std::string Decode(const std::string &aData, const std::string &aPath) {
+std::optional<std::string> Decode(const std::string &aData, const std::string &aPath, ReadError *aError) {
     size_t skip = aData.compare(0, kBom.size(), kBom) == 0 ? kBom.size() : 0;
     for (size_t i = skip; i < aData.size();) {
         size_t n = Utf8Length(aData, i);
-        if (n == 0) fatal::BadFile(aPath, i);
+        if (n == 0) {
+            fatal::BadFile(aPath, i);
+            return Fail(aError, EILSEQ, aPath + " is not UTF-8 (byte " + std::to_string(i) + ")");
+        }
         i += n;
     }
     std::string text;
@@ -78,9 +78,9 @@ std::string Decode(const std::string &aData, const std::string &aPath) {
     return text;
 }
 
-std::string Read(const std::string &aPath) {
+std::optional<std::string> Read(const std::string &aPath, ReadError *aError) {
     int fd = ::open(aPath.c_str(), O_RDONLY);
-    if (fd < 0) throw OsError(errno, aPath);
+    if (fd < 0) return Fail(aError, errno, aPath + ": " + std::strerror(errno));
     std::string data;
     char buf[65536];
     while (true) {
@@ -88,17 +88,19 @@ std::string Read(const std::string &aPath) {
         if (n < 0) {
             int err = errno;
             ::close(fd);
-            throw OsError(err, aPath);
+            return Fail(aError, err, aPath + ": " + std::strerror(err));
         }
         if (n == 0) break;
         data.append(buf, static_cast<size_t>(n));
     }
     ::close(fd);
-    return Decode(data, aPath);
+    return Decode(data, aPath, aError);
 }
 
-std::vector<std::string> Lines(const std::string &aPath) {
-    std::string text = Read(aPath);
+std::optional<std::vector<std::string>> Lines(const std::string &aPath, ReadError *aError) {
+    auto read = Read(aPath, aError);
+    if (!read) return std::nullopt;
+    const std::string &text = *read;
     std::vector<std::string> out;
     size_t start = 0;
     while (start < text.size()) {
@@ -111,11 +113,6 @@ std::vector<std::string> Lines(const std::string &aPath) {
         start = nl + 1;
     }
     return out;
-}
-
-bool IsOsError(const std::string &aType) {
-    return aType == "OSError" || aType == "FileNotFoundError" || aType == "PermissionError" ||
-           aType == "IsADirectoryError" || aType == "BadTextFile";
 }
 
 bool WriteAtomic(const std::string &aPath, const std::string &aText, std::string &aError) {

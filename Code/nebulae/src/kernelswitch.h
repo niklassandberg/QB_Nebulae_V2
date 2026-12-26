@@ -1,4 +1,4 @@
-// kernelswitch.py: "kernel,rt|normal|any" in an instrument restarts the Pi
+// "kernel,rt|normal|any" in an instrument restarts the Pi
 // into that kernel. The switch owns one block at the end of gBootFile:
 // [all] / kRtComment / kRtArm64 / kRtLine. gMarker (wanted kernel + boot id)
 // stops a restart loop. If the RT kernel does not boot: remove kRtLine from

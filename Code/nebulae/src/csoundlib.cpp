@@ -91,7 +91,7 @@ void CsoundLib::Stop() {
 }
 
 void CsoundLib::Perform() {
-    if (onPerformanceThread) onPerformanceThread();
+    if (mOnPerformanceThread) mOnPerformanceThread();
     int n = 0;
     while (!mStop && mPerformKsmps(mCsound) == 0)
         if (++n % 64 == 0) PumpMessages();
@@ -118,7 +118,7 @@ void CsoundLib::SetControlChannel(const std::string &aName, double aValue) {
     if (mCsound) mSetControlChannel(mCsound, aName.c_str(), aValue);
 }
 
-std::vector<double> CsoundLib::table(int aNumber) {
+std::vector<double> CsoundLib::Table(int aNumber) {
     double *t = nullptr;
     int n = mCsound ? mGetTable(mCsound, &t, aNumber) : -1;
     if (n <= 0 || !t) return {};

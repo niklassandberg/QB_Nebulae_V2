@@ -1,4 +1,4 @@
-// nconfig.py: ./nebulae.opt read with Python's configparser rules (sections,
+// ./nebulae.opt read as an INI file (sections,
 // "key = value" or "key: value", keys lowercased, # and ; comment lines,
 // indented continuation lines, %(name)s interpolation).
 #pragma once

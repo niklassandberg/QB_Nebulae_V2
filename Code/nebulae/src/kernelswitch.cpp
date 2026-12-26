@@ -23,7 +23,9 @@ namespace kernelswitch {
 std::string gBootFile = "/boot/nebulae-image.txt";
 const std::string kRtImage = "kernel8-nebulae-rt.img";
 const std::string kRtLine = "kernel=" + kRtImage;
-const std::string kRtComment = "# real-time kernel, set and removed by Nebulae (kernelswitch.py)";
+const std::string kRtComment = "# real-time kernel, set and removed by Nebulae";
+// The same line as the Python Nebulae wrote it: still recognised.
+const std::string kOldRtComment = "# real-time kernel, set and removed by Nebulae (kernelswitch.py)";
 const std::string kRtArm64 = "arm_64bit=1";
 std::string gMarker = "/home/alarm/QB_Nebulae_V2/Code/config/kernel_switch.txt";
 
@@ -36,26 +38,21 @@ utsname Uname() {
 }
 
 std::string BootId() {
-    try {
-        return Strip(textfile::Read("/proc/sys/kernel/random/boot_id"));
-    } catch (const PyError &) {
-        return "";
-    }
+    auto id = textfile::Read("/proc/sys/kernel/random/boot_id");
+    return id ? Strip(*id) : "";
 }
 
 // (target, boot_id)
 std::pair<std::optional<std::string>, std::optional<std::string>> ReadMarker() {
     std::optional<std::string> target, boot;
-    try {
-        for (auto &line : textfile::Lines(gMarker)) {
-            size_t comma = line.find(',');
-            if (comma == std::string::npos) continue;
-            std::string key = Strip(line).substr(0, comma), value = Strip(line).substr(comma + 1);
-            if (key == "target") target = value;
-            if (key == "boot_id") boot = value;
-        }
-    } catch (const PyError &) {
-        return {std::nullopt, std::nullopt};
+    auto lines = textfile::Lines(gMarker);
+    if (!lines) return {std::nullopt, std::nullopt};
+    for (auto &line : *lines) {
+        size_t comma = line.find(',');
+        if (comma == std::string::npos) continue;
+        std::string key = Strip(line).substr(0, comma), value = Strip(line).substr(comma + 1);
+        if (key == "target") target = value;
+        if (key == "boot_id") boot = value;
     }
     return {target, boot};
 }
@@ -67,31 +64,37 @@ void FsyncPath(const std::string &aPath, int aFlags) {
     ::close(fd);
 }
 
-void SafeWrite(const std::string &aPath, const std::string &aText) {
+// False and aError when it could not be written.
+bool SafeWrite(const std::string &aPath, const std::string &aText, std::string &aError) {
     std::string err;
-    if (!textfile::WriteAtomic(aPath, aText, err)) throw PyError("OSError", "cannot write " + aPath + ": " + err);
+    if (textfile::WriteAtomic(aPath, aText, err)) return true;
+    aError = "cannot write " + aPath + ": " + err;
+    return false;
 }
 
-void WriteMarker(const std::optional<std::string> &aTarget) {
+bool WriteMarker(const std::optional<std::string> &aTarget, std::string &aError) {
     MountFs("rw");
-    try {
-        if (!aTarget) {
-            std::error_code ec;
-            fs::remove(gMarker, ec);
-        } else {
-            SafeWrite(gMarker, "target," + *aTarget + "\nboot_id," + BootId() + "\n");
-        }
-    } catch (...) {
-        MountFs("ro");
-        throw;
+    bool ok = true;
+    if (!aTarget) {
+        std::error_code ec;
+        fs::remove(gMarker, ec);
+    } else {
+        ok = SafeWrite(gMarker, "target," + *aTarget + "\nboot_id," + BootId() + "\n", aError);
     }
     MountFs("ro");
+    return ok;
 }
 
-void SetBootLine(bool aRt) {
+bool SetBootLine(bool aRt, std::string &aError) {
     std::vector<std::string> lines;
-    try {
-        std::string text = textfile::Read(gBootFile);
+    textfile::ReadError error;
+    auto read = textfile::Read(gBootFile, &error);
+    if (!read && error.code != ENOENT) {
+        aError = error.text;
+        return false;
+    }
+    if (read) {
+        const std::string &text = *read;
         size_t pos = 0;
         while (pos < text.size()) {
             size_t end = text.find_first_of("\r\n", pos);
@@ -101,15 +104,13 @@ void SetBootLine(bool aRt) {
             if (pos < text.size() && text[pos] == '\r') ++pos;
             if (pos < text.size() && text[pos] == '\n') ++pos;
         }
-    } catch (const PyError &e) {
-        if (e.type != "FileNotFoundError") throw;
     }
     std::vector<std::string> kept;
     size_t i = 0;
     while (i < lines.size()) {
         std::string line = Strip(lines[i]);
         ++i;
-        if (line == kRtComment) {
+        if (line == kRtComment || line == kOldRtComment) {
             if (!kept.empty() && Strip(kept.back()) == "[all]") kept.pop_back();
             if (i < lines.size() && Strip(lines[i]) == kRtArm64) ++i;
         } else if (line != kRtLine) {
@@ -119,7 +120,7 @@ void SetBootLine(bool aRt) {
     if (aRt) kept.insert(kept.end(), {"[all]", kRtComment, kRtArm64, kRtLine});
     std::string text;
     for (size_t k = 0; k < kept.size(); ++k) text += (k ? "\n" : "") + kept[k];
-    SafeWrite(gBootFile, text + "\n");
+    return SafeWrite(gBootFile, text + "\n", aError);
 }
 
 }  // namespace
@@ -157,38 +158,36 @@ std::string KernelSwitch::Wanted(const std::string &aInstr, const NebConfig &aCo
 
 bool KernelSwitch::SwitchFor(const std::string &aInstr, const NebConfig &aConfig) {
     using namespace kernelswitch;
-    try {
-        std::string want = Wanted(aInstr, aConfig);
-        bool onRt = RunningRt();
-        auto [target, boot] = ReadMarker();
-        std::string release = Uname().release;
-        if (want == "any" || (want == "rt") == onRt) {
-            if (want != "any") NLOG(mLog, INFO, "%s wants the %s kernel: already running", aInstr.c_str(), want.c_str());
-            if (target) WriteMarker(std::nullopt);
-            return false;
-        }
-        if (want == "rt" && !RtInstalled()) {
-            NLOG(mLog, WARNING,
-                 "%s wants the RT kernel, but /boot/%s or its modules are missing: plays on the running kernel",
-                 aInstr.c_str(), kRtImage.c_str());
-            return false;
-        }
-        if (target == want && boot != BootId()) {
-            NLOG(mLog, ERROR,
-                 "%s wants the %s kernel, but the restart for it did not switch (running %s): not tried again",
-                 aInstr.c_str(), want.c_str(), release.c_str());
-            return false;
-        }
-        NLOG(mLog, INFO, "%s wants the %s kernel (running %s): restarting the Pi", aInstr.c_str(), want.c_str(),
-             release.c_str());
-        SetBootLine(want == "rt");
-        WriteMarker(want);
-        std::system("systemctl reboot &");
-        return true;
-    } catch (const std::exception &e) {
-        NLOG(mLog, ERROR, "Kernel switch for %s failed: %s", aInstr.c_str(), e.what());
+    std::string error;
+    std::string want = Wanted(aInstr, aConfig);
+    bool onRt = RunningRt();
+    auto [target, boot] = ReadMarker();
+    std::string release = Uname().release;
+    if (want == "any" || (want == "rt") == onRt) {
+        if (want != "any") NLOG(mLog, INFO, "%s wants the %s kernel: already running", aInstr.c_str(), want.c_str());
+        if (target) WriteMarker(std::nullopt, error);
         return false;
     }
+    if (want == "rt" && !RtInstalled()) {
+        NLOG(mLog, WARNING,
+             "%s wants the RT kernel, but /boot/%s or its modules are missing: plays on the running kernel",
+             aInstr.c_str(), kRtImage.c_str());
+        return false;
+    }
+    if (target == want && boot != BootId()) {
+        NLOG(mLog, ERROR,
+             "%s wants the %s kernel, but the restart for it did not switch (running %s): not tried again",
+             aInstr.c_str(), want.c_str(), release.c_str());
+        return false;
+    }
+    NLOG(mLog, INFO, "%s wants the %s kernel (running %s): restarting the Pi", aInstr.c_str(), want.c_str(),
+         release.c_str());
+    if (!SetBootLine(want == "rt", error) || !WriteMarker(want, error)) {
+        NLOG(mLog, ERROR, "Kernel switch for %s failed: %s", aInstr.c_str(), error.c_str());
+        return false;
+    }
+    std::system("systemctl reboot &");
+    return true;
 }
 
 }  // namespace neb

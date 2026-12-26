@@ -22,20 +22,20 @@ static Logger &CalLog() {
 }
 
 void CalibrationCollector::Collect(const std::string &aPath) {
-    ControlHandler ch(nullptr, 0, nullptr, "a_granularlooper", "instr", env);
+    ControlHandler ch(nullptr, 0, nullptr, "a_granularlooper", "instr", mEnv);
     ch.UpdateAll();
     const int numSamps = 4096;
     const char *const names[] = {"start", "size", "density", "overlap", "blend", "window", "speed", "pitch"};
     std::map<std::string, double> avgs;
     for (int i = 0; i < numSamps; ++i) {
         ch.UpdateAll();
-        for (auto *name : names) avgs[name] += *ch.channelByName.at(name)->GetRawCvValue();
+        for (auto *name : names) avgs[name] += *ch.mChannelByName.at(name)->GetRawCvValue();
     }
-    if (!mountfs.empty()) std::system((mountfs + " rw").c_str());
+    if (!mMountfs.empty()) std::system((mMountfs + " rw").c_str());
     std::string text, err;
     for (auto *name : names) text += std::string(name) + "," + NumText(avgs[name] / numSamps) + ",\n";
     if (!textfile::WriteAtomic(aPath, text, err)) NLOG(CalLog(), ERROR, "Could not write %s: %s", aPath.c_str(), err.c_str());
-    if (!mountfs.empty()) std::system((mountfs + " ro").c_str());
+    if (!mMountfs.empty()) std::system((mMountfs + " ro").c_str());
 }
 
 namespace {
@@ -48,13 +48,13 @@ void KillBootLeds() {
 }  // namespace
 
 void CheckCalibration(const std::string &aArg) {
-    Switch pitch_click(22);
-    pitch_click.Update();
-    bool held = pitch_click.State();
+    Switch pitchClick(22);
+    pitchClick.Update();
+    bool held = pitchClick.State();
     if (held || aArg == "force" || aArg == "only") {
         KillBootLeds();
         std::puts("Launching LED program");
-        nebio::led_animation("calibration", "cycle");
+        nebio::LedAnimation("calibration", "cycle");
         std::puts("Calibration commencing");
         CalibrationCollector().Collect(gCalibrationPath);
     }
@@ -69,7 +69,7 @@ void CheckCalibration(const std::string &aArg) {
     } else {
         std::puts("Skipping Calibration");
     }
-    nebio::led_animation_stop();
+    nebio::LedAnimationStop();
     KillBootLeds();
 }
 

@@ -1,4 +1,4 @@
-// classlogger.py: log lines to stderr (the journal), "<N>" journal priority
+// Log lines to stderr (the journal), "<N>" journal priority
 // prefix on every line when stderr is not a terminal. Level: NEB_LOG_LEVEL,
 // else log_level from configsettings.
 #pragma once

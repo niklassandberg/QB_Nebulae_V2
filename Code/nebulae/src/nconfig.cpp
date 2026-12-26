@@ -16,13 +16,10 @@ std::string Lower(std::string aS) {
 }  // namespace
 
 NConfig::NConfig(const std::string &aPath) {
-    std::string text;
-    try {
-        text = textfile::Read(aPath);
-    } catch (const PyError &e) {
-        if (!textfile::IsOsError(e.type)) throw;
-        return;  // configparser.read() skips a file it cannot open
-    }
+    // A file that cannot be read gives no values.
+    auto read = textfile::Read(aPath);
+    if (!read) return;
+    const std::string &text = *read;
     // As configparser: a malformed file gives no values at all.
     auto fail = [&](const char *aType, const std::string &aWhat) {
         mError = std::string(aType) + ": " + aWhat;

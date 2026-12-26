@@ -1,4 +1,4 @@
-// conductor.py: the Csound orchestra and score of an instrument: its .instr
+// The Csound orchestra and score of an instrument: its .instr
 // body behind Nebulae's channels, one table per audio file.
 #pragma once
 
@@ -16,19 +16,19 @@ extern const char *const kOrcHeader;
 
 class Conductor {
 public:
-    // config: the instrument's nebconfig block (read once by nebulae.py).
+    // config: the instrument's nebconfig block (Nebulae reads it once per start).
     void GenerateOrc(const std::string &aInstr, const std::string &aInstrBank, const NebConfig &aConfig);
-    long long NumFiles() const { return filehandler->NumFiles(); }
+    long long NumFiles() const { return mFilehandler->NumFiles(); }
     ConfigBlock GetConfigBlock() const { return mConfig->AsConfigBlock(); }
     void RefreshFileHandler();
 
-    std::string source = "instr";
-    std::string instr = "granular_test";
-    std::string dir = "/home/alarm/audio/";
+    std::string mSource = "instr";
+    std::string mInstr = "granular_test";
+    std::string mDir = "/home/alarm/audio/";
     // The generated csd, for reading it later.
-    std::string logPath = "/home/alarm/QB_Nebulae_V2/Code/log/formattedcsd.txt";
-    std::string preamble, orcheader, arrayinitlines, curOrc, curSco;
-    std::unique_ptr<FileHandler> filehandler;
+    std::string mLogPath = "/home/alarm/QB_Nebulae_V2/Code/log/formattedcsd.txt";
+    std::string mPreamble, mOrcheader, mArrayinitlines, mCurOrc, mCurSco;
+    std::unique_ptr<FileHandler> mFilehandler;
 
 private:
     std::optional<NebConfig> mConfig;

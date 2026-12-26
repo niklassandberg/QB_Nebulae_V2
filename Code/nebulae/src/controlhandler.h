@@ -1,4 +1,4 @@
-// controlhandler.py: all ControlChannels of an instrument, the modes (normal,
+// All ControlChannels of an instrument, the modes (normal,
 // secondary controls, instr selector) and the Csound bank's main-loop pass.
 #pragma once
 
@@ -20,6 +20,15 @@
 #include "wavewriter.h"
 
 namespace neb {
+
+// The modes of the controls: the Csound instrument's, an engine's (SC, Pd, a
+// program), the secondary controls, the instr selector.
+enum class ControlMode { Normal, Secondary, InstrSelector, SuperCollider, PureData, Programs };
+// As in the log lines and the tests' traces: "normal", "secondary controls", ...
+const char *ModeName(ControlMode aMode);
+inline bool IsEngineMode(ControlMode aMode) {
+    return aMode == ControlMode::SuperCollider || aMode == ControlMode::PureData || aMode == ControlMode::Programs;
+}
 
 extern const std::vector<std::string> kDigitalControls;
 
@@ -62,21 +71,21 @@ public:
     void UpdateChannel(std::string_view aName) { Channel(aName).Update(); }
     void UpdateAltChannel(std::string_view aName) { AltChannel(aName).Update(); }
 
-    long long GetInstrSelIdx() const { return instrSelIdx; }
-    std::string GetInstrSelBank() const { return instrSelBank; }
-    long long GetInstrSelOffset() const { return instrSelOffset; }
-    void SetInstrSelIdx(long long aIdx) { instrSelIdx = aIdx; }
-    void SetInstrSelBank(const std::string &aBank) { instrSelBank = aBank; }
-    void SetInstrSelOffset(long long aOffset) { instrSelOffset = aOffset; }
-    void SetInstrSelNumFiles(long long aNumfiles) { instrSelNumfiles = aNumfiles; }
-    void SetCurrentInstr(const std::string &aName) { currentInstr = aName; }
-    const std::string &Mode() const { return controlMode; }
+    long long GetInstrSelIdx() const { return mInstrSelIdx; }
+    std::string GetInstrSelBank() const { return mInstrSelBank; }
+    long long GetInstrSelOffset() const { return mInstrSelOffset; }
+    void SetInstrSelIdx(long long aIdx) { mInstrSelIdx = aIdx; }
+    void SetInstrSelBank(const std::string &aBank) { mInstrSelBank = aBank; }
+    void SetInstrSelOffset(long long aOffset) { mInstrSelOffset = aOffset; }
+    void SetInstrSelNumFiles(long long aNumfiles) { mInstrSelNumfiles = aNumfiles; }
+    void SetCurrentInstr(const std::string &aName) { mCurrentInstr = aName; }
+    ControlMode Mode() const { return mControlMode; }
 
     virtual void CloseSockets() {}
     virtual void EnterNormalMode();
     // The mode of an engine outside Csound (puredata, supercollider,
     // programs): Csound muted, the secondary controls back, values saved.
-    virtual void EnterEngineMode(const std::string &aMode);
+    virtual void EnterEngineMode(ControlMode aMode);
     // Everything of the instrument, at every mode change and before a
     // restart: subclasses add theirs (pages, the engine's own values).
     virtual void SaveInstrument();
@@ -102,7 +111,7 @@ public:
     // Each pass, before the channels: the stack from the buttons, its buttons
     // hidden from their normal job, first buttons' presses given back.
     void UpdateButtonCombo();
-    bool GetEndOfLoopState() const { return eolState; }
+    bool GetEndOfLoopState() const { return mEolState; }
     void HandleEndOfLoop();
     void HandleRecordStatus();
     bool GetEditFunctionFlag(std::string_view aName) const;
@@ -118,31 +127,32 @@ public:
     void PrintAllControlsVerbose();
     void WriteBufferToAudioFile();
 
-    ControlChannel &Channel(std::string_view aName);       // PyError KeyError
-    ControlChannel &AltChannel(std::string_view aName);    // PyError KeyError
-    ControlChannel &InstrChannel(std::string_view aName);  // PyError KeyError
+    // An unknown name: NEB_ASSERT.
+    ControlChannel &Channel(std::string_view aName);
+    ControlChannel &AltChannel(std::string_view aName);
+    ControlChannel &InstrChannel(std::string_view aName);
 
-    std::vector<ControlChannel *> channels, altchannels, instrSelControls;
+    std::vector<ControlChannel *> mChannels, mAltchannels, mInstrSelControls;
     // std::less<>: a name given as text is found without a std::string made of it.
-    std::map<std::string, ControlChannel *, std::less<>> channelByName, altChannelByName, instrChannelByName;
-    std::map<std::string, std::vector<std::string>> defaultConfig;
-    std::map<std::string, bool, std::less<>> editFunctionFlag;
+    std::map<std::string, ControlChannel *, std::less<>> mChannelByName, mAltChannelByName, mInstrChannelByName;
+    std::map<std::string, std::vector<std::string>> mDefaultConfig;
+    std::map<std::string, bool, std::less<>> mEditFunctionFlag;
 
-    std::string controlMode = "normal", prevControlMode = "normal";
-    std::string currentInstr, currentBank;
-    long long now;  // ms, set by CountUpdateAll()
-    long long updateAllCount = 0, updateAllLogCount = 0, updateAllLogTime;
-    double inTicks = kInputLevel0Db;
-    std::optional<double> appliedInTicks;
-    double staticFileIdx = 0;
-    bool prepModeChange = false;
-    long long prepModeChangeTime;
-    long long instrSelIdx = 0, instrSelOffset = 0, instrSelNumfiles = 5;
-    std::string instrSelBank = "instr";
-    bool eolState = false;
+    ControlMode mControlMode = ControlMode::Normal, mPrevControlMode = ControlMode::Normal;
+    std::string mCurrentInstr, mCurrentBank;
+    long long mNow;  // ms, set by CountUpdateAll()
+    long long mUpdateAllCount = 0, mUpdateAllLogCount = 0, mUpdateAllLogTime;
+    double mInTicks = kInputLevel0Db;
+    std::optional<double> mAppliedInTicks;
+    double mStaticFileIdx = 0;
+    bool mPrepModeChange = false;
+    long long mPrepModeChangeTime;
+    long long mInstrSelIdx = 0, mInstrSelOffset = 0, mInstrSelNumfiles = 5;
+    std::string mInstrSelBank = "instr";
+    bool mEolState = false;
     CommChannel &EolComm() { return *mEolComm; }
     CommChannel &SizeStatusComm() { return *mSizeStatusComm; }
-    std::atomic<bool> writingBuffer{false}, bufferFailure{false};
+    std::atomic<bool> mWritingBuffer{false}, mBufferFailure{false};
 
 protected:
     void PopulateDefaultConfig();

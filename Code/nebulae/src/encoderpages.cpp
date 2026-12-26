@@ -96,22 +96,22 @@ double Pulse(double aNowMs) {
 
 EncoderPages::EncoderPages(std::string aEncoder, std::vector<Page *> aPages, std::optional<std::string> aTarget,
                            std::optional<Colour> aHold)
-    : encoder(std::move(aEncoder)), pages(std::move(aPages)), hold(aHold) {
+    : mEncoder(std::move(aEncoder)), mPages(std::move(aPages)), mHold(aHold) {
     if (aTarget) {
         for (auto &n : Names())
-            if (n == *aTarget) cvTarget = aTarget;
+            if (n == *aTarget) mCvTarget = aTarget;
     }
 }
 
 std::vector<std::string> EncoderPages::Names() const {
     std::vector<std::string> out;
-    for (auto *p : pages) out.push_back(p->name);
+    for (auto *p : mPages) out.push_back(p->name);
     return out;
 }
 
 Page &EncoderPages::CurrentPage() {
-    NEB_ASSERT(current < pages.size(), "page %zu of %zu", current, pages.size());
-    return *pages[current];
+    NEB_ASSERT(mCurrent < mPages.size(), "page %zu of %zu", mCurrent, mPages.size());
+    return *mPages[mCurrent];
 }
 
 void EncoderPages::Step(double aSteps) { Move(aSteps * CurrentPage().step); }
@@ -122,32 +122,32 @@ void EncoderPages::Move(double aAmount) {
 }
 
 void EncoderPages::NextPage() {
-    NEB_ASSERT(!pages.empty(), "%s: no pages", encoder.c_str());
-    current = (current + 1) % pages.size();
+    NEB_ASSERT(!mPages.empty(), "%s: no pages", mEncoder.c_str());
+    mCurrent = (mCurrent + 1) % mPages.size();
 }
 
 void EncoderPages::SetCandidate(bool aOn) {
     if (aOn) {
-        candidate = CurrentPage().name;
+        mCandidate = CurrentPage().name;
     } else {
         const std::string &shown = CurrentPage().name;
-        if (candidate && *candidate == shown) candidate.reset();
+        if (mCandidate && *mCandidate == shown) mCandidate.reset();
     }
 }
 
 bool EncoderPages::CandidateShown() {
     const std::string &shown = CurrentPage().name;
-    return candidate && *candidate == shown;
+    return mCandidate && *mCandidate == shown;
 }
 
 bool EncoderPages::CommitCandidate() {
-    bool changed = candidate != cvTarget;
-    cvTarget = candidate;
+    bool changed = mCandidate != mCvTarget;
+    mCvTarget = mCandidate;
     return changed;
 }
 
 double EncoderPages::WithCv(const Page &aP, double aCv) const {
-    return Clamp01((cvTarget && aP.name == *cvTarget) ? aP.value + aCv : aP.value);
+    return Clamp01((mCvTarget && aP.name == *mCvTarget) ? aP.value + aCv : aP.value);
 }
 
 std::vector<std::pair<std::string, double>> EncoderPages::Outputs(double aCv) const {
@@ -157,21 +157,16 @@ std::vector<std::pair<std::string, double>> EncoderPages::Outputs(double aCv) co
 }
 
 Colour EncoderPages::PageColour(long long aIndex) const {
-    if (hold && aIndex == 0) return *hold;
+    if (mHold && aIndex == 0) return *mHold;
     long long k = aIndex % 5;
     if (k < 0) k += 5;
     return kPageColours[k];
 }
 
 void PageState::Load(const EncoderMap &aEncoders) {
-    std::string text;
-    try {
-        text = textfile::Read(path);
-    } catch (const PyError &e) {
-        if (!textfile::IsOsError(e.type)) throw;
-        return;
-    }
-    for (const std::string &line : Splitlines(text)) {
+    auto text = textfile::Read(mPath);
+    if (!text) return;
+    for (const std::string &line : Splitlines(*text)) {
         std::vector<std::string> parts = Split(Strip(line), ',');
         if (parts.size() < 3) continue;
         auto *pages = const_cast<EncoderPages *>(Find(aEncoders, parts[1]));
@@ -180,24 +175,24 @@ void PageState::Load(const EncoderMap &aEncoders) {
         auto at = std::find(names.begin(), names.end(), parts[2]);
         if (parts[0] == "value" && parts.size() == 4 && at != names.end()) {
             auto v = ParseDouble(parts[3]);
-            if (v) pages->pages[at - names.begin()]->value = Clamp01(*v);
+            if (v) pages->mPages[at - names.begin()]->value = Clamp01(*v);
         } else if (parts[0] == "cv") {
             if (parts[2] == "none")
-                pages->cvTarget.reset();
+                pages->mCvTarget.reset();
             else if (at != names.end())
-                pages->cvTarget = parts[2];
+                pages->mCvTarget = parts[2];
         }
     }
 }
 
 void PageState::SaveIfDue(double aNow, const EncoderMap &aEncoders) {
-    if (!dirtyTime || aNow - *dirtyTime < kSaveDelayMs) return;
-    dirtyTime.reset();
+    if (!mDirtyTime || aNow - *mDirtyTime < kSaveDelayMs) return;
+    mDirtyTime.reset();
     Save(aEncoders);
 }
 
-static bool Makedirs(const std::string &aDir) {
-    if (aDir.empty()) return false;  // os.makedirs("") raises
+static bool MakeFolders(const std::string &aDir) {
+    if (aDir.empty()) return false;
     std::string partial;
     for (size_t i = 0; i <= aDir.size(); ++i) {
         if (i == aDir.size() || aDir[i] == '/') {
@@ -211,22 +206,23 @@ static bool Makedirs(const std::string &aDir) {
 void PageState::Save(const EncoderMap &aEncoders) {
     std::string text;
     for (auto &kv : aEncoders) {
-        for (auto *p : kv.second->pages) {
+        for (auto *p : kv.second->mPages) {
             text += "value," + kv.first + "," + p->name + "," + NumText(RoundDecimals<4>(p->value)) + "\n";
         }
-        const auto &t = kv.second->cvTarget;
+        const auto &t = kv.second->mCvTarget;
         text += "cv," + kv.first + "," + (t && !t->empty() ? *t : std::string("none")) + "\n";
     }
-    if (text.empty()) text = "\n";  // "\n".join([]) + "\n"
-    size_t slash = path.find_last_of('/');
-    std::string dir = slash == std::string::npos ? "" : path.substr(0, slash);
+    // A file without lines still has its line end.
+    if (text.empty()) text = "\n";
+    size_t slash = mPath.find_last_of('/');
+    std::string dir = slash == std::string::npos ? "" : mPath.substr(0, slash);
     std::string err;
-    if (!Makedirs(dir)) {
-        NLOG(mLog, ERROR, "Could not save %s: %s", path.c_str(), "makedirs");
+    if (!MakeFolders(dir)) {
+        NLOG(mLog, ERROR, "Could not save %s: its folder cannot be made", mPath.c_str());
         return;
     }
-    if (!textfile::WriteAtomic(path, text, err)) {
-        NLOG(mLog, ERROR, "Could not save %s: %s", path.c_str(), err.c_str());
+    if (!textfile::WriteAtomic(mPath, text, err)) {
+        NLOG(mLog, ERROR, "Could not save %s: %s", mPath.c_str(), err.c_str());
     }
 }
 

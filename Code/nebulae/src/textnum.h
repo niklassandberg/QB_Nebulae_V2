@@ -3,16 +3,9 @@
 #pragma once
 
 #include <optional>
-#include <stdexcept>
 #include <string>
 
 namespace neb {
-
-// Errors with a type name, so a trace shows which error it was.
-struct PyError : std::runtime_error {
-    std::string type;
-    PyError(const std::string &aT, const std::string &aMsg) : std::runtime_error(aMsg), type(aT) {}
-};
 
 // A number in one form: whole numbers without a point (0, 23), others in the
 // shortest form that reads back to the same double (0.625).

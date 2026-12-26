@@ -57,17 +57,17 @@ gipeak[] init 100
 
 void Conductor::GenerateOrc(const std::string &aInstr, const std::string &aInstrBank, const NebConfig &aConfig) {
     RefreshFileHandler();
-    instr = aInstr;
-    orcheader = kOrcHeader;
-    source = aInstrBank;
+    mInstr = aInstr;
+    mOrcheader = kOrcHeader;
+    mSource = aInstrBank;
     mConfig = aConfig;
-    preamble = "ksmps = " + mConfig->Value("ksmps", "128") + "\n";
-    preamble += "sr = " + mConfig->Value("sr", "48000") + "\n";
+    mPreamble = "ksmps = " + mConfig->Value("ksmps", "128") + "\n";
+    mPreamble += "sr = " + mConfig->Value("sr", "48000") + "\n";
     // The longest possible score, i1 running all of it.
     std::string isco = std::string("f 0 2147483641\n") + "i1 1 -10\n";
     std::string fsco, init = "\n";
-    for (size_t i = 0; i < filehandler->files.size(); ++i) {
-        const std::string &f = filehandler->files[i];
+    for (size_t i = 0; i < mFilehandler->mFiles.size(); ++i) {
+        const std::string &f = mFilehandler->mFiles[i];
         std::string n = std::to_string(i);
         fsco += "f " + std::to_string(400 + i) + " 0 0 1 \"" + f + "\" 0 0 1\n";
         init += "gSname[" + n + "] = \"" + f + "\"\n";
@@ -77,26 +77,26 @@ void Conductor::GenerateOrc(const std::string &aInstr, const std::string &aInstr
         init += "gipeak[" + n + "] filepeak \"" + f + "\"\n";
     }
     init += "ginumfiles init " + std::to_string(NumFiles()) + "\n";
-    arrayinitlines = init;
-    curOrc = preamble + orcheader + arrayinitlines + mConfig->body;
-    curSco = isco + fsco;
+    mArrayinitlines = init;
+    mCurOrc = mPreamble + mOrcheader + mArrayinitlines + mConfig->mBody;
+    mCurSco = isco + fsco;
 
     if (gRemountFs) std::system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw");
     std::error_code ec;
-    auto logDir = std::filesystem::path(logPath).parent_path();
+    auto logDir = std::filesystem::path(mLogPath).parent_path();
     if (!std::filesystem::is_directory(logDir, ec)) std::filesystem::create_directories(logDir, ec);
-    std::ofstream f(logPath, std::ios::trunc);
+    std::ofstream f(mLogPath, std::ios::trunc);
     if (!f) {
         std::puts("Could not write log of current csd");
         return;
     }
-    f << "Beginning of generated CSOUND Score/Orchestra" << curSco << curOrc << "End of generated CSOUND Score/Orchestra";
+    f << "Beginning of generated CSOUND Score/Orchestra" << mCurSco << mCurOrc << "End of generated CSOUND Score/Orchestra";
     f.close();
     if (gRemountFs) std::system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh ro");
 }
 
 void Conductor::RefreshFileHandler() {
-    filehandler = std::make_unique<FileHandler>(dir, std::vector<std::string>{".wav", ".aif", ".aiff", ".flac"});
+    mFilehandler = std::make_unique<FileHandler>(mDir, std::vector<std::string>{".wav", ".aif", ".aiff", ".flac"});
 }
 
 }  // namespace neb

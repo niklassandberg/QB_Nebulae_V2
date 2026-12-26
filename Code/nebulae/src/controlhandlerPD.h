@@ -1,4 +1,4 @@
-// controlhandlerPD.py: the Pure Data bank, OSC on its port like a program; Pd
+// The Pure Data bank, OSC on its port like a program; Pd
 // is the engine, as sclang.
 #pragma once
 
@@ -12,7 +12,7 @@ class PDControlHandler : public EncoderControlHandler {
 public:
     using EncoderControlHandler::EncoderControlHandler;
 
-    std::string EngineMode() const override { return "puredata"; }
+    ControlMode EngineMode() const override { return ControlMode::PureData; }
     std::string EnginePrefix() const override { return "/pd"; }
 };
 

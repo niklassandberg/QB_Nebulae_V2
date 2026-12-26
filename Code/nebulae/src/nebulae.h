@@ -1,4 +1,4 @@
-// nebulae.py: the main program. Starts the instrument of a bank (Csound in
+// The main program. Starts the instrument of a bank (Csound in
 // this process, SuperCollider, Pd or a program in their own), runs the
 // handler and the UI, and starts the next one the instr selector chooses.
 // What only the machine knows (the Pi's JACK, ALSA, systemd and stick, or the
@@ -27,7 +27,7 @@ class NebulaeHost {
 public:
     virtual ~NebulaeHost() = default;
 
-    // Csound in this process: the options are nebulae.py's without the audio
+    // Csound in this process: its options without the audio
     // device, CsoundAudioOptions() adds those.
     virtual std::vector<std::string> CsoundAudioOptions() = 0;
     // The same through JACK (config csound_jack); a host without JACK keeps its own.
@@ -36,7 +36,7 @@ public:
     virtual int ExtraBufferFrames() { return 0; }
     virtual bool StartCsound(const std::vector<std::string> &aOptions, const std::string &aOrc,
                              const std::string &aSco) = 0;
-    virtual Csound *csound() = 0;
+    virtual Csound *GetCsound() = 0;
     // The performance thread runs (pt.status() == 0).
     virtual bool CsoundPlaying() = 0;
     virtual void StopCsound() = 0;
@@ -65,9 +65,9 @@ public:
     // Csound opens the card itself.
     virtual void LeaveJack() {}
 
-    // logger.py: system data, CPU temperature and memory into the Pi's logs.
+    // System data, CPU temperature and memory into the Pi's logs.
     virtual void SpillBasicInfo() {}
-    // The Pi's stick (fileloader.py) and kernel switch.
+    // The Pi's stick (fileloader) and kernel switch.
     virtual void ReloadFiles() {}
     virtual void ReloadKeeping(const std::string &, const std::string &) {}
     virtual void SwitchKernel(const std::string &, const NebConfig &) {}
@@ -77,7 +77,8 @@ public:
     // The repository: Code/instr/a_granularlooper.instr when there is no instrument.
     virtual std::string FirmwareDir() { return "/home/alarm/QB_Nebulae_V2/"; }
     // The Pi remounts its file system writable around it.
-    virtual void WriteSystemFile(const std::string &aPath, const std::string &aText);
+    // False and aError when it could not be written.
+    virtual bool WriteSystemFile(const std::string &aPath, const std::string &aText, std::string &aError);
     // Before each start: where the audio files are.
     virtual void SetupConductor(Conductor &) {}
     virtual HandlerEnv MakeHandlerEnv() { return HandlerEnv(); }
@@ -102,7 +103,7 @@ public:
     ControlHandler *Handler() { return mCHandle.get(); }
     UserInterface *GetUserInterface() { return mUi.get(); }
 
-    std::string newBank, newInstr, currentInstr;
+    std::string mNewBank, mNewInstr, mCurrentInstr;
 
 private:
     std::pair<std::string, std::string> FirstInstrument();

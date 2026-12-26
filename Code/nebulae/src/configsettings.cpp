@@ -1,4 +1,5 @@
 #include "configsettings.h"
+#include "nebassert.h"
 
 #include "fastmath.h"
 
@@ -124,12 +125,9 @@ Request TakeRequest() {
     // for the next call instead of being removed unread.
     std::string taken = gRequestFile + ".taken", text, line;
     if (std::rename(gRequestFile.c_str(), taken.c_str()) != 0) return {};
-    try {
-        text = textfile::Read(taken);
-    } catch (const PyError &e) {
-        if (!textfile::IsOsError(e.type)) throw;
-        return {};
-    }
+    auto read = textfile::Read(taken);
+    if (!read) return {};
+    text = *read;
     if (std::remove(taken.c_str()) != 0) return {};
     std::map<std::string, std::string> values;
     std::istringstream lines(text);
@@ -166,15 +164,15 @@ ConfigSettings::~ConfigSettings() {
 void ConfigSettings::Load() {
     // No logging in here: the logger reads logLevel before it is set up.
     std::map<std::string, std::string> values;
-    try {
-        for (const std::string &line : textfile::Lines(gConfigFile)) {
+    textfile::ReadError error;
+    if (auto lines = textfile::Lines(gConfigFile, &error)) {
+        for (const std::string &line : *lines) {
             std::string s = Strip(line);
             size_t eq = s.find('=');
             if (eq != std::string::npos) values[Strip(s.substr(0, eq))] = Strip(s.substr(eq + 1));
         }
-    } catch (const PyError &e) {
-        if (!textfile::IsOsError(e.type)) throw;
-        if (e.type == "FileNotFoundError") std::ofstream create(gConfigFile, std::ios::app);
+    } else if (error.code == ENOENT) {
+        std::ofstream create(gConfigFile, std::ios::app);
     }
     auto get = [&](const std::string &aK) -> const std::string * {
         auto it = values.find(aK);
@@ -225,7 +223,7 @@ void ConfigSettings::ApplyAtStart() {
 }
 
 bool ConfigSettings::SetPowerRegulator(const std::string &aValue) {
-    if (!In(kPowerRegulator, aValue)) throw PyError("ValueError", "power_regulator off|yield|shell|nohlt");
+    NEB_ASSERT(In(kPowerRegulator, aValue), "power_regulator %s, not off|yield|shell|nohlt", aValue.c_str());
     {
         std::lock_guard<std::mutex> lock(mMutex);
         if (aValue == mPowerRegulator) return false;
@@ -309,7 +307,7 @@ void ConfigSettings::SetLedDim(double aValue) {
 
 void ConfigSettings::SetGateHoldoffMs(double aMsValue) {
     auto ms = HoldoffMs(aMsValue);
-    if (!ms) throw PyError("ValueError", "gate_holdoff_ms 0-100");
+    NEB_ASSERT(ms, "gate_holdoff_ms %g, not 0-100", aMsValue);
     {
         std::lock_guard<std::mutex> lock(mMutex);
         if (*ms == mGateHoldoffMs) return;
@@ -365,8 +363,8 @@ void ConfigSettings::Save() {
 
 // One thread: the scripts run in the order the settings were changed.
 void ConfigSettings::RunInBackground(ConfigJob aJob) {
-    if (runInBackgroundHook) {
-        runInBackgroundHook(aJob);
+    if (mRunInBackgroundHook) {
+        mRunInBackgroundHook(aJob);
         return;
     }
     std::lock_guard<std::mutex> lock(mJobsMutex);
@@ -389,16 +387,12 @@ void ConfigSettings::Worker() {
             job = std::move(mJobs.front());
             mJobs.pop_front();
         }
-        try {
-            if (job.command.empty()) {
-                SyncCmdline();
-            } else {
-                std::string cmd = "systemd-cat -t nebulae-config /bin/bash";
-                for (auto &a : job.command) cmd += " '" + a + "'";
-                std::system((cmd + " </dev/null").c_str());
-            }
-        } catch (const std::exception &e) {
-            NLOG(CfgLog(), ERROR, "Could not run job: %s", e.what());
+        if (job.command.empty()) {
+            SyncCmdline();
+        } else {
+            std::string cmd = "systemd-cat -t nebulae-config /bin/bash";
+            for (auto &a : job.command) cmd += " '" + a + "'";
+            std::system((cmd + " </dev/null").c_str());
         }
         {
             std::lock_guard<std::mutex> lock(mJobsMutex);
@@ -408,15 +402,21 @@ void ConfigSettings::Worker() {
     }
 }
 
-void ConfigSettings::SyncCmdline() {
+bool ConfigSettings::SyncCmdline() {
     std::lock_guard<std::mutex> cmdlineLock(mCmdlineMutex);
     bool want = WantNohlt();
-    std::istringstream f(textfile::Read(gCmdline));
+    textfile::ReadError error;
+    auto cmdline = textfile::Read(gCmdline, &error);
+    if (!cmdline) {
+        NLOG(CfgLog(), ERROR, "Could not read %s", error.text.c_str());
+        return false;
+    }
+    std::istringstream f(*cmdline);
     std::vector<std::string> words;
     std::string w;
     while (f >> w) words.push_back(w);
     bool has = std::find(words.begin(), words.end(), "nohlt") != words.end();
-    if (has == want) return;
+    if (has == want) return true;
     std::string text;
     for (auto &x : words) {
         if (x == "nohlt") continue;
@@ -424,9 +424,13 @@ void ConfigSettings::SyncCmdline() {
     }
     if (want) text += (text.empty() ? "" : " ") + std::string("nohlt");
     std::string err;
-    if (!textfile::WriteAtomic(gCmdline, text + "\n", err)) throw PyError("OSError", err);
+    if (!textfile::WriteAtomic(gCmdline, text + "\n", err)) {
+        NLOG(CfgLog(), ERROR, "Could not write %s: %s", gCmdline.c_str(), err.c_str());
+        return false;
+    }
     NLOG(CfgLog(), INFO, "%s nohlt in %s: active from the next restart", want ? "Added" : "Removed",
          gCmdline.c_str());
+    return true;
 }
 
 void ConfigSettings::WaitUntilApplied() {

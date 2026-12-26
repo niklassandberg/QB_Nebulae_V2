@@ -55,11 +55,11 @@ int CodeFor(int aZeroCode, double aOctaves) {
 
 // The pitch channel's value once the filter has settled on code.
 double Settle(HybridData &aPitch, int aCode) {
-    gClib.adc[kPitchCv] = aCode;
+    gClib.mAdc[kPitchCv] = aCode;
     double v = 0;
     for (int i = 0; i < 200; ++i) {
-        gFakeClock.t += 0.0025;
-        nebio::snapshot();
+        gFakeClock.mT += 0.0025;
+        nebio::Snapshot();
         v = aPitch.GetValue();
     }
     return v;
@@ -80,7 +80,7 @@ std::string Text(double aX) {
 }  // namespace
 
 int main() {
-    gClib.quiet = true;
+    gClib.mQuiet = true;
     SetNebioC(&gClib);
     SetClock(&gFakeClock);
     ReloadControlDefaults("/nonexistent/nebulae.opt");

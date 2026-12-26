@@ -17,20 +17,16 @@ std::string gProfileOut = "/tmp/nebulae_profile";
 LoopProfile::LoopProfile(Logger &aLog) : mLog(aLog) {
     std::error_code ec;
     if (!std::filesystem::exists(gProfileFlag, ec)) return;
-    try {
-        std::string text = Strip(textfile::Read(gProfileFlag));
-        mDuration = text.empty() ? 60.0 : std::stod(text);
-    } catch (const std::exception &) {
-        mDuration = 60.0;
-    }
+    std::string text = Strip(textfile::Read(gProfileFlag).value_or(""));
+    mDuration = text.empty() ? 60.0 : ParseDouble(text).value_or(60.0);
     NLOG(mLog, INFO, "main loop profile: %.0f s -> %s.txt", mDuration, gProfileOut.c_str());
     mActive = true;
-    mStart = mLast = TheClock().time();
+    mStart = mLast = TheClock().Time();
 }
 
 void LoopProfile::Tick() {
     if (!mActive) return;
-    double now = TheClock().time();
+    double now = TheClock().Time();
     mTimes.push_back(now - mLast);
     mLast = now;
     ++mPasses;

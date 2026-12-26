@@ -13,8 +13,8 @@ const std::vector<std::string> kCvAssignButtons = {"file", "reset"};
 
 namespace {
 
-// kHoldPins, in this order: Python iterates a set here, an order that
-// changes with the hash seed (only matters when two buttons go down in one pass).
+// kHoldPins, in this order (it decides which goes first when two buttons go
+// down in one pass).
 const std::vector<std::pair<std::string, int>> kHoldPins = {
     {"record", kPinRecord}, {"file", kPinNext}, {"reset", kPinReset}, {"freeze", kPinFreeze}, {"source", kPinSource}};
 
@@ -41,34 +41,34 @@ int HoldPin(const std::string &aButton) {
 EncoderControlHandler::EncoderControlHandler(Csound *aCsound, int aNumberFiles, const ConfigBlock *aConfigData,
                                              std::string aInstr, std::string aBank, int aOscPort, HandlerEnv aEnv)
     : ControlHandler(aCsound, aNumberFiles, aConfigData, std::move(aInstr), std::move(aBank), std::move(aEnv)),
-      oscPort(aOscPort) {
+      mOscPort(aOscPort) {
     for (auto &name : kEncoders) {
         mRawOwned.push_back(std::make_unique<ControlChannel>(nullptr, name, 0, "rawencoder"));
-        encoders[name]["hybrid"] = &Channel(name);
-        encoders[name]["rawencoder"] = mRawOwned.back().get();
+        mEncoders[name]["hybrid"] = &Channel(name);
+        mEncoders[name]["rawencoder"] = mRawOwned.back().get();
     }
 }
 
 void EncoderControlHandler::SetConfig(const NebConfig &aConfig, const std::string &aPagesPath) {
     SetRawActive(false);
-    rawReady = false;
+    mRawReady = false;
     // The old instrument's LED colours.
-    nebio::led_clear_sc();
-    nebio::engine_set(EngineTarget(), EnginePrefix());
-    reserved = ReservedPaths();
-    refused = aConfig.ReservedRoutes(reserved);
+    nebio::LedClearSc();
+    nebio::EngineSet(EngineTarget(), EnginePrefix());
+    mReserved = ReservedPaths();
+    mRefused = aConfig.ReservedRoutes(mReserved);
     for (auto &name : kEncoders) {
         std::string source = aConfig.EncoderType(name);
-        if (!encoders[name].count(source) && source != "pages") {
+        if (!mEncoders[name].count(source) && source != "pages") {
             NLOG(mLog, ERROR, "%s,%s: not in this bank, hybrid", name.c_str(), source.c_str());
             source = "hybrid";
         }
-        ControlChannel *now_ = encoders[name].at(source == "pages" ? "hybrid" : source);
+        ControlChannel *nowChannel = mEncoders[name].at(source == "pages" ? "hybrid" : source);
         ControlChannel *old = &Channel(name);
-        if (now_ != old) {
+        if (nowChannel != old) {
             // Same index: resistNormalSettings() pairs channels[i] with altchannels[i].
-            *std::find(channels.begin(), channels.end(), old) = now_;
-            channelByName[name] = now_;
+            *std::find(mChannels.begin(), mChannels.end(), old) = nowChannel;
+            mChannelByName[name] = nowChannel;
         }
         NLOG(mLog, INFO, "%s: %s", name.c_str(), source.c_str());
     }
@@ -81,26 +81,26 @@ void EncoderControlHandler::SetConfig(const NebConfig &aConfig, const std::strin
 }
 
 void EncoderControlHandler::RoutePath(const std::string &aPath, double aValue) {
-    if (!reserved.count(aPath)) SendPath(aPath, aValue);
+    if (!mReserved.count(aPath)) SendPath(aPath, aValue);
 }
 
 void EncoderControlHandler::SendControls(const std::vector<ControlChannel *> &aChans) {
     for (auto *chn : aChans) {
         double value = chn->GetValue();
-        auto sent = sentValues.find(chn);
-        if (sent != sentValues.end() && sent->second == value) continue;
-        if (chn->kind == ControlChannel::Kind::RawEncoder || !SendsControl(chn->name)) continue;
-        sentValues[chn] = value;
-        SendBound(chn->name, value);
+        auto sent = mSentValues.find(chn);
+        if (sent != mSentValues.end() && sent->second == value) continue;
+        if (chn->mKind == ControlChannel::Kind::RawEncoder || !SendsControl(chn->mName)) continue;
+        mSentValues[chn] = value;
+        SendBound(chn->mName, value);
     }
     SendPages();
 }
 
 void EncoderControlHandler::SendAll() {
-    std::vector<ControlChannel *> all(channels);
-    all.insert(all.end(), altchannels.begin(), altchannels.end());
+    std::vector<ControlChannel *> all(mChannels);
+    all.insert(all.end(), mAltchannels.begin(), mAltchannels.end());
     for (auto *chn : all)
-        if (chn->kind != ControlChannel::Kind::RawEncoder) chn->Update();
+        if (chn->mKind != ControlChannel::Kind::RawEncoder) chn->Update();
     SendControls(all);
 }
 
@@ -108,91 +108,92 @@ void EncoderControlHandler::UpdateAll() {
     CountUpdateAll();
     mShiftReg.Update();
     UpdateSourceState();
-    mFileResetCvAssign = !pages.empty();
+    mFileResetCvAssign = !mPages.empty();
     UpdateButtonCombo();
     UpdateSecondary();
     ApplyInputLevel();
 
-    if (controlMode == "secondary controls") {
+    if (mControlMode == ControlMode::Secondary) {
         SendAll();
-    } else if (controlMode == "instr selector") {
+    } else if (mControlMode == ControlMode::InstrSelector) {
         UpdateInstrSelector();
     } else {
         UpdateCvAssign();
         UpdateHoldLayer();
-        for (auto *chn : channels) {
-            if (chn->kind == ControlChannel::Kind::RawEncoder) continue;  // the engine reads it itself
-            if (chn->name != "sourcegate") chn->SetIgnoreHid(false);
+        for (auto *chn : mChannels) {
+            if (chn->mKind == ControlChannel::Kind::RawEncoder) continue;  // the engine reads it itself
+            if (chn->mName != "sourcegate") chn->SetIgnoreHid(false);
             chn->Update();
         }
-        SendControls(channels);
+        SendControls(mChannels);
     }
 }
 
 void EncoderControlHandler::EnterInstrSelMode() {
     SetRawActive(false);
-    if (!refused.empty()) nebio::led_animation_stop();  // the refused instrument's red pulse hides the selector
+    if (!mRefused.empty()) nebio::LedAnimationStop();  // the refused instrument's red pulse hides the selector
     ControlHandler::EnterInstrSelMode();
 }
 
 void EncoderControlHandler::SetButtonConfig(const NebConfig &aNebConfig) {
-    double output_period = aNebConfig.OutputPeriod();
+    // StartEngine refused an instrument whose ksmps/sr are not valid.
+    double outputPeriod = aNebConfig.OutputPeriod().value_or(kDefaultOutputPeriod);
     for (auto &ctrl : kDigitalControls) {
         ControlChannel *chn = nullptr;
-        if (channelByName.count(ctrl))
-            chn = channelByName.at(ctrl);
-        else if (altChannelByName.count(ctrl))
-            chn = altChannelByName.at(ctrl);
+        if (mChannelByName.count(ctrl))
+            chn = mChannelByName.at(ctrl);
+        else if (mAltChannelByName.count(ctrl))
+            chn = mAltChannelByName.at(ctrl);
         const std::vector<std::string> *config = aNebConfig.Entry(ctrl);
-        if ((!config || config->empty()) && defaultConfig.count(ctrl)) config = &defaultConfig.at(ctrl);
+        if ((!config || config->empty()) && mDefaultConfig.count(ctrl)) config = &mDefaultConfig.at(ctrl);
         if (!chn || !config || config->size() < 2) continue;
         const std::string &mode = (*config)[0];
         const std::string &edge = (*config)[1];
         chn->SetMode(mode, edge);
-        chn->SetOutputPeriod(mode == "triggered" ? output_period : kDefaultOutputPeriod);
+        chn->SetOutputPeriod(mode == "triggered" ? outputPeriod : kDefaultOutputPeriod);
     }
 }
 
 void EncoderControlHandler::SetBindings(const std::vector<OscBinding> &aOscBindings) {
-    bindings.clear();
-    for (auto &b : aOscBindings) bindings[b.control].push_back(Target{b.path, b.lo, b.hi, b.curve});
-    std::vector<ControlChannel *> all(channels);
-    all.insert(all.end(), altchannels.begin(), altchannels.end());
-    defaultNames.clear();
+    mBindings.clear();
+    for (auto &b : aOscBindings) mBindings[b.control].push_back(Target{b.path, b.lo, b.hi, b.curve});
+    std::vector<ControlChannel *> all(mChannels);
+    all.insert(all.end(), mAltchannels.begin(), mAltchannels.end());
+    mDefaultNames.clear();
     for (auto *chn : all) {
-        if (bindings.count(chn->name)) continue;
-        defaultNames.push_back(chn->name);
-        bindings[chn->name] = {Target{"/" + chn->name, 0.0, 1.0, "raw"}};
+        if (mBindings.count(chn->mName)) continue;
+        mDefaultNames.push_back(chn->mName);
+        mBindings[chn->mName] = {Target{"/" + chn->mName, 0.0, 1.0, "raw"}};
     }
     ForgetSent();
 }
 
 void EncoderControlHandler::SetSpeedLeds(const NebConfig &aConfig) {
-    speedLeds = aConfig.SpeedLeds();
+    mSpeedLeds = aConfig.SpeedLeds();
 }
 
 std::optional<double> EncoderControlHandler::PlaybackSpeed() {
     double speed = Channel("speed").GetValue();
-    if (speedLeds == "off") return std::nullopt;
-    for (auto &kv : pages)
+    if (mSpeedLeds == "off") return std::nullopt;
+    for (auto &kv : mPages)
         if (kv.first == "speed") return std::nullopt;
-    if (speedLeds == "playback") {
-        const Target &t = bindings.at("speed").front();
+    if (mSpeedLeds == "playback") {
+        const Target &t = mBindings.at("speed").front();
         return Scale(speed, t.lo, t.hi, t.curve);
     }
     return speed * 8.0 - 4.0;
 }
 
 void EncoderControlHandler::SendBound(const std::string &aName, double aValue, bool aFull) {
-    auto it = bindings.find(aName);
-    if (it == bindings.end()) return;
+    auto it = mBindings.find(aName);
+    if (it == mBindings.end()) return;
     for (auto &t : it->second) {
         double out = Scale(aValue, t.lo, t.hi, t.curve);
-        auto sent = oscSent.find(t.path);
-        if (sent != oscSent.end() && !aFull && sent->second == out) continue;
+        auto sent = mOscSent.find(t.path);
+        if (sent != mOscSent.end() && !aFull && sent->second == out) continue;
         RoutePath(t.path, out);
-        if (sent == oscSent.end())
-            oscSent.emplace(t.path, out);
+        if (sent == mOscSent.end())
+            mOscSent.emplace(t.path, out);
         else
             sent->second = out;
     }
@@ -221,33 +222,33 @@ void EncoderControlHandler::SetPages(const NebConfig &aConfig, const std::string
     std::vector<std::unique_ptr<EncoderPages>> oldEncoderPages;
     oldPages.swap(mOwnedPages);
     oldEncoderPages.swap(mOwnedEncoderPages);
-    pages.clear();
+    mPages.clear();
     for (auto &[name, specs] : entries) {
         if (aConfig.EncoderType(name) != "pages") continue;
         std::optional<std::string> target;
         for (auto &t : targets)
             if (t.first == name) target = t.second;
-        pages.emplace_back(name, MakePages(name, specs, target, std::nullopt));
+        mPages.emplace_back(name, MakePages(name, specs, target, std::nullopt));
     }
     auto [layers, holdErrors] = aConfig.HoldPages();
     for (auto &error : holdErrors) NLOG(mLog, ERROR, "nebconfig: %s", error.c_str());
-    holds.clear();
+    mHolds.clear();
     for (auto &[layer, encoderSpecs] : layers) {
         Colour colour = layer.find('+') != std::string::npos ? kHold2Colour : kHoldColour;
         EncoderMap map;
         for (auto &[name, specs] : encoderSpecs) map.emplace_back(name, MakePages(name, specs, std::nullopt, colour));
-        holds.emplace_back(layer, map);
+        mHolds.emplace_back(layer, map);
     }
-    allPages = pages;
-    for (auto &[layer, map] : holds)
-        for (auto &[name, p] : map) allPages.emplace_back(layer + ":" + name, p);
-    holdActive.reset();
+    mAllPages = mPages;
+    for (auto &[layer, map] : mHolds)
+        for (auto &[name, p] : map) mAllPages.emplace_back(layer + ":" + name, p);
+    mHoldActive.reset();
     CombosChanged();
-    pageState = std::make_unique<PageState>(aPagesPath);
-    pageState->Load(AllPages());
-    pageSent.clear();
-    cvAssign = false;
-    sentValues.clear();
+    mPageState = std::make_unique<PageState>(aPagesPath);
+    mPageState->Load(AllPages());
+    mPageSent.clear();
+    mCvAssign = false;
+    mSentValues.clear();
 }
 
 void EncoderControlHandler::SaveInstrument() {
@@ -264,11 +265,11 @@ void EncoderControlHandler::CloseSockets() {
     CloseEngine();
 }
 
-void EncoderControlHandler::SendPath(const std::string &aPath, double aValue) { nebio::osc_send(aPath, aValue); }
+void EncoderControlHandler::SendPath(const std::string &aPath, double aValue) { nebio::OscSend(aPath, aValue); }
 
-void EncoderControlHandler::OpenEngine() { nebio::osc_open(oscPort); }
+void EncoderControlHandler::OpenEngine() { nebio::OscOpen(mOscPort); }
 
-void EncoderControlHandler::CloseEngine() { nebio::osc_close(); }
+void EncoderControlHandler::CloseEngine() { nebio::OscClose(); }
 
 void EncoderControlHandler::EnterNormalMode() {
     OpenEngine();
@@ -277,14 +278,14 @@ void EncoderControlHandler::EnterNormalMode() {
 
 std::vector<ControlChannel *> EncoderControlHandler::RawChannels() const {
     std::vector<ControlChannel *> out;
-    for (auto *chn : channels)
-        if (chn->kind == ControlChannel::Kind::RawEncoder) out.push_back(chn);
+    for (auto *chn : mChannels)
+        if (chn->mKind == ControlChannel::Kind::RawEncoder) out.push_back(chn);
     return out;
 }
 
 bool EncoderControlHandler::IsRaw(std::string_view aName) {
-    auto it = channelByName.find(aName);
-    return it != channelByName.end() && it->second->kind == ControlChannel::Kind::RawEncoder;
+    auto it = mChannelByName.find(aName);
+    return it != mChannelByName.end() && it->second->mKind == ControlChannel::Kind::RawEncoder;
 }
 
 // The engine has the encoders (raw) and its button LED bar or point
@@ -292,22 +293,22 @@ bool EncoderControlHandler::IsRaw(std::string_view aName) {
 // selector and the secondary controls need them.
 void EncoderControlHandler::SetRawActive(bool aState) {
     for (auto *chn : RawChannels()) chn->Raw()->SetActive(aState);
-    for (auto &name : kEncoders) nebio::encoder_set_click(name, aState);
-    nebio::led_progress_shown(aState);
+    for (auto &name : kEncoders) nebio::EncoderSetClick(name, aState);
+    nebio::LedProgressShown(aState);
 }
 
 void EncoderControlHandler::StartRawEncoders() {
-    rawReady = true;
-    pageSent.clear();
+    mRawReady = true;
+    mPageSent.clear();
     ForgetSent();
-    nebio::engine_start_listener();
-    if (controlMode == EngineMode()) SetRawActive(true);
+    nebio::EngineStartListener();
+    if (mControlMode == EngineMode()) SetRawActive(true);
 }
 
-void EncoderControlHandler::EnterEngineMode(const std::string &aMode) {
+void EncoderControlHandler::EnterEngineMode(ControlMode aMode) {
     ControlHandler::EnterEngineMode(aMode);
     AltChannel("source_alt").SetValue(0);
-    if (rawReady) SetRawActive(true);
+    if (mRawReady) SetRawActive(true);
 }
 
 void EncoderControlHandler::EnterSecondaryMode() {
@@ -316,31 +317,31 @@ void EncoderControlHandler::EnterSecondaryMode() {
 }
 
 void EncoderControlHandler::SavePages() {
-    if (pageState && pageState->dirtyTime) pageState->Save(AllPages());
+    if (mPageState && mPageState->mDirtyTime) mPageState->Save(AllPages());
 }
 
 const EncoderMap *EncoderControlHandler::HoldLayer(const std::string &aLayer) const {
-    for (auto &kv : holds)
+    for (auto &kv : mHolds)
         if (kv.first == aLayer) return &kv.second;
     return nullptr;
 }
 
 EncoderPages *EncoderControlHandler::GetEncoderPages(const std::string &aEncoder) const {
-    if (holdActive) {
-        if (const EncoderMap *layer = HoldLayer(*holdActive))
+    if (mHoldActive) {
+        if (const EncoderMap *layer = HoldLayer(*mHoldActive))
             if (EncoderPages *p = Lookup(*layer, aEncoder)) return p;
     }
-    return Lookup(pages, aEncoder);
+    return Lookup(mPages, aEncoder);
 }
 
 void EncoderControlHandler::PageStep(const std::string &aEncoder, double aSteps) {
     TouchedPages(aEncoder).Step(aSteps);
-    pageState->Changed(now);
+    mPageState->Changed(mNow);
 }
 
 void EncoderControlHandler::PageJump(const std::string &aEncoder, double aSteps) {
     TouchedPages(aEncoder).Move(kPageJump * aSteps);
-    pageState->Changed(now);
+    mPageState->Changed(mNow);
 }
 
 void EncoderControlHandler::NextPage(const std::string &aEncoder) { TouchedPages(aEncoder).NextPage(); }
@@ -348,12 +349,12 @@ void EncoderControlHandler::NextPage(const std::string &aEncoder) { TouchedPages
 EncoderPages &EncoderControlHandler::TouchedPages(const std::string &aEncoder) {
     EncoderPages *p = GetEncoderPages(aEncoder);
     NEB_ASSERT(p, "encoder %s has no pages", aEncoder.c_str());
-    if (p->hold) mComboStack.MarkUsed();
+    if (p->mHold) mComboStack.MarkUsed();
     return *p;
 }
 
 void EncoderControlHandler::SetCvOn(const std::string &aEncoder, bool aOn) {
-    EncoderPages *p = Lookup(pages, aEncoder);
+    EncoderPages *p = Lookup(mPages, aEncoder);
     NEB_ASSERT(p, "encoder %s has no pages", aEncoder.c_str());
     p->SetCandidate(aOn);
 }
@@ -361,23 +362,23 @@ void EncoderControlHandler::SetCvOn(const std::string &aEncoder, bool aOn) {
 void EncoderControlHandler::UpdateCvAssign() {
     // The file+reset layer: left for a longer combination (file+reset+record)
     // or released, the targets chosen so far are kept.
-    bool want = !pages.empty() && ComboLayer() == kLayerFileReset;
-    if (want && !cvAssign) {
-        cvAssign = true;
-        sentValues.clear();
-        holdActive.reset();
-        for (auto &kv : pages) kv.second->StartChoosing();
+    bool want = !mPages.empty() && ComboLayer() == kLayerFileReset;
+    if (want && !mCvAssign) {
+        mCvAssign = true;
+        mSentValues.clear();
+        mHoldActive.reset();
+        for (auto &kv : mPages) kv.second->StartChoosing();
         for (auto &name : kCvAssignButtons) SendControl(name, 0);
-    } else if (cvAssign && !want) {
-        cvAssign = false;
-        sentValues.clear();
+    } else if (mCvAssign && !want) {
+        mCvAssign = false;
+        mSentValues.clear();
         bool changed = false;
-        for (auto &kv : pages) changed = kv.second->CommitCandidate() || changed;
+        for (auto &kv : mPages) changed = kv.second->CommitCandidate() || changed;
         if (changed) {
-            pageState->Changed(now);
+            mPageState->Changed(mNow);
             std::string targets;
-            for (auto &[e, p] : pages)
-                targets += (targets.empty() ? "" : ", ") + e + " -> " + p->cvTarget.value_or("none");
+            for (auto &[e, p] : mPages)
+                targets += (targets.empty() ? "" : ", ") + e + " -> " + p->mCvTarget.value_or("none");
             NLOG(mLog, INFO, "CV targets: %s", targets.c_str());
         }
     }
@@ -386,17 +387,17 @@ void EncoderControlHandler::UpdateCvAssign() {
 // The encoders show and change the active combination's hold: layer, while
 // CV targets are not being chosen.
 void EncoderControlHandler::UpdateHoldLayer() {
-    int layer = cvAssign ? -1 : ComboLayer() - kLayerInstrument;
+    int layer = mCvAssign ? -1 : ComboLayer() - kLayerInstrument;
     std::optional<std::string> active;
-    if (layer >= 0 && layer < static_cast<int>(holds.size())) active = holds[static_cast<size_t>(layer)].first;
-    if (active == holdActive) return;
-    if (holdActive) LogHold(*holdActive);
-    holdActive = active;
+    if (layer >= 0 && layer < static_cast<int>(mHolds.size())) active = mHolds[static_cast<size_t>(layer)].first;
+    if (active == mHoldActive) return;
+    if (mHoldActive) LogHold(*mHoldActive);
+    mHoldActive = active;
 }
 
 void EncoderControlHandler::AddInstrumentCombos(combos::Table &aTable) {
-    for (size_t i = 0; i < holds.size(); ++i) {
-        const std::string &layer = holds[i].first;
+    for (size_t i = 0; i < mHolds.size(); ++i) {
+        const std::string &layer = mHolds[i].first;
         combos::Buttons pins;
         size_t start = 0;
         while (start <= layer.size()) {
@@ -417,8 +418,8 @@ void EncoderControlHandler::LogHold(const std::string &aLayer) {
 }
 
 bool EncoderControlHandler::SendsControl(const std::string &aName) const {
-    if (Lookup(pages, aName)) return false;
-    return !(cvAssign && Contains(kCvAssignButtons, aName));
+    if (Lookup(mPages, aName)) return false;
+    return !(mCvAssign && Contains(kCvAssignButtons, aName));
 }
 
 double EncoderControlHandler::EncoderCv(const std::string &aEncoder) {
@@ -430,18 +431,18 @@ double EncoderControlHandler::EncoderCv(const std::string &aEncoder) {
 
 void EncoderControlHandler::SendPages(bool aFull) {
     for (auto &[key, p] : AllPages()) {
-        double cv = p->hold ? 0.0 : EncoderCv(key);
+        double cv = p->mHold ? 0.0 : EncoderCv(key);
         p->EachOutput(cv, [&](const std::string &aPath, double aOut) {
-            auto it = pageSent.find(aPath);
-            if (it != pageSent.end() && !aFull && it->second == aOut) return;
+            auto it = mPageSent.find(aPath);
+            if (it != mPageSent.end() && !aFull && it->second == aOut) return;
             RoutePath(aPath, aOut);
-            if (it == pageSent.end())
-                pageSent.emplace(aPath, aOut);
+            if (it == mPageSent.end())
+                mPageSent.emplace(aPath, aOut);
             else
                 it->second = aOut;
         });
     }
-    if (pageState) pageState->SaveIfDue(now, AllPages());
+    if (mPageState) mPageState->SaveIfDue(mNow, AllPages());
 }
 
 }  // namespace neb

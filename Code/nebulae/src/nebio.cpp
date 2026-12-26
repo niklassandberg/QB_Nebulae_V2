@@ -30,26 +30,26 @@ int EncoderIndex(const std::string &aName) {
 
 NebioC &Inputs() {
     if (!gInputsReady) {
-        if (TheNebioC().inputs_init() != 0)
-            NLOG(gLog, ERROR, "nebio inputs init failed: %s", last_error().c_str());
+        if (TheNebioC().InputsInit() != 0)
+            NLOG(gLog, ERROR, "nebio inputs init failed: %s", LastError().c_str());
         gInputsReady = true;
     }
     return TheNebioC();
 }
 
-long long snapshot() {
+long long Snapshot() {
     NebioC &l = gInputsReady ? TheNebioC() : Inputs();
-    long long n = l.snapshot();
-    l.adc_codes(gAdc, 16);
-    l.gpio_levels(gGpio, kGpioPins);
-    gLastSnapshot = TheClock().time();
+    long long n = l.Snapshot();
+    l.AdcCodes(gAdc, 16);
+    l.GpioLevels(gGpio, kGpioPins);
+    gLastSnapshot = TheClock().Time();
     return n;
 }
 
-int sr_bits() { return (gInputsReady ? TheNebioC() : Inputs()).sr_bits(); }
+int SrBits() { return (gInputsReady ? TheNebioC() : Inputs()).SrBits(); }
 
-int gpio_level(int aPin) {
-    if (TheClock().time() - gLastSnapshot > kSnapshotMaxAge) snapshot();
+int GpioLevel(int aPin) {
+    if (TheClock().Time() - gLastSnapshot > kSnapshotMaxAge) Snapshot();
     int level = (0 <= aPin && aPin < kGpioPins) ? gGpio[aPin] : -1;
     if (level < 0) {
         NLOG(gLog, ERROR, "nebio: GPIO %d is not an input handled by nebio", aPin);
@@ -58,21 +58,20 @@ int gpio_level(int aPin) {
     return level;
 }
 
-int adc_code(int aDevice, int aChannel) {
+int AdcCode(int aDevice, int aChannel) {
     if (!gInputsReady) Inputs();
     int k = aDevice * 8 + aChannel;
-    if (k < 0) k += 16;
     NEB_ASSERT(k >= 0 && k < 16, "ADC %d channel %d", aDevice, aChannel);
     return gAdc[k];
 }
 
-const int *adc_codes() {
+const int *AdcCodes() {
     if (!gInputsReady) Inputs();
     return gAdc;
 }
 
-int encoder_id(int aPinA, int aPinB) { return Inputs().encoder_id(aPinA, aPinB); }
-int encoder_steps(int aId) { return Inputs().encoder_steps(aId); }
+int EncoderId(int aPinA, int aPinB) { return Inputs().EncoderId(aPinA, aPinB); }
+int EncoderSteps(int aId) { return Inputs().EncoderSteps(aId); }
 
 namespace {
 const std::map<std::string, int, std::less<>> kButtonLeds = {{"record", 0}, {"next", 1}, {"source", 2}, {"freeze", 3}, {"reset", 4}};
@@ -82,21 +81,21 @@ std::array<std::optional<double>, 5> gButtonLast;
 std::array<std::optional<std::array<double, 4>>, 4> gRgbLast;
 }  // namespace
 
-void encoder_set_raw(const std::string &aName, bool aOn) {
+void EncoderSetRaw(const std::string &aName, bool aOn) {
     NebioC &l = Inputs();
-    l.encoder_set_raw(EncoderIndex(aName), aOn ? 1 : 0);
+    l.EncoderSetRaw(EncoderIndex(aName), aOn ? 1 : 0);
     // nebio showed the engine's colours meanwhile.
     gRgbLast.fill(std::nullopt);
 }
 
-bool encoder_raw(const std::string &aName) {
+bool EncoderRaw(const std::string &aName) {
     NebioC &l = Inputs();
-    return l.encoder_raw(EncoderIndex(aName)) != 0;
+    return l.EncoderRaw(EncoderIndex(aName)) != 0;
 }
 
-void encoder_set_click(const std::string &aName, bool aOn) {
+void EncoderSetClick(const std::string &aName, bool aOn) {
     NebioC &l = Inputs();
-    l.encoder_set_click(EncoderIndex(aName), aOn ? 1 : 0);
+    l.EncoderSetClick(EncoderIndex(aName), aOn ? 1 : 0);
 }
 
 namespace {
@@ -107,84 +106,84 @@ int EngineTarget(const std::string &aTarget) {
 }
 }  // namespace
 
-void engine_set(const std::string &aTarget, const std::string &aPrefix) {
-    TheNebioC().engine_set(EngineTarget(aTarget), aPrefix);
+void EngineSet(const std::string &aTarget, const std::string &aPrefix) {
+    TheNebioC().EngineSet(EngineTarget(aTarget), aPrefix);
 }
 
-void engine_start_listener() {
-    if (TheNebioC().sc_start_listener() != 0) NLOG(gLog, ERROR, "nebio: %s", last_error().c_str());
+void EngineStartListener() {
+    if (TheNebioC().ScStartListener() != 0) NLOG(gLog, ERROR, "nebio: %s", LastError().c_str());
 }
 
-void set_eol(bool aHigh) { Inputs().set_eol(aHigh ? 1 : 0); }
+void SetEol(bool aHigh) { Inputs().SetEol(aHigh ? 1 : 0); }
 
-std::tuple<int, int, int> set_input_rates(int aS, int aD, int aA) {
-    if (TheNebioC().set_input_rates(aS, aD, aA) != 0)
-        NLOG(gLog, ERROR, "nebio: %s", last_error().c_str());
-    return input_rates();
+std::tuple<int, int, int> SetInputRates(int aS, int aD, int aA) {
+    if (TheNebioC().SetInputRates(aS, aD, aA) != 0)
+        NLOG(gLog, ERROR, "nebio: %s", LastError().c_str());
+    return InputRates();
 }
 
-std::tuple<int, int, int> input_rates() {
+std::tuple<int, int, int> InputRates() {
     NebioC &l = TheNebioC();
-    int s = l.input_scan_hz();
-    int d = l.input_digital_hz();
-    int a = l.input_adc_hz();
+    int s = l.InputScanHz();
+    int d = l.InputDigitalHz();
+    int a = l.InputAdcHz();
     return {s, d, a};
 }
 
-void set_scan_jitter(double aFraction) { TheNebioC().set_scan_jitter(aFraction); }
-void set_scan_trigger(bool aExternal) { TheNebioC().set_scan_trigger(aExternal ? 1 : 0); }
-void scan_trigger() { TheNebioC().scan_trigger(); }
+void SetScanJitter(double aFraction) { TheNebioC().SetScanJitter(aFraction); }
+void SetScanTrigger(bool aExternal) { TheNebioC().SetScanTrigger(aExternal ? 1 : 0); }
+void ScanTrigger() { TheNebioC().ScanTrigger(); }
 
-bool set_fast_gpio(bool aOn) {
-    if (Inputs().set_fast_gpio(aOn ? 1 : 0) != 0)
-        NLOG(gLog, ERROR, "nebio: %s", last_error().c_str());
-    return fast_gpio();
+bool SetFastGpio(bool aOn) {
+    if (Inputs().SetFastGpio(aOn ? 1 : 0) != 0)
+        NLOG(gLog, ERROR, "nebio: %s", LastError().c_str());
+    return FastGpio();
 }
 
-bool fast_gpio() { return TheNebioC().fast_gpio() != 0; }
+bool FastGpio() { return TheNebioC().FastGpio() != 0; }
 
-bool set_gate_interrupts(bool aOn, double aHoldoffMs) {
+bool SetGateInterrupts(bool aOn, double aHoldoffMs) {
     NebioC &l = Inputs();
     // lround: to the nearest whole number, halves away from zero.
-    l.set_gate_holdoff_us(static_cast<int>(std::lround(aHoldoffMs * 1000)));
-    if (l.set_gate_interrupts(aOn ? 1 : 0) != 0)
-        NLOG(gLog, ERROR, "nebio: %s", last_error().c_str());
-    return l.gate_interrupts() != 0;
+    l.SetGateHoldoffUs(static_cast<int>(std::lround(aHoldoffMs * 1000)));
+    if (l.SetGateInterrupts(aOn ? 1 : 0) != 0)
+        NLOG(gLog, ERROR, "nebio: %s", LastError().c_str());
+    return l.GateInterrupts() != 0;
 }
 
-std::string stats() { return TheNebioC().stats(); }
-void led_clear_sc() { TheNebioC().led_clear_sc(); }
+std::string Stats() { return TheNebioC().Stats(); }
+void LedClearSc() { TheNebioC().LedClearSc(); }
 
 NebioC &Leds() {
-    if (!gLedsReady && TheClock().time() >= gNextLedTry) {
+    if (!gLedsReady && TheClock().Time() >= gNextLedTry) {
         if (!gLedsTried) {
             std::system("pkill -1 -x bootleds");
-            TheClock().sleep(0.05);
+            TheClock().Sleep(0.05);
         }
-        if (TheNebioC().leds_init() == 0) {
+        if (TheNebioC().LedsInit() == 0) {
             gLedsReady = true;
             if (gLedsTried) NLOG(gLog, INFO, "nebio LEDs ready");
         } else {
             if (!gLedsTried)
-                NLOG(gLog, WARNING, "nebio LED init failed (trying again): %s", last_error().c_str());
-            gNextLedTry = TheClock().time() + 0.5;
+                NLOG(gLog, WARNING, "nebio LED init failed (trying again): %s", LastError().c_str());
+            gNextLedTry = TheClock().Time() + 0.5;
         }
         gLedsTried = true;
     }
     return TheNebioC();
 }
 
-void led_animation(const std::string &aColor, const std::string &aBehavior) { Leds().led_animation(aColor, aBehavior); }
-void led_animation_stop() { Leds().led_animation_stop(); }
-void led_set_dim(double aDim) { Leds().led_set_dim(aDim); }
-void led_set_no_pwm(bool aOn) { Leds().led_set_no_pwm(aOn ? 1 : 0); }
-void led_set_stagger(bool aOn) { Leds().led_set_stagger(aOn ? 1 : 0); }
-void led_progress(double aFraction, double aSeconds) { Leds().led_progress(aFraction, aSeconds); }
-void led_point(double aPosition, double aSpread, double aSeconds) {
-    Leds().led_point(aPosition, aSpread, aSeconds);
+void LedAnimation(const std::string &aColor, const std::string &aBehavior) { Leds().LedAnimation(aColor, aBehavior); }
+void LedAnimationStop() { Leds().LedAnimationStop(); }
+void LedSetDim(double aDim) { Leds().LedSetDim(aDim); }
+void LedSetNoPwm(bool aOn) { Leds().LedSetNoPwm(aOn ? 1 : 0); }
+void LedSetStagger(bool aOn) { Leds().LedSetStagger(aOn ? 1 : 0); }
+void LedProgress(double aFraction, double aSeconds) { Leds().LedProgress(aFraction, aSeconds); }
+void LedPoint(double aPosition, double aSpread, double aSeconds) {
+    Leds().LedPoint(aPosition, aSpread, aSeconds);
 }
 // Only a flag: no reason to start the LEDs (leds()) for it.
-void led_progress_shown(bool aOn) { TheNebioC().led_progress_shown(aOn ? 1 : 0); }
+void LedProgressShown(bool aOn) { TheNebioC().LedProgressShown(aOn ? 1 : 0); }
 
 LedDriver::LedDriver() : mLib(&Leds()) {}
 
@@ -192,7 +191,7 @@ void LedDriver::Update() {
     Leds();
     if (mStaged) {
         mStaged = false;
-        mLib->led_commit();
+        mLib->LedCommit();
     }
 }
 
@@ -203,7 +202,7 @@ void LedDriver::SetButtonLed(std::string_view aName, double aValue) {
     if (last == aValue) return;
     last = aValue;
     mStaged = true;
-    mLib->led_set_button(it->second, aValue);
+    mLib->LedSetButton(it->second, aValue);
 }
 
 void LedDriver::SetRgb(std::string_view aName, double aR, double aG, double aB, double aBright) {
@@ -214,51 +213,51 @@ void LedDriver::SetRgb(std::string_view aName, double aR, double aG, double aB, 
     if (last == v) return;
     last = v;
     mStaged = true;
-    mLib->led_set_rgb(it->second, aR, aG, aB, aBright);
+    mLib->LedSetRgb(it->second, aR, aG, aB, aBright);
 }
-bool sc_open() {
-    if (TheNebioC().sc_sender_open()) return true;
-    if (TheNebioC().sc_open_sender() != 0) {
-        NLOG(gLog, ERROR, "nebio: %s", last_error().c_str());
+bool ScOpen() {
+    if (TheNebioC().ScSenderOpen()) return true;
+    if (TheNebioC().ScOpenSender() != 0) {
+        NLOG(gLog, ERROR, "nebio: %s", LastError().c_str());
         return false;
     }
     return true;
 }
 
-void sc_close() { TheNebioC().sc_close_sender(); }
+void ScClose() { TheNebioC().ScCloseSender(); }
 
-bool sc_is_open() { return TheNebioC().sc_sender_open() != 0; }
+bool ScIsOpen() { return TheNebioC().ScSenderOpen() != 0; }
 
-void sc_send(const std::string &aName, int aValue) { TheNebioC().sc_send_path_int("/sclang/" + aName, aValue); }
+void ScSend(const std::string &aName, int aValue) { TheNebioC().ScSendPathInt("/sclang/" + aName, aValue); }
 
-void sc_set_synth_down() { TheNebioC().sc_set_synth_down(); }
+void ScSetSynthDown() { TheNebioC().ScSetSynthDown(); }
 
-bool sc_wait_synth_up(double aTimeout) {
-    double end = TheClock().time() + aTimeout;
-    while (!TheNebioC().sc_synth_is_up()) {
-        if (TheClock().time() >= end) return false;
-        TheClock().sleep(0.01);
+bool ScWaitSynthUp(double aTimeout) {
+    double end = TheClock().Time() + aTimeout;
+    while (!TheNebioC().ScSynthIsUp()) {
+        if (TheClock().Time() >= end) return false;
+        TheClock().Sleep(0.01);
     }
     return true;
 }
 
-void sc_load(const std::string &aFile, const std::string &aRoutes) { TheNebioC().sc_load(aFile, aRoutes); }
-void sc_send_path_float(const std::string &aPath, double aValue) { TheNebioC().sc_send_path_float(aPath, aValue); }
+void ScLoad(const std::string &aFile, const std::string &aRoutes) { TheNebioC().ScLoad(aFile, aRoutes); }
+void ScSendPathFloat(const std::string &aPath, double aValue) { TheNebioC().ScSendPathFloat(aPath, aValue); }
 
-bool osc_open(int aPort) {
-    if (TheNebioC().osc_open(aPort) != 0) {
-        NLOG(gLog, ERROR, "nebio: %s", last_error().c_str());
+bool OscOpen(int aPort) {
+    if (TheNebioC().OscOpen(aPort) != 0) {
+        NLOG(gLog, ERROR, "nebio: %s", LastError().c_str());
         return false;
     }
     return true;
 }
 
-void osc_close() { TheNebioC().osc_close(); }
-void osc_send(const std::string &aPath, double aValue) { TheNebioC().osc_send_float(aPath, aValue); }
-void scsynth_set(int aBus, double aValue) { TheNebioC().scsynth_set(aBus, aValue); }
-int card_clip_count() { return TheNebioC().card_clip_count(); }
+void OscClose() { TheNebioC().OscClose(); }
+void OscSend(const std::string &aPath, double aValue) { TheNebioC().OscSendFloat(aPath, aValue); }
+void ScsynthSet(int aBus, double aValue) { TheNebioC().ScsynthSet(aBus, aValue); }
+int CardClipCount() { return TheNebioC().CardClipCount(); }
 
-std::string last_error() { return TheNebioC().last_error(); }
+std::string LastError() { return TheNebioC().LastError(); }
 
 void ResetForTests() {
     gInputsReady = false;

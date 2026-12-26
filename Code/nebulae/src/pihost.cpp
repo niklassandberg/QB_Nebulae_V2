@@ -44,7 +44,7 @@ std::string Unit(const JackSettings &aS) {
            std::to_string(std::get<2>(aS)) + ".service";
 }
 
-// An OSC message with one int, as nebulae.py packs it by hand.
+// An OSC message with one int, packed by hand.
 void SendOscInt(int aPort, const std::string &aAddress, int aValue) {
     std::string msg = aAddress;
     msg.append(4 - msg.size() % 4, '\0');
@@ -64,7 +64,7 @@ void SendOscInt(int aPort, const std::string &aAddress, int aValue) {
 }  // namespace
 
 PiHost::PiHost() : mCsound([this](const std::string &aLine) { NLOG(mLog, INFO, "%s", aLine.c_str()); }) {
-    mCsound.onPerformanceThread = [this] { SetRealtime(); };
+    mCsound.mOnPerformanceThread = [this] { SetRealtime(); };
 }
 
 std::vector<std::string> PiHost::CsoundAudioOptions() {
@@ -159,10 +159,7 @@ void PiHost::QuitScsynth() {
 }
 
 std::vector<int> PiHost::CardRates() {
-    try {
-        if (Strip(textfile::Read(gProtoVersionFile)) == "nebulae-rates-1") return kProtoRates;
-    } catch (const PyError &) {
-    }
+    if (Strip(textfile::Read(gProtoVersionFile).value_or("")) == "nebulae-rates-1") return kProtoRates;
     return {kDefaultSampleRate};
 }
 
@@ -212,9 +209,9 @@ void PiHost::StartJack(const JackSettings &aSettings) {
 // jack-example-tools.
 void PiHost::WaitForJackToStart() {
     const int timeout = 10;
-    double start = TheClock().time();
+    double start = TheClock().Time();
     if (std::system(("jack_wait -w -t " + std::to_string(timeout) + " > /dev/null 2>&1").c_str()) == 0)
-        NLOG(mLog, INFO, "jackd takes clients after %.2f s", TheClock().time() - start);
+        NLOG(mLog, INFO, "jackd takes clients after %.2f s", TheClock().Time() - start);
     else
         NLOG(mLog, ERROR, "jackd does not take clients after %d s", timeout);
 }
@@ -226,7 +223,7 @@ void PiHost::WaitForJackToDie() {
     while (Running("pgrep jackd > /dev/null 2>&1")) {
         if (++count > 10) {
             StopJack();
-            NLOG(mLog, ERROR, "Error in wait_for_jack_to_die(): jackd did not die within 2 seconds");
+            NLOG(mLog, ERROR, "jackd did not stop within 2 seconds");
             return;
         }
         usleep(200000);
@@ -248,9 +245,9 @@ void PiHost::ReloadKeeping(const std::string &aBank, const std::string &aName) {
     std::string path = InstrumentPath(aBank, aName);
     FileLoader floader;
     std::string kept = floader.CopyFileInternaly(path, "/tmp/");
-    nebio::led_animation_stop();
+    nebio::LedAnimationStop();
     floader.Reload();
-    nebio::led_animation("loading", "rainbow");
+    nebio::LedAnimation("loading", "rainbow");
     std::error_code ec;
     if (!fs::exists(path, ec)) floader.CopyFileInternaly(kept, InstrumentDir(aBank));
 }
@@ -258,10 +255,10 @@ void PiHost::ReloadKeeping(const std::string &aBank, const std::string &aName) {
 // Restarts the Pi into the kernel the instrument wants; waits for it.
 void PiHost::SwitchKernel(const std::string &aInstr, const NebConfig &aConfig) {
     if (!KernelSwitch().SwitchFor(aInstr, aConfig)) return;
-    nebio::led_animation("loading", "rainbow");
+    nebio::LedAnimation("loading", "rainbow");
     sleep(60);
     NLOG(mLog, ERROR, "No restart after 60 s: starting %s on this kernel", aInstr.c_str());
-    nebio::led_animation_stop();
+    nebio::LedAnimationStop();
 }
 
 void PiHost::KillBootLedProgram() {
@@ -276,15 +273,11 @@ HandlerEnv PiHost::MakeHandlerEnv() {
     return env;
 }
 
-void PiHost::WriteSystemFile(const std::string &aPath, const std::string &aText) {
+bool PiHost::WriteSystemFile(const std::string &aPath, const std::string &aText, std::string &aError) {
     MountFs("rw");
-    try {
-        NebulaeHost::WriteSystemFile(aPath, aText);
-    } catch (...) {
-        MountFs("ro");
-        throw;
-    }
+    bool ok = NebulaeHost::WriteSystemFile(aPath, aText, aError);
     MountFs("ro");
+    return ok;
 }
 
 }  // namespace neb

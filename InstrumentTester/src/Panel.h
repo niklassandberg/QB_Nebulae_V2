@@ -42,32 +42,32 @@ private:
     void saveSettings();
     juce::Rectangle<int> usbSlot() const;
 
-    SimNebio nebio_;
-    std::unique_ptr<juce::PropertiesFile> settings_;
-    std::unique_ptr<NebulaeThread> nebulae_;
-    std::unique_ptr<juce::FileChooser> chooser_;
+    SimNebio mNebio;
+    std::unique_ptr<juce::PropertiesFile> mSettings;
+    std::unique_ptr<NebulaeThread> mNebulae;
+    std::unique_ptr<juce::FileChooser> mChooser;
 
-    juce::OwnedArray<Knob> knobs_;
-    juce::OwnedArray<Encoder> encoders_;
-    juce::OwnedArray<Button> buttons_;
-    juce::OwnedArray<Gate> gates_;
-    std::array<bool, 5> keyDown_{};
-    bool focusSet_ = false;
+    juce::OwnedArray<Knob> mKnobs;
+    juce::OwnedArray<Encoder> mEncoders;
+    juce::OwnedArray<Button> mButtons;
+    juce::OwnedArray<Gate> mGates;
+    std::array<bool, 5> mKeyDown{};
+    bool mFocusSet = false;
 
-    juce::Label instrumentLabel_{{}, "Instrument"}, audioLabel_{{}, "Audio files"}, sclangLabel_{{}, "sclang"},
-        pdLabel_{{}, "Pd"}, csoundLabel_{{}, "Csound"};
-    juce::TextEditor instrument_, audio_, sclang_, pd_, csound_;
-    juce::TextButton instrumentBrowse_{"..."}, audioBrowse_{"..."}, sclangBrowse_{"..."}, pdBrowse_{"..."},
-        csoundBrowse_{"..."};
-    juce::Label extraBufferLabel_{{}, "Extra buffer"};
-    juce::ComboBox extraBuffer_;
-    juce::TextButton load_{"Load"}, stop_{"Stop"};
-    juce::Label status_;
-    juce::TextEditor log_;
+    juce::Label mInstrumentLabel{{}, "Instrument"}, mAudioLabel{{}, "Audio files"}, mSclangLabel{{}, "sclang"},
+        mPdLabel{{}, "Pd"}, mCsoundLabel{{}, "Csound"};
+    juce::TextEditor mInstrument, mAudio, mSclang, mPd, mCsound;
+    juce::TextButton mInstrumentBrowse{"..."}, mAudioBrowse{"..."}, mSclangBrowse{"..."}, mPdBrowse{"..."},
+        mCsoundBrowse{"..."};
+    juce::Label mExtraBufferLabel{{}, "Extra buffer"};
+    juce::ComboBox mExtraBuffer;
+    juce::TextButton mLoad{"Load"}, mStop{"Stop"};
+    juce::Label mStatus;
+    juce::TextEditor mLog;
 
-    juce::File logFile_;
-    juce::CriticalSection logLock_;
-    juce::StringArray pendingLog_;
+    juce::File mLogFile;
+    juce::CriticalSection mLogLock;
+    juce::StringArray mPendingLog;
 };
 
 }  // namespace sim

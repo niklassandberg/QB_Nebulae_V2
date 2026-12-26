@@ -60,7 +60,9 @@ L64 [[s:speed,s:1],[s:pitch,s:2]]
 L67 fatal log W/defaultnebsettings.txt is broken, at: pitch
 L67 fatal log Nebulae's own file: install the firmware again.
 L67 None
-L70 E
+L70 fatal log W/defaultnebsettings.txt cannot be read
+L70 fatal log Nebulae's own file: install the firmware again.
+L70 None
 L75 None
 L76 [[s:a,s:1],[s:b,s:2]]
 L76 [[s:a,s:1],[s:b,s:2]]

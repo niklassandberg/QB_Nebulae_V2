@@ -7,7 +7,7 @@
 
 namespace neb {
 
-std::string PyRepr(double aX) {
+std::string TraceNumber(double aX) {
     if (std::isnan(aX)) return "nan";
     if (std::isinf(aX)) return aX > 0 ? "inf" : "-inf";
     if (aX == 0.0) return std::signbit(aX) ? "-0.0" : "0.0";
@@ -42,54 +42,54 @@ std::string PyRepr(double aX) {
 }
 
 double Value::Number() const {
-    switch (type) {
-    case Bool: return b ? 1.0 : 0.0;
-    case Int: return static_cast<double>(i);
-    case Float: return f;
-    default: throw PyError("TypeError", "not a number");
+    switch (mType) {
+    case Bool: return mB ? 1.0 : 0.0;
+    case Int: return static_cast<double>(mI);
+    case Float: return mF;
+    default: throw ScenarioError("TypeError", "not a number");
     }
 }
 
 bool Value::Truthy() const {
-    switch (type) {
+    switch (mType) {
     case None: return false;
-    case Bool: return b;
-    case Int: return i != 0;
-    case Float: return f != 0.0;
-    case Str: return !s.empty();
-    case List: return !list.empty();
+    case Bool: return mB;
+    case Int: return mI != 0;
+    case Float: return mF != 0.0;
+    case Str: return !mS.empty();
+    case List: return !mList.empty();
     }
     return false;
 }
 
 bool operator==(const Value &aA, const Value &aB) {
     if (aA.IsNumber() && aB.IsNumber()) {
-        if (aA.type != Value::Float && aB.type != Value::Float)
-            return (aA.type == Value::Bool ? aA.b : aA.i) == (aB.type == Value::Bool ? aB.b : aB.i);
+        if (aA.mType != Value::Float && aB.mType != Value::Float)
+            return (aA.mType == Value::Bool ? aA.mB : aA.mI) == (aB.mType == Value::Bool ? aB.mB : aB.mI);
         return aA.Number() == aB.Number();
     }
-    if (aA.type != aB.type) return false;
-    switch (aA.type) {
+    if (aA.mType != aB.mType) return false;
+    switch (aA.mType) {
     case Value::None: return true;
-    case Value::Str: return aA.s == aB.s;
-    case Value::List: return aA.list == aB.list;
+    case Value::Str: return aA.mS == aB.mS;
+    case Value::List: return aA.mList == aB.mList;
     default: return false;
     }
 }
 
 std::string PyStr(const Value &aV) {
-    switch (aV.type) {
+    switch (aV.mType) {
     case Value::None: return "None";
-    case Value::Bool: return aV.b ? "True" : "False";
-    case Value::Int: return std::to_string(aV.i);
-    case Value::Float: return NumText(aV.f);
-    case Value::Str: return aV.s;
+    case Value::Bool: return aV.mB ? "True" : "False";
+    case Value::Int: return std::to_string(aV.mI);
+    case Value::Float: return NumText(aV.mF);
+    case Value::Str: return aV.mS;
     case Value::List: {
         std::string out = "[";
-        for (size_t k = 0; k < aV.list.size(); ++k) {
+        for (size_t k = 0; k < aV.mList.size(); ++k) {
             if (k) out += ", ";
-            const Value &x = aV.list[k];
-            out += x.type == Value::Str ? "'" + x.s + "'" : PyStr(x);
+            const Value &x = aV.mList[k];
+            out += x.mType == Value::Str ? "'" + x.mS + "'" : PyStr(x);
         }
         return out + "]";
     }
@@ -98,11 +98,11 @@ std::string PyStr(const Value &aV) {
 }
 
 static bool BothInts(const Value &aA, const Value &aB) {
-    if (!aA.IsNumber() || !aB.IsNumber()) throw PyError("TypeError", "unsupported operand");
-    return aA.type != Value::Float && aB.type != Value::Float;
+    if (!aA.IsNumber() || !aB.IsNumber()) throw ScenarioError("TypeError", "unsupported operand");
+    return aA.mType != Value::Float && aB.mType != Value::Float;
 }
 
-static long long AsInt(const Value &aV) { return aV.type == Value::Bool ? (aV.b ? 1 : 0) : aV.i; }
+static long long AsInt(const Value &aV) { return aV.mType == Value::Bool ? (aV.mB ? 1 : 0) : aV.mI; }
 
 Value Add(const Value &aA, const Value &aB) {
     return BothInts(aA, aB) ? I(AsInt(aA) + AsInt(aB)) : F(aA.Number() + aB.Number());
@@ -124,30 +124,30 @@ bool Lt(const Value &aA, const Value &aB) {
 bool Gt(const Value &aA, const Value &aB) { return Lt(aB, aA); }
 
 long long ToInt(const Value &aV) {
-    switch (aV.type) {
-    case Value::Bool: return aV.b ? 1 : 0;
-    case Value::Int: return aV.i;
+    switch (aV.mType) {
+    case Value::Bool: return aV.mB ? 1 : 0;
+    case Value::Int: return aV.mI;
     case Value::Float:
-        if (std::isnan(aV.f)) throw PyError("ValueError", "int(nan)");
-        if (std::isinf(aV.f)) throw PyError("OverflowError", "int(inf)");
-        return static_cast<long long>(std::trunc(aV.f));
+        if (std::isnan(aV.mF)) throw ScenarioError("ValueError", "int(nan)");
+        if (std::isinf(aV.mF)) throw ScenarioError("OverflowError", "int(inf)");
+        return static_cast<long long>(std::trunc(aV.mF));
     case Value::Str: {
-        auto i = ParseInt(aV.s);
-        if (!i) throw PyError("ValueError", "int()");
+        auto i = ParseInt(aV.mS);
+        if (!i) throw ScenarioError("ValueError", "int()");
         return *i;
     }
-    default: throw PyError("TypeError", "int()");
+    default: throw ScenarioError("TypeError", "int()");
     }
 }
 
 double ToFloat(const Value &aV) {
     if (aV.IsNumber()) return aV.Number();
-    if (aV.type == Value::Str) {
-        auto f = ParseDouble(aV.s);
-        if (!f) throw PyError("ValueError", "float()");
+    if (aV.mType == Value::Str) {
+        auto f = ParseDouble(aV.mS);
+        if (!f) throw ScenarioError("ValueError", "float()");
         return *f;
     }
-    throw PyError("TypeError", "float()");
+    throw ScenarioError("TypeError", "float()");
 }
 
 }  // namespace neb

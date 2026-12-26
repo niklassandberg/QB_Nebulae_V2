@@ -1,4 +1,4 @@
-// controlhandlerEncoders.py: base for the SuperCollider, Pd and programs
+// Base for the SuperCollider, Pd and programs
 // banks: the same nebconfig block and behaviour for all, the engine reached by
 // OSC on oscPort. SC overrides how a value reaches its engine.
 #pragma once
@@ -19,7 +19,7 @@ namespace neb {
 
 extern const std::vector<std::string> kEncoders;            // speed, pitch
 extern const std::vector<std::string> kCvAssignButtons;   // file, reset
-int HoldPin(const std::string &aButton);                    // kHoldPins; PyError KeyError
+int HoldPin(const std::string &aButton);                    // kHoldPins; NEB_ASSERT: unknown button
 
 class EncoderControlHandler : public ControlHandler {
 public:
@@ -31,7 +31,7 @@ public:
     void SetButtonConfig(const NebConfig &aConfig);
     void SetPages(const NebConfig &aConfig, const std::string &aPagesPath);
     // Saved and sent: the encoder pages, and the hold layers as "<layer>:<encoder>".
-    const EncoderMap &AllPages() const { return allPages; }
+    const EncoderMap &AllPages() const { return mAllPages; }
     void SaveInstrument() override;
     void SavePages();
     // What the encoder turns now: the held button's layer, else its pages (nullptr: none).
@@ -41,7 +41,7 @@ public:
     void NextPage(const std::string &aEncoder);
     EncoderPages &TouchedPages(const std::string &aEncoder);
     void SetCvOn(const std::string &aEncoder, bool aOn);
-    bool CvAssignActive() const { return cvAssign; }
+    bool CvAssignActive() const { return mCvAssign; }
     void UpdateCvAssign();
     void UpdateHoldLayer();
     void LogHold(const std::string &aLayer);
@@ -49,7 +49,7 @@ public:
     double EncoderCv(const std::string &aEncoder);  // hybrid = encoder + CV
     void SendPages(bool aFull = false);
     virtual void SendControl(const std::string &aName, double aValue) {
-        sentValues.clear();
+        mSentValues.clear();
         SendBound(aName, aValue, true);
     }
     // How a value reaches the bank's engine.
@@ -58,9 +58,9 @@ public:
     virtual void CloseEngine();
     // Nebulae's own messages to the engine are "<prefix>/save", ...: a
     // program's name (OscPrefix); SC and Pd have their own.
-    virtual std::string EnginePrefix() const { return OscPrefix(currentInstr); }
+    virtual std::string EnginePrefix() const { return OscPrefix(mCurrentInstr); }
     virtual std::set<std::string> ReservedPaths() const { return neb::ReservedPaths(EnginePrefix()); }
-    virtual std::string EngineMode() const = 0;
+    virtual ControlMode EngineMode() const = 0;
     // A nebio::ENGINE_TARGETS key.
     virtual std::string EngineTarget() const { return "osc"; }
     // Every value of a route goes through here: never to a reserved path.
@@ -71,13 +71,13 @@ public:
     // All channels and alt channels, updated and sent: secondary controls,
     // and once when the engine is ready.
     void SendAll();
-    // nebulae.py starts the handler once the engine listens: everything goes
+    // Nebulae starts the handler once the engine listens: everything goes
     // on the first pass, then only changes.
     void UpdateAll() override;
     void EnterInstrSelMode() override;
     void EnterSecondaryMode() override;
     void EnterNormalMode() override;
-    void EnterEngineMode(const std::string &aMode) override;
+    void EnterEngineMode(ControlMode aMode) override;
     void CloseSockets() override;
     std::vector<ControlChannel *> RawChannels() const;
     bool IsRaw(std::string_view aName) override;
@@ -100,34 +100,34 @@ public:
         double lo, hi;
         std::string curve;
     };
-    int oscPort;
-    std::map<std::string, std::vector<Target>> bindings;  // control -> its osc: lines
+    int mOscPort;
+    std::map<std::string, std::vector<Target>> mBindings;  // control -> its osc: lines
     // The controls without an osc: line, sent to "/<name>".
-    std::vector<std::string> defaultNames;
-    std::map<std::string, double> oscSent;
+    std::vector<std::string> mDefaultNames;
+    std::map<std::string, double> mOscSent;
     // Each control's value when its osc: lines were last sent: an unchanged
     // control skips the lookups, the scaling and osc_sent. Cleared with
     // oscSent and whenever what a control sends can change (ForgetSent()).
-    std::unordered_map<const ControlChannel *, double> sentValues;
+    std::unordered_map<const ControlChannel *, double> mSentValues;
     void ForgetSent() {
-        oscSent.clear();
-        sentValues.clear();
+        mOscSent.clear();
+        mSentValues.clear();
     }
-    std::optional<std::string> speedLeds;
-    std::set<std::string> reserved;
+    std::optional<std::string> mSpeedLeds;
+    std::set<std::string> mReserved;
     // The reserved paths the instrument routes to: not loaded.
-    std::vector<std::string> refused;
+    std::vector<std::string> mRefused;
 
     // encoders[name][source]: a paged encoder keeps its hybrid channel for the CV.
-    std::map<std::string, std::map<std::string, ControlChannel *>> encoders;
-    bool rawReady = false;
-    EncoderMap pages;                                    // encoder -> its pages, in block order
-    EncoderMap allPages;  // pages, then every hold layer's, built by SetPages()
-    std::vector<std::pair<std::string, EncoderMap>> holds;  // layer -> {encoder: pages}
-    std::optional<std::string> holdActive;  // the layer the encoders show
-    std::unique_ptr<PageState> pageState;
-    std::map<std::string, double> pageSent;
-    bool cvAssign = false;
+    std::map<std::string, std::map<std::string, ControlChannel *>> mEncoders;
+    bool mRawReady = false;
+    EncoderMap mPages;                                    // encoder -> its pages, in block order
+    EncoderMap mAllPages;  // pages, then every hold layer's, built by SetPages()
+    std::vector<std::pair<std::string, EncoderMap>> mHolds;  // layer -> {encoder: pages}
+    std::optional<std::string> mHoldActive;  // the layer the encoders show
+    std::unique_ptr<PageState> mPageState;
+    std::map<std::string, double> mPageSent;
+    bool mCvAssign = false;
 
 protected:
     void AddInstrumentCombos(combos::Table &aTable) override;

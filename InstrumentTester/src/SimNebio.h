@@ -38,103 +38,103 @@ public:
     // the engine), buttons by NEBIO_LED_* id; animation and dim applied.
     std::array<float, 3> rgbLed(int id) const;
     float buttonLed(int id);
-    bool encoderRaw(int id) const { return raw_[id]; }
-    bool synthUp() const { return synthIsUp_; }
+    bool encoderRaw(int id) const { return mRaw[id]; }
+    bool synthUp() const { return mSynthIsUp; }
 
     // ---- neb::NebioC ----------------------------------------------------
-    int inputs_init() override { return 0; }
-    std::string last_error() override { return lastError_; }
-    long long snapshot() override { return ++snapshots_; }
-    int sr_bits() override { return srBits_; }
-    int adc_codes(int *out, int n) override;
-    int gpio_levels(int *out, int n) override;
-    int encoder_id(int pin_a, int pin_b) override;
-    int encoder_steps(int id) override;
-    void encoder_set_raw(int id, int on) override;
-    int encoder_raw(int id) override { return id >= 0 && id < 2 && raw_[id] ? 1 : 0; }
-    void encoder_set_click(int id, int on) override;
-    void engine_set(int target, const std::string &prefix) override;
-    void set_eol(int) override {}
-    int set_input_rates(int, int, int) override { return 0; }
-    int input_scan_hz() override { return 1000; }
-    int input_digital_hz() override { return 1000; }
-    int input_adc_hz() override { return 1000; }
-    void set_scan_jitter(double) override {}
-    void set_scan_trigger(int) override {}
-    void scan_trigger() override {}
-    int set_fast_gpio(int) override { return -1; }
-    int fast_gpio() override { return 0; }
-    int set_gate_interrupts(int) override { return -1; }
-    int gate_interrupts() override { return 0; }
-    void set_gate_holdoff_us(int) override {}
-    std::string stats() override { return "simulator"; }
-    void led_clear_sc() override;
-    int leds_init() override { return 0; }
-    void led_animation_stop() override;
-    void led_set_button(int id, double brightness) override;
-    void led_set_rgb(int id, double r, double g, double b, double brightness) override;
-    void led_commit() override;
-    void led_animation(const std::string &color, const std::string &behavior) override;
-    void led_set_dim(double dim) override;
-    void led_set_no_pwm(int) override {}
-    void led_set_stagger(int) override {}
-    void led_progress(double fraction, double seconds) override;
-    void led_point(double position, double spread, double seconds) override;
-    void led_progress_shown(int on) override {
-        std::lock_guard<std::mutex> lock(ledMutex_);
-        progressShown_ = on != 0;
+    int InputsInit() override { return 0; }
+    std::string LastError() override { return mLastError; }
+    long long Snapshot() override { return ++mSnapshots; }
+    int SrBits() override { return mSrBits; }
+    int AdcCodes(int *out, int n) override;
+    int GpioLevels(int *out, int n) override;
+    int EncoderId(int aPinA, int aPinB) override;
+    int EncoderSteps(int id) override;
+    void EncoderSetRaw(int id, int on) override;
+    int EncoderRaw(int id) override { return id >= 0 && id < 2 && mRaw[id] ? 1 : 0; }
+    void EncoderSetClick(int id, int on) override;
+    void EngineSet(int target, const std::string &prefix) override;
+    void SetEol(int) override {}
+    int SetInputRates(int, int, int) override { return 0; }
+    int InputScanHz() override { return 1000; }
+    int InputDigitalHz() override { return 1000; }
+    int InputAdcHz() override { return 1000; }
+    void SetScanJitter(double) override {}
+    void SetScanTrigger(int) override {}
+    void ScanTrigger() override {}
+    int SetFastGpio(int) override { return -1; }
+    int FastGpio() override { return 0; }
+    int SetGateInterrupts(int) override { return -1; }
+    int GateInterrupts() override { return 0; }
+    void SetGateHoldoffUs(int) override {}
+    std::string Stats() override { return "simulator"; }
+    void LedClearSc() override;
+    int LedsInit() override { return 0; }
+    void LedAnimationStop() override;
+    void LedSetButton(int id, double brightness) override;
+    void LedSetRgb(int id, double r, double g, double b, double brightness) override;
+    void LedCommit() override;
+    void LedAnimation(const std::string &color, const std::string &behavior) override;
+    void LedSetDim(double dim) override;
+    void LedSetNoPwm(int) override {}
+    void LedSetStagger(int) override {}
+    void LedProgress(double fraction, double seconds) override;
+    void LedPoint(double position, double spread, double seconds) override;
+    void LedProgressShown(int on) override {
+        std::lock_guard<std::mutex> lock(mLedMutex);
+        mProgressShown = on != 0;
     }
-    void shutdown() override {}
-    int sc_open_sender() override;
-    void sc_close_sender() override;
-    int sc_sender_open() override { return sclangOpen_ ? 1 : 0; }
-    int sc_start_listener() override;
-    void sc_stop_listener() override;
-    int sc_listener_running() override { return listening_ ? 1 : 0; }
-    void sc_send_path_int(const std::string &path, int value) override;
-    void sc_send_path_float(const std::string &path, double value) override;
-    void sc_load(const std::string &file, const std::string &routes) override;
-    int sc_synth_is_up() override { return synthIsUp_ ? 1 : 0; }
-    void sc_set_synth_down() override { synthIsUp_ = false; }
-    int card_clip_count() override { return -1; }
-    int osc_open(int port) override;
-    void osc_close() override;
-    void osc_send_float(const std::string &path, double value) override;
-    void scsynth_set(int bus, double value) override;
+    void Shutdown() override {}
+    int ScOpenSender() override;
+    void ScCloseSender() override;
+    int ScSenderOpen() override { return mSclangOpen ? 1 : 0; }
+    int ScStartListener() override;
+    void ScStopListener() override;
+    int ScListenerRunning() override { return mListening ? 1 : 0; }
+    void ScSendPathInt(const std::string &path, int value) override;
+    void ScSendPathFloat(const std::string &path, double value) override;
+    void ScLoad(const std::string &file, const std::string &routes) override;
+    int ScSynthIsUp() override { return mSynthIsUp ? 1 : 0; }
+    void ScSetSynthDown() override { mSynthIsUp = false; }
+    int CardClipCount() override { return -1; }
+    int OscOpen(int port) override;
+    void OscClose() override;
+    void OscSendFloat(const std::string &path, double value) override;
+    void ScsynthSet(int bus, double value) override;
 
 private:
     void oscMessageReceived(const juce::OSCMessage &message) override;
     void sendToEngine(const std::string &path, int value);
 
-    std::array<std::atomic<int>, 16> adc_;
-    std::atomic<int> srBits_{0};
-    std::array<std::atomic<int>, 64> gpio_;
-    std::array<std::atomic<int>, 2> steps_{};
-    std::array<std::atomic<bool>, 2> raw_{};
-    std::array<std::atomic<bool>, 2> click_{};
-    std::atomic<long long> snapshots_{0};
-    std::atomic<bool> synthIsUp_{false};
-    std::string lastError_;
+    std::array<std::atomic<int>, 16> mAdc;
+    std::atomic<int> mSrBits{0};
+    std::array<std::atomic<int>, 64> mGpio;
+    std::array<std::atomic<int>, 2> mSteps{};
+    std::array<std::atomic<bool>, 2> mRaw{};
+    std::array<std::atomic<bool>, 2> mClick{};
+    std::atomic<long long> mSnapshots{0};
+    std::atomic<bool> mSynthIsUp{false};
+    std::string mLastError;
 
-    std::mutex oscMutex_;
-    juce::OSCSender sclang_, engine_, scsynth_;
-    bool sclangOpen_ = false, engineOpen_ = false, scsynthOpen_ = false, listening_ = false;
-    int engineTarget_ = 1;  // NEBIO_ENGINE_*
-    std::string prefix_ = "/sclang";
+    std::mutex mOscMutex;
+    juce::OSCSender mSclang, mEngine, mScsynth;
+    bool mSclangOpen = false, mEngineOpen = false, mScsynthOpen = false, mListening = false;
+    int mEngineTarget = 1;  // NEBIO_ENGINE_*
+    std::string mPrefix = "/sclang";
 
-    mutable std::mutex ledMutex_;
-    std::array<std::array<float, 3>, 4> engineRgb_{}, stagedRgb_{}, rgb_{};
-    std::array<float, 5> stagedButton_{}, button_{}, buttonPeak_{};
-    float dim_ = 1.0f;
+    mutable std::mutex mLedMutex;
+    std::array<std::array<float, 3>, 4> mEngineRgb{}, mStagedRgb{}, mRgb{};
+    std::array<float, 5> mStagedButton{}, mButton{}, mButtonPeak{};
+    float mDim = 1.0f;
     void setBar(double fraction, double spread, double seconds);
 
-    float progress_ = -1.0f;
-    double pointSpread_ = -1.0;  // < 0: a bar, else a point
-    bool progressShown_ = true;
-    double progressUntil_ = 0;  // ms counter; 0: no time limit
-    bool animating_ = false;
-    std::array<float, 3> animColor_{};
-    std::string animBehavior_;
+    float mProgress = -1.0f;
+    double mPointSpread = -1.0;  // < 0: a bar, else a point
+    bool mProgressShown = true;
+    double mProgressUntil = 0;  // ms counter; 0: no time limit
+    bool mAnimating = false;
+    std::array<float, 3> mAnimColor{};
+    std::string mAnimBehavior;
 };
 
 }  // namespace sim

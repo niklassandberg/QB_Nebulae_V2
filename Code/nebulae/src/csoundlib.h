@@ -1,4 +1,4 @@
-// Csound for the Csound bank, as nebulae.py drives it through ctcsound: the
+// Csound for the Csound bank, through the Csound API: the
 // Csound 6 library loaded at run time (no headers or import library at build
 // time), performing on a thread of its own (CsoundPerformanceThread).
 #pragma once
@@ -27,11 +27,11 @@ public:
     void Stop();
     bool Performing() const { return mPerforming; }
     // Runs first on the performance thread: the Pi gives it real-time priority.
-    std::function<void()> onPerformanceThread;
+    std::function<void()> mOnPerformanceThread;
 
     double *ChannelPtr(const std::string &aName, int aFlags) override;
     void SetControlChannel(const std::string &aName, double aValue) override;
-    std::vector<double> table(int aNumber) override;
+    std::vector<double> Table(int aNumber) override;
 
 private:
     void Perform();

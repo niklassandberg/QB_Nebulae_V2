@@ -1,4 +1,4 @@
-// nebmixer.py: the WM8731's ALSA mixer: input gain ("Capture", 0-31) and the
+// The WM8731's ALSA mixer: input gain ("Capture", 0-31) and the
 // HiFi output switch.
 #pragma once
 

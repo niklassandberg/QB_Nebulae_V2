@@ -1,4 +1,4 @@
-// ui.py: the encoders and LEDs on top of the control handler: pitch and speed,
+// The encoders and LEDs on top of the control handler: pitch and speed,
 // encoder pages, secondary controls, the instr selector and the configsettings
 // page.
 #pragma once
@@ -28,7 +28,6 @@ constexpr long long kClipHoldMs = 8;
 // Drawing the encoder LEDs every update cost a fifth of the main loop's CPU.
 constexpr long long kLedDrawMs = 10;
 extern const std::vector<std::string> kBanks;
-extern const std::vector<std::string> kEngineModes;
 constexpr double kLedDimStep = 0.02;
 // How often a change from the web page (/config) is looked for.
 constexpr long long kWebRequestMs = 500;
@@ -57,7 +56,7 @@ public:
 
     void Update();
     void TrackInputClip();
-    bool InputClipped() const { return now - clipTime < kClipHoldMs; }
+    bool InputClipped() const { return mNow - mClipTime < kClipHoldMs; }
     void ShowInputClip(bool aShow);
     void ClearAllLeDs();
     void DisplayInstrSel();
@@ -65,20 +64,20 @@ public:
     void AnimateBufferWrite();
     void AnimateBufferFailure();
     void AnimateRestoration();
-    bool PressedPitch() const { return pitchClick.State(); }
-    bool PressedSpeed() const { return speedClick.State(); }
+    bool PressedPitch() const { return mPitchClick.State(); }
+    bool PressedSpeed() const { return mSpeedClick.State(); }
     int ClickedPitch();
     int ClickedSpeed();
     int GetDelta(const std::string &aName) const;
     void SetSpeedAmount();
     void SetAltSpeedAmount();
-    void UpdateButtonCombo(const std::string &aMode);
+    void UpdateButtonCombo(ControlMode aMode);
     void ShowInputLevel();
-    EncoderPages *PagedEncoder(const std::string &aName, const std::string &aMode);
+    EncoderPages *PagedEncoder(const std::string &aName, ControlMode aMode);
     void UpdatePagedEncoder(const std::string &aName);
     void DrawPageLeds(const std::string &aName, EncoderPages &aPages);
-    void SetSpeedLeds(const std::string &aMode);
-    void UpdateSpeed(const std::string &aMode);
+    void SetSpeedLeds(ControlMode aMode);
+    void UpdateSpeed(ControlMode aMode);
     void UpdateLedDim();
     void ApplyLeds();
     void ApplyGates();
@@ -89,71 +88,71 @@ public:
     void SetInstrSelBank(const std::string &aBank, FileList &aFHandle);
     void SetPitchAmount();
     void SetAltPitchAmount();
-    void SetPitchLeds(const std::string &aMode);
+    void SetPitchLeds(ControlMode aMode);
     // (neg colour, neg brightness, pos colour, pos brightness)
     std::tuple<nebio::Color, double, nebio::Color, double> SpeedFactorLeds(double aTranslatedSpeed);
     std::tuple<nebio::Color, double, nebio::Color, double> PitchLeds(double aPitchAmt);
     void TurnConfigPage();
-    void UpdatePitch(const std::string &aMode);
+    void UpdatePitch(ControlMode aMode);
     void SetRgb(std::string_view aName, double aR, double aG, double aB, double aBright = 1.0) {
-        ledDriver.SetRgb(aName, aR, aG, aB, aBright);
+        mLedDriver.SetRgb(aName, aR, aG, aB, aBright);
     }
-    void SetButtonLed(std::string_view aName, double aBright) { ledDriver.SetButtonLed(aName, aBright); }
+    void SetButtonLed(std::string_view aName, double aBright) { mLedDriver.SetButtonLed(aName, aBright); }
     void Cleanup();
-    bool GetReloadRequest() const { return reloadFlag; }
+    bool GetReloadRequest() const { return mReloadFlag; }
     void SetAltNextLed(double aMode);
-    FileList &InstrSelHandle() { return BankHandle(controlhandler->GetInstrSelBank()); }
+    FileList &InstrSelHandle() { return BankHandle(mControlhandler->GetInstrSelBank()); }
     FileList &BankHandle(const std::string &aBank);
     std::optional<std::string> GetNewInstr();  // none past the bank's files
     void RefreshFileHandlers();
     void SetCurrentInstr(const std::string &aInstr);
     nebio::Color BlendColor(const nebio::Color &aA, const nebio::Color &aB, double aAmount) const;
 
-    ControlHandler *controlhandler;
-    std::optional<std::string> currentInstr;
-    int ledState = 1;
-    nebio::LedDriver ledDriver;
-    Switch pitchClick{22};  // pitch encoder click GPIO
-    Switch speedClick{26};  // speed encoder click GPIO
-    EncoderWorker encoderPitch{17, 27};
-    EncoderWorker encoderSpeed{6, 13};
-    long long pitchDelay = 0, speedDelay = 0;
-    int pitchIncDir = 0, speedIncDir = 0;
-    long long encoderDelayTime = 500;
-    long long now;
-    bool pitchBlinkAnimFlag = false;
-    long long pitchBlinkTimer;
-    int deltaP = 0, deltaS = 0;
-    double speedAmount = 0, altSpeedAmount = 0, pitchAmount = 0, altPitchAmount = 0;
-    double speedZeroMagnitude = 0.125;
-    std::string mode = "normal";
-    std::unique_ptr<ScriptHandler> scriptFhandle;
-    bool scriptsShown = false;
-    std::unique_ptr<FileHandler> instrFhandle, scFhandle, puredataFhandle, progFhandle;
-    int bankShiftCounter = 0;
-    std::map<std::string, std::pair<long long, long long>> instrSelSaved;  // bank -> (idx, offset)
-    bool reloadFlag = false;  // reload the whole program
-    double altFileBright = 0.0, altFileCnt = 0.0;
-    int blinkCounter = 0;
-    bool prevBlink = false, blink = false;
-    long long timePressedPitch, timePressedSpeed;
-    bool speedTurnedHeld = false;  // blocks the instr selector (button combination)
-    std::map<std::string, long long> pageJumpDelay{{"speed", 0}, {"pitch", 0}};
-    std::map<std::string, int> pageIncDir{{"speed", 0}, {"pitch", 0}};
-    bool ignoreNextPitchClick = false, ignoreNextSpeedClick = false;
-    bool restoreDefaultsFlag = false;
-    ControlHandler *clipHandler = nullptr;
-    int clipCount = 0;
-    long long clipTime = -kClipHoldMs;
-    bool clipShown = false;
-    long long ledDrawTime = -kLedDrawMs;
-    bool drawLeds = true;
-    bool ledDimMode = false;
-    double ledDim;
-    bool powerSelectMode = false;
-    int powerSelect = 0, powerSelectAcc = 0;
-    long long configPageAcc = 0;
-    long long webRequestTime = 0;
+    ControlHandler *mControlhandler;
+    std::optional<std::string> mCurrentInstr;
+    int mLedState = 1;
+    nebio::LedDriver mLedDriver;
+    Switch mPitchClick{22};  // pitch encoder click GPIO
+    Switch mSpeedClick{26};  // speed encoder click GPIO
+    EncoderWorker mEncoderPitch{17, 27};
+    EncoderWorker mEncoderSpeed{6, 13};
+    long long mPitchDelay = 0, mSpeedDelay = 0;
+    int mPitchIncDir = 0, mSpeedIncDir = 0;
+    long long mEncoderDelayTime = 500;
+    long long mNow;
+    bool mPitchBlinkAnimFlag = false;
+    long long mPitchBlinkTimer;
+    int mDeltaP = 0, mDeltaS = 0;
+    double mSpeedAmount = 0, mAltSpeedAmount = 0, mPitchAmount = 0, mAltPitchAmount = 0;
+    double mSpeedZeroMagnitude = 0.125;
+    ControlMode mMode = ControlMode::Normal;
+    std::unique_ptr<ScriptHandler> mScriptFhandle;
+    bool mScriptsShown = false;
+    std::unique_ptr<FileHandler> mInstrFhandle, mScFhandle, mPuredataFhandle, mProgFhandle;
+    int mBankShiftCounter = 0;
+    std::map<std::string, std::pair<long long, long long>> mInstrSelSaved;  // bank -> (idx, offset)
+    bool mReloadFlag = false;  // reload the whole program
+    double mAltFileBright = 0.0, mAltFileCnt = 0.0;
+    int mBlinkCounter = 0;
+    bool mPrevBlink = false, mBlink = false;
+    long long mTimePressedPitch, mTimePressedSpeed;
+    bool mSpeedTurnedHeld = false;  // blocks the instr selector (button combination)
+    std::map<std::string, long long> mPageJumpDelay{{"speed", 0}, {"pitch", 0}};
+    std::map<std::string, int> mPageIncDir{{"speed", 0}, {"pitch", 0}};
+    bool mIgnoreNextPitchClick = false, mIgnoreNextSpeedClick = false;
+    bool mRestoreDefaultsFlag = false;
+    ControlHandler *mClipHandler = nullptr;
+    int mClipCount = 0;
+    long long mClipTime = -kClipHoldMs;
+    bool mClipShown = false;
+    long long mLedDrawTime = -kLedDrawMs;
+    bool mDrawLeds = true;
+    bool mLedDimMode = false;
+    double mLedDim;
+    bool mPowerSelectMode = false;
+    int mPowerSelect = 0, mPowerSelectAcc = 0;
+    long long mConfigPageAcc = 0;
+    long long mWebRequestTime = 0;
 
 private:
     EncoderControlHandler *Encoders();  // nullptr: a bank without encoder pages

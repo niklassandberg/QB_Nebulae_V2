@@ -52,7 +52,7 @@ std::set<std::string> ReservedPaths(const std::string &aPrefix) {
 std::string OscPrefix(const std::string &aName) {
     std::string out = "/";
     for (unsigned char c : aName) {
-        // UTF-8: one "_" per character, as Python.
+        // UTF-8: one "_" per character (its continuation bytes are skipped).
         if (c >= 0x80 && c < 0xC0) continue;
         out += (std::isalnum(c) || c == '_' || c == '.' || c == '-') ? static_cast<char>(c) : '_';
     }
@@ -96,8 +96,8 @@ std::string Join(const std::vector<std::string> &aParts, const std::string &aSep
     return out;
 }
 
-// repr() of a str, as Python's error messages show it.
-std::string Repr(const std::string &aS) {
+// A value in quotes for an error text, its special characters escaped.
+std::string Quoted(const std::string &aS) {
     char q = aS.find('\'') != std::string::npos && aS.find('"') == std::string::npos ? '"' : '\'';
     std::string out(1, q);
     for (char c : aS) {
@@ -114,7 +114,7 @@ std::string Repr(const std::string &aS) {
 // The number at values[i]; nullopt and the error if it is none.
 std::optional<double> NumberAt(const std::vector<std::string> &aValues, size_t aI, std::string &aError) {
     auto f = ParseDouble(aValues[aI]);
-    if (!f) aError = "could not convert string to float: " + Repr(aValues[aI]);
+    if (!f) aError = "could not convert string to float: " + Quoted(aValues[aI]);
     return f;
 }
 
@@ -198,7 +198,7 @@ void AddPage(PageList &aList, std::vector<std::pair<std::string, Seen>> &aSeen, 
 
 bool IsSpace(char aC) { return aC == ' ' || aC == '\t' || aC == '\n' || aC == '\r' || aC == '\f' || aC == '\v'; }
 
-// " ".join(text.split())
+// White space runs as one space, none at the ends.
 std::string Squeeze(const std::string &aText) {
     std::string out;
     size_t i = 0;
@@ -287,7 +287,7 @@ std::vector<std::string> PdEntries(const std::string &aText) {
 
 }  // namespace
 
-NebConfig::NebConfig(const std::vector<std::string> &aEntries, std::string aBody) : body(std::move(aBody)) {
+NebConfig::NebConfig(const std::vector<std::string> &aEntries, std::string aBody) : mBody(std::move(aBody)) {
     for (auto &raw : aEntries) {
         std::string line = Rstrip(raw);
         if (line.empty() || StartsWith(Strip(line), "#")) continue;
@@ -299,8 +299,14 @@ NebConfig::NebConfig(const std::vector<std::string> &aEntries, std::string aBody
     }
 }
 
-NebConfig NebConfig::ReadFile(const std::string &aPath) {
-    std::string text = textfile::Read(aPath);
+std::optional<NebConfig> NebConfig::ReadFile(const std::string &aPath, std::string *aError) {
+    textfile::ReadError error;
+    auto read = textfile::Read(aPath, &error);
+    if (!read) {
+        if (aError) *aError = error.text;
+        return std::nullopt;
+    }
+    const std::string &text = *read;
     if (aPath.size() >= 3 && aPath.compare(aPath.size() - 3, 3, ".pd") == 0) return NebConfig(PdEntries(text), text);
     std::vector<std::string> entries;
     std::string body;
@@ -355,13 +361,21 @@ std::string NebConfig::EncoderType(const std::string &aName) const {
     return "hybrid";
 }
 
-double NebConfig::OutputPeriod() const {
+namespace {
+template <class T>
+std::optional<T> Invalid(std::string *aError, const std::string &aText) {
+    if (aError) *aError = aText;
+    return std::nullopt;
+}
+}  // namespace
+
+std::optional<double> NebConfig::OutputPeriod(std::string *aError) const {
     auto ksmps = ParseInt(Value("ksmps", "128"));
     auto sr = ParseInt(Value("sr", "48000"));
-    if (!ksmps || !sr) throw PyError("ValueError", "invalid literal for int()");
-    if (*sr == 0) throw PyError("ZeroDivisionError", "float division by zero");
-    double block_ms = (static_cast<double>(*ksmps) / static_cast<double>(*sr)) * 1000.0;
-    double period = block_ms * 75;
+    if (!ksmps || !sr) return Invalid<double>(aError, "ksmps and sr must be whole numbers");
+    if (*sr == 0) return Invalid<double>(aError, "sr 0");
+    double blockMs = (static_cast<double>(*ksmps) / static_cast<double>(*sr)) * 1000.0;
+    double period = blockMs * 75;
     return period > 100.0 ? period : 100.0;
 }
 
@@ -371,12 +385,12 @@ std::optional<std::string> NebConfig::SpeedLeds() const {
     return std::nullopt;
 }
 
-int NebConfig::OscPort(int aDef) const {
+std::optional<int> NebConfig::OscPort(int aDef, std::string *aError) const {
     auto v = Value("oscport");
     if (!v) return aDef;
     long long port = ParseInt(*v).value_or(0);
     if (!(1024 <= port && port <= 65535))
-        throw PyError("ValueError", "oscport " + Repr(*v) + ": a UDP port, 1024..65535");
+        return Invalid<int>(aError, "oscport " + Quoted(*v) + ": a UDP port, 1024..65535");
     return static_cast<int>(port);
 }
 
@@ -389,27 +403,32 @@ std::string NebConfig::Kernel() const {
     return v ? Lower(Strip(*v)) : "normal";
 }
 
-int NebConfig::Choice(const std::string &aKey, const std::vector<int> &aChoices, int aDef) const {
+std::optional<int> NebConfig::Choice(const std::string &aKey, const std::vector<int> &aChoices, int aDef,
+                                     std::string *aError) const {
     auto v = Value(aKey);
     if (!v) return aDef;
     auto number = ParseInt(*v);
     if (!number || std::find(aChoices.begin(), aChoices.end(), *number) == aChoices.end()) {
         std::string list;
         for (int c : aChoices) list += (list.empty() ? "" : ", ") + std::to_string(c);
-        throw PyError("ValueError", aKey + " " + Repr(*v) + ": one of (" + list + ")");
+        return Invalid<int>(aError, aKey + " " + Quoted(*v) + ": one of (" + list + ")");
     }
     return static_cast<int>(*number);
 }
 
-int NebConfig::BlockSize() const { return Choice("blocksize", kBlockSizes, kDefaultBlockSize); }
+std::optional<int> NebConfig::BlockSize(std::string *aError) const {
+    return Choice("blocksize", kBlockSizes, kDefaultBlockSize, aError);
+}
 
-int NebConfig::NPeriods() const { return Choice("-n", kNperiods, kDefaultNperiods); }
+std::optional<int> NebConfig::NPeriods(std::string *aError) const {
+    return Choice("-n", kNperiods, kDefaultNperiods, aError);
+}
 
-int NebConfig::SampleRate() const {
+std::optional<int> NebConfig::SampleRate(std::string *aError) const {
     auto v = Value("-r");
     if (!v) return kDefaultSampleRate;
     long long rate = ParseInt(*v).value_or(0);
-    if (rate <= 0) throw PyError("ValueError", "-r " + Repr(*v) + ": a sample rate in Hz, e.g. 48000");
+    if (rate <= 0) return Invalid<int>(aError, "-r " + Quoted(*v) + ": a sample rate in Hz, e.g. 48000");
     return static_cast<int>(rate);
 }
 

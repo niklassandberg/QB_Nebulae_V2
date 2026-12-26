@@ -61,7 +61,8 @@ L64 bg _syncCmdline
 L64 None
 L68 file cmdline.txt a b|
 L70 E
-L71 E
+L71 bg /home/alarm/QB_Nebulae_V2/Code/scripts/quiet.sh spin off
+L71 n:0
 L72 file configsettings.txt power_regulator=off|no_pwm=on|led_stagger=off|services_quiet=off|wifi=off|web_server=off|led_dim=1.00|log_level=INFO|nebio_scan_hz=800|nebio_digital_hz=99|nebio_adc_hz=300|nebio_fast_gpio=on|csound_rt_priority=70|gate_interrupts=on|gate_holdoff_ms=7.0|buffer_16bit=off|csound_jack=off|button_combo=source,file,record|selector_combo=|
 L74 [[s:gate_holdoff_ms,s:3.3],[s:gate_interrupts,s:on],[s:led_dim,s:0.46],[s:nebio_digital_hz,s:1],[s:nebio_fast_gpio,s:off],[s:nebio_scan_hz,s:2000],[s:no_pwm,s:on],[s:power_regulator,s:yield],[s:restart,s:nebulae],[s:services_quiet,s:on],[s:wifi,s:off]]
 L75 []

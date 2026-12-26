@@ -33,22 +33,22 @@ public:
     ~SimHost() override;
 
     // The panel's fields, before each load.
-    void setPaths(const Paths &paths) { paths_ = paths; }
+    void setPaths(const Paths &paths) { mPaths = paths; }
     // Stop: sclang and its scsynth exit too.
     void stopSclang();
 
     std::vector<std::string> CsoundAudioOptions() override;
-    int ExtraBufferFrames() override { return paths_.extraBuffer; }
+    int ExtraBufferFrames() override { return mPaths.extraBuffer; }
     bool StartCsound(const std::vector<std::string> &options, const std::string &orc,
                      const std::string &sco) override;
-    neb::Csound *csound() override { return &csound_; }
-    bool CsoundPlaying() override { return csound_.Performing(); }
-    void StopCsound() override { csound_.Stop(); }
+    neb::Csound *GetCsound() override { return &mCsound; }
+    bool CsoundPlaying() override { return mCsound.Performing(); }
+    void StopCsound() override { mCsound.Stop(); }
 
     std::vector<std::string> PdCommand(const std::string &patch) override;
     bool StartProcess(const std::vector<std::string> &command) override;
-    bool ProcessRunning() override { return engine_.isRunning(); }
-    void StopProcess() override { engine_.kill(); }
+    bool ProcessRunning() override { return mEngine.isRunning(); }
+    void StopProcess() override { mEngine.kill(); }
     bool UdpPortBusy(int port) override;
 
     void StartSclang() override;
@@ -63,12 +63,12 @@ public:
 private:
     void pipeOutput(juce::ChildProcess &process, const juce::String &name);
 
-    juce::File repoDir_, dataDir_;
-    Log log_;
-    Paths paths_;
-    neb::CsoundLib csound_;
-    juce::ChildProcess sclang_, engine_;
-    std::vector<std::unique_ptr<juce::Thread>> readers_;
+    juce::File mRepoDir, mDataDir;
+    Log mLog;
+    Paths mPaths;
+    neb::CsoundLib mCsound;
+    juce::ChildProcess mSclang, mEngine;
+    std::vector<std::unique_ptr<juce::Thread>> mReaders;
 };
 
 // Forward slashes: what sclang and Csound's orchestra take on every system.

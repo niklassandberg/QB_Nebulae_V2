@@ -1,4 +1,4 @@
-// digitaldata.py: a button and/or gate input as latching, triggered,
+// A button and/or gate input as latching, triggered,
 // momentary or incremental control, with long press and ignore rules.
 #pragma once
 
@@ -19,16 +19,16 @@ public:
                 std::string aMode = "latching", std::string aEdge = "falling", double aMaximum = 1,
                 std::function<void()> aLongtouchCb = nullptr, int aIncOrder = 0, double aInitVal = 0);
 
-    void SetIgnoreHid(bool aState) { ignoreButton = aState; }
-    void SetIgnoreGate(bool aState) { ignoreGate = aState; }
+    void SetIgnoreHid(bool aState) { mIgnoreButton = aState; }
+    void SetIgnoreGate(bool aState) { mIgnoreGate = aState; }
     // The button as it is, also while a button combination hides it.
-    void SetReadHidden(bool aState) { readHidden = aState; }
-    void SetValue(double aVal) override { state = aVal; }
-    void SetIncOrder(int aVal) { incOrder = aVal; }
-    void SetIgnoreNextButton() { ignoreNextBtrig = true; }
-    void SetOutputPeriod(double aMs) { outputPeriod = aMs; }
+    void SetReadHidden(bool aState) { mReadHidden = aState; }
+    void SetValue(double aVal) override { mState = aVal; }
+    void SetIncOrder(int aVal) { mIncOrder = aVal; }
+    void SetIgnoreNextButton() { mIgnoreNextBtrig = true; }
+    void SetOutputPeriod(double aMs) { mOutputPeriod = aMs; }
     void SetMode(const std::string &aMode, const std::string &aEdge);
-    std::string GetTrigSource() const { return trigSource; }
+    std::string GetTrigSource() const { return mTrigSource; }
     int GetAction(int aState, int aPrevState, bool aGate) const;
     void UpdateLongPress(int aRawButton);
     std::pair<int, int> GetRawValues(bool aGate, bool aSkipUpdate = false);
@@ -38,30 +38,30 @@ public:
     double GetValue() override;
     double GetLedValue();
 
-    int bState = 0, gState = 0;
-    int gatePin, buttonPin;
-    double prevState, state, ledState;
-    std::string edge, mode;
-    double gatePulseTime, buttonPulseTime, ledPulseTime;
-    double maximum;
-    int timeHeld = 0;
-    bool buttonPressed = false;
-    int longPressTime = 300;
-    double outputPeriod = kDefaultOutputPeriod;
-    int ledPeriod = 40;
-    bool ignoreNextBtrig;
-    std::string name;
-    bool isAlt;
-    std::function<void()> longtouchCb;
-    int incOrder;
-    bool ignoreButton = false, ignoreGate = false, readHidden = false;
-    const char *trigSource = "button";
+    int mBState = 0, mGState = 0;
+    int mGatePin, mButtonPin;
+    double mPrevState, mState, mLedState;
+    std::string mEdge, mMode;
+    double mGatePulseTime, mButtonPulseTime, mLedPulseTime;
+    double mMaximum;
+    int mTimeHeld = 0;
+    bool mButtonPressed = false;
+    int mLongPressTime = 300;
+    double mOutputPeriod = kDefaultOutputPeriod;
+    int mLedPeriod = 40;
+    bool mIgnoreNextBtrig;
+    std::string mName;
+    bool mIsAlt;
+    std::function<void()> mLongtouchCb;
+    int mIncOrder;
+    bool mIgnoreButton = false, mIgnoreGate = false, mReadHidden = false;
+    const char *mTrigSource = "button";
     // mode and edge as read every pass: set by SetKinds() from the texts.
     enum class Kind { Latching, Triggered, Momentary, Incremental, Other };
     enum class Source { Gpio, Sr, None, Unknown };
-    Kind kind = Kind::Other;
-    bool rising = false, falling = false;
-    Source gateSrc = Source::Unknown, buttonSrc = Source::Unknown;
+    Kind mKind = Kind::Other;
+    bool mRising = false, mFalling = false;
+    Source mGateSrc = Source::Unknown, mButtonSrc = Source::Unknown;
 
 private:
     void SetKinds();

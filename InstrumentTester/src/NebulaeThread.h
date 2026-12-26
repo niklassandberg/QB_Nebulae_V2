@@ -36,16 +36,16 @@ private:
     // calibration_collector.py: the CV inputs with nothing plugged in.
     void calibrate();
 
-    SimNebio &nebio_;
-    juce::File repoDir_, dataDir_;
-    Log log_;
-    SimHost host_;
-    std::unique_ptr<neb::Nebulae> nebulae_;
+    SimNebio &mNebio;
+    juce::File mRepoDir, mDataDir;
+    Log mLog;
+    SimHost mHost;
+    std::unique_ptr<neb::Nebulae> mNebulae;
 
-    mutable std::mutex mutex_;
-    std::unique_ptr<Paths> pending_;
-    bool stopPending_ = false;
-    juce::String status_ = "No instrument";
+    mutable std::mutex mMutex;
+    std::unique_ptr<Paths> mPending;
+    bool mStopPending = false;
+    juce::String mStatus = "No instrument";
 };
 
 }  // namespace sim

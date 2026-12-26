@@ -1,4 +1,4 @@
-// check_calibration.py: check_calibration [force|only]
+// check_calibration [force|only]
 #include <string>
 
 #include "calibration.h"

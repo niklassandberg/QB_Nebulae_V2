@@ -53,8 +53,8 @@ void OrderedMap::SetNumber(const std::string &aK, double aNumber) {
         return;
     }
     Setting &s = mItems[i].second;
-    s.number = aNumber;
-    s.text.clear();
+    s.mNumber = aNumber;
+    s.mText.clear();
 }
 
 namespace {
@@ -73,7 +73,7 @@ bool IsFileWithData(const std::string &aPath) {
     return ::stat(aPath.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0;
 }
 
-std::optional<double> Number(const Setting &aS) { return aS.number ? aS.number : ParseDouble(aS.text); }
+std::optional<double> Number(const Setting &aS) { return aS.mNumber ? aS.mNumber : ParseDouble(aS.mText); }
 
 // The first line that is no "key,number": a setting is always a number.
 std::optional<std::string> BrokenLine(const std::vector<std::string> &aLines) {
@@ -86,72 +86,76 @@ std::optional<std::string> BrokenLine(const std::vector<std::string> &aLines) {
 }
 }  // namespace
 
-SettingManager::SettingManager(const ConfigBlock *aConfig) : configData(aConfig) {}
+SettingManager::SettingManager(const ConfigBlock *aConfig) : mConfigData(aConfig) {}
 
 void SettingManager::Read() {
-    std::vector<std::string> defaultList = textfile::Lines(filepath + defaultsfilename);
-    if (auto broken = BrokenLine(defaultList))
-        fatal::ReportOnStick({filepath + defaultsfilename + " is broken, at: " + *broken,
+    auto defaults = textfile::Lines(mFilepath + mDefaultsfilename);
+    if (!defaults)
+        fatal::ReportOnStick({mFilepath + mDefaultsfilename + " cannot be read",
                               "Nebulae's own file: install the firmware again."});
-    ParseDefaultsInto(defaultList, defaultSettings);
-    std::string fpath = filepath + filename;
+    std::vector<std::string> defaultList = defaults.value_or(std::vector<std::string>());
+    if (auto broken = BrokenLine(defaultList))
+        fatal::ReportOnStick({mFilepath + mDefaultsfilename + " is broken, at: " + *broken,
+                              "Nebulae's own file: install the firmware again."});
+    ParseDefaultsInto(defaultList, mDefaultSettings);
+    std::string fpath = mFilepath + mFilename;
     std::vector<std::string> settingList;
     if (IsFileWithData(fpath)) {
-        for (auto &line : textfile::Lines(fpath))
+        for (auto &line : textfile::Lines(fpath).value_or(std::vector<std::string>()))
             if (!Strip(line).empty()) settingList.push_back(line);
         // A saved setting is never used alone: the instrument's values may
         // belong together, so a broken file is set aside as a whole.
         if (auto broken = BrokenLine(settingList)) {
             std::rename(fpath.c_str(), (fpath + ".bad").c_str());
             fatal::ReportOnStick({fpath + " is broken, at: " + *broken,
-                                  "The instrument started from its defaults; the file is kept as " + filename +
+                                  "The instrument started from its defaults; the file is kept as " + mFilename +
                                       ".bad."});
             settingList.clear();
         }
     }
     if (!settingList.empty()) {
         NLOG(mLog, INFO, "Found Previously saved settings");
-        ParseInto(settingList, savedSettings);
+        ParseInto(settingList, mSavedSettings);
         // Settings added later are missing from an older file; without them
         // they would never be saved.
-        for (auto &kv : defaultSettings.Items())
-            if (!savedSettings.Has(kv.first)) savedSettings.Set(kv.first, kv.second);
+        for (auto &kv : mDefaultSettings.Items())
+            if (!mSavedSettings.Has(kv.first)) mSavedSettings.Set(kv.first, kv.second);
     } else {
         NLOG(mLog, INFO, "Could not locate previous settings.");
-        ParseInto(defaultList, savedSettings);
+        ParseInto(defaultList, mSavedSettings);
     }
-    mutableSettings = savedSettings;
-    haveMutable = true;
+    mMutableSettings = mSavedSettings;
+    mHaveMutable = true;
 }
 
 void SettingManager::Write() {
     MountFs("rw");
     std::string text, err;
-    for (auto &line : lines) text += line;
-    if (!textfile::WriteAtomic(filepath + filename, text, err))
+    for (auto &line : mLines) text += line;
+    if (!textfile::WriteAtomic(mFilepath + mFilename, text, err))
         NLOG(mLog, ERROR, "Could not write .nebsettings file: %s", err.c_str());
     MountFs("ro");
 }
 
 void SettingManager::Update(double aNow) {
-    lastUpdate = aNow;
-    lines.clear();
-    for (auto &kv : savedSettings.Items()) {
+    mLastUpdate = aNow;
+    mLines.clear();
+    for (auto &kv : mSavedSettings.Items()) {
         const Setting &v = Mutable().At(kv.first);
-        savedSettings.Set(kv.first, v);
-        lines.push_back(kv.first + "," + v.Str() + "\n");
+        mSavedSettings.Set(kv.first, v);
+        mLines.push_back(kv.first + "," + v.Str() + "\n");
     }
 }
 
 std::optional<double> SettingManager::GetDefault(const std::string &aKey) const {
-    if (!defaultSettings.Has(aKey)) return std::nullopt;
-    return Number(defaultSettings.At(aKey));
+    if (!mDefaultSettings.Has(aKey)) return std::nullopt;
+    return Number(mDefaultSettings.At(aKey));
 }
 
 std::optional<double> SettingManager::Load(const std::string &aKey) const {
-    if (!savedSettings.Has(aKey)) return std::nullopt;
-    NLOG(mLog, DEBUG, "Loading %s value: %s", aKey.c_str(), savedSettings.At(aKey).Str().c_str());
-    return Number(savedSettings.At(aKey));
+    if (!mSavedSettings.Has(aKey)) return std::nullopt;
+    NLOG(mLog, DEBUG, "Loading %s value: %s", aKey.c_str(), mSavedSettings.At(aKey).Str().c_str());
+    return Number(mSavedSettings.At(aKey));
 }
 
 void SettingManager::ParseInto(const std::vector<std::string> &aList, OrderedMap &aSettings) {
@@ -165,8 +169,8 @@ void SettingManager::ParseDefaultsInto(const std::vector<std::string> &aList, Or
     std::pair<std::string, std::string> kv;
     for (auto &line : aList) {
         if (!KeyValue(line, kv)) continue;
-        auto c = configData ? configData->find(kv.first) : ConfigBlock::const_iterator();
-        if (configData && c != configData->end() && kv.first.find("_alt") != std::string::npos &&
+        auto c = mConfigData ? mConfigData->find(kv.first) : ConfigBlock::const_iterator();
+        if (mConfigData && c != mConfigData->end() && kv.first.find("_alt") != std::string::npos &&
             !c->second.empty()) {
             if (auto f = ParseDouble(c->second[0])) {
                 std::string text = NumText(*f);

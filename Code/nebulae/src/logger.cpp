@@ -27,17 +27,17 @@ NebLogger::NebLogger() { AcquireSystemData(); }
 
 void NebLogger::SpillBasicInfo() {
     CheckUsbStatus();
-    if (writeRemote) {
+    if (mWriteRemote) {
         MountUsb();
-        if (usbStatus) {
-            WriteInfo(remotepath);
+        if (mUsbStatus) {
+            WriteInfo(mRemotepath);
             UnmountUsb();
         }
     }
-    if (writeLocal) {
+    if (mWriteLocal) {
         MountFs("rw");
         std::puts("Adding to Local Log");
-        WriteInfo(localpath);
+        WriteInfo(mLocalpath);
         MountFs("ro");
     }
 }
@@ -49,35 +49,34 @@ void NebLogger::WriteInfo(const std::string &aPath) {
         std::printf("Could not write log %s\n", aPath.c_str());
         return;
     }
-    for (auto &[key, value] : systemData) f << ts << key << ", " << Rstrip(value) << "\n";
+    for (auto &[key, value] : mSystemData) f << ts << key << ", " << Rstrip(value) << "\n";
     f << CpuData();
 }
 
 // We'll log the cpu temp, and the amount of available memory
 std::string NebLogger::CpuData() {
     std::string out;
-    try {
-        long long milli = std::stoll(textfile::Read("/sys/class/thermal/thermal_zone0/temp"));
+    auto temp = textfile::Read("/sys/class/thermal/thermal_zone0/temp");
+    if (auto milli = temp ? ParseInt(Strip(*temp)) : std::nullopt) {
         char line[64];
-        std::snprintf(line, sizeof line, "CPU temp=%.1f'C\n", milli / 1000.0);
+        std::snprintf(line, sizeof line, "CPU temp=%.1f'C\n", *milli / 1000.0);
         out += line;
-    } catch (const std::exception &) {
     }
     out += CommandOutput("free -h 2>/dev/null");
     return out;
 }
 
 void NebLogger::CheckUsbStatus() {
-    usbStatus = false;
+    mUsbStatus = false;
     std::ifstream f("/etc/mtab");
     std::string line;
     while (std::getline(f, line))
-        if (line.find("/mnt/memory") != std::string::npos) usbStatus = true;
+        if (line.find("/mnt/memory") != std::string::npos) mUsbStatus = true;
 }
 
 void NebLogger::MountUsb() {
     CheckUsbStatus();
-    if (usbStatus) {
+    if (mUsbStatus) {
         std::puts("USB drive is already mounted");
         return;
     }
@@ -87,13 +86,13 @@ void NebLogger::MountUsb() {
     std::system("bash /home/alarm/QB_Nebulae_V2/Code/scripts/usb_power.sh on");
     std::system("mount /dev/sda1 /mnt/memory");
     CheckUsbStatus();
-    if (usbStatus) std::puts("USB drive is now mounted.");
+    if (mUsbStatus) std::puts("USB drive is now mounted.");
     MountFs("ro");
 }
 
 void NebLogger::UnmountUsb() {
     CheckUsbStatus();
-    if (!usbStatus) {
+    if (!mUsbStatus) {
         std::puts("USB drive is not mounted");
         return;
     }
@@ -101,31 +100,30 @@ void NebLogger::UnmountUsb() {
     std::puts("Unmounting USB Device");
     std::system("umount /dev/sda1");
     CheckUsbStatus();
-    if (!usbStatus) std::puts("USB drive is now safe to eject.");
+    if (!mUsbStatus) std::puts("USB drive is now safe to eject.");
     MountFs("ro");
 }
 
 void NebLogger::AcquireSystemData() {
-    try {
-        for (auto &line : textfile::Lines("/home/alarm/QB_Nebulae_V2/Code/config.txt")) {
-            size_t eq = line.find('=');
-            if (eq != std::string::npos) {
-                std::string value = line.substr(eq + 1);
-                value = value.substr(0, value.find('='));
-                std::string key = line.substr(0, eq);
-                bool found = false;
-                for (auto &kv : systemData)
-                    if (kv.first == key) {
-                        kv.second = value;
-                        found = true;
-                    }
-                if (!found) systemData.emplace_back(key, value);
-            } else {
-                std::puts("Invalid entry in config.txt:");
-                std::puts(line.c_str());
-            }
+    auto lines = textfile::Lines("/home/alarm/QB_Nebulae_V2/Code/config.txt");
+    if (!lines) return;
+    for (auto &line : *lines) {
+        size_t eq = line.find('=');
+        if (eq != std::string::npos) {
+            std::string value = line.substr(eq + 1);
+            value = value.substr(0, value.find('='));
+            std::string key = line.substr(0, eq);
+            bool found = false;
+            for (auto &kv : mSystemData)
+                if (kv.first == key) {
+                    kv.second = value;
+                    found = true;
+                }
+            if (!found) mSystemData.emplace_back(key, value);
+        } else {
+            std::puts("Invalid entry in config.txt:");
+            std::puts(line.c_str());
         }
-    } catch (const PyError &) {
     }
 }
 

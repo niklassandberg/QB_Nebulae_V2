@@ -69,162 +69,162 @@ static int AdcIndex(int aDevice, int aChannel) {
 }
 
 AdcData::AdcData(int aPot, int aCv, std::string aName, double aMinimum, double aMaximum, double aInitVal)
-    : name(std::move(aName)), minimum(aMinimum), maximum(aMaximum), potChannel(aPot), cvChannel(aCv) {
-    range = maximum - minimum;
-    curVal = minimum;
-    rawPot = rawCv = staticPot = aInitVal;
-    smoothCoeff = TheControlDefaults().smooth;
-    if (potChannel >= 0) {
+    : mName(std::move(aName)), mMinimum(aMinimum), mMaximum(aMaximum), mPotChannel(aPot), mCvChannel(aCv) {
+    mRange = mMaximum - mMinimum;
+    mCurVal = mMinimum;
+    mRawPot = mRawCv = mStaticPot = aInitVal;
+    mSmoothCoeff = TheControlDefaults().smooth;
+    if (mPotChannel >= 0) {
         nebio::Inputs();
-        mCodes = nebio::adc_codes();
-        mPotIndex = AdcIndex(nebio::kAdcPot, potChannel);
+        mCodes = nebio::AdcCodes();
+        mPotIndex = AdcIndex(nebio::kAdcPot, mPotChannel);
     }
-    if (cvChannel >= 0) {
+    if (mCvChannel >= 0) {
         nebio::Inputs();
-        mCodes = nebio::adc_codes();
-        mCvIndex = AdcIndex(nebio::kAdcCv, cvChannel);
+        mCodes = nebio::AdcCodes();
+        mCvIndex = AdcIndex(nebio::kAdcCv, mCvChannel);
     }
-    if (name == "start") smoothCoeff = TheControlDefaults().start;
+    if (mName == "start") mSmoothCoeff = TheControlDefaults().start;
 }
 
 double AdcData::GetValue() {
     double cv = GetCv();
     double pot = GetPot();
-    double temp_rnd = RoundDecimals<4>(cv + pot);
-    double temp_hyst = AddHysteresis(curVal, temp_rnd, hystAmt);
-    if (stablized) {
-        if (std::fabs(temp_hyst - curVal) > 0.01) stablized = false;
+    double tempRnd = RoundDecimals<4>(cv + pot);
+    double tempHyst = AddHysteresis(mCurVal, tempRnd, mHystAmt);
+    if (mStablized) {
+        if (std::fabs(tempHyst - mCurVal) > 0.01) mStablized = false;
     } else {
-        if (std::fabs(stableDelta) < 0.005)
-            stablized = true;
+        if (std::fabs(mStableDelta) < 0.005)
+            mStablized = true;
         else
-            curVal = ClipControl(temp_hyst);
+            mCurVal = ClipControl(tempHyst);
     }
-    stableDelta = (temp_rnd - lastIn) + (0.99 * stableDelta);
-    lastIn = temp_rnd;
-    return curVal;
+    mStableDelta = (tempRnd - mLastIn) + (0.99 * mStableDelta);
+    mLastIn = tempRnd;
+    return mCurVal;
 }
 
 double AdcData::GetCv() {
-    double temp_cv;
-    if (cvChannel >= 0) {
+    double tempCv;
+    if (mCvChannel >= 0) {
         int code = mCodes[mCvIndex];
-        temp_cv = ((4095.0 - code) - 2047.0) / 2047.0;
-        rawCv = temp_cv;
-        temp_cv -= cvOffset;
+        tempCv = ((4095.0 - code) - 2047.0) / 2047.0;
+        mRawCv = tempCv;
+        tempCv -= mCvOffset;
     } else {
-        temp_cv = 0.0;
+        tempCv = 0.0;
     }
-    filtCVVal += smoothCoeff * (temp_cv - filtCVVal);
-    return filtCVVal;
+    mFiltCvVal += mSmoothCoeff * (tempCv - mFiltCvVal);
+    return mFiltCvVal;
 }
 
 double AdcData::GetPot() {
-    if (potChannel < 0) return 0.0;
+    if (mPotChannel < 0) return 0.0;
     int code = mCodes[mPotIndex];
-    double temp_pot = (code >> 3) / 511.0;
-    rawPot = temp_pot;
-    filtPotVal += smoothCoeff * (temp_pot - filtPotVal);
+    double tempPot = (code >> 3) / 511.0;
+    mRawPot = tempPot;
+    mFiltPotVal += mSmoothCoeff * (tempPot - mFiltPotVal);
     double pot;
-    if (resistingChange) {
-        double temp_hyst = AddHysteresis(resistVal, rawPot, 0.1);
-        if (temp_hyst != resistVal) {
-            resistingChange = false;
-            resistVal = rawPot;
+    if (mResistingChange) {
+        double tempHyst = AddHysteresis(mResistVal, mRawPot, 0.1);
+        if (tempHyst != mResistVal) {
+            mResistingChange = false;
+            mResistVal = mRawPot;
         }
-        pot = staticPot;
-    } else if (!ignoringPot) {
-        pot = filtPotVal;
-        staticPot = pot;
+        pot = mStaticPot;
+    } else if (!mIgnoringPot) {
+        pot = mFiltPotVal;
+        mStaticPot = pot;
     } else {
-        pot = staticPot;
+        pot = mStaticPot;
     }
     return pot;
 }
 
 double AdcData::ClipControl(double aVal) const {
-    if (aVal < minimum + hystAmt * 4) aVal = minimum;
-    if (aVal > maximum - hystAmt * 4) aVal = maximum;
+    if (aVal < mMinimum + mHystAmt * 4) aVal = mMinimum;
+    if (aVal > mMaximum - mHystAmt * 4) aVal = mMaximum;
     return aVal;
 }
 
 // ---- HybridData ------------------------------------------------------------
 
 HybridData::HybridData(int aChannel, std::string aName, double aMinimum, double aMaximum, double aInitVal)
-    : name(std::move(aName)), init(aInitVal), curVal(aInitVal), hystVal(aInitVal), channel(aChannel),
-      staticVal(aInitVal) {
-    if (name == "pitch") {
-        minimum = -0.30;
-        maximum = 1.30;
-        offset = 0.0270;  // Rev 9 post cap
-        scaling = 0.8685; // Rev13
-        filtCoeff = TheControlDefaults().pitch;
+    : mName(std::move(aName)), mInit(aInitVal), mCurVal(aInitVal), mHystVal(aInitVal), mChannel(aChannel),
+      mStaticVal(aInitVal) {
+    if (mName == "pitch") {
+        mMinimum = -0.30;
+        mMaximum = 1.30;
+        mOffset = 0.0270;  // Rev 9 post cap
+        mScaling = 0.8685; // Rev13
+        mFiltCoeff = TheControlDefaults().pitch;
     } else {
-        minimum = aMinimum;
-        maximum = aMaximum;
-        scaling = 1.0;
-        offset = -0.0049;
-        filtCoeff = TheControlDefaults().hybrid;
+        mMinimum = aMinimum;
+        mMaximum = aMaximum;
+        mScaling = 1.0;
+        mOffset = -0.0049;
+        mFiltCoeff = TheControlDefaults().hybrid;
     }
-    range = maximum - minimum;
-    if (channel >= 0) {
+    mRange = mMaximum - mMinimum;
+    if (mChannel >= 0) {
         nebio::Inputs();
-        mCodes = nebio::adc_codes();
-        mCvIndex = AdcIndex(nebio::kAdcCv, channel);
+        mCodes = nebio::AdcCodes();
+        mCvIndex = AdcIndex(nebio::kAdcCv, mChannel);
     }
 }
 
 double HybridData::GetValue() {
-    const double hyst_amt = 0.001;
-    double temp_analog;
-    if (channel >= 0) {
+    const double kHyst = 0.001;
+    double tempAnalog;
+    if (mChannel >= 0) {
         int code = mCodes[mCvIndex];
-        temp_analog = ((1.0 - (code / 4095.0)) * range) + minimum;
-        temp_analog *= scaling;
-        rawCv = temp_analog;
+        tempAnalog = ((1.0 - (code / 4095.0)) * mRange) + mMinimum;
+        tempAnalog *= mScaling;
+        mRawCv = tempAnalog;
     } else {
-        temp_analog = 0.0;
-        filtVal = 0.0;
+        tempAnalog = 0.0;
+        mFiltVal = 0.0;
     }
-    if (name == "speed") {
-        temp_analog = (temp_analog * 2.0) - 1.0;
-        rawCv = temp_analog;
+    if (mName == "speed") {
+        tempAnalog = (tempAnalog * 2.0) - 1.0;
+        mRawCv = tempAnalog;
     }
-    if (channel >= 0) {
-        filtVal += filtCoeff * (temp_analog - filtVal);
-        analogVal = filtVal - offset;
-        hystVal = AddHysteresis(hystVal, analogVal, hyst_amt);
-        double temp_rnd = RoundDecimals<4>(hystVal + staticVal);
+    if (mChannel >= 0) {
+        mFiltVal += mFiltCoeff * (tempAnalog - mFiltVal);
+        mAnalogVal = mFiltVal - mOffset;
+        mHystVal = AddHysteresis(mHystVal, mAnalogVal, kHyst);
+        double tempRnd = RoundDecimals<4>(mHystVal + mStaticVal);
         const double tolerance = 0.00208;
-        if (name == "speed") {
+        if (mName == "speed") {
             for (double f : kSpeedFactors) {
                 double pos = (f + 4.0) / 8.0, neg = ((-1.0 * f) + 4.0) / 8.0;
-                if (temp_rnd < pos + tolerance && temp_rnd > pos - tolerance) temp_rnd = pos;
-                if (temp_rnd < neg + tolerance && temp_rnd > neg - tolerance) temp_rnd = neg;
+                if (tempRnd < pos + tolerance && tempRnd > pos - tolerance) tempRnd = pos;
+                if (tempRnd < neg + tolerance && tempRnd > neg - tolerance) tempRnd = neg;
             }
-        } else if (name == "pitch") {
+        } else if (mName == "pitch") {
             for (double octave : kPitchSnap)
-                if (temp_rnd < octave + tolerance && temp_rnd > octave - tolerance) temp_rnd = octave;
+                if (tempRnd < octave + tolerance && tempRnd > octave - tolerance) tempRnd = octave;
         }
-        if (stablized) {
-            if (std::fabs(temp_rnd - curVal) > 0.005) stablized = false;
+        if (mStablized) {
+            if (std::fabs(tempRnd - mCurVal) > 0.005) mStablized = false;
         } else {
-            if (std::fabs(stableDelta) < 0.005) stablized = true;
-            curVal = temp_rnd;
+            if (std::fabs(mStableDelta) < 0.005) mStablized = true;
+            mCurVal = tempRnd;
         }
-        stableDelta = (temp_rnd - lastIn) + (0.99 * stableDelta);
-        lastIn = temp_rnd;
+        mStableDelta = (tempRnd - mLastIn) + (0.99 * mStableDelta);
+        mLastIn = tempRnd;
     } else {
-        curVal = staticVal;
+        mCurVal = mStaticVal;
     }
-    if (curVal > maximum)
-        curVal = maximum;
-    else if (curVal < minimum)
-        curVal = minimum;
-    return curVal;
+    if (mCurVal > mMaximum)
+        mCurVal = mMaximum;
+    else if (mCurVal < mMinimum)
+        mCurVal = mMinimum;
+    return mCurVal;
 }
 
-void RawEncoderData::SetActive(bool aState) { nebio::encoder_set_raw(name, aState); }
+void RawEncoderData::SetActive(bool aState) { nebio::EncoderSetRaw(mName, aState); }
 
 // ---- CommChannel -----------------------------------------------------------
 
@@ -234,15 +234,15 @@ CommChannel::CommChannel(Csound *aCsound, std::string aName) : mCsound(aCsound),
 
 void CommChannel::Update() {
     if (!mChannel) return;
-    prevState = state;
-    state = mChannel[0];
-    risingEdgeFlag = state > 0.0 && prevState < 1.0;
+    mPrevState = mState;
+    mState = mChannel[0];
+    mRisingEdgeFlag = mState > 0.0 && mPrevState < 1.0;
 }
 
 void CommChannel::ClearState() {
-    if (mChannel && state == 1) {
-        state = 0;
-        mCsound->SetControlChannel(mName, state);
+    if (mChannel && mState == 1) {
+        mState = 0;
+        mCsound->SetControlChannel(mName, mState);
     }
 }
 
@@ -256,10 +256,10 @@ static ControlChannel::Kind KindOf(const std::string &aSource) {
 }
 
 ControlChannel::ControlChannel(Csound *aCsound, std::string aName, double aInit, std::string aSource, Options aOpt)
-    : name(std::move(aName)), source(std::move(aSource)), kind(KindOf(source)), mCsound(aCsound) {
+    : mName(std::move(aName)), mSource(std::move(aSource)), mKind(KindOf(mSource)), mCsound(aCsound) {
     nebio::Inputs();
-    if (mCsound) mChannel = mCsound->ChannelPtr(name, kCsoundControlChannel | kCsoundInputChannel);
-    curVal = prevVal = aInit;
+    if (mCsound) mChannel = mCsound->ChannelPtr(mName, kCsoundControlChannel | kCsoundInputChannel);
+    mCurVal = mPrevVal = aInit;
     WriteChannel();
     std::string mode = "latching", edge = "falling";
     if (aOpt.config) {
@@ -267,20 +267,20 @@ ControlChannel::ControlChannel(Csound *aCsound, std::string aName, double aInit,
         edge = aOpt.config->at(1);
     }
     int cvchn = aOpt.cvchn == -2 ? aOpt.dataChannel : aOpt.cvchn;
-    if (kind == Kind::Analog) {
-        mInput = std::make_unique<AdcData>(aOpt.dataChannel, cvchn, name, aOpt.minimum, aOpt.maximum, aInit);
-    } else if (kind == Kind::Static) {
-        mInput = std::make_unique<StaticData>(curVal);
-    } else if (kind == Kind::Digital) {
+    if (mKind == Kind::Analog) {
+        mInput = std::make_unique<AdcData>(aOpt.dataChannel, cvchn, mName, aOpt.minimum, aOpt.maximum, aInit);
+    } else if (mKind == Kind::Static) {
+        mInput = std::make_unique<StaticData>(mCurVal);
+    } else if (mKind == Kind::Digital) {
         if (aOpt.sr)
-            mInput = std::make_unique<DigitalData>(name, aOpt.dataChannel, aOpt.gatePin, aOpt.buttonPin, aOpt.sr,
+            mInput = std::make_unique<DigitalData>(mName, aOpt.dataChannel, aOpt.gatePin, aOpt.buttonPin, aOpt.sr,
                                                    mode, edge, aOpt.maximum, aOpt.longtouchCb, 0, aInit);
-    } else if (kind == Kind::Hybrid) {
-        mInput = std::make_unique<HybridData>(aOpt.dataChannel, name, aOpt.minimum, aOpt.maximum, curVal);
-    } else if (kind == Kind::RawEncoder) {
-        mInput = std::make_unique<RawEncoderData>(name);
+    } else if (mKind == Kind::Hybrid) {
+        mInput = std::make_unique<HybridData>(aOpt.dataChannel, mName, aOpt.minimum, aOpt.maximum, mCurVal);
+    } else if (mKind == Kind::RawEncoder) {
+        mInput = std::make_unique<RawEncoderData>(mName);
     }
-    if (kind == Kind::Analog || kind == Kind::Hybrid) SetCvOffset(GatherOffset(name));
+    if (mKind == Kind::Analog || mKind == Kind::Hybrid) SetCvOffset(GatherOffset(mName));
 }
 
 ControlChannel::~ControlChannel() = default;
@@ -288,110 +288,108 @@ ControlChannel::~ControlChannel() = default;
 DigitalData *ControlChannel::Digital() const { return dynamic_cast<DigitalData *>(mInput.get()); }
 
 InputData &ControlChannel::Input() {
-    NEB_ASSERT(mInput, "channel %s has no input", name.c_str());
+    NEB_ASSERT(mInput, "channel %s has no input", mName.c_str());
     return *mInput;
 }
 
 void ControlChannel::WriteChannel() {
     if (mCsound)
-        mChannel[0] = curVal;
+        mChannel[0] = mCurVal;
     else
-        mDummy = curVal;
+        mDummy = mCurVal;
 }
 
 double ControlChannel::ChannelValue() const { return mCsound ? mChannel[0] : mDummy; }
 
 void ControlChannel::SetValue(double aVal) {
     Input().SetValue(aVal);
-    curVal = Input().GetValue();
-    if (!muteCsound) WriteChannel();
+    mCurVal = Input().GetValue();
+    if (!mMuteCsound) WriteChannel();
 }
 
 std::optional<double> ControlChannel::GetPotValue() {
-    if (kind == Kind::Analog) return static_cast<AdcData &>(Input()).GetPotValue();
+    if (mKind == Kind::Analog) return static_cast<AdcData &>(Input()).GetPotValue();
     return std::nullopt;
 }
 
 std::optional<double> ControlChannel::GetRawCvValue() {
-    if (kind == Kind::Analog) return static_cast<AdcData &>(Input()).GetRawCvValue();
-    if (kind == Kind::Hybrid) return static_cast<HybridData &>(Input()).GetRawCvValue();
+    if (mKind == Kind::Analog) return static_cast<AdcData &>(Input()).GetRawCvValue();
+    if (mKind == Kind::Hybrid) return static_cast<HybridData &>(Input()).GetRawCvValue();
     return std::nullopt;
 }
 
 std::optional<double> ControlChannel::GetCvValue() {
-    if (kind == Kind::Analog) return static_cast<AdcData &>(Input()).GetCvValue();
-    if (kind == Kind::Hybrid) return static_cast<HybridData &>(Input()).GetCvValue();
+    if (mKind == Kind::Analog) return static_cast<AdcData &>(Input()).GetCvValue();
+    if (mKind == Kind::Hybrid) return static_cast<HybridData &>(Input()).GetCvValue();
     return std::nullopt;
 }
 
 std::optional<double> ControlChannel::GetStaticVal() {
-    if (kind == Kind::Hybrid) return static_cast<HybridData &>(Input()).GetStaticVal();
+    if (mKind == Kind::Hybrid) return static_cast<HybridData &>(Input()).GetStaticVal();
     return std::nullopt;
 }
 
 void ControlChannel::SetCvOffset(double aValue) {
-    if (kind == Kind::Hybrid) static_cast<HybridData &>(Input()).SetCvOffset(aValue);
-    else if (kind == Kind::Analog) static_cast<AdcData &>(Input()).SetCvOffset(aValue);
+    if (mKind == Kind::Hybrid) static_cast<HybridData &>(Input()).SetCvOffset(aValue);
+    else if (mKind == Kind::Analog) static_cast<AdcData &>(Input()).SetCvOffset(aValue);
 }
 
 void ControlChannel::SetIgnoreNextButton() {
-    if (kind == Kind::Digital) static_cast<DigitalData &>(Input()).SetIgnoreNextButton();
+    if (mKind == Kind::Digital) static_cast<DigitalData &>(Input()).SetIgnoreNextButton();
 }
 
 void ControlChannel::SetOutputPeriod(double aMs) {
-    if (kind == Kind::Digital) static_cast<DigitalData &>(Input()).SetOutputPeriod(aMs);
+    if (mKind == Kind::Digital) static_cast<DigitalData &>(Input()).SetOutputPeriod(aMs);
 }
 
 void ControlChannel::SetMode(const std::string &aMode, const std::string &aEdge) {
-    if (kind == Kind::Digital) static_cast<DigitalData &>(Input()).SetMode(aMode, aEdge);
+    if (mKind == Kind::Digital) static_cast<DigitalData &>(Input()).SetMode(aMode, aEdge);
 }
 
 void ControlChannel::SetModeChangeValue(double aV) {
-    if (kind == Kind::Analog) static_cast<AdcData &>(Input()).SetResistVal(aV);
+    if (mKind == Kind::Analog) static_cast<AdcData &>(Input()).SetResistVal(aV);
 }
 
 void ControlChannel::ClearResistVal() {
-    if (kind == Kind::Analog) static_cast<AdcData &>(Input()).ClearResistVal();
+    if (mKind == Kind::Analog) static_cast<AdcData &>(Input()).ClearResistVal();
 }
 
 bool ControlChannel::IsResisting() {
-    if (kind == Kind::Analog) return static_cast<AdcData &>(Input()).IsResisting();
+    if (mKind == Kind::Analog) return static_cast<AdcData &>(Input()).IsResisting();
     return false;
 }
 
 void ControlChannel::SetIgnoreHid(bool aState) {
-    if (kind == Kind::Analog) static_cast<AdcData &>(Input()).SetIgnoreHid(aState);
-    else if (kind == Kind::Digital) static_cast<DigitalData &>(Input()).SetIgnoreHid(aState);
-    else if (kind == Kind::Hybrid) static_cast<HybridData &>(Input()).SetIgnoreHid(aState);
+    if (mKind == Kind::Analog) static_cast<AdcData &>(Input()).SetIgnoreHid(aState);
+    else if (mKind == Kind::Digital) static_cast<DigitalData &>(Input()).SetIgnoreHid(aState);
+    else if (mKind == Kind::Hybrid) static_cast<HybridData &>(Input()).SetIgnoreHid(aState);
 }
 
 void ControlChannel::SetIgnoreGate(bool aState) {
-    if (kind == Kind::Digital) static_cast<DigitalData &>(Input()).SetIgnoreGate(aState);
+    if (mKind == Kind::Digital) static_cast<DigitalData &>(Input()).SetIgnoreGate(aState);
 }
 
 std::string ControlChannel::GetTrigSource() {
-    if (kind == Kind::Digital) return static_cast<DigitalData &>(Input()).GetTrigSource();
+    if (mKind == Kind::Digital) return static_cast<DigitalData &>(Input()).GetTrigSource();
     return "none";
 }
 
 double ControlChannel::GetLedValue() {
-    if (kind == Kind::Digital) return static_cast<DigitalData &>(Input()).GetLedValue();
-    return curVal;
+    if (mKind == Kind::Digital) return static_cast<DigitalData &>(Input()).GetLedValue();
+    return mCurVal;
 }
 
 // Lines "<name>,<offset>"; every line starting with name counts (so "speed"
 // also reads "speed_alt,..."), the last one wins. A line without a comma ends
-// the reading, as the IndexError does in the original.
+// the reading.
 double ControlChannel::GatherOffset(const std::string &aName) {
     double val = 0.0;
-    std::vector<std::string> lines;
-    try {
-        lines = textfile::Lines(gCalibrationPath);
-    } catch (const PyError &) {
+    auto lines = textfile::Lines(gCalibrationPath);
+    if (!lines) {
         NLOG(ControlLog(), ERROR, "No file: %s", gCalibrationPath.c_str());
         return val;
     }
-    for (std::string line : lines) {
+    for (std::string line : *lines) {
         if (!line.empty() && line.back() == '\n') line.pop_back();
         if (line.compare(0, aName.size(), aName) != 0) continue;
         size_t comma = line.find(',');
@@ -412,9 +410,9 @@ double ControlChannel::GatherOffset(const std::string &aName) {
 
 void ControlChannel::Update() {
     double val = Input().GetValue();
-    prevVal = curVal;
-    curVal = val;
-    if (!muteCsound) WriteChannel();
+    mPrevVal = mCurVal;
+    mCurVal = val;
+    if (!mMuteCsound) WriteChannel();
 }
 
 }  // namespace neb

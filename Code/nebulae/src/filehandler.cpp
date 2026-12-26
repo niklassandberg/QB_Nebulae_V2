@@ -42,61 +42,61 @@ std::string Stem(const std::string &aPath) {
 }  // namespace
 
 FileHandler::FileHandler(std::string aDirectory, const std::vector<std::string> &aExtensions)
-    : dir(std::move(aDirectory)) {
+    : mDir(std::move(aDirectory)) {
     for (auto &ext : aExtensions) {
-        auto found = GlobEnding(dir, ext);
-        files.insert(files.end(), found.begin(), found.end());
+        auto found = GlobEnding(mDir, ext);
+        mFiles.insert(mFiles.end(), found.begin(), found.end());
     }
     // key=lambda v: (v.upper(), v[0].islower())
-    std::stable_sort(files.begin(), files.end(), [](const std::string &aA, const std::string &aB) {
+    std::stable_sort(mFiles.begin(), mFiles.end(), [](const std::string &aA, const std::string &aB) {
         auto ua = Upper(aA), ub = Upper(aB);
         if (ua != ub) return ua < ub;
         bool la = !aA.empty() && std::islower(static_cast<unsigned char>(aA[0]));
         bool lb = !aB.empty() && std::islower(static_cast<unsigned char>(aB[0]));
         return la < lb;
     });
-    fileCount = static_cast<long long>(files.size());
-    if (dir.find("audio") != std::string::npos) {
+    mFileCount = static_cast<long long>(mFiles.size());
+    if (mDir.find("audio") != std::string::npos) {
         NLOG(mLog, INFO, "Audio Directory Detected - Checking Capacity");
         ConformToSize();
-        files = filesToLoad;
-        fileCount = static_cast<long long>(files.size());
+        mFiles = mFilesToLoad;
+        mFileCount = static_cast<long long>(mFiles.size());
     }
 }
 
 void FileHandler::ConformToSize() {
-    for (auto &f : files) {
+    for (auto &f : mFiles) {
         std::error_code ec;
         double b = static_cast<double>(fs::file_size(f, ec)) / 1024.0 / 1024.0;
         NLOG(mLog, INFO, "File: %s is %s MB", f.c_str(), NumText(b).c_str());
-        if (totalsize + b < maximumCapacity) {
-            totalsize += b;
-            filesToLoad.push_back(f);
+        if (mTotalsize + b < mMaximumCapacity) {
+            mTotalsize += b;
+            mFilesToLoad.push_back(f);
         }
     }
-    NLOG(mLog, INFO, "Total Size: %s MB", NumText(totalsize).c_str());
+    NLOG(mLog, INFO, "Total Size: %s MB", NumText(mTotalsize).c_str());
     NLOG(mLog, INFO, "Printing List of Loaded Files");
     NLOG(mLog, INFO, "=============================");
-    for (auto &f : filesToLoad) NLOG(mLog, INFO, "%s", f.c_str());
+    for (auto &f : mFilesToLoad) NLOG(mLog, INFO, "%s", f.c_str());
     NLOG(mLog, INFO, "=============================");
 }
 
 std::vector<std::string> FileHandler::GetFileNames() const {
     std::vector<std::string> out;
-    for (auto &f : files) out.push_back(Stem(f));
+    for (auto &f : mFiles) out.push_back(Stem(f));
     return out;
 }
 
 std::string FileHandler::GetFilename(long long aIdx) const {
-    long long n = static_cast<long long>(files.size());
+    long long n = static_cast<long long>(mFiles.size());
     if (aIdx >= n) return "";
-    NEB_ASSERT(aIdx >= -n, "file %lld of %lld", aIdx, n);
-    return Stem(files[aIdx < 0 ? n + aIdx : aIdx]);
+    NEB_ASSERT(aIdx >= 0, "file %lld of %lld", aIdx, n);
+    return Stem(mFiles[static_cast<size_t>(aIdx)]);
 }
 
 long long FileHandler::GetIndex(const std::string &aName) const {
-    for (size_t i = 0; i < files.size(); ++i)
-        if (Stem(files[i]) == aName) return static_cast<long long>(i);
+    for (size_t i = 0; i < mFiles.size(); ++i)
+        if (Stem(mFiles[i]) == aName) return static_cast<long long>(i);
     return -1;
 }
 

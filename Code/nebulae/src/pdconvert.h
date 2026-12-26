@@ -1,4 +1,4 @@
-// pdconvert.py: Nebulae sends to Pd as OSC on UDP port 3000. A patch written
+// Nebulae sends to Pd as OSC on UDP port 3000. A patch written
 // for the old TCP link ([netreceive 3000]) gets a converted copy next to it:
 //   [netreceive -u -b 3000] -> [oscparse] -> [list trim] -> what it fed before
 // ("/start 0.5" arrives as "start 0.5", as before). The original is never
