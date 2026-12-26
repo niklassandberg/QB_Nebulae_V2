@@ -29,6 +29,7 @@ namespace {
 
 const std::map<std::string, std::function<bool()>> kUiStates = {
     {"wifi", [] { return TheConfigSettings().WifiOn(); }},
+    {"web_server", [] { return TheConfigSettings().WebServer(); }},
     {"power_regulator", [] { return TheConfigSettings().PowerRegulator() != "off"; }},
     {"no_pwm", [] { return TheConfigSettings().NoPwm(); }},
     {"led_stagger", [] { return TheConfigSettings().LedStagger(); }},

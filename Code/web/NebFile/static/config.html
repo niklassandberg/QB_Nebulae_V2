@@ -131,7 +131,14 @@ select:disabled { opacity: .45; }
         <div class="name">Wi-Fi <button type="button" class="info" aria-label="About">i</button></div>
         <div class="control"><label class="switch"><input type="checkbox" name="wifi"><span class="slider-knob"></span></label></div>
         <div class="tip">The built-in Wi-Fi: the access point this page runs on (or the home network if the stick has one).
-            Its radio is heard in the audio as a ticking buzz. Off also closes this page.</div>
+            Its radio is heard in the audio as a ticking buzz. Off also closes this page (over the cable it stays
+            with Web server without Wi-Fi on).</div>
+    </div>
+    <div class="row" data-key="web_server">
+        <div class="name">Web server without Wi-Fi <button type="button" class="info" aria-label="About">i</button></div>
+        <div class="control"><label class="switch"><input type="checkbox" name="web_server"><span class="slider-knob"></span></label></div>
+        <div class="tip">On: this page runs also while Wi-Fi is off, reached over the network cable
+            (http://alarmpi.local/config). Wi-Fi on always starts it.</div>
     </div>
     <div class="row" data-key="power_regulator">
         <div class="name">Power regulator <button type="button" class="info" aria-label="About">i</button></div>
@@ -311,7 +318,7 @@ select:disabled { opacity: .45; }
 <script>
 (function () {
     var RATES = ["nebio_scan_hz", "nebio_digital_hz", "nebio_adc_hz"];
-    var KEYS = ["wifi", "power_regulator", "no_pwm", "led_stagger", "services_quiet", "led_dim",
+    var KEYS = ["wifi", "web_server", "power_regulator", "no_pwm", "led_stagger", "services_quiet", "led_dim",
                 "gate_interrupts", "gate_holdoff_ms", "nebio_fast_gpio", "buffer_16bit",
                 "button_combo", "selector_combo"].concat(RATES);
     var form = document.getElementById("form");

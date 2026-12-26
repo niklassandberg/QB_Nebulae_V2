@@ -4,6 +4,7 @@
 #   led_stagger=on
 #   services_quiet=off
 #   wifi=on
+#   web_server=off         on: the web page (NebFile) also without Wi-Fi (over the cable)
 #   led_dim=0.50
 #   log_level=INFO         DEBUG, STATS, INFO .. CRITICAL (by hand)
 #   nebio_scan_hz=1200, nebio_digital_hz=400, nebio_adc_hz=400,
@@ -38,7 +39,7 @@ REQUEST_FILE = "/tmp/nebulae_config_request"
 
 POWER_REGULATOR = ("off", "yield", "shell", "nohlt")
 ON_OFF = ("no_pwm", "led_stagger", "services_quiet", "wifi", "gate_interrupts", "nebio_fast_gpio",
-          "buffer_16bit")
+          "buffer_16bit", "web_server")
 BUTTONS = ("record", "file", "source", "reset", "freeze")
 BUTTON_COMBO_DEFAULT = "file,record"
 SELECTOR_COMBO_DEFAULT = "file,record,source"
@@ -170,6 +171,7 @@ class ConfigSettings(object):
         self._ledStagger = True
         self._servicesQuiet = False
         self._wifiOn = False
+        self._webServer = False
         self._ledDim = 1.0
         self._logLevel = "INFO"
         self._nebioScanHz = NEBIO_DEFAULTS["nebio_scan_hz"]
@@ -215,6 +217,8 @@ class ConfigSettings(object):
             wifi = values.get("wifi")
             if wifi in ("on", "off"):
                 self._wifiOn = wifi == "on"
+            if values.get("web_server") in ("on", "off"):
+                self._webServer = values["web_server"] == "on"
             try:
                 self._ledDim = min(1.0, max(0.0, float(values["led_dim"])))
             except (KeyError, ValueError):
@@ -274,6 +278,10 @@ class ConfigSettings(object):
         return self._wifiOn
 
     @property
+    def webServer(self):
+        return self._webServer
+
+    @property
     def ledDim(self):
         return self._ledDim
 
@@ -328,8 +336,15 @@ class ConfigSettings(object):
             self._runInBackground([QUIET_SCRIPT, "services", "on"])
         if self._powerRegulator in ("yield", "shell"):
             self._runInBackground([QUIET_SCRIPT, "spin", self._powerRegulator])
-        self._runInBackground([WIFI_SCRIPT, "on" if self._wifiOn else "off"])
+        self._runInBackground(self._wifiCommand(self._wifiOn))
         self._runInBackground(self._syncCmdline)
+
+    def _wifiCommand(self, on):
+        if on:
+            return [WIFI_SCRIPT, "on"]
+        if self._webServer:
+            return [WIFI_SCRIPT, "off", "web"]
+        return [WIFI_SCRIPT, "off"]
 
     # Returns True when the Pi must restart (nohlt is read at boot).
     def setPowerRegulator(self, value):
@@ -383,7 +398,19 @@ class ConfigSettings(object):
             self._wifiOn = on
             self._save()
         self._log().info("Wi-Fi %s", "on" if on else "off")
-        self._runInBackground([WIFI_SCRIPT, "on" if on else "off"])
+        self._runInBackground(self._wifiCommand(on))
+
+    # Wi-Fi on starts the web server anyway; Wi-Fi off stops it only when web_server is off.
+    def setWebServer(self, on):
+        on = bool(on)
+        with self._lock:
+            if on == self._webServer:
+                return
+            self._webServer = on
+            self._save()
+        self._log().info("Web server without Wi-Fi: %s", "on" if on else "off")
+        if not self._wifiOn:
+            self._runInBackground([WIFI_SCRIPT, "web", "on" if on else "off"])
 
     def setLedDim(self, value):
         value = round(min(1.0, max(0.0, float(value))), 2)
@@ -445,6 +472,7 @@ class ConfigSettings(object):
                 + "led_stagger=%s\n" % ("on" if self._ledStagger else "off")
                 + "services_quiet=%s\n" % ("on" if self._servicesQuiet else "off")
                 + "wifi=%s\n" % ("on" if self._wifiOn else "off")
+                + "web_server=%s\n" % ("on" if self._webServer else "off")
                 + "led_dim=%.2f\n" % self._ledDim
                 + "log_level=%s\n" % self._logLevel
                 + "nebio_scan_hz=%d\n" % self._nebioScanHz

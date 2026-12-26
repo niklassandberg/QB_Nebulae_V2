@@ -146,7 +146,7 @@ void SettingsFileAlwaysWhole() {
             std::string text = ReadFile(config::gConfigFile);
             int keys = 0;
             for (char ch : text) keys += ch == '=';
-            if (keys && keys != 17) ++bad;
+            if (keys && keys != 18) ++bad;
             // the getters beside the setters (ThreadSanitizer)
             if (c.LedDim() < 0 || c.GateHoldoffMs() < 0 || c.PowerRegulator().empty() || c.LogLevelName().empty())
                 ++bad;

@@ -135,6 +135,7 @@ class Root():
         s = configsettings.ConfigSettings()
         values = {
             'wifi': 'on' if s.wifiOn else 'off',
+            'web_server': 'on' if s.webServer else 'off',
             'power_regulator': s.powerRegulator,
             'no_pwm': 'on' if s.noPwm else 'off',
             'led_stagger': 'on' if s.ledStagger else 'off',
@@ -214,7 +215,8 @@ def restart_if_jammed():
     subprocess.run(['systemctl', '--no-block', 'restart', 'nebulae.service'])
 
 cherrypy.config.update({
-    'server.socket_host': '0.0.0.0',
+    # IPv6 and IPv4: a direct cable has only IPv6 link-local (no DHCP).
+    'server.socket_host': '::',
     'server.socket_port': 80,
     'tools.encode.on': True,
     'tools.encode.encoding': 'utf-8',

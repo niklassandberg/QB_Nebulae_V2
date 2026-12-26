@@ -127,3 +127,18 @@ file.rm configsettings.txt
 cfg.new c6
 file.read configsettings.txt
 cfg.props c6
+# web_server: Wi-Fi off keeps the web page; web on/off alone only while Wi-Fi is off
+cfg.webServer c6
+cfg.setWebServer c6 b:True
+cfg.applyAtStart c6
+cfg.setWifiOn c6 b:True
+cfg.setWebServer c6 b:False
+cfg.setWifiOn c6 b:False
+cfg.setWifiOn c6 b:True
+cfg.setWebServer c6 b:True
+cfg.setWifiOn c6 b:False
+cfg.setWebServer c6 b:False
+cfg.webServer c6
+cfg.checked web_server=on wifi=off
+cfg.checked web_server=yes
+file.read configsettings.txt

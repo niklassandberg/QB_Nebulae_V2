@@ -1,0 +1,8 @@
+# Web server, on the configsettings page of the instr selector (page 3).
+# A .ui entry is not run as a program: Nebulae itself handles it (ui.py,
+# mode = the name after the number, here "web_server").
+# Speed click on it: on/off, and back to the instrument. On: the web page
+# (NebFile, http://alarmpi.local/config over the cable) runs also while
+# Wi-Fi is off. Off (default): it runs only with Wi-Fi. Wi-Fi on always
+# starts it. Saved (configsettings.py), switched by Code/scripts/wifi.sh web.
+# Slot LED bright = on (nebulae-status).

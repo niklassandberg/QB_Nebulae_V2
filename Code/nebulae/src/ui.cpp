@@ -655,6 +655,10 @@ void UserInterface::UpdateSpeed(const std::string &aMode) {
                         cs.SetWifiOn(!cs.WifiOn());
                         scriptFhandle->Refresh();
                         controlhandler->EnterNormalMode();
+                    } else if (ui_mode == "web_server") {
+                        cs.SetWebServer(!cs.WebServer());
+                        scriptFhandle->Refresh();
+                        controlhandler->EnterNormalMode();
                     } else if (ui_mode == "no_pwm") {
                         cs.SetNoPwm(!cs.NoPwm());
                         ApplyLeds();
@@ -768,6 +772,7 @@ void UserInterface::ApplyWebRequest() {
     }
     bool restart = has("power_regulator") && cs.SetPowerRegulator(request.at("power_regulator"));
     // Last: off cuts the page's own connection.
+    if (has("web_server")) cs.SetWebServer(on("web_server"));
     if (has("wifi")) cs.SetWifiOn(on("wifi"));
     if (has("buffer_16bit")) cs.SetBuffer16Bit(on("buffer_16bit"));
     if (has("button_combo")) cs.SetButtonCombo(request.at("button_combo"));

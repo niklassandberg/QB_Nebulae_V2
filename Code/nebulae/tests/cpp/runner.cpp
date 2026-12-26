@@ -1582,6 +1582,8 @@ void Runner::MethodOp(const std::string &aPrefix, const std::string &aM, const s
         else if (aM == "setLedStagger") { c.SetLedStagger(arg(0).Truthy()); none(); }
         else if (aM == "setServicesQuiet") { c.SetServicesQuiet(arg(0).Truthy()); none(); }
         else if (aM == "setWifiOn") { c.SetWifiOn(arg(0).Truthy()); none(); }
+        else if (aM == "setWebServer") { c.SetWebServer(arg(0).Truthy()); none(); }
+        else if (aM == "webServer") Put(B(c.WebServer()));
         else if (aM == "setLedDim") { c.SetLedDim(ToFloat(arg(0))); none(); }
         else if (aM == "setNebioFastGpio") { c.SetNebioFastGpio(arg(0).Truthy()); none(); }
         else if (aM == "setGateInterrupts") { c.SetGateInterrupts(arg(0).Truthy()); none(); }

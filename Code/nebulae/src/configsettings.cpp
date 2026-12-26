@@ -43,7 +43,7 @@ const std::vector<std::string> kPowerRegulator = {"off", "yield", "shell", "nohl
 const std::vector<std::string> kButtons = {"record", "file", "source", "reset", "freeze"};
 
 const std::vector<std::string> kOnOff = {"no_pwm", "led_stagger", "services_quiet", "wifi", "gate_interrupts",
-                                         "nebio_fast_gpio", "buffer_16bit"};
+                                         "nebio_fast_gpio", "buffer_16bit", "web_server"};
 const std::vector<std::string> kNebioRates = {"nebio_scan_hz", "nebio_digital_hz", "nebio_adc_hz"};
 const std::vector<std::string> kLogLevels = {"DEBUG", "STATS", "INFO", "WARNING", "ERROR", "CRITICAL"};
 
@@ -190,6 +190,7 @@ void ConfigSettings::Load() {
     onOff("led_stagger", mLedStagger);
     onOff("services_quiet", mServicesQuiet);
     onOff("wifi", mWifiOn);
+    onOff("web_server", mWebServer);
     if (auto v = get("led_dim")) {
         if (auto d = ParseDouble(*v)) mLedDim = ClampTo(*d, 0.0, 1.0);
     }
@@ -218,7 +219,7 @@ void ConfigSettings::ApplyAtStart() {
     std::string regulator = PowerRegulator();
     if (ServicesQuiet()) RunInBackground({{gQuietScript, "services", "on"}});
     if (regulator == "yield" || regulator == "shell") RunInBackground({{gQuietScript, "spin", regulator}});
-    RunInBackground({{gWifiScript, WifiOn() ? "on" : "off"}});
+    RunInBackground(WifiJob(WifiOn()));
     RunInBackground({});
 }
 
@@ -253,7 +254,16 @@ NEB_ON_OFF_SETTER(SetNoPwm, mNoPwm, "No PWM: %s", (void)0)
 NEB_ON_OFF_SETTER(SetLedStagger, mLedStagger, "LED stagger: %s", (void)0)
 NEB_ON_OFF_SETTER(SetServicesQuiet, mServicesQuiet, "Services no sounds: %s",
                   RunInBackground({{gQuietScript, "services", aOn ? "on" : "off"}}))
-NEB_ON_OFF_SETTER(SetWifiOn, mWifiOn, "Wi-Fi %s", RunInBackground({{gWifiScript, aOn ? "on" : "off"}}))
+NEB_ON_OFF_SETTER(SetWifiOn, mWifiOn, "Wi-Fi %s", RunInBackground(WifiJob(aOn)))
+// Wi-Fi on starts the web server anyway; Wi-Fi off stops it only when web_server is off.
+NEB_ON_OFF_SETTER(SetWebServer, mWebServer, "Web server without Wi-Fi: %s",
+                  if (!WifiOn()) RunInBackground({{gWifiScript, "web", aOn ? "on" : "off"}}))
+
+ConfigJob ConfigSettings::WifiJob(bool aOn) const {
+    if (aOn) return {{gWifiScript, "on"}};
+    if (WebServer()) return {{gWifiScript, "off", "web"}};
+    return {{gWifiScript, "off"}};
+}
 NEB_ON_OFF_SETTER(SetNebioFastGpio, mNebioFastGpio, "nebio fast GPIO: %s", (void)0)
 NEB_ON_OFF_SETTER(SetGateInterrupts, mGateInterrupts, "Gate interrupts: %s", (void)0)
 NEB_ON_OFF_SETTER(SetBuffer16Bit, mBuffer16Bit, "Record buffer WAV 16 bit: %s", (void)0)
@@ -335,12 +345,13 @@ std::tuple<long long, long long, long long> ConfigSettings::SetNebioRates(std::o
 void ConfigSettings::Save() {
     char buf[1024];
     std::snprintf(buf, sizeof buf,
-                  "power_regulator=%s\nno_pwm=%s\nled_stagger=%s\nservices_quiet=%s\nwifi=%s\nled_dim=%.2f\n"
+                  "power_regulator=%s\nno_pwm=%s\nled_stagger=%s\nservices_quiet=%s\nwifi=%s\nweb_server=%s\n"
+                  "led_dim=%.2f\n"
                   "log_level=%s\nnebio_scan_hz=%lld\nnebio_digital_hz=%lld\nnebio_adc_hz=%lld\n"
                   "nebio_fast_gpio=%s\ncsound_rt_priority=%lld\ngate_interrupts=%s\ngate_holdoff_ms=%.1f\n"
                   "buffer_16bit=%s\nbutton_combo=%s\nselector_combo=%s\n",
                   mPowerRegulator.c_str(), mNoPwm ? "on" : "off", mLedStagger ? "on" : "off",
-                  mServicesQuiet ? "on" : "off", mWifiOn ? "on" : "off", mLedDim, mLogLevel.c_str(), mNebioScanHz,
+                  mServicesQuiet ? "on" : "off", mWifiOn ? "on" : "off", mWebServer ? "on" : "off", mLedDim, mLogLevel.c_str(), mNebioScanHz,
                   mNebioDigitalHz, mNebioAdcHz, mNebioFastGpio ? "on" : "off", mCsoundRtPriority,
                   mGateInterrupts ? "on" : "off", mGateHoldoffMs, mBuffer16Bit ? "on" : "off",
                   mButtonCombo.c_str(), mSelectorCombo.c_str());

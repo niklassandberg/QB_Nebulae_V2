@@ -4,6 +4,7 @@
 //   led_stagger=on
 //   services_quiet=off
 //   wifi=on
+//   web_server=off         on: the web page (NebFile) also without Wi-Fi (over the cable)
 //   led_dim=0.50
 //   log_level=INFO         DEBUG, STATS, INFO .. CRITICAL (by hand)
 //   nebio_scan_hz=1200, nebio_digital_hz=400, nebio_adc_hz=400,
@@ -92,6 +93,7 @@ public:
     bool LedStagger() const { return Locked(mLedStagger); }
     bool ServicesQuiet() const { return Locked(mServicesQuiet); }
     bool WifiOn() const { return Locked(mWifiOn); }
+    bool WebServer() const { return Locked(mWebServer); }
     double LedDim() const { return Locked(mLedDim); }
     std::string LogLevelName() const { return Locked(mLogLevel); }
     long long NebioScanHz() const { return Locked(mNebioScanHz); }
@@ -117,6 +119,7 @@ public:
     void SetLedStagger(bool aOn);
     void SetServicesQuiet(bool aOn);
     void SetWifiOn(bool aOn);
+    void SetWebServer(bool aOn);
     void SetLedDim(double aValue);
     void SetNebioFastGpio(bool aOn);
     void SetGateInterrupts(bool aOn);
@@ -139,12 +142,14 @@ private:
         return aField;
     }
     bool WantNohlt() const { return Locked(mPowerRegulator) == "nohlt"; }
+    ConfigJob WifiJob(bool aOn) const;
     void Save();  // called with mMutex held
     void RunInBackground(ConfigJob aJob);
     void Worker();
 
     std::string mPowerRegulator = "off";
     bool mNoPwm = false, mLedStagger = true, mServicesQuiet = false, mWifiOn = false;
+    bool mWebServer = false;
     double mLedDim = 1.0;
     std::string mLogLevel = "INFO";
     long long mNebioScanHz = 1200, mNebioDigitalHz = 400, mNebioAdcHz = 400;
