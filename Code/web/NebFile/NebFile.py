@@ -147,6 +147,7 @@ class Root():
             'nebio_fast_gpio': 'on' if s.nebioFastGpio else 'off',
             'gate_interrupts': 'on' if s.gateInterrupts else 'off',
             'buffer_16bit': 'on' if s.buffer16Bit else 'off',
+            'csound_jack': 'on' if s.csoundJack else 'off',
             'button_combo': s.buttonCombo,
             'selector_combo': s.selectorCombo,
             'buttons': configsettings.BUTTONS,

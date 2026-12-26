@@ -1,0 +1,274 @@
+L32 log INFO: Csound through JACK: on (from its next start)
+L33 [s:instr,s:a]
+L33 log INFO: Nebulae Initializing
+L33 log INFO: Starting a (instr)
+L34 [s:instr,s:a,s:a,s:none,n:0]
+L35 host kernelSwitch(a)
+L35 host quitScsynth
+L35 host writeSystemFile(W/bootinstr.txt) bank,instr|instr,a|jack,128-3-48000|
+L35 host startJack(128-3-48000)
+L35 host startCsound(-+rtaudio=jack -B512 -b128 --realtime -m0 -d) orc 49 lines: ok
+L35 bg /home/alarm/QB_Nebulae_V2/Code/scripts/wifi.sh off
+L35 bg 
+L35 log INFO: Nebulae Starting
+L35 log INFO: Audio Directory Detected - Checking Capacity
+L35 log INFO: Total Size: 0 MB
+L35 log INFO: Printing List of Loaded Files
+L35 log INFO: =============================
+L35 log INFO: =============================
+L35 log INFO: Csound through JACK (jack@128-3-48000.service): -b 128 -B 512
+L35 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L35 log INFO: nebio fast GPIO: off (libgpiod)
+L35 log INFO: nebio gates: polled, hold-off 5.0 ms
+L35 log INFO: Could not locate previous settings.
+L35 log INFO: LED dim 1.00
+L36 [s:instr,s:a,s:a,s:csound,n:1]
+L37 call inputs_init()
+L37 call set_input_rates(n:1200,n:400,n:400)
+L37 call input_scan_hz()
+L37 call input_digital_hz()
+L37 call input_adc_hz()
+L37 call set_gate_holdoff_us(n:5000)
+L37 call set_gate_interrupts(n:0)
+L37 call gate_interrupts()
+L37 call leds_init()
+L37 call encoder_id(n:17,n:27)
+L37 call encoder_id(n:6,n:13)
+L37 call led_set_rgb(n:0,n:4095,n:4095,n:4095,n:0)
+L37 call led_set_rgb(n:1,n:4095,n:4095,n:4095,n:0)
+L37 call led_set_rgb(n:2,n:4095,n:4095,n:4095,n:0)
+L37 call led_set_rgb(n:3,n:4095,n:4095,n:4095,n:0)
+L37 call led_set_button(n:4,n:0)
+L37 call led_set_button(n:0,n:0)
+L37 call led_set_button(n:3,n:0)
+L37 call led_set_button(n:2,n:0)
+L37 call led_set_button(n:1,n:0)
+L37 call led_set_dim(n:1)
+L37 call led_set_no_pwm(n:0)
+L37 call led_set_stagger(n:1)
+L37 call set_eol(n:1)
+L38 file bootinstr.txt bank,instr|instr,a|jack,128-3-48000|
+L40 host stopCsound
+L40 host writeSystemFile(W/bootinstr.txt) bank,supercollider|instr,s1|
+L40 host reloadKeeping(supercollider,s1)
+L40 host kernelSwitch(s1)
+L40 host writeSystemFile(W/bootinstr.txt) bank,supercollider|instr,s1|jack,64-3-48000|
+L40 host startJack(64-3-48000)
+L40 host handlerCreated
+L40 host startSclang
+L40 log INFO: Cleaning Up
+L40 log INFO: Reloading s1 from supercollider
+L40 log INFO: Starting loading LED animation
+L40 log INFO: Audio Directory Detected - Checking Capacity
+L40 log INFO: Total Size: 0 MB
+L40 log INFO: Printing List of Loaded Files
+L40 log INFO: =============================
+L40 log INFO: =============================
+L40 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L40 log INFO: nebio fast GPIO: off (libgpiod)
+L40 log INFO: nebio gates: polled, hold-off 5.0 ms
+L40 log INFO: Could not locate previous settings.
+L40 log INFO: speed: hybrid
+L40 log INFO: pitch: hybrid
+L40 log INFO: wait until sclang listens on port 3010
+L40 log INFO: Waiting for synth handshake...
+L40 log INFO: Synth is up!
+L40 log INFO: Stopping loading LED animation
+L41 [s:supercollider,s:s1,s:s1,s:sc,n:1]
+L42 call led_progress(n:-1,n:0)
+L42 call led_animation(s:loading,s:rainbow)
+L42 call set_input_rates(n:1200,n:400,n:400)
+L42 call input_scan_hz()
+L42 call input_digital_hz()
+L42 call input_adc_hz()
+L42 call set_gate_holdoff_us(n:5000)
+L42 call set_gate_interrupts(n:0)
+L42 call gate_interrupts()
+L42 call encoder_set_click(n:1,n:0)
+L42 call encoder_set_click(n:0,n:0)
+L42 call led_clear_sc()
+L42 call engine_set(n:1,s:/sclang)
+L42 call sc_sender_open()
+L42 call sc_open_sender()
+L42 call sc_send_path_float(s:/sclang/save,n:1)
+L42 call sc_sender_open()
+L42 call sc_open_sender()
+L42 call sc_start_listener()
+L42 call sc_set_synth_down()
+L42 call sc_load(s:W/sc/s1.scd,s:scsynth:speed=16000 scsynth:pitch=16001 scsynth:start=16002 scsynth:size=16003 scsynth:blend=16004 scsynth:density=16005 scsynth:overlap=16006 scsynth:window=16007 scsynth:reset=16008 scsynth:freeze=16009 scsynth:record=16010 scsynth:file=16011 scsynth:source=16012 scsynth:filestate=16013 scsynth:sourcegate=16014 scsynth:speed_alt=16015 scsynth:pitch_alt=16016 scsynth:start_alt=16017 scsynth:size_alt=16018 scsynth:blend_alt=16019 scsynth:density_alt=16020 scsynth:overlap_alt=16021 scsynth:window_alt=16022 scsynth:reset_alt=16023 scsynth:freeze_alt=16024 scsynth:source_alt=16025 scsynth:record_alt=16026 scsynth:file_alt=16027)
+L42 call sc_synth_is_up()
+L42 call sc_start_listener()
+L42 call encoder_set_click(n:1,n:1)
+L42 call encoder_set_click(n:0,n:1)
+L42 call led_animation_stop()
+L42 call sc_send_path_float(s:/speed,n:0.625)
+L42 call scsynth_set(n:16000,n:0.625)
+L42 call sc_send_path_float(s:/pitch,n:0.6)
+L42 call scsynth_set(n:16001,n:0.6)
+L42 call sc_send_path_float(s:/start,n:0)
+L42 call scsynth_set(n:16002,n:0)
+L42 call sc_send_path_float(s:/size,n:0)
+L42 call scsynth_set(n:16003,n:0)
+L42 call sc_send_path_float(s:/blend,n:0)
+L42 call scsynth_set(n:16004,n:0)
+L42 call sc_send_path_float(s:/density,n:0)
+L42 call scsynth_set(n:16005,n:0)
+L42 call sc_send_path_float(s:/overlap,n:0)
+L42 call scsynth_set(n:16006,n:0)
+L42 call sc_send_path_float(s:/window,n:0)
+L42 call scsynth_set(n:16007,n:0)
+L42 call sc_send_path_float(s:/reset,n:0)
+L42 call scsynth_set(n:16008,n:0)
+L42 call sc_send_path_float(s:/freeze,n:0)
+L42 call scsynth_set(n:16009,n:0)
+L42 call sc_send_path_float(s:/record,n:0)
+L42 call scsynth_set(n:16010,n:0)
+L42 call sc_send_path_float(s:/file,n:0)
+L42 call scsynth_set(n:16011,n:0)
+L42 call sc_send_path_float(s:/source,n:0)
+L42 call scsynth_set(n:16012,n:0)
+L42 call sc_send_path_float(s:/filestate,n:0)
+L42 call scsynth_set(n:16013,n:0)
+L42 call sc_send_path_float(s:/sourcegate,n:0)
+L42 call scsynth_set(n:16014,n:0)
+L42 call sc_send_path_float(s:/speed_alt,n:0)
+L42 call scsynth_set(n:16015,n:0)
+L42 call sc_send_path_float(s:/pitch_alt,n:0)
+L42 call scsynth_set(n:16016,n:0)
+L42 call sc_send_path_float(s:/start_alt,n:0)
+L42 call scsynth_set(n:16017,n:0)
+L42 call sc_send_path_float(s:/size_alt,n:0)
+L42 call scsynth_set(n:16018,n:0)
+L42 call sc_send_path_float(s:/blend_alt,n:0)
+L42 call scsynth_set(n:16019,n:0)
+L42 call sc_send_path_float(s:/density_alt,n:0)
+L42 call scsynth_set(n:16020,n:0)
+L42 call sc_send_path_float(s:/overlap_alt,n:0)
+L42 call scsynth_set(n:16021,n:0)
+L42 call sc_send_path_float(s:/window_alt,n:0)
+L42 call scsynth_set(n:16022,n:0)
+L42 call sc_send_path_float(s:/reset_alt,n:0)
+L42 call scsynth_set(n:16023,n:0)
+L42 call sc_send_path_float(s:/freeze_alt,n:0)
+L42 call scsynth_set(n:16024,n:0)
+L42 call sc_send_path_float(s:/source_alt,n:0)
+L42 call scsynth_set(n:16025,n:0)
+L42 call sc_send_path_float(s:/record_alt,n:0)
+L42 call scsynth_set(n:16026,n:0)
+L42 call sc_send_path_float(s:/file_alt,n:0)
+L42 call scsynth_set(n:16027,n:0)
+L42 call sc_send_path_float(s:/speed,n:1)
+L42 call scsynth_set(n:16000,n:1)
+L42 call sc_send_path_float(s:/pitch,n:1.3)
+L42 call scsynth_set(n:16001,n:1.3)
+L42 call sc_send_path_float(s:/start,n:1)
+L42 call scsynth_set(n:16002,n:1)
+L42 call sc_send_path_float(s:/size,n:0.5514)
+L42 call scsynth_set(n:16003,n:0.5514)
+L42 call sc_send_path_float(s:/blend,n:0.5514)
+L42 call scsynth_set(n:16004,n:0.5514)
+L42 call sc_send_path_float(s:/density,n:0.5514)
+L42 call scsynth_set(n:16005,n:0.5514)
+L42 call sc_send_path_float(s:/overlap,n:0.5514)
+L42 call scsynth_set(n:16006,n:0.5514)
+L42 call sc_send_path_float(s:/window,n:0.5514)
+L42 call scsynth_set(n:16007,n:0.5514)
+L43 host writeSystemFile(W/bootinstr.txt) bank,instr|instr,c|
+L43 host kernelSwitch(c)
+L43 host quitScsynth
+L43 host writeSystemFile(W/bootinstr.txt) bank,instr|instr,c|jack,64-3-48000|
+L43 host startJack(64-3-48000)
+L43 host startCsound(-+rtaudio=jack -B384 -b128 --realtime -m0 -d) orc 49 lines: ok
+L43 log INFO: Reloading c from instr
+L43 log INFO: Nebulae Starting
+L43 log INFO: Audio Directory Detected - Checking Capacity
+L43 log INFO: Total Size: 0 MB
+L43 log INFO: Printing List of Loaded Files
+L43 log INFO: =============================
+L43 log INFO: =============================
+L43 log INFO: Csound through JACK (jack@64-3-48000.service): -b 128 -B 384
+L43 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L43 log INFO: nebio fast GPIO: off (libgpiod)
+L43 log INFO: nebio gates: polled, hold-off 5.0 ms
+L43 log INFO: Found Previously saved settings
+L43 log INFO: Changing Instr File -- Resetting Secondary Settings
+L44 [s:instr,s:c,s:c,s:csound,n:1]
+L45 call led_progress(n:-1,n:0)
+L45 call sc_send_path_int(s:/sclang/quit,n:0)
+L45 call encoder_set_click(n:1,n:0)
+L45 call encoder_set_click(n:0,n:0)
+L45 call sc_send_path_float(s:/sclang/save,n:1)
+L45 call sc_close_sender()
+L45 call set_input_rates(n:1200,n:400,n:400)
+L45 call input_scan_hz()
+L45 call input_digital_hz()
+L45 call input_adc_hz()
+L45 call set_gate_holdoff_us(n:5000)
+L45 call set_gate_interrupts(n:0)
+L45 call gate_interrupts()
+L45 call set_eol(n:1)
+L46 file bootinstr.txt bank,instr|instr,c|jack,64-3-48000|
+L48 host stopCsound
+L48 host writeSystemFile(W/bootinstr.txt) bank,instr|instr,d|
+L48 host kernelSwitch(d)
+L48 host quitScsynth
+L48 host writeSystemFile(W/bootinstr.txt) bank,instr|instr,d|jack,256-3-48000|
+L48 host startJack(256-3-48000)
+L48 host startCsound(-+rtaudio=jack -B512 -b256 --realtime -m0 -d) orc 49 lines: ok
+L48 log INFO: Cleaning Up
+L48 log INFO: Reloading d from instr
+L48 log INFO: Nebulae Starting
+L48 log INFO: Audio Directory Detected - Checking Capacity
+L48 log INFO: Total Size: 0 MB
+L48 log INFO: Printing List of Loaded Files
+L48 log INFO: =============================
+L48 log INFO: =============================
+L48 log INFO: Csound through JACK (jack@256-3-48000.service): -b 256 -B 512
+L48 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L48 log INFO: nebio fast GPIO: off (libgpiod)
+L48 log INFO: nebio gates: polled, hold-off 5.0 ms
+L48 log INFO: Found Previously saved settings
+L48 log INFO: Changing Instr File -- Resetting Secondary Settings
+L49 [s:instr,s:d,s:d,s:csound,n:1]
+L50 call led_progress(n:-1,n:0)
+L50 call set_input_rates(n:1200,n:400,n:400)
+L50 call input_scan_hz()
+L50 call input_digital_hz()
+L50 call input_adc_hz()
+L50 call set_gate_holdoff_us(n:5000)
+L50 call set_gate_interrupts(n:0)
+L50 call gate_interrupts()
+L50 call set_eol(n:1)
+L52 log INFO: Csound through JACK: off (from its next start)
+L53 host stopCsound
+L53 host writeSystemFile(W/bootinstr.txt) bank,instr|instr,c|
+L53 host quitScsynth
+L53 host leaveJack
+L53 host kernelSwitch(c)
+L53 host startCsound(-odac -B300 -b100 --realtime -m0 -d) orc 49 lines: ok
+L53 log INFO: Cleaning Up
+L53 log INFO: Reloading c from instr
+L53 log INFO: Nebulae Starting
+L53 log INFO: Audio Directory Detected - Checking Capacity
+L53 log INFO: Total Size: 0 MB
+L53 log INFO: Printing List of Loaded Files
+L53 log INFO: =============================
+L53 log INFO: =============================
+L53 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L53 log INFO: nebio fast GPIO: off (libgpiod)
+L53 log INFO: nebio gates: polled, hold-off 5.0 ms
+L53 log INFO: Found Previously saved settings
+L53 log INFO: Changing Instr File -- Resetting Secondary Settings
+L54 [s:instr,s:c,s:c,s:csound,n:1]
+L55 call led_progress(n:-1,n:0)
+L55 call set_input_rates(n:1200,n:400,n:400)
+L55 call input_scan_hz()
+L55 call input_digital_hz()
+L55 call input_adc_hz()
+L55 call set_gate_holdoff_us(n:5000)
+L55 call set_gate_interrupts(n:0)
+L55 call gate_interrupts()
+L55 call set_eol(n:1)
+L56 file bootinstr.txt bank,instr|instr,c|
+L56 host stopCsound
+L56 log INFO: Cleaning Up

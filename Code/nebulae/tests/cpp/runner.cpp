@@ -252,6 +252,7 @@ public:
     }
 
     std::vector<std::string> CsoundAudioOptions() override { return {"-odac"}; }
+    std::vector<std::string> CsoundJackOptions() override { return {"-+rtaudio=jack"}; }
     bool StartCsound(const std::vector<std::string> &aOptions, const std::string &aOrc,
                      const std::string &) override {
         bool ok = csoundFails == 0;
@@ -1011,6 +1012,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
     }
     else if (aOp == "config.combo") { Put(B(TheConfigSettings().SetButtonCombo(aA.at(0)))); }
     else if (aOp == "config.selectorCombo") { Put(B(TheConfigSettings().SetSelectorCombo(aA.at(0)))); }
+    else if (aOp == "config.csoundJack") { TheConfigSettings().SetCsoundJack(Val(aA.at(0)).Truthy()); }
     else if (aOp == "cfg.rate") { Put(I(config::Rate(Text(Val(aA.at(0))), ToInt(Val(aA.at(1)))))); }
     else if (aOp == "cfg.syncCmdline") { O(aA.at(0)).cfg->SyncCmdline(); }
     else if (aOp == "cfg.setNebioRates") {

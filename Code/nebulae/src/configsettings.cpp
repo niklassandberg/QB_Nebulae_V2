@@ -43,7 +43,7 @@ const std::vector<std::string> kPowerRegulator = {"off", "yield", "shell", "nohl
 const std::vector<std::string> kButtons = {"record", "file", "source", "reset", "freeze"};
 
 const std::vector<std::string> kOnOff = {"no_pwm", "led_stagger", "services_quiet", "wifi", "gate_interrupts",
-                                         "nebio_fast_gpio", "buffer_16bit", "web_server"};
+                                         "nebio_fast_gpio", "buffer_16bit", "web_server", "csound_jack"};
 const std::vector<std::string> kNebioRates = {"nebio_scan_hz", "nebio_digital_hz", "nebio_adc_hz"};
 const std::vector<std::string> kLogLevels = {"DEBUG", "STATS", "INFO", "WARNING", "ERROR", "CRITICAL"};
 
@@ -203,6 +203,7 @@ void ConfigSettings::Load() {
     onOff("nebio_fast_gpio", mNebioFastGpio);
     onOff("gate_interrupts", mGateInterrupts);
     onOff("buffer_16bit", mBuffer16Bit);
+    onOff("csound_jack", mCsoundJack);
     if (auto v = get("button_combo"))
         if (auto combo = config::ParseButtonCombo(*v)) mButtonCombo = *combo;
     if (auto v = get("selector_combo"))
@@ -267,6 +268,7 @@ ConfigJob ConfigSettings::WifiJob(bool aOn) const {
 NEB_ON_OFF_SETTER(SetNebioFastGpio, mNebioFastGpio, "nebio fast GPIO: %s", (void)0)
 NEB_ON_OFF_SETTER(SetGateInterrupts, mGateInterrupts, "Gate interrupts: %s", (void)0)
 NEB_ON_OFF_SETTER(SetBuffer16Bit, mBuffer16Bit, "Record buffer WAV 16 bit: %s", (void)0)
+NEB_ON_OFF_SETTER(SetCsoundJack, mCsoundJack, "Csound through JACK: %s (from its next start)", (void)0)
 
 bool ConfigSettings::SetButtonCombo(const std::string &aText) {
     auto combo = config::ParseButtonCombo(aText);
@@ -349,11 +351,11 @@ void ConfigSettings::Save() {
                   "led_dim=%.2f\n"
                   "log_level=%s\nnebio_scan_hz=%lld\nnebio_digital_hz=%lld\nnebio_adc_hz=%lld\n"
                   "nebio_fast_gpio=%s\ncsound_rt_priority=%lld\ngate_interrupts=%s\ngate_holdoff_ms=%.1f\n"
-                  "buffer_16bit=%s\nbutton_combo=%s\nselector_combo=%s\n",
+                  "buffer_16bit=%s\ncsound_jack=%s\nbutton_combo=%s\nselector_combo=%s\n",
                   mPowerRegulator.c_str(), mNoPwm ? "on" : "off", mLedStagger ? "on" : "off",
                   mServicesQuiet ? "on" : "off", mWifiOn ? "on" : "off", mWebServer ? "on" : "off", mLedDim, mLogLevel.c_str(), mNebioScanHz,
                   mNebioDigitalHz, mNebioAdcHz, mNebioFastGpio ? "on" : "off", mCsoundRtPriority,
-                  mGateInterrupts ? "on" : "off", mGateHoldoffMs, mBuffer16Bit ? "on" : "off",
+                  mGateInterrupts ? "on" : "off", mGateHoldoffMs, mBuffer16Bit ? "on" : "off", mCsoundJack ? "on" : "off",
                   mButtonCombo.c_str(), mSelectorCombo.c_str());
     ++mGeneration;
     std::string err;

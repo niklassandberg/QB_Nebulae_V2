@@ -30,6 +30,8 @@ public:
     // Csound in this process: the options are nebulae.py's without the audio
     // device, CsoundAudioOptions() adds those.
     virtual std::vector<std::string> CsoundAudioOptions() = 0;
+    // The same through JACK (config csound_jack); a host without JACK keeps its own.
+    virtual std::vector<std::string> CsoundJackOptions() { return CsoundAudioOptions(); }
     // Frames added to the instrument's -b and -B, for a sound card slower than the Pi's.
     virtual int ExtraBufferFrames() { return 0; }
     virtual bool StartCsound(const std::vector<std::string> &aOptions, const std::string &aOrc,
@@ -111,8 +113,15 @@ private:
     void TakeReloadRequest();  // a new instrument chosen in the instr selector
     void Cleanup();
     void WriteBootInstr(std::optional<JackSettings> aJack = std::nullopt);
+    // Removes bootinstr.txt's jack line (startup.sh's early jackd).
+    void DropBootJack();
     JackSettings JackSettingsFor(const std::string &aInstr, const NebConfig &aConfig);
     void LeaveJack();
+    // Csound's audio options with -b and -B: on the card or through JACK
+    // (config csound_jack, read at each start).
+    std::vector<std::string> CsoundOnCard();
+    std::vector<std::string> CsoundOnJack(const std::string &aInstr, const NebConfig &aConfig);
+    bool mCsoundOnJack = false;
     void StartBankEngine(const std::string &aBank, const std::string &aName, const NebConfig &aConfig);
     void WaitForPort(int aPort, const std::string &aWhat, double aTimeout = 5.0);
     int OscPort(const std::string &aBank, const std::string &aName, const NebConfig &aConfig);

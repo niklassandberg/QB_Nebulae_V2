@@ -775,6 +775,7 @@ void UserInterface::ApplyWebRequest() {
     if (has("web_server")) cs.SetWebServer(on("web_server"));
     if (has("wifi")) cs.SetWifiOn(on("wifi"));
     if (has("buffer_16bit")) cs.SetBuffer16Bit(on("buffer_16bit"));
+    if (has("csound_jack")) cs.SetCsoundJack(on("csound_jack"));
     if (has("button_combo")) cs.SetButtonCombo(request.at("button_combo"));
     if (has("selector_combo")) cs.SetSelectorCombo(request.at("selector_combo"));
     if (scriptFhandle) scriptFhandle->Refresh();

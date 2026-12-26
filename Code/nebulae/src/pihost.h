@@ -32,6 +32,7 @@ public:
     PiHost();
 
     std::vector<std::string> CsoundAudioOptions() override;
+    std::vector<std::string> CsoundJackOptions() override;
     bool StartCsound(const std::vector<std::string> &aOptions, const std::string &aOrc,
                      const std::string &aSco) override;
     Csound *csound() override { return &mCsound; }

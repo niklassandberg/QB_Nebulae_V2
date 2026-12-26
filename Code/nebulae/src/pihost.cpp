@@ -71,6 +71,10 @@ std::vector<std::string> PiHost::CsoundAudioOptions() {
     return {"-iadc:hw:0,0", "-odac:hw:0,0", "-+rtaudio=alsa"};
 }
 
+std::vector<std::string> PiHost::CsoundJackOptions() {
+    return {"-iadc:system:capture_", "-odac:system:playback_", "-+rtaudio=jack", "-+jack_client=csound"};
+}
+
 bool PiHost::StartCsound(const std::vector<std::string> &aOptions, const std::string &aOrc,
                          const std::string &aSco) {
     return mCsound.Load("libcsound64.so") && mCsound.Start(aOptions, aOrc, aSco);

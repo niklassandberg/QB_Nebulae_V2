@@ -12,6 +12,7 @@
 //   csound_rt_priority=70  SCHED_FIFO 1-99, 0 = normal (by hand)
 //   gate_interrupts=off    off: gates polled with a Schmitt trigger hold-off; on: interrupts
 //   gate_holdoff_ms=5.0    0-100, only with gate_interrupts=off
+//   csound_jack=off        on: Csound plays through JACK (from its next start), off: on the card (ALSA)
 //   buffer_16bit=off       the record buffer's WAV: off 32-bit float (as Csound has it), on 16-bit
 //   button_combo=file,record  1-3 buttons pressed in this order and held: the input level,
 //                          the alt reset and the instr selector (record, file, source, reset, freeze)
@@ -103,6 +104,7 @@ public:
     long long CsoundRtPriority() const { return Locked(mCsoundRtPriority); }
     bool GateInterrupts() const { return Locked(mGateInterrupts); }
     bool Buffer16Bit() const { return Locked(mBuffer16Bit); }
+    bool CsoundJack() const { return Locked(mCsoundJack); }
     std::string ButtonCombo() const { return Locked(mButtonCombo); }
     std::string SelectorCombo() const { return Locked(mSelectorCombo); }
     // Grows with every saved change: a reader sees cheaply that a setting changed.
@@ -113,6 +115,7 @@ public:
     bool SetPowerRegulator(const std::string &aValue);  // true: the Pi must restart
     void SetNoPwm(bool aOn);
     void SetBuffer16Bit(bool aOn);
+    void SetCsoundJack(bool aOn);
     // False (nothing changed) if aText is not a valid combination.
     bool SetButtonCombo(const std::string &aText);
     bool SetSelectorCombo(const std::string &aText);
@@ -157,6 +160,7 @@ private:
     long long mCsoundRtPriority = 70;  // below jackd's 75
     bool mGateInterrupts = false;
     bool mBuffer16Bit = false;
+    bool mCsoundJack = false;
     std::string mButtonCombo = config::gButtonComboDefault;
     std::string mSelectorCombo = config::gSelectorComboDefault;
     std::atomic<unsigned> mGeneration{0};

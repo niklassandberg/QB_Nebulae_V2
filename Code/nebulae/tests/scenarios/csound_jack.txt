@@ -1,0 +1,56 @@
+# Csound through JACK (config csound_jack) and back to the card: a running
+# jackd stays unless the instrument wants other JACK settings (blocksize,
+# -n, -r, as SC and Pd); -b and -B are rounded up to whole JACK periods;
+# bootinstr.txt gets the jack line (early jackd at boot) and loses it again.
+file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23
+mkdir instr
+mkdir sc
+mkdir pd
+mkdir prog
+mkdir fw
+mkdir fw/Code
+mkdir fw/Code/instr
+file.write fw/Code/instr/a_granularlooper.instr nebconfigbegin|ksmps,128|nebconfigend|instr 1|endin
+file.write instr/a.instr nebconfigbegin|ksmps,64|nebconfigend|instr 1|endin
+file.write instr/c.instr nebconfigbegin|blocksize,64|-b,100|-B,300|nebconfigend|instr 1|endin
+file.write instr/d.instr nebconfigbegin|blocksize,256|-b,64|nebconfigend|instr 1|endin
+file.write sc/s1.scd /*|nebconfigbegin|blocksize,64|nebconfigend|*/|s.boot;
+file.write sc/s2.scd /*|nebconfigbegin|blocksize,64|-r,44100|nebconfigend|*/
+file.write sc/s3.scd /*|nebconfigbegin|blocksize,256|nebconfigend|*/
+calib speed,0.0|pitch,0.0|start,0.0|size,0.0|blend,0.0|density,0.0|overlap,0.0|window,0.0
+# The buttons and encoder clicks released; sclang listens and its synth is up.
+gpio 22 1
+gpio 26 1
+gpio 25 1
+gpio 4 1
+gpio 24 1
+gpio 23 1
+file.write proc_udp \_sl\_local_address\_rem_address|\_0:\_0100007F:0BC2\_00000000:0000
+ret sc_synth_is_up 1
+logs 1
+# Through JACK from the start: no jackd runs, the default JACK starts.
+config.csoundJack b:True
+neb.new
+neb.q
+neb.bank instr a
+neb.q
+calls
+file.read bootinstr.txt
+# The same JACK settings: jackd stays; -b 100 -B 300 become 128 and 384.
+neb.load supercollider s1
+neb.q
+calls
+neb.load instr c
+neb.q
+calls
+file.read bootinstr.txt
+# Other JACK settings (blocksize 256): jackd restarts; -b 64 becomes 256, -B 512.
+neb.load instr d
+neb.q
+calls
+# Back to the card: jackd goes, the jack line too; -b and -B as the instrument has them.
+config.csoundJack b:False
+neb.load instr c
+neb.q
+calls
+file.read bootinstr.txt

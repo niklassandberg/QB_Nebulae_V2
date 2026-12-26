@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 
 #include "configsettings.h"
 #include "controlhandlerPD.h"
@@ -36,6 +37,13 @@ const char *const kFactoryInstr = "Code/instr/a_granularlooper.instr";
 std::string JackUnit(const JackSettings &aS) {
     return "jack@" + std::to_string(std::get<0>(aS)) + "-" + std::to_string(std::get<1>(aS)) + "-" +
            std::to_string(std::get<2>(aS)) + ".service";
+}
+
+// The instrument's -b or -B (its nebconfig), in frames.
+std::optional<long long> CsoundBuffer(const ConfigBlock &aConfig, const char *aKey) {
+    auto it = aConfig.find(aKey);
+    if (it == aConfig.end() || it->second.empty()) return std::nullopt;
+    return ParseInt(it->second.at(0));
 }
 
 }  // namespace
@@ -138,7 +146,9 @@ void Nebulae::Load(const std::string &aBank, const std::string &aInstr) {
 
 void Nebulae::Start(const std::string &aInstr, const std::string &aInstrBank, const std::string &aPath) {
     try {
-        LeaveJack();
+        // On the card it is Csound's: jackd goes first, as before.
+        mCsoundOnJack = TheConfigSettings().CsoundJack();
+        if (!mCsoundOnJack) LeaveJack();
         NLOG(mLog, INFO, "Nebulae Starting");
         bool reset_settings_flag = currentInstr != newInstr;
         currentInstr = aInstr;
@@ -150,19 +160,12 @@ void Nebulae::Start(const std::string &aInstr, const std::string &aInstrBank, co
         mOrcHandle.GenerateOrc(aInstr, aInstrBank, config);
         mConfigData = mOrcHandle.GetConfigDict();
 
-        std::vector<std::string> options = mHost.CsoundAudioOptions();
-        int extra = mHost.ExtraBufferFrames();
-        long long big = mConfigData.count("-B") ? ParseInt(mConfigData.at("-B").at(0)).value_or(512) : 512;
-        options.push_back("-B" + std::to_string(big + extra));
-        if (mConfigData.count("-b")) {
-            long long small = ParseInt(mConfigData.at("-b").at(0)).value_or(0);
-            options.push_back("-b" + std::to_string(small + extra));
-        }
+        std::vector<std::string> options = mCsoundOnJack ? CsoundOnJack(aInstr, config) : CsoundOnCard();
         options.push_back("--realtime");
         options.push_back("-m0");
         options.push_back("-d");
         bool started = mHost.StartCsound(options, mOrcHandle.curOrc, mOrcHandle.curSco);
-        if (!started) {
+        if (!started && !mCsoundOnJack) {
             // A jackd that came up after LeaveJack() (startup.sh starts one
             // early) can hold the card.
             NLOG(mLog, WARNING, "Csound did not start %s: leaving JACK, once more", aInstr.c_str());
@@ -277,6 +280,26 @@ void Nebulae::WriteBootInstr(std::optional<JackSettings> aJack) {
     }
 }
 
+// The boot instrument stays (also when Start() falls back to the factory one).
+void Nebulae::DropBootJack() {
+    std::string text;
+    try {
+        text = textfile::Read(mInstrCfg);
+    } catch (const PyError &) {
+        return;
+    }
+    std::string kept, line;
+    std::istringstream lines(text);
+    while (std::getline(lines, line))
+        if (line.compare(0, 5, "jack,") != 0) kept += line + "\n";
+    if (kept == text) return;
+    try {
+        mHost.WriteSystemFile(mInstrCfg, kept);
+    } catch (const std::exception &e) {
+        NLOG(mLog, ERROR, "Could not write config file: %s", e.what());
+    }
+}
+
 // (period, periods, rate); the rate snapped to one the card runs.
 JackSettings Nebulae::JackSettingsFor(const std::string &aInstr, const NebConfig &aConfig) {
     auto read = [&](int (NebConfig::*aGet)() const, int aDef) {
@@ -306,6 +329,43 @@ JackSettings Nebulae::JackSettingsFor(const std::string &aInstr, const NebConfig
 void Nebulae::LeaveJack() {
     mHost.QuitScsynth();
     mHost.LeaveJack();
+}
+
+// Csound opens the card itself (jackd is gone, Start()); no early jackd at
+// the next boot either.
+std::vector<std::string> Nebulae::CsoundOnCard() {
+    DropBootJack();
+    std::vector<std::string> options = mHost.CsoundAudioOptions();
+    int extra = mHost.ExtraBufferFrames();
+    options.push_back("-B" + std::to_string(CsoundBuffer(mConfigData, "-B").value_or(512) + extra));
+    if (mConfigData.count("-b"))
+        options.push_back("-b" + std::to_string(CsoundBuffer(mConfigData, "-b").value_or(0) + extra));
+    return options;
+}
+
+// A running jackd stays, unless the instrument wants other JACK settings
+// (blocksize, -n, -r, as an SC or Pd instrument). Csound's JACK module wants
+// -b a multiple of JACK's period and -B a multiple of -b, at least two.
+std::vector<std::string> Nebulae::CsoundOnJack(const std::string &aInstr, const NebConfig &aConfig) {
+    mHost.QuitScsynth();
+    JackSettings jack = JackSettingsFor(aInstr, aConfig);
+    WriteBootInstr(jack);
+    mHost.StartJack(jack);
+    mHost.WaitForJackToStart();
+
+    long long period = std::get<0>(jack);
+    int extra = mHost.ExtraBufferFrames();
+    auto roundUp = [](long long aFrames, long long aStep) { return (aFrames + aStep - 1) / aStep * aStep; };
+    long long small = CsoundBuffer(mConfigData, "-b").value_or(period) + extra;
+    small = roundUp(std::max(small, period), period);
+    long long big = CsoundBuffer(mConfigData, "-B").value_or(512) + extra;
+    big = roundUp(std::max(big, 2 * small), small);
+    NLOG(mLog, INFO, "Csound through JACK (%s): -b %lld -B %lld", JackUnit(jack).c_str(), small, big);
+
+    std::vector<std::string> options = mHost.CsoundJackOptions();
+    options.push_back("-B" + std::to_string(big));
+    options.push_back("-b" + std::to_string(small));
+    return options;
 }
 
 // The same steps for SC, Pd and programs; only StartBankEngine is the bank's own.

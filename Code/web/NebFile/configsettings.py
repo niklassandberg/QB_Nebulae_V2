@@ -12,6 +12,7 @@
 #   csound_rt_priority=70  SCHED_FIFO 1-99, 0 = normal (by hand)
 #   gate_interrupts=off    off: gates polled with a Schmitt trigger hold-off; on: interrupts
 #   gate_holdoff_ms=5.0    0-100, only with gate_interrupts=off
+#   csound_jack=off        on: Csound plays through JACK (from its next start), off: on the card (ALSA)
 #   buffer_16bit=off       the record buffer's WAV: off 32-bit float (as Csound has it), on 16-bit
 #   button_combo=file,record  1-3 buttons pressed in this order and held: the input level,
 #                          the alt reset and the instr selector (record, file, source, reset, freeze)
@@ -39,7 +40,7 @@ REQUEST_FILE = "/tmp/nebulae_config_request"
 
 POWER_REGULATOR = ("off", "yield", "shell", "nohlt")
 ON_OFF = ("no_pwm", "led_stagger", "services_quiet", "wifi", "gate_interrupts", "nebio_fast_gpio",
-          "buffer_16bit", "web_server")
+          "buffer_16bit", "web_server", "csound_jack")
 BUTTONS = ("record", "file", "source", "reset", "freeze")
 BUTTON_COMBO_DEFAULT = "file,record"
 SELECTOR_COMBO_DEFAULT = "file,record,source"
@@ -181,6 +182,7 @@ class ConfigSettings(object):
         self._csoundRtPriority = 70  # below jackd's 75
         self._gateInterrupts = False
         self._buffer16Bit = False
+        self._csoundJack = False
         self._buttonCombo = BUTTON_COMBO_DEFAULT
         self._selectorCombo = SELECTOR_COMBO_DEFAULT
         self._gateHoldoffMs = GATE_HOLDOFF_DEFAULT_MS
@@ -237,6 +239,8 @@ class ConfigSettings(object):
                 self._gateInterrupts = gate == "on"
             if values.get("buffer_16bit") in ("on", "off"):
                 self._buffer16Bit = values["buffer_16bit"] == "on"
+            if values.get("csound_jack") in ("on", "off"):
+                self._csoundJack = values["csound_jack"] == "on"
             combo = parseButtonCombo(values.get("button_combo"))
             if combo is not None:
                 self._buttonCombo = combo
@@ -316,6 +320,10 @@ class ConfigSettings(object):
     @property
     def buffer16Bit(self):
         return self._buffer16Bit
+
+    @property
+    def csoundJack(self):
+        return self._csoundJack
 
     @property
     def buttonCombo(self):
@@ -483,6 +491,7 @@ class ConfigSettings(object):
                 + "gate_interrupts=%s\n" % ("on" if self._gateInterrupts else "off")
                 + "gate_holdoff_ms=%.1f\n" % self._gateHoldoffMs
                 + "buffer_16bit=%s\n" % ("on" if self._buffer16Bit else "off")
+                + "csound_jack=%s\n" % ("on" if self._csoundJack else "off")
                 + "button_combo=%s\n" % self._buttonCombo
                 + "selector_combo=%s\n" % self._selectorCombo)
         tmp = CONFIG_FILE + ".new"

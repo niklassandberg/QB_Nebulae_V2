@@ -17109,7 +17109,7 @@ L266 call encoder_steps(n:1)
 L266 call encoder_steps(n:2)
 L266 call card_clip_count()
 L266 call set_eol(n:1)
-L267 file configsettings.txt power_regulator=off|no_pwm=off|led_stagger=on|services_quiet=off|wifi=on|web_server=off|led_dim=0.94|log_level=INFO|nebio_scan_hz=1200|nebio_digital_hz=400|nebio_adc_hz=400|nebio_fast_gpio=off|csound_rt_priority=70|gate_interrupts=off|gate_holdoff_ms=5.0|buffer_16bit=off|button_combo=source,file,record|selector_combo=|
+L267 file configsettings.txt power_regulator=off|no_pwm=off|led_stagger=on|services_quiet=off|wifi=on|web_server=off|led_dim=0.94|log_level=INFO|nebio_scan_hz=1200|nebio_digital_hz=400|nebio_adc_hz=400|nebio_fast_gpio=off|csound_rt_priority=70|gate_interrupts=off|gate_holdoff_ms=5.0|buffer_16bit=off|csound_jack=off|button_combo=source,file,record|selector_combo=|
 L268 file bootinstr.txt bank,instr|instr,a|
 L268 host stopCsound
 L268 log INFO: Cleaning Up

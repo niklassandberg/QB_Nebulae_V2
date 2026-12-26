@@ -265,6 +265,18 @@ select:disabled { opacity: .45; }
         </div>
     </div>
 
+    <h2>Csound</h2>
+    <div class="card">
+        <div class="row" data-key="csound_jack">
+            <div class="name">Csound through JACK <button type="button" class="info" aria-label="About">i</button></div>
+            <div class="control"><label class="switch"><input type="checkbox" name="csound_jack"><span class="slider-knob"></span></label></div>
+            <div class="tip">Off (default): Csound plays on the sound card itself (ALSA), and JACK is stopped for it.
+                On: Csound plays through JACK, like SuperCollider, Pd and the programs; a running JACK stays unless the
+                instrument asks for other JACK settings (blocksize, -n, -r in its nebconfig). Csound's -b and -B are
+                rounded up to whole JACK periods. Takes effect at the next Csound instrument; Restart applies it now.</div>
+        </div>
+    </div>
+
     <h2>Controls</h2>
     <div class="card">
         <div class="row" data-key="button_combo">
@@ -319,7 +331,7 @@ select:disabled { opacity: .45; }
 (function () {
     var RATES = ["nebio_scan_hz", "nebio_digital_hz", "nebio_adc_hz"];
     var KEYS = ["wifi", "web_server", "power_regulator", "no_pwm", "led_stagger", "services_quiet", "led_dim",
-                "gate_interrupts", "gate_holdoff_ms", "nebio_fast_gpio", "buffer_16bit",
+                "gate_interrupts", "gate_holdoff_ms", "nebio_fast_gpio", "buffer_16bit", "csound_jack",
                 "button_combo", "selector_combo"].concat(RATES);
     var form = document.getElementById("form");
     var saveBtn = document.getElementById("save");
