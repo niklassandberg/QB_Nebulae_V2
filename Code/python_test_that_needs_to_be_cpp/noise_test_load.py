@@ -52,7 +52,7 @@ if "--wake" in sys.argv:
             log("wake %.0f Hz" % (wakes / (time.monotonic() - last)))
             wakes, last = 0, time.monotonic()
 
-sys.path[:0] = ["/home/alarm/QB_Nebulae_V2/Code/nebio/tools",
+sys.path[:0] = ["/home/alarm/QB_Nebulae_V2/Code/python_test_that_needs_to_be_cpp",
                 "/home/alarm/QB_Nebulae_V2/Code/web/NebFile"]
 import nebio
 

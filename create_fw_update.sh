@@ -3,7 +3,7 @@
 #
 # sh create_fw_update.sh            normal firmware
 # sh create_fw_update.sh --hwtest   firmware that runs the nebio hardware
-#                                   test (Code/nebio/tools/hwtest.py) at boot
+#                                   test (Code/python_test_that_needs_to_be_cpp/hwtest.py) at boot
 #                                   instead of nebulae. Install a normal
 #                                   firmware afterwards to go back.
 #

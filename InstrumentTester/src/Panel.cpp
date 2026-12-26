@@ -180,7 +180,7 @@ private:
 
 Panel::Panel(juce::File repoDir, juce::File dataDir) {
     juce::PropertiesFile::Options options;
-    options.applicationName = "NebulaeSim";
+    options.applicationName = "NebulaeInstrumentTester";
     options.filenameSuffix = ".settings";
     options.folderName = dataDir.getFullPathName();
     settings_ = std::make_unique<juce::PropertiesFile>(dataDir.getChildFile("paths.settings"), options);

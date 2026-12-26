@@ -211,7 +211,7 @@ void SimNebio::led_clear_sc() {
 
 int SimNebio::sc_open_sender() {
     std::lock_guard<std::mutex> lock(oscMutex_);
-    if (!sclangOpen_) sclangOpen_ = sclang_.connect("127.0.0.1", neb::SCLANG_PORT);
+    if (!sclangOpen_) sclangOpen_ = sclang_.connect("127.0.0.1", neb::kSclangPort);
     if (!sclangOpen_) lastError_ = "could not open the sclang sender";
     return sclangOpen_ ? 0 : -1;
 }
@@ -223,7 +223,7 @@ void SimNebio::sc_close_sender() {
 }
 
 int SimNebio::sc_start_listener() {
-    if (!listening_) listening_ = connect(neb::LISTEN_PORT);
+    if (!listening_) listening_ = connect(neb::kListenPort);
     if (!listening_) lastError_ = "could not listen on the engine port";
     return listening_ ? 0 : -1;
 }

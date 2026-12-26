@@ -5,7 +5,7 @@
 # blue, and at the end everything white. Each step is printed with a timestamp.
 #
 #   sudo systemctl stop nebulae
-#   sudo python3 Code/nebio/tools/ledwalk.py [--step 3.0]
+#   sudo python3 Code/python_test_that_needs_to_be_cpp/ledwalk.py [--step 3.0]
 
 import argparse
 import os
@@ -13,7 +13,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..", "web", "NebFile")))
+sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "web", "NebFile")))
 
 import nebio  # noqa: E402
 

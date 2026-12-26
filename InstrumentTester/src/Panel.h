@@ -1,4 +1,4 @@
-// The Nebulae front panel and the simulator's settings: instrument file,
+// The Nebulae front panel and the instrument tester's settings: instrument file,
 // audio folder (the USB stick), sclang.exe and pd.exe, and a log.
 #pragma once
 

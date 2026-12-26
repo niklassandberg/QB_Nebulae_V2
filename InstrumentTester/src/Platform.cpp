@@ -25,8 +25,8 @@ juce::File newest(const juce::File &dir, const juce::String &pattern, const juce
 
 juce::File defaultSclang() {
 #if JUCE_WINDOWS
-    auto found = newest(juce::File("C:\Program Files"), "SuperCollider*", "sclang.exe");
-    return found.existsAsFile() ? found : juce::File("C:\Program Files\SuperCollider\sclang.exe");
+    auto found = newest(juce::File("C:\\Program Files"), "SuperCollider*", "sclang.exe");
+    return found.existsAsFile() ? found : juce::File("C:\\Program Files\\SuperCollider\\sclang.exe");
 #elif JUCE_MAC
     return juce::File("/Applications/SuperCollider.app/Contents/MacOS/sclang");
 #else
@@ -36,11 +36,8 @@ juce::File defaultSclang() {
 
 juce::File defaultPd() {
 #if JUCE_WINDOWS
-    for (auto dir : {juce::File("C:\Program Files"), juce::File("D:\nebulae_work\tools")}) {
-        auto found = newest(dir, "Pd*", "bin\pd.exe");
-        if (found.existsAsFile()) return found;
-    }
-    return juce::File("C:\Program Files\Pd\bin\pd.exe");
+    auto found = newest(juce::File("C:\\Program Files"), "Pd*", "bin\\pd.exe");
+    return found.existsAsFile() ? found : juce::File("C:\\Program Files\\Pd\\bin\\pd.exe");
 #elif JUCE_MAC
     auto found = newest(juce::File("/Applications"), "Pd*.app", "Contents/Resources/bin/pd");
     return found.existsAsFile() ? found : juce::File("/Applications/Pd.app/Contents/Resources/bin/pd");
@@ -51,8 +48,8 @@ juce::File defaultPd() {
 
 juce::File defaultCsound() {
 #if JUCE_WINDOWS
-    return first({juce::File("C:\Program Files\Csound6_x64\bin\csound64.dll"),
-                  juce::File("C:\Program Files\Csound6\bin\csound64.dll")});
+    return first({juce::File("C:\\Program Files\\Csound6_x64\\bin\\csound64.dll"),
+                  juce::File("C:\\Program Files\\Csound6\\bin\\csound64.dll")});
 #elif JUCE_MAC
     return juce::File("/Library/Frameworks/CsoundLib64.framework/CsoundLib64");
 #else
@@ -80,7 +77,7 @@ void prepareSclang([[maybe_unused]] const juce::File &sclang) {
 #endif
 }
 
-std::vector<std::string> csoundAudioOptions() {
+std::vector<std::string> CsoundAudioOptions() {
 #if JUCE_WINDOWS
     // PortAudio loads every ASIO driver; one of them (MOTU here) stopped mouse
     // and keyboard input to the panel. MME and no MIDI load none.

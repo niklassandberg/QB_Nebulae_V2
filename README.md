@@ -40,32 +40,21 @@ sudo journalctl -u 'jack@*' -f -n 0 | grep --line-buffered XRun
 sudo journalctl -u 'jack@*' --since "10 min ago" | grep -c XRun
 --
 
----- To build the Intrument tester ---
+---- To build the Instrument tester ---
 
-Normal rebuild (after changing code), from PowerShell:
+From the repository's folder, in the "MSYS2 UCRT64" terminal (Windows) or any shell (Linux, macOS):
 
-$env:MSYSTEM='UCRT64'; $env:CHERE_INVOKING='1'
-& 'D:\msys64\usr\bin\bash.exe' -l /d/nebulae_work/sim_build_run.sh
-Get-Content D:\nebulae_work\sim_build.log -Tail
+bash InstrumentTester/build.sh
 
-The last line of the log is exit 0 when it workt.
-
-Or from the "MSYS2 UCRT64" terminal (Start menu
-
-cmake --build /d/nebulae_work/sim_build
-
-Only needed when files are added or removed in simulator/CMakeLists.txt, or when the build folder is gone (configure step):
-
-cmake -S /c/Users/niksan/Documents/QB_Nebulae_V2/simulator -B /d/nebulae_work/sim_build -G Ninja
-
+It builds into InstrumentTester/build and prints where the program is (see InstrumentTester/README.md).
 The first build also downloads JUCE and takes a few minutes. After that, only the changed files are compiled.
 
-Result:
+From PowerShell, in the repository's folder:
 
-D:\nebulae_work\sim_build\NebulaeSim_artefacts\RelWithDebInfo\Nebulae Sim.exe
+$env:MSYSTEM='UCRT64'; $env:CHERE_INVOKING='1'
+& 'D:\msys64\usr\bin\bash.exe' -l InstrumentTester/build.sh
 
 Close the tester before you build. Windows locks a running .exe, so the link step fails while it's open.
 
 To run MSYS2:
 Press Win + R, type D:\msys64\ucrt64.exe
-cmake --build /d/nebulae_work/sim_build

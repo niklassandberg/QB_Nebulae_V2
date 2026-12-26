@@ -3,7 +3,7 @@
 The Nebulae (64-bit image, kernel 6.18) runs bootloader **2026-09-23** with
 `nebulae-eeprom.conf` (flashed 2026-10-22). Compared with the bootloader it
 had before (2023-01-11), the firmware phase before the kernel is ~0.9 s
-shorter (7.52 -> 6.60 s, `Code/scripts/boot_time.py`); USB works.
+shorter (7.52 -> 6.60 s, `Code/python_test_that_needs_to_be_cpp/boot_time.py`); USB works.
 
 `nebulae-eeprom.conf` is its config: `BOOT_UART=0`, `WAKE_ON_GPIO=1`,
 `POWER_OFF_ON_HALT=0` (as the Pi had), `DISABLE_HDMI=1`, `NET_INSTALL_AT_POWER_ON=0`.

@@ -22,7 +22,7 @@ juce::File scUserExtensions();
 void prepareSclang(const juce::File &sclang);
 
 // Csound's audio options: its default devices.
-std::vector<std::string> csoundAudioOptions();
+std::vector<std::string> CsoundAudioOptions();
 
 }  // namespace sim::platform
 

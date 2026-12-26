@@ -138,7 +138,7 @@ then
         bash -c "{ echo '==== nebio build FAILED' \$(date); pkg-config --modversion libgpiod liblo; cat /tmp/nebio_build.log; } >> $HWLOG 2>&1"
         leds error
     else
-        python3 /home/alarm/QB_Nebulae_V2/Code/nebio/tools/hwtest.py --headless --log $HWLOG
+        python3 /home/alarm/QB_Nebulae_V2/Code/python_test_that_needs_to_be_cpp/hwtest.py --headless --log $HWLOG
     fi
     sync
     exit 0

@@ -114,7 +114,7 @@ while :; do
     state=$(neb "
         [ \"\$(md5sum /home/alarm/backup/new/neb_update.zip 2>/dev/null | cut -d' ' -f1)\" = $md5 ] || { echo copying; exit; }
         [ -d /home/alarm/QB_Nebulae_V2/Code/packages ] && { echo stage2; exit; }
-        pgrep -f 'nebulae/build/nebulae|nebio/tools/hwtest.py' > /dev/null && echo done || echo booting
+        pgrep -f 'nebulae/build/nebulae|python_test_that_needs_to_be_cpp/hwtest.py' > /dev/null && echo done || echo booting
     " 2>/dev/null)
     if [ "$state" = "done" ]; then
         break

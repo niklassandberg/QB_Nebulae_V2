@@ -94,7 +94,7 @@ Back to the stock kernel: remove that line. If the Pi does not start with
 the new kernel, put the card in a PC: the boot partition is a normal FAT
 drive in Windows, and the line can be removed with Notepad.
 
-To compare: boot time (`systemd-analyze`, `Code/scripts/boot_time.py` on a
+To compare: boot time (`systemd-analyze`, `Code/python_test_that_needs_to_be_cpp/boot_time.py` on a
 Pi 4), audio dropouts in the Csound and SC banks, `free -m`.
 
 ## Codec card driver: every sample rate right (`0002-rpi-proto-bclk-ratio-per-rate.patch`)

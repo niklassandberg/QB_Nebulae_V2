@@ -9,8 +9,12 @@ namespace {
 class MainWindow : public juce::DocumentWindow {
 public:
     explicit MainWindow(const juce::StringArray &args)
-        : juce::DocumentWindow("Nebulae Sim", juce::Colours::black, allButtons) {
-        auto data = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("NebulaeSim");
+        : juce::DocumentWindow("Nebulae Instrument Tester", juce::Colours::black, allButtons) {
+        auto appData = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+        auto data = appData.getChildFile("NebulaeInstrumentTester");
+        // Settings saved under its old name.
+        auto old = appData.getChildFile("NebulaeSim");
+        if (!data.exists() && old.isDirectory()) old.moveFileTo(data);
         data.createDirectory();
         setUsingNativeTitleBar(true);
         auto *panel = new sim::Panel(juce::File(NEB_REPO_DIR), data);
@@ -25,7 +29,7 @@ public:
 
 class App : public juce::JUCEApplication {
 public:
-    const juce::String getApplicationName() override { return "Nebulae Sim"; }
+    const juce::String getApplicationName() override { return "Nebulae Instrument Tester"; }
     const juce::String getApplicationVersion() override { return "0.1"; }
     void initialise(const juce::String &) override {
         window_ = std::make_unique<MainWindow>(getCommandLineParameterArray());

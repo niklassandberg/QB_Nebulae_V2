@@ -1,5 +1,5 @@
 // The main program (Code/nebulae nebulae.cpp) on a thread of its own, as the Pi
-// runs it, with the simulator as its host; Load and Stop come from the panel.
+// runs it, with the instrument tester as its host; Load and Stop come from the panel.
 #pragma once
 
 #include <juce_core/juce_core.h>

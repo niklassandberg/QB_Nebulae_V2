@@ -31,11 +31,12 @@ sys.path.insert(0, HERE)
 import noise_measure  # noqa: E402  (record, analyse)
 
 CODE = "/home/alarm/QB_Nebulae_V2/Code"
-NOISE_TEST = HERE + "/noise_test.sh"
-WIFI = HERE + "/wifi.sh"
+SCRIPTS = CODE + "/scripts"
+NOISE_TEST = SCRIPTS + "/noise_test.sh"
+WIFI = SCRIPTS + "/wifi.sh"
 # Newer kernels: brcmfmac is held by brcmfmac_cyw, plain -r fails silently.
 WIFI_UNLOAD = "modprobe -r brcmfmac_cyw brcmfmac 2>/dev/null || modprobe -r brcmfmac"
-SPIN = HERE + "/spin.sh"
+SPIN = SCRIPTS + "/spin.sh"
 RAM_DIR = "/tmp/noise_parts"
 KEEP_DIR = "/home/alarm/noise_parts"
 SD_TEST_FILE = "/home/alarm/noise_parts_sdtest.bin"
@@ -138,7 +139,7 @@ def bg_stop(name):
 # brightness) until it is killed; without it the LEDs are static off.
 LED_HELPER = r"""
 import sys, time
-sys.path[:0] = ["/home/alarm/QB_Nebulae_V2/Code/nebio/tools",
+sys.path[:0] = ["/home/alarm/QB_Nebulae_V2/Code/python_test_that_needs_to_be_cpp",
                 "/home/alarm/QB_Nebulae_V2/Code/web/NebFile"]
 import nebio
 stagger, nopwm = sys.argv[1] == "on", sys.argv[2] == "on"
@@ -334,11 +335,11 @@ def back_pi_leds():
 def back_spin():
     spin("off")
     if before["power"] in ("yield", "shell"):
-        sh("bash %s/quiet.sh spin %s" % (HERE, before["power"]))
+        sh("bash %s/quiet.sh spin %s" % (SCRIPTS, before["power"]))
 
 
 def spin_beside(kind):
-    sh("bash %s/quiet.sh spin off" % HERE)   # Nebulae's own spin (power regulator)
+    sh("bash %s/quiet.sh spin off" % SCRIPTS)   # Nebulae's own spin (power regulator)
     spin(kind)
 
 
@@ -353,7 +354,7 @@ def back_journal():
 
 
 def services_quiet(on):
-    sh("bash %s/quiet.sh services %s" % (HERE, "on" if on else "off"))
+    sh("bash %s/quiet.sh services %s" % (SCRIPTS, "on" if on else "off"))
 
 
 def tap_wait(timeout):
@@ -438,7 +439,7 @@ def nebulae_run(names):
         json.dump(info, f, indent=1)
     log("noise_parts beside Nebulae: %s, kernel %s, %s" % (info["model"], info["kernel"], opts["label"]))
     if not os.path.exists("/tmp/nebulae_spin"):
-        sh("gcc -O2 -o /tmp/nebulae_spin %s/spin.c" % HERE, check=True)
+        sh("gcc -O2 -o /tmp/nebulae_spin %s/spin.c" % SCRIPTS, check=True)
     results = []
     try:
         for part in NEB_PARTS:
@@ -599,7 +600,7 @@ def setup():
     log("noise_parts: %s, kernel %s, %s" % (info["model"], info["kernel"], opts["label"]))
     # Compile spin.sh's loop now, not inside a settle time.
     if not os.path.exists("/tmp/nebulae_spin"):
-        sh("gcc -O2 -o /tmp/nebulae_spin %s/spin.c" % HERE, check=True)
+        sh("gcc -O2 -o /tmp/nebulae_spin %s/spin.c" % SCRIPTS, check=True)
     log("silence state (noise_test.sh start silence)")
     log(sh("bash %s start silence" % NOISE_TEST))
     sh("amixer -q -D hw:sndrpiproto sset Capture %d" % opts["gain"])

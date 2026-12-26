@@ -16,13 +16,13 @@ NebulaeThread::NebulaeThread(SimNebio &nebio, juce::File repoDir, juce::File dat
     dataDir_.createDirectory();
     auto defaults = dataDir_.getChildFile("defaultnebsettings.txt");
     if (!defaults.existsAsFile()) repoDir_.getChildFile("Code/config/defaultnebsettings.txt").copyFileTo(defaults);
-    neb::setNebioC(&nebio_);
-    neb::nebmixer::setAsound(nullptr);
-    neb::config::CONFIG_FILE = dataDir_.getChildFile("configsettings.txt").getFullPathName().toStdString();
-    neb::calibrationPath = dataDir_.getChildFile("calibration_data.txt").getFullPathName().toStdString();
+    neb::SetNebioC(&nebio_);
+    neb::nebmixer::SetAsound(nullptr);
+    neb::config::gConfigFile = dataDir_.getChildFile("configsettings.txt").getFullPathName().toStdString();
+    neb::gCalibrationPath = dataDir_.getChildFile("calibration_data.txt").getFullPathName().toStdString();
     if (!dataDir_.getChildFile("calibration_data.txt").existsAsFile()) calibrate();
-    neb::ui::popen = [this](const std::vector<std::string> &command) {
-        log_("Not on the simulator: " + juce::String(command.empty() ? "" : command.back()));
+    neb::ui::gPopen = [this](const std::vector<std::string> &command) {
+        log_("Not in the instrument tester: " + juce::String(command.empty() ? "" : command.back()));
     };
     startThread();
 }
@@ -70,16 +70,16 @@ void NebulaeThread::run() {
         }
         try {
             if (stop && nebulae_) {
-                nebulae_->stop();
+                nebulae_->Stop();
                 host_.stopSclang();
                 setStatus("Stopped");
             }
             if (next) doLoad(*next);
-            if (nebulae_ && nebulae_->handler()) {
-                if (!nebulae_->step()) {
-                    nebulae_->stop();
+            if (nebulae_ && nebulae_->Handler()) {
+                if (!nebulae_->Step()) {
+                    nebulae_->Stop();
                     setStatus("Csound ended");
-                } else if (auto *enc = dynamic_cast<neb::EncoderControlHandler *>(nebulae_->handler());
+                } else if (auto *enc = dynamic_cast<neb::EncoderControlHandler *>(nebulae_->Handler());
                            enc && !enc->refused.empty()) {
                     setStatus(juce::String(nebulae_->currentInstr) + " refused: routes to " +
                               juce::String(enc->refused.front()));
@@ -105,13 +105,13 @@ void NebulaeThread::doLoad(const Paths &paths) {
     setBankDirs(paths, bank);
     host_.setPaths(paths);
     if (!nebulae_) nebulae_ = std::make_unique<neb::Nebulae>(host_);
-    nebulae_->load(bank, paths.instrument.getFileNameWithoutExtension().toStdString());
+    nebulae_->Load(bank, paths.instrument.getFileNameWithoutExtension().toStdString());
 }
 
 void NebulaeThread::setBankDirs(const Paths &paths, const std::string &bank) {
     const std::pair<const char *, const char *> repoDirs[] = {
         {"instr", "Code/instr"}, {"supercollider", "Supercollider"}, {"puredata", "Code/pd"}};
-    for (auto &[name, dirAndExt] : neb::INSTR_DIRS) {
+    for (auto &[name, dirAndExt] : neb::gInstrDirs) {
         juce::File dir = paths.instrument.getParentDirectory();
         if (name != bank)
             for (auto &[b, rel] : repoDirs)
@@ -123,9 +123,9 @@ void NebulaeThread::setBankDirs(const Paths &paths, const std::string &bank) {
 void NebulaeThread::calibrate() {
     neb::CalibrationCollector collector;
     collector.mountfs.clear();
-    collector.env = host_.handlerEnv();
-    collector.collect(neb::calibrationPath);
-    log_("Calibrated the CV inputs: " + juce::String(neb::calibrationPath));
+    collector.env = host_.MakeHandlerEnv();
+    collector.Collect(neb::gCalibrationPath);
+    log_("Calibrated the CV inputs: " + juce::String(neb::gCalibrationPath));
 }
 
 }  // namespace sim

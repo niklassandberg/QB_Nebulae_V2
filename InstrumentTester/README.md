@@ -1,18 +1,33 @@
-# Nebulae Sim
+# Nebulae Instrument Tester
 
-Nebulae on the desktop: the front panel on screen, the C++ port of Nebulae
+Nebulae on the desktop, to try instruments without a Nebulae: the front panel on screen, the C++ port of Nebulae
 (`Code/nebulae/src`) and the real engines on this computer. The panel takes the
 place of nebio's hardware; everything else is the same code as on the Pi.
 
-## Build (Windows, MSYS2 UCRT64)
+## Build
+
+From the repository's folder:
+
+```
+bash InstrumentTester/build.sh
+```
+
+It builds into `InstrumentTester/build` (or the folder given after it) and
+prints where the program is, e.g.
+`InstrumentTester/build/InstrumentTester_artefacts/RelWithDebInfo/Nebulae Instrument Tester.exe`.
+The first build downloads JUCE and takes a few minutes; after that only
+changed files are compiled. Close the tester before building: Windows does not
+let a running program be replaced.
+
+Windows: run it in the "MSYS2 UCRT64" terminal, with
 
 ```
 pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja git
-cmake -S simulator -B <build> -G Ninja
-cmake --build <build>
+pacman -S mingw-w64-ucrt-x86_64-ccache    # optional: faster builds in new build folders
 ```
 
-JUCE is fetched by CMake. The program is `<build>/NebulaeSim_artefacts/<config>/Nebulae Sim.exe`.
+Linux and macOS: cmake, ninja, a C++17 compiler and git (and JUCE's Linux
+packages: ALSA, X11, freetype).
 
 ## Use
 
@@ -30,4 +45,5 @@ Command line: `--load <instrument> --audio <folder> --pot <name>=<0..1>`
 (`--pot` for start, size, density, overlap, blend, window).
 
 Settings, the generated sclang files and `sim.log` are in
-`%APPDATA%\NebulaeSim`.
+`%APPDATA%\NebulaeInstrumentTester` (an older `NebulaeSim` folder is taken
+over).

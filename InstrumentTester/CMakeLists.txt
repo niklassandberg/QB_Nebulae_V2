@@ -1,10 +1,18 @@
 cmake_minimum_required(VERSION 3.22)
-project(nebulae_sim VERSION 0.1 LANGUAGES C CXX)
+project(instrument_tester VERSION 0.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE RelWithDebInfo)
+endif()
+
+# ccache, when installed, keeps compiled files across new or emptied build
+# folders (MSYS2: mingw-w64-ucrt-x86_64-ccache).
+find_program(CCACHE_PROGRAM ccache)
+if(CCACHE_PROGRAM)
+    set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+    set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
 endif()
 
 include(FetchContent)
@@ -17,7 +25,7 @@ FetchContent_MakeAvailable(juce)
 # Nebulae (Code/nebulae), without its Linux backends.
 set(PORT ${CMAKE_CURRENT_SOURCE_DIR}/../Code/nebulae/src)
 add_library(nebport_sim STATIC
-    ${PORT}/pyvalue.cpp
+    ${PORT}/textnum.cpp
     ${PORT}/textfile.cpp
     ${PORT}/fatal.cpp
     ${PORT}/globals.cpp
@@ -33,6 +41,7 @@ add_library(nebport_sim STATIC
     ${PORT}/wavewriter.cpp
     ${PORT}/nebmixer.cpp
     ${PORT}/nebconfig.cpp
+    ${PORT}/buttoncombos.cpp
     ${PORT}/controlhandler.cpp
     ${PORT}/controlhandlerEncoders.cpp
     ${PORT}/controlhandlerSC.cpp
@@ -48,21 +57,21 @@ add_library(nebport_sim STATIC
     ${PORT}/posix_compat_win.cpp)
 target_include_directories(nebport_sim PUBLIC ${PORT})
 
-juce_add_gui_app(NebulaeSim PRODUCT_NAME "Nebulae Sim")
-target_sources(NebulaeSim PRIVATE
+juce_add_gui_app(InstrumentTester PRODUCT_NAME "Nebulae Instrument Tester")
+target_sources(InstrumentTester PRIVATE
     src/Main.cpp
     src/SimNebio.cpp
     src/Panel.cpp
     src/NebulaeThread.cpp
     src/SimHost.cpp
     src/Platform.cpp)
-target_compile_definitions(NebulaeSim PRIVATE
+target_compile_definitions(InstrumentTester PRIVATE
     JUCE_WEB_BROWSER=0
     NEB_REPO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/.."
     JUCE_USE_CURL=0
-    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:NebulaeSim,JUCE_PRODUCT_NAME>"
-    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:NebulaeSim,JUCE_VERSION>")
-target_link_libraries(NebulaeSim PRIVATE
+    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:InstrumentTester,JUCE_PRODUCT_NAME>"
+    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:InstrumentTester,JUCE_VERSION>")
+target_link_libraries(InstrumentTester PRIVATE
     nebport_sim
     juce::juce_gui_basics
     juce::juce_osc
@@ -70,8 +79,8 @@ target_link_libraries(NebulaeSim PRIVATE
     juce::juce_recommended_warning_flags)
 if(MINGW)
     # One exe that runs without MSYS2's runtime DLLs on the PATH.
-    target_link_options(NebulaeSim PRIVATE -static)
+    target_link_options(InstrumentTester PRIVATE -static)
 endif()
 if(WIN32)
-    target_link_libraries(NebulaeSim PRIVATE iphlpapi)
+    target_link_libraries(InstrumentTester PRIVATE iphlpapi)
 endif()

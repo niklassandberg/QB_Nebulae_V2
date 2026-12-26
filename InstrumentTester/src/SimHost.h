@@ -37,28 +37,28 @@ public:
     // Stop: sclang and its scsynth exit too.
     void stopSclang();
 
-    std::vector<std::string> csoundAudioOptions() override;
-    int extraBufferFrames() override { return paths_.extraBuffer; }
-    bool startCsound(const std::vector<std::string> &options, const std::string &orc,
+    std::vector<std::string> CsoundAudioOptions() override;
+    int ExtraBufferFrames() override { return paths_.extraBuffer; }
+    bool StartCsound(const std::vector<std::string> &options, const std::string &orc,
                      const std::string &sco) override;
     neb::Csound *csound() override { return &csound_; }
-    bool csoundPlaying() override { return csound_.performing(); }
-    void stopCsound() override { csound_.stop(); }
+    bool CsoundPlaying() override { return csound_.Performing(); }
+    void StopCsound() override { csound_.Stop(); }
 
-    std::vector<std::string> pdCommand(const std::string &patch) override;
-    bool startProcess(const std::vector<std::string> &command) override;
-    bool processRunning() override { return engine_.isRunning(); }
-    void stopProcess() override { engine_.kill(); }
-    bool udpPortBusy(int port) override;
+    std::vector<std::string> PdCommand(const std::string &patch) override;
+    bool StartProcess(const std::vector<std::string> &command) override;
+    bool ProcessRunning() override { return engine_.isRunning(); }
+    void StopProcess() override { engine_.kill(); }
+    bool UdpPortBusy(int port) override;
 
-    void startSclang() override;
-    void quitScsynth() override;
-    void handlerCreated(neb::ControlHandler &handler) override;
+    void StartSclang() override;
+    void QuitScsynth() override;
+    void HandlerCreated(neb::ControlHandler &handler) override;
 
-    std::string bootInstrPath() override;
-    std::string firmwareDir() override;
-    void setupConductor(neb::Conductor &conductor) override;
-    neb::HandlerEnv handlerEnv() override;
+    std::string BootInstrPath() override;
+    std::string FirmwareDir() override;
+    void SetupConductor(neb::Conductor &conductor) override;
+    neb::HandlerEnv MakeHandlerEnv() override;
 
 private:
     void pipeOutput(juce::ChildProcess &process, const juce::String &name);

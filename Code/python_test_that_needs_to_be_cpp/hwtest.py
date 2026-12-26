@@ -10,7 +10,7 @@
 # the bottom; if the audio breaks up while inputs are used, nebio disturbs it.
 #
 #   sudo systemctl stop nebulae
-#   sudo python3 Code/nebio/tools/hwtest.py [--file x.wav] [--device plughw:sndrpiproto] [--no-audio]
+#   sudo python3 Code/python_test_that_needs_to_be_cpp/hwtest.py [--file x.wav] [--device plughw:sndrpiproto] [--no-audio]
 #
 # q quits (LEDs off, audio stopped).
 #
@@ -27,7 +27,7 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
+REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "Code", "web", "NebFile"))
 
 import nebio  # noqa: E402

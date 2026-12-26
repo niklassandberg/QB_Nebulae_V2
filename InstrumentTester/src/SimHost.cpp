@@ -46,17 +46,17 @@ SimHost::SimHost(juce::File repoDir, juce::File dataDir, Log log)
       csound_([this](const std::string &line) { log_(juce::String(line)); }) {}
 
 SimHost::~SimHost() {
-    csound_.stop();
+    csound_.Stop();
     if (engine_.isRunning()) engine_.kill();
     stopSclang();
     readers_.clear();
 }
 
-std::vector<std::string> SimHost::csoundAudioOptions() { return platform::csoundAudioOptions(); }
+std::vector<std::string> SimHost::CsoundAudioOptions() { return platform::CsoundAudioOptions(); }
 
-bool SimHost::startCsound(const std::vector<std::string> &options, const std::string &orc,
+bool SimHost::StartCsound(const std::vector<std::string> &options, const std::string &orc,
                           const std::string &sco) {
-    if (!csound_.load(paths_.csound.getFullPathName().toStdString())) {
+    if (!csound_.Load(paths_.csound.getFullPathName().toStdString())) {
         log_("No Csound library: " + paths_.csound.getFullPathName());
         return false;
     }
@@ -66,15 +66,15 @@ bool SimHost::startCsound(const std::vector<std::string> &options, const std::st
             if (o.rfind("-B", 0) == 0 || o.rfind("-b", 0) == 0) buffers << " " << o;
         log_("Csound buffers with " + juce::String(paths_.extraBuffer) + " extra frames:" + buffers);
     }
-    return csound_.start(options, orc, sco);
+    return csound_.Start(options, orc, sco);
 }
 
-std::vector<std::string> SimHost::pdCommand(const std::string &patch) {
+std::vector<std::string> SimHost::PdCommand(const std::string &patch) {
     return {paths_.pd.getFullPathName().toStdString(), "-nogui", "-noprefs", "-stderr",
-            neb::pdconvert::forNebulae(patch)};
+            neb::pdconvert::ForNebulae(patch)};
 }
 
-bool SimHost::startProcess(const std::vector<std::string> &command) {
+bool SimHost::StartProcess(const std::vector<std::string> &command) {
     juce::StringArray cmd;
     for (auto &word : command) cmd.add(word);
     if (!engine_.start(cmd, juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr)) return false;
@@ -82,11 +82,11 @@ bool SimHost::startProcess(const std::vector<std::string> &command) {
     return true;
 }
 
-bool SimHost::udpPortBusy(int port) { return platform::udpPortBusy(port); }
+bool SimHost::UdpPortBusy(int port) { return platform::udpPortBusy(port); }
 
-void SimHost::startSclang() {
+void SimHost::StartSclang() {
     // Also a sclang left from an earlier run: it has NebInterface on that port.
-    if (platform::udpPortBusy(neb::SCLANG_PORT)) return;
+    if (platform::udpPortBusy(neb::kSclangPort)) return;
     // The repository's NebInterface and friends, as the Pi installs them. An
     // installed copy of one of them (in SuperCollider's user Extensions) would
     // be a duplicate class: the repository's wins.
@@ -112,17 +112,17 @@ void SimHost::startSclang() {
     pipeOutput(sclang_, "sclang");
     auto end = juce::Time::getMillisecondCounterHiRes() + 60000.0;
     while (juce::Time::getMillisecondCounterHiRes() < end && sclang_.isRunning()) {
-        if (platform::udpPortBusy(neb::SCLANG_PORT)) return;
+        if (platform::udpPortBusy(neb::kSclangPort)) return;
         juce::Thread::sleep(50);
     }
-    log_("sclang does not listen on " + juce::String(neb::SCLANG_PORT));
+    log_("sclang does not listen on " + juce::String(neb::kSclangPort));
 }
 
 // nebulae.py quit_scsynth(): sclang quits its scsynth.
-void SimHost::quitScsynth() {
-    if (!platform::udpPortBusy(neb::SCLANG_PORT)) return;
+void SimHost::QuitScsynth() {
+    if (!platform::udpPortBusy(neb::kSclangPort)) return;
     juce::OSCSender sclang;
-    if (sclang.connect("127.0.0.1", neb::SCLANG_PORT))
+    if (sclang.connect("127.0.0.1", neb::kSclangPort))
         sclang.send(juce::OSCAddressPattern("/sclang/quit"), (juce::int32) 0);
 }
 
@@ -136,7 +136,7 @@ void SimHost::stopSclang() {
 
 // sclang's UDP port as /proc/net/udp shows it: startSclang() waited for it,
 // so waitForSclangPort() finds it.
-void SimHost::handlerCreated(neb::ControlHandler &handler) {
+void SimHost::HandlerCreated(neb::ControlHandler &handler) {
     auto *sc = dynamic_cast<neb::SCControlHandler *>(&handler);
     if (!sc) return;
     auto table = dataDir_.getChildFile("udp");
@@ -144,18 +144,18 @@ void SimHost::handlerCreated(neb::ControlHandler &handler) {
     sc->udpTables = {table.getFullPathName().toStdString()};
 }
 
-std::string SimHost::bootInstrPath() { return dataDir_.getChildFile("bootinstr.txt").getFullPathName().toStdString(); }
+std::string SimHost::BootInstrPath() { return dataDir_.getChildFile("bootinstr.txt").getFullPathName().toStdString(); }
 
-std::string SimHost::firmwareDir() { return forwardSlashes(repoDir_).toStdString() + "/"; }
+std::string SimHost::FirmwareDir() { return forwardSlashes(repoDir_).toStdString() + "/"; }
 
 // The audio files as conductor.py's file handler lists them: forward
 // slashes, so a path in Csound's orchestra needs no escapes.
-void SimHost::setupConductor(neb::Conductor &conductor) {
+void SimHost::SetupConductor(neb::Conductor &conductor) {
     conductor.dir = forwardSlashes(paths_.audio).toStdString() + "/";
     conductor.logPath = dataDir_.getChildFile("formattedcsd.txt").getFullPathName().toStdString();
 }
 
-neb::HandlerEnv SimHost::handlerEnv() {
+neb::HandlerEnv SimHost::MakeHandlerEnv() {
     neb::HandlerEnv env;
     env.settingsDir = dataDir_.getFullPathName().toStdString() + "/";
     return env;

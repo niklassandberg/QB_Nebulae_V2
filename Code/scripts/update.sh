@@ -144,7 +144,12 @@ then
 
     # Code/packages also holds old armv7h packages.
     ARCH=$(pacman-conf Architecture | head -1)
-    PKGS=$(ls *-$ARCH.pkg.tar.* *-any.pkg.tar.* 2>/dev/null)
+    # Only the missing ones: a Nebulae with newer libraries is not downgraded.
+    PKGS=
+    for p in $(ls *-$ARCH.pkg.tar.* *-any.pkg.tar.* 2>/dev/null | grep -v '\.sig$')
+    do
+        pacman -Q "$(pacman -Qqp "$p")" > /dev/null 2>&1 || PKGS="$PKGS $p"
+    done
     if [ -n "$PKGS" ]
     then
         pacman --noconfirm -U $PKGS
