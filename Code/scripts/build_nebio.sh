@@ -25,3 +25,4 @@ rm -f "$STAMP"
 . /home/alarm/QB_Nebulae_V2/Code/scripts/ccache.sh
 cmake -S "$SRC" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release $CCACHE_CMAKE && cmake --build "$BUILD" -- -j3 || exit 1
 stamp > "$STAMP"
+bash /home/alarm/QB_Nebulae_V2/Code/scripts/save_clock.sh

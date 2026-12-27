@@ -51,5 +51,6 @@ then
     exit 1
 fi
 stamp > "$STAMP"
+bash "$ROOT/Code/scripts/save_clock.sh"
 touch "$BUILDING_MODE"
 echo done > $PROGRESS

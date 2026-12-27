@@ -37,6 +37,7 @@ services() {  # on | off
         journalctl --relinquish-var
         # In the background: each takes ~1.4 s.
         if [ "$(systemctl is-enabled systemd-timesyncd.service 2>/dev/null)" != masked-runtime ]; then
+            bash $CODE/scripts/save_clock.sh
             ( systemctl mask --runtime $SERVICES $TIMERS; systemctl stop $SERVICES $TIMERS ) &
         fi
     else
