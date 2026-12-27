@@ -35,6 +35,37 @@ static int failures = 0;
     } while (0)
 
 int main() {
+    // live mode's settings: only valid values pass, the rest keep theirs
+    {
+        std::map<std::string, std::string> in = {{"live_mode", "on"},      {"live_period", "48"},
+                                                 {"live_rate", "96000"},   {"live_priority", "99"},
+                                                 {"live_softmode", "off"}, {"live_timeout", "50"},
+                                                 {"live_kernel", "any"},   {"wifi", "on"}};
+        auto checked = live::Checked(in);
+        CHECK_EQ(checked.size(), size_t(3));
+        CHECK_EQ(checked["live_mode"], std::string("on"));
+        CHECK_EQ(checked["live_rate"], std::string("96000"));
+        CHECK_EQ(checked["live_softmode"], std::string("off"));
+        live::Settings s = live::Read(in);
+        CHECK_EQ(s.on, true);
+        CHECK_EQ(s.period, 32);
+        CHECK_EQ(s.rate, 96000);
+        CHECK_EQ(s.priority, 75);
+        CHECK_EQ(s.softMode, false);
+        CHECK_EQ(s.timeout, 2000);
+        CHECK_EQ(s.kernel, std::string("rt"));
+        CHECK_EQ(live::JackEnvironment(live::Settings{}), std::string(""));
+        CHECK_EQ(live::JackEnvironment(s), std::string("NEB_JACK_PRIORITY=75\nNEB_JACK_SOFT=\nNEB_JACK_TIMEOUT=2000\n"));
+        std::map<std::string, std::string> back;
+        for (const char *line : {"live_mode=on", "live_period=32", "live_periods=3", "live_rate=96000",
+                                 "live_priority=75", "live_softmode=off", "live_timeout=2000", "live_kernel=rt"}) {
+            std::string l = line;
+            back[l.substr(0, l.find('='))] = l.substr(l.find('=') + 1);
+        }
+        CHECK_EQ(live::Read(back) == s, true);
+        CHECK_EQ(live::Format(s).find("live_softmode=off\n") != std::string::npos, true);
+    }
+
     // repr(float)
     CHECK_EQ(TraceNumber(0.1), std::string("0.1"));
     CHECK_EQ(TraceNumber(1.0), std::string("1.0"));

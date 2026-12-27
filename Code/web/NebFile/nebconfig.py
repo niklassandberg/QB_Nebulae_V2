@@ -5,8 +5,9 @@
 #   speed,rawencoder                         the engine reads the encoder (/<engine>/enc/speed)
 #   kernel,rt                                rt | normal | any
 #   blocksize,256  -n,3  -r,48000            JACK
-#   -z,64  -Z,1024                           .scd: the server's block size and own buffer (0: none)
+#   -z,64  -Z,1024                           .scd, .prog: the engine's block size and own buffer (0: none)
 #   -audiobuf,3                              .pd: Pd's own buffer in ms (0: none, JACK's callback)
+#   live,off                                 not loaded in live mode (livemode.py)
 #   run,miRings                              .prog: binary or .sh/.py script
 #   oscport,3020                             .prog (default 3020), .pd (default 3000)
 #   osc:blend,/rings/structure,0,1[,lin|exp|int|raw]   raw: the value as it is (a counter), min/max unused
@@ -98,9 +99,9 @@ BLOCK_SIZES = (32, 64, 128, 256, 512, 1024)
 DEFAULT_BLOCK_SIZE = 128
 NPERIODS = (2, 3, 4)
 DEFAULT_NPERIODS = 3
-SC_BLOCK_SIZES = (16, 32, 64, 128, 256, 512, 1024)
-DEFAULT_SC_BLOCK_SIZE = 64
-SC_BUFFERS = (0, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384)
+ENGINE_BLOCK_SIZES = (16, 32, 64, 128, 256, 512, 1024)
+DEFAULT_ENGINE_BLOCK_SIZE = 64
+OWN_BUFFERS = (0, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384)
 DEFAULT_SAMPLE_RATE = 48000
 
 PD_STATEMENT = re.compile(r"(?<!\\);[ \t]*\r?\n")
@@ -189,11 +190,11 @@ class NebConfig(object):
     def nPeriods(self):
         return self._choice("-n", NPERIODS, DEFAULT_NPERIODS)
 
-    def scBlockSize(self):
-        return self._choice("-z", SC_BLOCK_SIZES, DEFAULT_SC_BLOCK_SIZE)
+    def engineBlockSize(self):
+        return self._choice("-z", ENGINE_BLOCK_SIZES, DEFAULT_ENGINE_BLOCK_SIZE)
 
-    def scBuffer(self):
-        return self._choice("-Z", SC_BUFFERS, 0)
+    def ownBuffer(self):
+        return self._choice("-Z", OWN_BUFFERS, 0)
 
     def pdAudioBuf(self):
         value = self.value("-audiobuf")

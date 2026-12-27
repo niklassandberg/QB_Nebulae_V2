@@ -2,7 +2,8 @@
 // and the frames until it comes back at Pd's first output, minus the same
 // through a direct loop (JACK's own delay for a loop through a client), so
 // what is left is Pd's own buffer. Also JACK's xruns while it runs.
-//   pdbuftest <seconds>
+//   pdbuftest <seconds> [client]    client: "Pure Data" (Pd 0.57), or a program
+//                                   (Programs/common/test)
 #include <jack/jack.h>
 
 #include <algorithm>
@@ -11,6 +12,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -88,6 +90,7 @@ void Report(const char *aName, Loop &aLoop) {
 
 int main(int aArgc, char **aArgv) {
     int seconds = aArgc > 1 ? std::atoi(aArgv[1]) : 5;
+    std::string pattern = std::string("^") + (aArgc > 2 ? aArgv[2] : "Pure Data") + ":";
     jack_client_t *client = jack_client_open("pdbuftest", JackNoStartServer, nullptr);
     if (!client) {
         std::printf("no JACK server\n");
@@ -106,16 +109,15 @@ int main(int aArgc, char **aArgv) {
         return 1;
     }
 
-    // Pd's ports: its client is "Pure Data" (Pd 0.57).
     const char **pdIn = nullptr;
     const char **pdOut = nullptr;
     for (int i = 0; i < 100 && !(pdIn && pdOut); ++i) {
-        if (!pdIn) pdIn = jack_get_ports(client, "^Pure Data:", JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput);
-        if (!pdOut) pdOut = jack_get_ports(client, "^Pure Data:", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput);
+        if (!pdIn) pdIn = jack_get_ports(client, pattern.c_str(), JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput);
+        if (!pdOut) pdOut = jack_get_ports(client, pattern.c_str(), JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput);
         if (!(pdIn && pdOut)) std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
     if (!pdIn || !pdOut) {
-        std::printf("no Pd ports: Pd is not on this JACK server\n");
+        std::printf("no ports of %s on this JACK server\n", pattern.c_str() + 1);
         return 1;
     }
     jack_connect(client, jack_port_name(gPd.mOut), pdIn[0]);
@@ -129,10 +131,10 @@ int main(int aArgc, char **aArgv) {
     gCounting = false;
     jack_deactivate(client);
 
-    Report("through Pd", gPd);
+    Report(("through " + pattern.substr(1, pattern.size() - 2)).c_str(), gPd);
     Report("direct", gDirect);
     if (!gPd.mDelays.empty() && !gDirect.mDelays.empty())
-        std::printf("Pd's own delay: %lld frames\n",
+        std::printf("own delay: %lld frames\n",
                     gPd.mDelays[gPd.mDelays.size() / 2] - gDirect.mDelays[gDirect.mDelays.size() / 2]);
     std::printf("JACK xruns: %d\n", gXruns.load());
     jack_client_close(client);

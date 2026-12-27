@@ -16,6 +16,7 @@ current_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, current_dir)
 import file_operations
 import configsettings
+import livemode
 import sysmonitor
 
 def get_immediate_subdirectories(dir) :
@@ -157,7 +158,12 @@ class Root():
             'pending': os.path.exists(configsettings.REQUEST_FILE),
             'nebio_defaults': configsettings.NEBIO_DEFAULTS,
             'scan_hz_range': [configsettings.SCAN_HZ_MIN, configsettings.SCAN_HZ_MAX],
+            'live_choices': {'live_period': livemode.PERIODS, 'live_periods': livemode.NPERIODS,
+                             'live_rate': livemode.RATES, 'live_kernel': livemode.KERNELS,
+                             'live_priority': [livemode.PRIORITY_MIN, livemode.PRIORITY_MAX],
+                             'live_timeout': [livemode.TIMEOUT_MIN, livemode.TIMEOUT_MAX]},
         }
+        values.update(s.live)
         cherrypy.response.headers['Content-Type'] = "application/json"
         cherrypy.response.headers['Cache-Control'] = "no-cache, no-store, must-revalidate"
         return json.dumps(values).encode('utf-8')

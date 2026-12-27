@@ -299,6 +299,17 @@ NebConfig::NebConfig(const std::vector<std::string> &aEntries, std::string aBody
     }
 }
 
+void NebConfig::Set(const std::string &aKey, const std::vector<std::string> &aValues) {
+    Slot(mEntries, aKey) = aValues;
+    for (auto &line : mLines) {
+        if (line.first == aKey) {
+            line.second = aValues;
+            return;
+        }
+    }
+    mLines.emplace_back(aKey, aValues);
+}
+
 std::optional<NebConfig> NebConfig::ReadFile(const std::string &aPath, std::string *aError) {
     textfile::ReadError error;
     auto read = textfile::Read(aPath, &error);
@@ -397,8 +408,8 @@ std::optional<int> NebConfig::OscPort(int aDef, std::string *aError) const {
 const std::vector<std::string> kKernels = {"rt", "normal", "any"};
 const std::vector<int> kBlockSizes = {32, 64, 128, 256, 512, 1024};
 const std::vector<int> kNperiods = {2, 3, 4};
-const std::vector<int> kScBlockSizes = {16, 32, 64, 128, 256, 512, 1024};
-const std::vector<int> kScBuffers = {0, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384};
+const std::vector<int> kEngineBlockSizes = {16, 32, 64, 128, 256, 512, 1024};
+const std::vector<int> kOwnBuffers = {0, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384};
 
 std::string NebConfig::Kernel() const {
     auto v = Value("kernel");
@@ -426,11 +437,11 @@ std::optional<int> NebConfig::NPeriods(std::string *aError) const {
     return Choice("-n", kNperiods, kDefaultNperiods, aError);
 }
 
-std::optional<int> NebConfig::ScBlockSize(std::string *aError) const {
-    return Choice("-z", kScBlockSizes, kDefaultScBlockSize, aError);
+std::optional<int> NebConfig::EngineBlockSize(std::string *aError) const {
+    return Choice("-z", kEngineBlockSizes, kDefaultEngineBlockSize, aError);
 }
 
-std::optional<int> NebConfig::ScBuffer(std::string *aError) const { return Choice("-Z", kScBuffers, 0, aError); }
+std::optional<int> NebConfig::OwnBuffer(std::string *aError) const { return Choice("-Z", kOwnBuffers, 0, aError); }
 
 std::optional<int> NebConfig::PdAudioBuf(std::string *aError) const {
     auto v = Value("-audiobuf");

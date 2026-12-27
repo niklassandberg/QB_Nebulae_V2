@@ -1,0 +1,71 @@
+# Live mode (livemode.h): one JACK and kernel for every instrument, the
+# nebconfig translated in memory before it starts: JACK's keys, the rate and
+# the kernel become the live ones, a larger old JACK period becomes the
+# engine's own buffer (Csound -b, SC/program -Z, Pd -audiobuf), an
+# instrument's own buffer stays; live,off is refused; Csound goes through
+# JACK; jackd's other options go to the host. Off: as before.
+file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23
+mkdir instr
+mkdir sc
+mkdir pd
+mkdir prog
+mkdir fw
+mkdir fw/Code
+mkdir fw/Code/instr
+file.write fw/Code/instr/a_granularlooper.instr nebconfigbegin|ksmps,128|nebconfigend|instr 1|endin
+file.write instr/a.instr nebconfigbegin|ksmps,64|sr,44100|blocksize,256|nebconfigend|instr 1|endin
+file.write sc/s1.scd /*|nebconfigbegin|blocksize,128|nebconfigend|*/
+file.write sc/s2.scd /*|nebconfigbegin|blocksize,128|-z,64|-Z,512|nebconfigend|*/
+file.write sc/no.scd /*|nebconfigbegin|blocksize,128|live,off|nebconfigend|*/
+file.write pd/p.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_text\_20\_40\_nebconfig\_blocksize\_\,\_512;
+file.write prog/small.prog nebconfigbegin|run,small|oscport,3021|blocksize,32|kernel,rt|nebconfigend
+file.write prog/big.prog nebconfigbegin|run,big|oscport,3021|blocksize,256|nebconfigend
+calib speed,0.0|pitch,0.0|start,0.0|size,0.0|blend,0.0|density,0.0|overlap,0.0|window,0.0
+# The buttons and encoder clicks released; sclang listens and its synth is up.
+gpio 22 1
+gpio 26 1
+gpio 25 1
+gpio 4 1
+gpio 24 1
+gpio 23 1
+file.write proc_udp \_sl\_local_address\_rem_address|\_0:\_0100007F:0BC2\_00000000:0000
+ret sc_synth_is_up 1
+logs 1
+neb.new
+neb.q
+host.port 1
+config.live live_mode=on live_period=32 live_periods=3 live_rate=48000 live_priority=70 live_softmode=off live_timeout=3000 live_kernel=normal
+file.read configsettings.txt
+# Csound, sr 44100 at blocksize 256: through JACK 32-3-48000, sr 48000, -b 256
+neb.load instr a
+neb.q
+calls
+# SC at blocksize 128: the same JACK, -Z 128
+neb.load supercollider s1
+neb.q
+calls
+file.read bootinstr.txt
+# SC with its own -z 64 -Z 512: kept, so scsynth restarts (not JACK)
+neb.load supercollider s2
+neb.q
+calls
+# live,off: refused, nothing starts
+neb.load supercollider no
+neb.q
+calls
+# Pd at blocksize 512: -audiobuf 11 (512 frames at 48 kHz)
+neb.load puredata p
+neb.q
+calls
+# A program made for JACK 32: only the kernel; one for 256: -Z 256
+neb.load programs small
+neb.q
+calls
+neb.load programs big
+neb.q
+calls
+# Live mode off: the instrument's own JACK again
+config.live live_mode=off
+neb.load supercollider s1
+neb.q
+calls

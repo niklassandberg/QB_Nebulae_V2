@@ -296,6 +296,14 @@ public:
     }
     std::vector<int> CardRates() override { return mRates; }
     std::optional<JackSettings> RunningJack() override { return mJack; }
+    // Only live mode's: the traces before it have none.
+    void SetJackOptions(const std::string &aEnv) override {
+        if (aEnv.empty()) return;
+        std::string shown = aEnv;
+        for (char &ch : shown)
+            if (ch == '\n') ch = '|';
+        mEmit("host setJackOptions(" + shown + ")");
+    }
     void StartJack(const JackSettings &aJ) override {
         mEmit("host startJack(" + JackText(aJ) + ")");
         mJack = aJ;
@@ -1023,6 +1031,15 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
     else if (aOp == "config.combo") { Put(B(TheConfigSettings().SetButtonCombo(aA.at(0)))); }
     else if (aOp == "config.selectorCombo") { Put(B(TheConfigSettings().SetSelectorCombo(aA.at(0)))); }
     else if (aOp == "config.csoundJack") { TheConfigSettings().SetCsoundJack(Val(aA.at(0)).Truthy()); }
+    // config.live live_mode=on live_period=32 ...: over the current live settings.
+    else if (aOp == "config.live") {
+        std::map<std::string, std::string> values;
+        for (auto &kv : aA) {
+            size_t eq = kv.find('=');
+            if (eq != std::string::npos) values[kv.substr(0, eq)] = kv.substr(eq + 1);
+        }
+        TheConfigSettings().SetLive(live::Read(values, TheConfigSettings().Live()));
+    }
     else if (aOp == "cfg.rate") { Put(I(config::Rate(Text(Val(aA.at(0))), ToInt(Val(aA.at(1)))))); }
     else if (aOp == "cfg.syncCmdline") {
         if (!O(aA.at(0)).cfg->SyncCmdline()) throw ScenarioError("Error", "failed");

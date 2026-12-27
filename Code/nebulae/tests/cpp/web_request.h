@@ -28,6 +28,7 @@ inline config::Request WebWriteRequest(const std::map<std::string, std::string> 
     order.insert(order.end(), kNebioRates.begin(), kNebioRates.end());
     order.push_back("gate_holdoff_ms");
     order.push_back("button_combo");
+    order.insert(order.end(), live::kKeys.begin(), live::kKeys.end());
     order.push_back("restart");
     std::string text;
     for (auto &key : order) {

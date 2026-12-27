@@ -39,7 +39,7 @@ public:
     void LoadScSynth(const std::string &aPatch);
     void CloseScSynthProcess();
     // The running server's -z and -Z (sclang reads them from bootinstr.txt).
-    ScServerOptions mServerOptions;
+    EngineBuffer mServerOptions;
 
     std::vector<std::pair<std::string, int>> mScsynthBuses;  // name -> control bus of its "/scsynth/<name>" lines
     // name -> bus of a control without an osc: line, also sent to sclang.

@@ -49,6 +49,7 @@ add_library(nebport_sim STATIC
     ${PORT}/filehandler.cpp
     ${PORT}/scripts.cpp
     ${PORT}/ui.cpp
+    ${PORT}/livemode.cpp
     ${PORT}/nebulae.cpp
     ${PORT}/loopprofile.cpp
     ${PORT}/calibration.cpp

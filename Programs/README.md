@@ -33,6 +33,8 @@ nebconfigend
 | `oscport,<port>` | The UDP port the program listens on (127.0.0.1), default 3020 (a Pd patch: 3000). |
 | `osc:<control>,<path>,<min>,<max>[,<curve>]` | Control `<control>` is sent to `<path>` as one float, scaled from 0..1 to min..max. Curve `lin` (default), `exp` (min and max > 0), `int` (rounded) or `raw` (the value as it is, not clamped: a counter such as `file,incremental`; min and max unused). min > max turns the control around. Several lines for one control: the value goes to each path. No comment after an entry. |
 | `kernel`, `blocksize`, `-n`, `-r` | As for .scd/.pd: kernel, JACK period, periods, sample rate. |
+| `live,off` | The instrument does not run in live mode (web config page): it is not loaded while live mode is on. Without it, live mode runs it on the live JACK settings and kernel, and gives it its old `blocksize` as `-Z` when that was larger (`Code/nebulae/src/livemode.h`). |
+| `-z,<frames>`, `-Z,<frames>` | The program's block and own buffer, as scsynth's (`Supercollider/README.md`): with `-Z` larger than `blocksize` the program computes `-Z` frames at a time in a thread of its own, so a heavy block does not drop out at a small JACK period; 2 x `-Z` frames more latency. Passed as `-z <frames> -Z <frames>` only when the `.prog` has them. Our programs take them through `common/neb_jack_buffer.h`. |
 | `speedleds,playback` | The `osc:speed` value is a playback speed (1 = normal, negative = backward): the speed LEDs show it as the granular looper shows its speed (right = forward, left = backward; white 1/8, orange 1/4, yellow 1/2, blue 1, green 2, purple 4, bright on those speeds). Without it they show the speed knob that way (as the granular looper's speed); `speedleds,off`: dark. Speed pages show their pages. |
 | `speed,rawencoder` / `pitch,rawencoder` | The program reads the encoder itself (below). |
 
@@ -47,7 +49,7 @@ for it), then when a value changes. Button modes as for the other banks, e.g.
 
 The block is the same in a SuperCollider `.scd`, a Pd patch and a `.prog`, and
 is read by the same code (`Code/nebulae/src/nebconfig.cpp`,
-`controlhandlerEncoders.py`): every entry works the same in all three banks.
+`controlhandlerEncoders.cpp`): every entry works the same in all three banks.
 Only where a path goes differs: in a `.prog` (and a Pd patch) every path goes
 to the `oscport`. Nebulae's own messages go under the program's name
 (`/miRings/save`, `/miRings/enc/...`, below; a Pd patch's under `/pd`; a character an OSC address
@@ -154,7 +156,11 @@ A change of the bindings is a change of the text: no compile.
 
 ## What a program must do
 
-- Start with `--port <port> <path of the .prog>` (it may ignore both).
+- Start with `--port <port> <path of the .prog>` (it may ignore both), and
+  `-z <frames>` / `-Z <frames>` when the .prog has them (it may ignore those
+  too: then it computes in JACK's callback). `common/neb_jack_buffer.h` does
+  them for a C++ program: `TakeBufferArgs`, then `JackBuffer::Attach` instead
+  of `jack_set_process_callback`, and `Poll()` in the main loop.
 - Register with jackd and connect its own ports, e.g. to `system:capture_1`
   and `system:playback_1/2`. The jackd process runs when the program starts,
   but may need a moment before it takes clients: retry for a few seconds

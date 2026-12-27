@@ -11,6 +11,7 @@
 #include "controlhandlerProg.h"
 #include "controlhandlerSC.h"
 #include "encoderpages.h"
+#include "livemode.h"
 #include "nebio.h"
 #include "nebmixer.h"
 #include "textfile.h"
@@ -143,8 +144,8 @@ void Nebulae::Load(const std::string &aBank, const std::string &aInstr) {
 }
 
 void Nebulae::Start(const std::string &aInstr, const std::string &aInstrBank, const std::string &aPath) {
-    // On the card it is Csound's: jackd goes first, as before.
-    mCsoundOnJack = TheConfigSettings().CsoundJack();
+    // On the card it is Csound's: jackd goes first, as before. Live mode: JACK.
+    mCsoundOnJack = TheConfigSettings().CsoundJack() || TheConfigSettings().Live().on;
     if (!mCsoundOnJack) LeaveJack();
     NLOG(mLog, INFO, "Nebulae Starting");
     bool resetSettings = mCurrentInstr != mNewInstr;
@@ -158,7 +159,11 @@ void Nebulae::Start(const std::string &aInstr, const std::string &aInstrBank, co
         NLOG(mLog, ERROR, "Could not start the Csound instrument: %s", error.c_str());
         return;
     }
-    const NebConfig &config = *read;
+    NebConfig config = *read;
+    if (!live::Apply("instr", aInstr, config, mLog)) {
+        nebio::LedAnimation("error", "pulse");
+        return;
+    }
     mHost.SwitchKernel(aInstr, config);
     mOrcHandle.GenerateOrc(aInstr, aInstrBank, config);
     mConfigData = mOrcHandle.GetConfigBlock();
@@ -259,7 +264,7 @@ void Nebulae::Stop() {
 }
 
 // The jack and sc lines let startup.sh start jackd and startup.scd scsynth early.
-void Nebulae::WriteBootInstr(std::optional<JackSettings> aJack, std::optional<ScServerOptions> aSc) {
+void Nebulae::WriteBootInstr(std::optional<JackSettings> aJack, std::optional<EngineBuffer> aSc) {
     std::string text = "bank," + mNewBank + "\n" + "instr," + mNewInstr + "\n";
     if (aJack)
         text += "jack," + std::to_string(std::get<0>(*aJack)) + "-" + std::to_string(std::get<1>(*aJack)) +
@@ -311,16 +316,17 @@ JackSettings Nebulae::JackSettingsFor(const std::string &aInstr, const NebConfig
     return {period, periods, rate};
 }
 
-// scsynth's driver needs -Z a multiple of JACK's period and of -z, and
-// without -Z a block (-z) at most JACK's period: else it would be silent.
-ScServerOptions Nebulae::ScOptionsFor(const std::string &aInstr, const NebConfig &aConfig, int aPeriod) {
-    ScServerOptions out;
+// An own buffer (scsynth's, a program's) needs -Z a multiple of JACK's period
+// and of -z, and without -Z a block (-z) at most JACK's period: else
+// scsynth would be silent.
+EngineBuffer Nebulae::EngineBufferFor(const std::string &aInstr, const NebConfig &aConfig, int aPeriod) {
+    EngineBuffer out;
     std::string error;
-    if (auto z = aConfig.ScBlockSize(&error))
+    if (auto z = aConfig.EngineBlockSize(&error))
         out.blockSize = *z;
     else
         NLOG(mLog, WARNING, "%s: %s, using %d", aInstr.c_str(), error.c_str(), out.blockSize);
-    if (auto buffer = aConfig.ScBuffer(&error))
+    if (auto buffer = aConfig.OwnBuffer(&error))
         out.buffer = *buffer;
     else
         NLOG(mLog, WARNING, "%s: %s, using none", aInstr.c_str(), error.c_str());
@@ -400,6 +406,7 @@ std::vector<std::string> Nebulae::CsoundOnJack(const std::string &aInstr, const 
     mHost.QuitScsynth();
     JackSettings jack = JackSettingsFor(aInstr, aConfig);
     WriteBootInstr(jack);
+    mHost.SetJackOptions(live::JackEnvironment(TheConfigSettings().Live()));
     mHost.StartJack(jack);
     mHost.WaitForJackToStart();
 
@@ -433,14 +440,19 @@ void Nebulae::StartEngine(const std::string &aBank, const std::string &aName) {
         config = *read;
     else
         NLOG(mLog, WARNING, "No nebconfig from %s: %s", aName.c_str(), error.c_str());
+    if (!live::Apply(aBank, aName, config, mLog)) {
+        KillBootled();
+        nebio::LedAnimation("error", "pulse");
+        return;
+    }
 
     // sclang and its scsynth stay from one patch to the next, unless the
     // JACK settings or the server's (-z, -Z) change.
     bool reuse = aBank == "supercollider" && ScHandler();
     mHost.SwitchKernel(aName, config);
     JackSettings jack = JackSettingsFor(aName, config);
-    std::optional<ScServerOptions> sc;
-    if (aBank == "supercollider") sc = ScOptionsFor(aName, config, std::get<0>(jack));
+    std::optional<EngineBuffer> sc;
+    if (aBank == "supercollider") sc = EngineBufferFor(aName, config, std::get<0>(jack));
     auto running = mHost.RunningJack();
     if (reuse && running && *running != jack) {
         NLOG(mLog, INFO, "%s wants %s: restarting scsynth", aName.c_str(), JackUnit(jack).c_str());
@@ -456,6 +468,7 @@ void Nebulae::StartEngine(const std::string &aBank, const std::string &aName) {
     mCurrentInstr = aName;
     WriteBootInstr(jack, sc);
     if (aBank != "supercollider") mHost.QuitScsynth();
+    mHost.SetJackOptions(live::JackEnvironment(TheConfigSettings().Live()));
     mHost.StartJack(jack);
     mHost.WaitForJackToStart();
 
@@ -528,7 +541,15 @@ void Nebulae::StartBankEngine(const std::string &aBank, const std::string &aName
             NLOG(mLog, ERROR, "%s has no run entry: nothing started", path.c_str());
             return;
         }
-        cmd = {*program, "--port", std::to_string(enc.mOscPort), path};
+        cmd = {*program, "--port", std::to_string(enc.mOscPort)};
+        // -z/-Z only when the .prog has them: a program that does not know
+        // them is started as before.
+        if (aConfig.Value("-z") || aConfig.Value("-Z")) {
+            EngineBuffer buffer = EngineBufferFor(aName, aConfig, std::get<0>(aJack));
+            if (aConfig.Value("-z")) cmd.insert(cmd.end(), {"-z", std::to_string(buffer.blockSize)});
+            if (buffer.buffer > 0) cmd.insert(cmd.end(), {"-Z", std::to_string(buffer.buffer)});
+        }
+        cmd.push_back(path);
         std::error_code ec;
         if (EndsWith(*program, ".sh")) {
             cmd.insert(cmd.begin(), "sh");

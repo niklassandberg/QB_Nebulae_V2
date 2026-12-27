@@ -273,7 +273,62 @@ select:disabled { opacity: .45; }
             <div class="tip">Off (default): Csound plays on the sound card itself (ALSA), and JACK is stopped for it.
                 On: Csound plays through JACK, like SuperCollider, Pd and the programs; a running JACK stays unless the
                 instrument asks for other JACK settings (blocksize, -n, -r in its nebconfig). Csound's -b and -B are
-                rounded up to whole JACK periods. Takes effect at the next Csound instrument; Restart applies it now.</div>
+                rounded up to whole JACK periods. Takes effect at the next Csound instrument; Restart applies it now.
+                In live mode Csound always plays through JACK.</div>
+        </div>
+    </div>
+
+    <h2>Live mode</h2>
+    <div class="card">
+        <div class="row" data-key="live_mode">
+            <div class="name">Live mode <button type="button" class="info" aria-label="About">i</button></div>
+            <div class="control"><label class="switch"><input type="checkbox" name="live_mode"><span class="slider-knob"></span></label></div>
+            <div class="tip">Off (default): every instrument runs on its own JACK settings and kernel (blocksize, -n,
+                -r, kernel in its nebconfig). On: every instrument, of every engine, runs on the JACK settings and the
+                kernel below, so JACK never restarts between instruments. An instrument made for a larger JACK
+                period gets that as its engine's own buffer (more latency, no dropouts); its own -z/-Z, -b or
+                -audiobuf are kept; the files are not changed. Csound always plays through JACK then. An instrument
+                with live,off in its nebconfig does not load. Takes effect at the next instrument; a new JACK setting
+                restarts JACK once then, a new kernel the Pi.</div>
+        </div>
+        <div class="row" data-key="live_period">
+            <div class="name">JACK period <button type="button" class="info" aria-label="About">i</button></div>
+            <div class="control"><select name="live_period" class="live"></select> frames</div>
+            <div class="tip">JACK's blocksize (-p): the latency of every engine without an own buffer. 32 is
+                0.7 ms at 48 kHz.</div>
+        </div>
+        <div class="row" data-key="live_periods">
+            <div class="name">JACK periods <button type="button" class="info" aria-label="About">i</button></div>
+            <div class="control"><select name="live_periods" class="live"></select></div>
+            <div class="tip">JACK's -n: periods of the sound card's buffer. 3 is the Nebulae's default.</div>
+        </div>
+        <div class="row" data-key="live_rate">
+            <div class="name">Sample rate <button type="button" class="info" aria-label="About">i</button></div>
+            <div class="control"><select name="live_rate" class="live"></select> Hz</div>
+            <div class="tip">JACK's -r, and a Csound instrument's sr.</div>
+        </div>
+        <div class="row" data-key="live_priority">
+            <div class="name">JACK priority <button type="button" class="info" aria-label="About">i</button></div>
+            <div class="control"><input type="number" name="live_priority" class="live" step="1" required></div>
+            <div class="hint" id="live_priority_hint"></div>
+            <div class="tip">JACK's real-time priority (-P). The engines' own buffers run one below it. Default 75.</div>
+        </div>
+        <div class="row" data-key="live_softmode">
+            <div class="name">JACK soft mode <button type="button" class="info" aria-label="About">i</button></div>
+            <div class="control"><label class="switch"><input type="checkbox" name="live_softmode" class="live"><span class="slider-knob"></span></label></div>
+            <div class="tip">JACK's -s (default on): a dropout does not stop JACK or a slow client.</div>
+        </div>
+        <div class="row" data-key="live_timeout">
+            <div class="name">JACK client timeout <button type="button" class="info" aria-label="About">i</button></div>
+            <div class="control"><input type="number" name="live_timeout" class="live" step="1" required> ms</div>
+            <div class="hint" id="live_timeout_hint"></div>
+            <div class="tip">JACK's --timeout: how long a client may take before JACK gives up on it. Default 2000.</div>
+        </div>
+        <div class="row" data-key="live_kernel">
+            <div class="name">Kernel <button type="button" class="info" aria-label="About">i</button></div>
+            <div class="control"><select name="live_kernel" class="live"></select></div>
+            <div class="tip">The kernel every instrument runs on: rt (real time) or normal. A change restarts the Pi
+                at the next instrument.</div>
         </div>
     </div>
 
@@ -330,9 +385,15 @@ select:disabled { opacity: .45; }
 <script>
 (function () {
     var RATES = ["nebio_scan_hz", "nebio_digital_hz", "nebio_adc_hz"];
+    var LIVE = ["live_mode", "live_period", "live_periods", "live_rate", "live_priority", "live_softmode",
+                "live_timeout", "live_kernel"];
+    // The live settings that restart JACK (or, the kernel, the Pi) at the next instrument.
+    var LIVE_RESTART = ["live_mode", "live_period", "live_periods", "live_rate", "live_priority", "live_softmode",
+                        "live_timeout", "live_kernel"];
+    var liveRanges = { live_priority: [20, 95], live_timeout: [200, 10000] };
     var KEYS = ["wifi", "web_server", "power_regulator", "no_pwm", "led_stagger", "services_quiet", "led_dim",
                 "gate_interrupts", "gate_holdoff_ms", "nebio_fast_gpio", "buffer_16bit", "csound_jack",
-                "button_combo", "selector_combo"].concat(RATES);
+                "button_combo", "selector_combo"].concat(RATES).concat(LIVE);
     var form = document.getElementById("form");
     var saveBtn = document.getElementById("save");
     var cancelBtn = document.getElementById("cancel");
@@ -454,6 +515,28 @@ select:disabled { opacity: .45; }
         return norm(key, el.value);
     }
 
+    // The live menus from the Nebulae's choices (livemode.py).
+    function liveMenus(choices) {
+        ["live_period", "live_periods", "live_rate", "live_kernel"].forEach(function (key) {
+            var menu = field(key);
+            if (!choices || !choices[key] || menu.options.length) return;
+            choices[key].forEach(function (c) { menu.add(new Option(String(c), String(c))); });
+        });
+        if (choices) {
+            liveRanges.live_priority = choices.live_priority;
+            liveRanges.live_timeout = choices.live_timeout;
+            ["live_priority", "live_timeout"].forEach(function (key) {
+                field(key).min = liveRanges[key][0];
+                field(key).max = liveRanges[key][1];
+            });
+        }
+    }
+
+    function liveOk(key) {
+        var n = whole(read(key));
+        return n >= liveRanges[key][0] && n <= liveRanges[key][1];
+    }
+
     function show(values) {
         KEYS.forEach(function (key) {
             var el = field(key);
@@ -526,6 +609,17 @@ select:disabled { opacity: .45; }
         holdHint.textContent = !holdOk ? "allowed 0–" + holdoffMax + " ms" :
             field("gate_interrupts").checked ? "used when gate interrupts are off" : "";
         holdHint.classList.toggle("warn", !holdOk);
+        var live = field("live_mode").checked;
+        document.querySelectorAll(".live").forEach(function (el) { el.disabled = !live; });
+        field("csound_jack").disabled = live;
+        var liveNumbersOk = true;
+        ["live_priority", "live_timeout"].forEach(function (key) {
+            var good = !live || liveOk(key);
+            var hint = document.getElementById(key + "_hint");
+            hint.textContent = good ? "" : "allowed " + liveRanges[key][0] + "–" + liveRanges[key][1];
+            hint.classList.toggle("warn", !good);
+            liveNumbersOk = liveNumbersOk && good;
+        });
         if (loaded) gateDefaultsBtn.disabled = holdOk &&
             Number(read("gate_holdoff_ms")) === Number(loaded.gate_holdoff_default);
         var c = changes();
@@ -538,7 +632,7 @@ select:disabled { opacity: .45; }
             row.classList.toggle("changed", !!changed);
         });
         var any = Object.keys(c).length > 0;
-        saveBtn.disabled = !any || !ok || !holdOk;
+        saveBtn.disabled = !any || !ok || !holdOk || !liveNumbersOk;
         cancelBtn.disabled = !any;
         if (loaded) defaultsBtn.disabled = ok && sameRates(loaded.nebio_defaults);
     }
@@ -556,6 +650,7 @@ select:disabled { opacity: .45; }
                 if (values.scan_hz_range) scanRange = values.scan_hz_range;
                 if (values.gate_holdoff_max) holdoffMax = values.gate_holdoff_max;
                 if (values.buttons) buttons = values.buttons;
+                liveMenus(values.live_choices);
                 show(values);
                 if (then) then(values);
             })
@@ -672,6 +767,11 @@ select:disabled { opacity: .45; }
         if (c.wifi === "off" && !confirm("Wi-Fi off closes this page. Save?")) return;
         if ("power_regulator" in c && (c.power_regulator === "nohlt" || loaded.power_regulator === "nohlt")
                 && !confirm("This power regulator change restarts the Pi. Save?")) return;
+        var liveWas = loaded.live_mode === "on", liveNow = read("live_mode") === "on";
+        if ((liveWas || liveNow) && LIVE_RESTART.some(function (k) { return k in c; })
+                && !confirm("Live mode: the next instrument restarts JACK once" +
+                            ("live_kernel" in c || "live_mode" in c ? " (and the Pi, if the kernel changes)" : "") +
+                            ". Save?")) return;
         saveBtn.disabled = true;
         cancelBtn.disabled = true;
         setStatus("Saving...");

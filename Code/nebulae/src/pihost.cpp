@@ -36,6 +36,8 @@ namespace {
 // patched one (Resources/kernel/0002-*) runs all four.
 const char *gProtoVersionFile = "/sys/module/snd_soc_rpi_proto/version";
 const std::vector<int> kProtoRates = {8000, 32000, 48000, 96000};
+// jack@.service's EnvironmentFile: jackd's options in live mode.
+const std::string kJackOptionsFile = "/home/alarm/QB_Nebulae_V2/Code/config/jack_options.env";
 
 bool Running(const char *aPgrep) { return std::system(aPgrep) == 0; }
 
@@ -194,12 +196,27 @@ std::optional<JackSettings> PiHost::RunningJack() {
     return std::nullopt;
 }
 
+void PiHost::SetJackOptions(const std::string &aEnv) {
+    if (textfile::Read(kJackOptionsFile).value_or("") == aEnv) return;
+    std::string error;
+    if (aEnv.empty()) {
+        MountFs("rw");
+        std::remove(kJackOptionsFile.c_str());
+        MountFs("ro");
+    } else if (!WriteSystemFile(kJackOptionsFile, aEnv, error)) {
+        NLOG(mLog, ERROR, "Could not write %s: %s", kJackOptionsFile.c_str(), error.c_str());
+        return;
+    }
+    mJackOptionsChanged = true;
+}
+
 void PiHost::StartJack(const JackSettings &aSettings) {
     auto current = RunningJack();
-    if (current == aSettings) return;
+    if (current == aSettings && !mJackOptionsChanged) return;
+    mJackOptionsChanged = false;
     if (current || Running("pgrep jackd > /dev/null 2>&1")) {
-        NLOG(mLog, INFO, "jackd %s -> %s: restarting jackd", current ? Unit(*current).c_str() : "running",
-             Unit(aSettings).c_str());
+        NLOG(mLog, INFO, "jackd %s -> %s%s: restarting jackd", current ? Unit(*current).c_str() : "running",
+             Unit(aSettings).c_str(), current == aSettings ? " (other options)" : "");
         QuitScsynth();
         StopJack();
         WaitForJackToDie();

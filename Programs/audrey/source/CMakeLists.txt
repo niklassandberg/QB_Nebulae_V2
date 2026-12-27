@@ -28,3 +28,5 @@ target_include_directories(audrey PRIVATE shim src/audrey src/daisysp src/daisys
 # The vendored code is not ours to clean up: no warnings from it
 target_compile_options(audrey PRIVATE -O2 -w)
 target_link_libraries(audrey PRIVATE PkgConfig::JACK PkgConfig::LIBLO pthread)
+# -z/-Z: the own buffer (Programs/common).
+target_include_directories(audrey PRIVATE ../../common)

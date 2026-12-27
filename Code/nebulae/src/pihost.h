@@ -50,6 +50,7 @@ public:
 
     std::vector<int> CardRates() override;
     std::optional<JackSettings> RunningJack() override;
+    void SetJackOptions(const std::string &aEnv) override;
     void StartJack(const JackSettings &aSettings) override;
     void WaitForJackToStart() override;
     void LeaveJack() override;
@@ -75,6 +76,8 @@ private:
     std::unique_ptr<WaveWriter> mWriter;
     NebLogger mLogger;
     pid_t mEngine = -1;
+    // SetJackOptions wrote other options than the running jackd has.
+    bool mJackOptionsChanged = false;
     Logger mLog{"Nebulae"};
 };
 

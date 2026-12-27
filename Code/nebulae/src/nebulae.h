@@ -62,6 +62,9 @@ public:
     virtual std::vector<int> CardRates() { return {kDefaultSampleRate}; }
     virtual std::optional<JackSettings> RunningJack() { return std::nullopt; }
     virtual void StartJack(const JackSettings &) {}
+    // jackd's options beyond period-periods-rate (live::JackEnvironment, empty:
+    // the unit's own); a change restarts a running jackd at the next StartJack.
+    virtual void SetJackOptions(const std::string &) {}
     virtual void WaitForJackToStart() {}
     // JACK stops: Csound opens the card itself (csound_jack off).
     virtual void LeaveJack() {}
@@ -115,9 +118,9 @@ private:
     void TakeReloadRequest();  // a new instrument chosen in the instr selector
     void Cleanup();
     void WriteBootInstr(std::optional<JackSettings> aJack = std::nullopt,
-                        std::optional<ScServerOptions> aSc = std::nullopt);
-    // -z and -Z, checked against JACK's period.
-    ScServerOptions ScOptionsFor(const std::string &aInstr, const NebConfig &aConfig, int aPeriod);
+                        std::optional<EngineBuffer> aSc = std::nullopt);
+    // -z and -Z (scsynth, a program), checked against JACK's period.
+    EngineBuffer EngineBufferFor(const std::string &aInstr, const NebConfig &aConfig, int aPeriod);
     // -audiobuf in ms, checked against JACK's period; 0: -callback.
     int PdAudioBufFor(const std::string &aInstr, const NebConfig &aConfig, const JackSettings &aJack);
     // Removes bootinstr.txt's jack line (startup.sh's early jackd).

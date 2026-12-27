@@ -1,7 +1,10 @@
 // audrey - AudreyTouch's sound engine (Infrasonic Audio / Synthux Academy,
 // MIT; DaisySP MIT and LGPL) as a JACK program, without touch and MIDI.
 //
-//   audrey --port 3021 [--name audrey] [--no-connect] [file.prog]
+//   audrey --port 3021 [--name audrey] [--no-connect] [-z <frames>] [-Z <frames>]
+//          [file.prog]
+//
+// -z/-Z: its own buffer on JACK (Programs/common/neb_jack_buffer.h).
 //
 // One input, two outputs, 48 kHz only.
 //
@@ -47,6 +50,7 @@
 #include <unistd.h>
 
 #include "FeedbackSynthEngine.h"
+#include "neb_jack_buffer.h"
 #include "ParameterRegistry.h"
 #include "DSPUtils.h"
 
@@ -302,17 +306,17 @@ void processBlock() {
   limiter[1].ProcessBlock(out_r_block, kBlockSize, 0.7f);
 }
 
-int onProcess(jack_nframes_t nframes, void*) {
+void onProcess(const float* const* ins, float* const* outs, int nframes) {
   static thread_local bool flushed = false;
   if (!flushed) {
     flushDenormals();
     flushed = true;
   }
-  const float* in = static_cast<const float*>(jack_port_get_buffer(port_in, nframes));
-  float* out_l = static_cast<float*>(jack_port_get_buffer(port_out_l, nframes));
-  float* out_r = static_cast<float*>(jack_port_get_buffer(port_out_r, nframes));
+  const float* in = ins[0];
+  float* out_l = outs[0];
+  float* out_r = outs[1];
   // One block of delay.
-  for (jack_nframes_t i = 0; i < nframes; ++i) {
+  for (int i = 0; i < nframes; ++i) {
     in_block[block_pos] = input_from_output ? out_l_block[block_pos] : in[i];
     out_l[i] = out_l_block[block_pos];
     out_r[i] = out_r_block[block_pos];
@@ -321,8 +325,9 @@ int onProcess(jack_nframes_t nframes, void*) {
       block_pos = 0;
     }
   }
-  return 0;
 }
+
+neb::JackBuffer buffer;
 
 void onShutdown(void*) {
   std::fprintf(stderr, "audrey: jackd went away\n");
@@ -351,6 +356,7 @@ void connect(const char* from, const char* to) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  neb::BufferArgs buffer_args = neb::TakeBufferArgs(argc, argv);
   std::string port = "3021";
   std::string name = "audrey";
   bool autoconnect = true;
@@ -426,7 +432,7 @@ int main(int argc, char** argv) {
     lo_server_thread_free(osc);
     return 1;
   }
-  jack_set_process_callback(client, onProcess, nullptr);
+  buffer.Attach(client, {port_in}, {port_out_l, port_out_r}, buffer_args, onProcess, "audrey");
   jack_on_shutdown(client, onShutdown, nullptr);
 
   lo_server_thread_start(osc);
@@ -447,6 +453,7 @@ int main(int argc, char** argv) {
 
   while (!quit) {
     usleep(100000);
+    buffer.Poll();
   }
   jack_client_close(client);
   lo_server_thread_stop(osc);

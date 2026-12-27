@@ -18,6 +18,8 @@
 //                          the alt reset and the instr selector (record, file, source, reset, freeze)
 //   selector_combo=file,record,source  0-3 buttons pressed in this order: the instr selector at
 //                          once; empty = none; not the same as button_combo
+//   live_mode=off, live_period=32, live_periods=3, live_rate=48000, live_priority=75,
+//   live_softmode=on, live_timeout=2000, live_kernel=rt   one JACK for all (livemode.h)
 // A missing or invalid value keeps its default.
 #pragma once
 
@@ -33,6 +35,7 @@
 #include <tuple>
 #include <vector>
 
+#include "livemode.h"
 #include "textnum.h"
 
 namespace neb {
@@ -105,6 +108,7 @@ public:
     bool GateInterrupts() const { return Locked(mGateInterrupts); }
     bool Buffer16Bit() const { return Locked(mBuffer16Bit); }
     bool CsoundJack() const { return Locked(mCsoundJack); }
+    live::Settings Live() const { return Locked(mLive); }
     std::string ButtonCombo() const { return Locked(mButtonCombo); }
     std::string SelectorCombo() const { return Locked(mSelectorCombo); }
     // Grows with every saved change: a reader sees cheaply that a setting changed.
@@ -116,6 +120,7 @@ public:
     void SetNoPwm(bool aOn);
     void SetBuffer16Bit(bool aOn);
     void SetCsoundJack(bool aOn);
+    void SetLive(const live::Settings &aLive);
     // False (nothing changed) if aText is not a valid combination.
     bool SetButtonCombo(const std::string &aText);
     bool SetSelectorCombo(const std::string &aText);
@@ -162,6 +167,7 @@ private:
     bool mGateInterrupts = false;
     bool mBuffer16Bit = false;
     bool mCsoundJack = false;
+    live::Settings mLive;
     std::string mButtonCombo = config::gButtonComboDefault;
     std::string mSelectorCombo = config::gSelectorComboDefault;
     std::atomic<unsigned> mGeneration{0};

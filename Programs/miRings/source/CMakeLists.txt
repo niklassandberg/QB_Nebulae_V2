@@ -21,7 +21,7 @@ add_executable(miRings
   src/rings/resources.cc
   src/stmlib/dsp/units.cc
   src/stmlib/utils/random.cc)
-target_include_directories(miRings PRIVATE src)
+target_include_directories(miRings PRIVATE src ../../common)
 # TEST: stmlib's portable code instead of Cortex-M4 instructions
 target_compile_definitions(miRings PRIVATE TEST)
 # The vendored code is not ours to clean up: no warnings from it

@@ -1,0 +1,724 @@
+L34 [s:instr,s:a]
+L34 log INFO: Nebulae Initializing
+L34 log INFO: Starting a (instr)
+L35 [s:instr,s:a,s:a,s:none,n:0]
+L37 log INFO: Live mode: on, JACK 32-3-48000, -P70, timeout 3000 ms, kernel normal (from the next instrument)
+L38 file configsettings.txt power_regulator=off|no_pwm=off|led_stagger=on|services_quiet=off|wifi=off|web_server=off|led_dim=1.00|log_level=INFO|nebio_scan_hz=1200|nebio_digital_hz=400|nebio_adc_hz=400|nebio_fast_gpio=off|csound_rt_priority=70|gate_interrupts=off|gate_holdoff_ms=5.0|buffer_16bit=off|csound_jack=off|button_combo=source,file,record|selector_combo=|live_mode=on|live_period=32|live_periods=3|live_rate=48000|live_priority=70|live_softmode=off|live_timeout=3000|live_kernel=normal|
+L40 host writeSystemFile(W/bootinstr.txt) bank,instr|instr,a|
+L40 host kernelSwitch(a)
+L40 host quitScsynth
+L40 host writeSystemFile(W/bootinstr.txt) bank,instr|instr,a|jack,32-3-48000|
+L40 host setJackOptions(NEB_JACK_PRIORITY=70|NEB_JACK_SOFT=|NEB_JACK_TIMEOUT=3000|)
+L40 host startJack(32-3-48000)
+L40 host startCsound(-+rtaudio=jack -B512 -b256 --realtime -m0 -d) orc 49 lines: ok
+L40 bg /home/alarm/QB_Nebulae_V2/Code/scripts/wifi.sh off
+L40 bg 
+L40 log INFO: Reloading a from instr
+L40 log INFO: Nebulae Starting
+L40 log INFO: Live mode: a: blocksize 256 -> 32, sr 44100 -> 48000, -b 256 added
+L40 log INFO: Audio Directory Detected - Checking Capacity
+L40 log INFO: Total Size: 0 MB
+L40 log INFO: Printing List of Loaded Files
+L40 log INFO: =============================
+L40 log INFO: =============================
+L40 log INFO: Csound through JACK (jack@32-3-48000.service): -b 256 -B 512
+L40 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L40 log INFO: nebio fast GPIO: off (libgpiod)
+L40 log INFO: nebio gates: polled, hold-off 5.0 ms
+L40 log INFO: Could not locate previous settings.
+L40 log INFO: LED dim 1.00
+L41 [s:instr,s:a,s:a,s:csound,n:1]
+L42 call leds_init()
+L42 call led_progress(n:-1,n:0)
+L42 call inputs_init()
+L42 call set_input_rates(n:1200,n:400,n:400)
+L42 call input_scan_hz()
+L42 call input_digital_hz()
+L42 call input_adc_hz()
+L42 call set_gate_holdoff_us(n:5000)
+L42 call set_gate_interrupts(n:0)
+L42 call gate_interrupts()
+L42 call encoder_id(n:17,n:27)
+L42 call encoder_id(n:6,n:13)
+L42 call led_set_rgb(n:0,n:4095,n:4095,n:4095,n:0)
+L42 call led_set_rgb(n:1,n:4095,n:4095,n:4095,n:0)
+L42 call led_set_rgb(n:2,n:4095,n:4095,n:4095,n:0)
+L42 call led_set_rgb(n:3,n:4095,n:4095,n:4095,n:0)
+L42 call led_set_button(n:4,n:0)
+L42 call led_set_button(n:0,n:0)
+L42 call led_set_button(n:3,n:0)
+L42 call led_set_button(n:2,n:0)
+L42 call led_set_button(n:1,n:0)
+L42 call led_set_dim(n:1)
+L42 call led_set_no_pwm(n:0)
+L42 call led_set_stagger(n:1)
+L42 call set_eol(n:1)
+L44 host stopCsound
+L44 host writeSystemFile(W/bootinstr.txt) bank,supercollider|instr,s1|
+L44 host reloadKeeping(supercollider,s1)
+L44 host kernelSwitch(s1)
+L44 host writeSystemFile(W/bootinstr.txt) bank,supercollider|instr,s1|jack,32-3-48000|sc,64-128|
+L44 host setJackOptions(NEB_JACK_PRIORITY=70|NEB_JACK_SOFT=|NEB_JACK_TIMEOUT=3000|)
+L44 host startJack(32-3-48000)
+L44 host handlerCreated
+L44 host startSclang
+L44 log INFO: Cleaning Up
+L44 log INFO: Reloading s1 from supercollider
+L44 log INFO: Starting loading LED animation
+L44 log INFO: Audio Directory Detected - Checking Capacity
+L44 log INFO: Total Size: 0 MB
+L44 log INFO: Printing List of Loaded Files
+L44 log INFO: =============================
+L44 log INFO: =============================
+L44 log INFO: Live mode: s1: blocksize 128 -> 32, -Z 128 added
+L44 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L44 log INFO: nebio fast GPIO: off (libgpiod)
+L44 log INFO: nebio gates: polled, hold-off 5.0 ms
+L44 log INFO: Could not locate previous settings.
+L44 log INFO: speed: hybrid
+L44 log INFO: pitch: hybrid
+L44 log INFO: wait until sclang listens on port 3010
+L44 log INFO: Waiting for synth handshake...
+L44 log INFO: Synth is up!
+L44 log INFO: Stopping loading LED animation
+L45 [s:supercollider,s:s1,s:s1,s:sc,n:1]
+L46 call led_progress(n:-1,n:0)
+L46 call led_animation(s:loading,s:rainbow)
+L46 call set_input_rates(n:1200,n:400,n:400)
+L46 call input_scan_hz()
+L46 call input_digital_hz()
+L46 call input_adc_hz()
+L46 call set_gate_holdoff_us(n:5000)
+L46 call set_gate_interrupts(n:0)
+L46 call gate_interrupts()
+L46 call encoder_set_click(n:1,n:0)
+L46 call encoder_set_click(n:0,n:0)
+L46 call led_clear_sc()
+L46 call engine_set(n:1,s:/sclang)
+L46 call sc_sender_open()
+L46 call sc_open_sender()
+L46 call sc_send_path_float(s:/sclang/save,n:1)
+L46 call sc_sender_open()
+L46 call sc_open_sender()
+L46 call sc_start_listener()
+L46 call sc_set_synth_down()
+L46 call sc_load(s:W/sc/s1.scd,s:scsynth:speed=16000 scsynth:pitch=16001 scsynth:start=16002 scsynth:size=16003 scsynth:blend=16004 scsynth:density=16005 scsynth:overlap=16006 scsynth:window=16007 scsynth:reset=16008 scsynth:freeze=16009 scsynth:record=16010 scsynth:file=16011 scsynth:source=16012 scsynth:filestate=16013 scsynth:sourcegate=16014 scsynth:speed_alt=16015 scsynth:pitch_alt=16016 scsynth:start_alt=16017 scsynth:size_alt=16018 scsynth:blend_alt=16019 scsynth:density_alt=16020 scsynth:overlap_alt=16021 scsynth:window_alt=16022 scsynth:reset_alt=16023 scsynth:freeze_alt=16024 scsynth:source_alt=16025 scsynth:record_alt=16026 scsynth:file_alt=16027)
+L46 call sc_synth_is_up()
+L46 call sc_start_listener()
+L46 call encoder_set_click(n:1,n:1)
+L46 call encoder_set_click(n:0,n:1)
+L46 call led_animation_stop()
+L46 call sc_send_path_float(s:/speed,n:0.625)
+L46 call scsynth_set(n:16000,n:0.625)
+L46 call sc_send_path_float(s:/pitch,n:0.6)
+L46 call scsynth_set(n:16001,n:0.6)
+L46 call sc_send_path_float(s:/start,n:0)
+L46 call scsynth_set(n:16002,n:0)
+L46 call sc_send_path_float(s:/size,n:0)
+L46 call scsynth_set(n:16003,n:0)
+L46 call sc_send_path_float(s:/blend,n:0)
+L46 call scsynth_set(n:16004,n:0)
+L46 call sc_send_path_float(s:/density,n:0)
+L46 call scsynth_set(n:16005,n:0)
+L46 call sc_send_path_float(s:/overlap,n:0)
+L46 call scsynth_set(n:16006,n:0)
+L46 call sc_send_path_float(s:/window,n:0)
+L46 call scsynth_set(n:16007,n:0)
+L46 call sc_send_path_float(s:/reset,n:0)
+L46 call scsynth_set(n:16008,n:0)
+L46 call sc_send_path_float(s:/freeze,n:0)
+L46 call scsynth_set(n:16009,n:0)
+L46 call sc_send_path_float(s:/record,n:0)
+L46 call scsynth_set(n:16010,n:0)
+L46 call sc_send_path_float(s:/file,n:0)
+L46 call scsynth_set(n:16011,n:0)
+L46 call sc_send_path_float(s:/source,n:0)
+L46 call scsynth_set(n:16012,n:0)
+L46 call sc_send_path_float(s:/filestate,n:0)
+L46 call scsynth_set(n:16013,n:0)
+L46 call sc_send_path_float(s:/sourcegate,n:0)
+L46 call scsynth_set(n:16014,n:0)
+L46 call sc_send_path_float(s:/speed_alt,n:0)
+L46 call scsynth_set(n:16015,n:0)
+L46 call sc_send_path_float(s:/pitch_alt,n:0)
+L46 call scsynth_set(n:16016,n:0)
+L46 call sc_send_path_float(s:/start_alt,n:0)
+L46 call scsynth_set(n:16017,n:0)
+L46 call sc_send_path_float(s:/size_alt,n:0)
+L46 call scsynth_set(n:16018,n:0)
+L46 call sc_send_path_float(s:/blend_alt,n:0)
+L46 call scsynth_set(n:16019,n:0)
+L46 call sc_send_path_float(s:/density_alt,n:0)
+L46 call scsynth_set(n:16020,n:0)
+L46 call sc_send_path_float(s:/overlap_alt,n:0)
+L46 call scsynth_set(n:16021,n:0)
+L46 call sc_send_path_float(s:/window_alt,n:0)
+L46 call scsynth_set(n:16022,n:0)
+L46 call sc_send_path_float(s:/reset_alt,n:0)
+L46 call scsynth_set(n:16023,n:0)
+L46 call sc_send_path_float(s:/freeze_alt,n:0)
+L46 call scsynth_set(n:16024,n:0)
+L46 call sc_send_path_float(s:/source_alt,n:0)
+L46 call scsynth_set(n:16025,n:0)
+L46 call sc_send_path_float(s:/record_alt,n:0)
+L46 call scsynth_set(n:16026,n:0)
+L46 call sc_send_path_float(s:/file_alt,n:0)
+L46 call scsynth_set(n:16027,n:0)
+L46 call sc_send_path_float(s:/speed,n:1)
+L46 call scsynth_set(n:16000,n:1)
+L46 call sc_send_path_float(s:/pitch,n:1.3)
+L46 call scsynth_set(n:16001,n:1.3)
+L46 call sc_send_path_float(s:/start,n:1)
+L46 call scsynth_set(n:16002,n:1)
+L46 call sc_send_path_float(s:/size,n:0.5514)
+L46 call scsynth_set(n:16003,n:0.5514)
+L46 call sc_send_path_float(s:/blend,n:0.5514)
+L46 call scsynth_set(n:16004,n:0.5514)
+L46 call sc_send_path_float(s:/density,n:0.5514)
+L46 call scsynth_set(n:16005,n:0.5514)
+L46 call sc_send_path_float(s:/overlap,n:0.5514)
+L46 call scsynth_set(n:16006,n:0.5514)
+L46 call sc_send_path_float(s:/window,n:0.5514)
+L46 call scsynth_set(n:16007,n:0.5514)
+L47 file bootinstr.txt bank,supercollider|instr,s1|jack,32-3-48000|sc,64-128|
+L49 host writeSystemFile(W/bootinstr.txt) bank,supercollider|instr,s2|
+L49 host reloadKeeping(supercollider,s2)
+L49 host kernelSwitch(s2)
+L49 host quitScsynth
+L49 host writeSystemFile(W/bootinstr.txt) bank,supercollider|instr,s2|jack,32-3-48000|sc,64-512|
+L49 host setJackOptions(NEB_JACK_PRIORITY=70|NEB_JACK_SOFT=|NEB_JACK_TIMEOUT=3000|)
+L49 host startJack(32-3-48000)
+L49 host handlerCreated
+L49 host startSclang
+L49 log INFO: Reloading s2 from supercollider
+L49 log INFO: Starting loading LED animation
+L49 log INFO: Audio Directory Detected - Checking Capacity
+L49 log INFO: Total Size: 0 MB
+L49 log INFO: Printing List of Loaded Files
+L49 log INFO: =============================
+L49 log INFO: =============================
+L49 log INFO: Live mode: s2: blocksize 128 -> 32
+L49 log INFO: s2 wants -z 64 -Z 512: restarting scsynth
+L49 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L49 log INFO: nebio fast GPIO: off (libgpiod)
+L49 log INFO: nebio gates: polled, hold-off 5.0 ms
+L49 log INFO: Found Previously saved settings
+L49 log INFO: speed: hybrid
+L49 log INFO: pitch: hybrid
+L49 log INFO: wait until sclang listens on port 3010
+L49 log INFO: Waiting for synth handshake...
+L49 log INFO: Synth is up!
+L49 log INFO: Stopping loading LED animation
+L50 [s:supercollider,s:s2,s:s2,s:sc,n:1]
+L51 call led_progress(n:-1,n:0)
+L51 call led_animation(s:loading,s:rainbow)
+L51 call sc_send_path_int(s:/sclang/quit,n:0)
+L51 call encoder_set_click(n:1,n:0)
+L51 call encoder_set_click(n:0,n:0)
+L51 call sc_send_path_float(s:/sclang/save,n:1)
+L51 call sc_close_sender()
+L51 call set_input_rates(n:1200,n:400,n:400)
+L51 call input_scan_hz()
+L51 call input_digital_hz()
+L51 call input_adc_hz()
+L51 call set_gate_holdoff_us(n:5000)
+L51 call set_gate_interrupts(n:0)
+L51 call gate_interrupts()
+L51 call encoder_set_click(n:1,n:0)
+L51 call encoder_set_click(n:0,n:0)
+L51 call led_clear_sc()
+L51 call engine_set(n:1,s:/sclang)
+L51 call sc_sender_open()
+L51 call sc_open_sender()
+L51 call sc_send_path_float(s:/sclang/save,n:1)
+L51 call sc_sender_open()
+L51 call sc_open_sender()
+L51 call sc_start_listener()
+L51 call sc_set_synth_down()
+L51 call sc_load(s:W/sc/s2.scd,s:scsynth:speed=16000 scsynth:pitch=16001 scsynth:start=16002 scsynth:size=16003 scsynth:blend=16004 scsynth:density=16005 scsynth:overlap=16006 scsynth:window=16007 scsynth:reset=16008 scsynth:freeze=16009 scsynth:record=16010 scsynth:file=16011 scsynth:source=16012 scsynth:filestate=16013 scsynth:sourcegate=16014 scsynth:speed_alt=16015 scsynth:pitch_alt=16016 scsynth:start_alt=16017 scsynth:size_alt=16018 scsynth:blend_alt=16019 scsynth:density_alt=16020 scsynth:overlap_alt=16021 scsynth:window_alt=16022 scsynth:reset_alt=16023 scsynth:freeze_alt=16024 scsynth:source_alt=16025 scsynth:record_alt=16026 scsynth:file_alt=16027)
+L51 call sc_synth_is_up()
+L51 call sc_start_listener()
+L51 call encoder_set_click(n:1,n:1)
+L51 call encoder_set_click(n:0,n:1)
+L51 call led_animation_stop()
+L51 call sc_send_path_float(s:/speed,n:0.625)
+L51 call scsynth_set(n:16000,n:0.625)
+L51 call sc_send_path_float(s:/pitch,n:0.6)
+L51 call scsynth_set(n:16001,n:0.6)
+L51 call sc_send_path_float(s:/start,n:0)
+L51 call scsynth_set(n:16002,n:0)
+L51 call sc_send_path_float(s:/size,n:0)
+L51 call scsynth_set(n:16003,n:0)
+L51 call sc_send_path_float(s:/blend,n:0)
+L51 call scsynth_set(n:16004,n:0)
+L51 call sc_send_path_float(s:/density,n:0)
+L51 call scsynth_set(n:16005,n:0)
+L51 call sc_send_path_float(s:/overlap,n:0)
+L51 call scsynth_set(n:16006,n:0)
+L51 call sc_send_path_float(s:/window,n:0)
+L51 call scsynth_set(n:16007,n:0)
+L51 call sc_send_path_float(s:/reset,n:0)
+L51 call scsynth_set(n:16008,n:0)
+L51 call sc_send_path_float(s:/freeze,n:0)
+L51 call scsynth_set(n:16009,n:0)
+L51 call sc_send_path_float(s:/record,n:0)
+L51 call scsynth_set(n:16010,n:0)
+L51 call sc_send_path_float(s:/file,n:0)
+L51 call scsynth_set(n:16011,n:0)
+L51 call sc_send_path_float(s:/source,n:0)
+L51 call scsynth_set(n:16012,n:0)
+L51 call sc_send_path_float(s:/filestate,n:0)
+L51 call scsynth_set(n:16013,n:0)
+L51 call sc_send_path_float(s:/sourcegate,n:0)
+L51 call scsynth_set(n:16014,n:0)
+L51 call sc_send_path_float(s:/speed_alt,n:0)
+L51 call scsynth_set(n:16015,n:0)
+L51 call sc_send_path_float(s:/pitch_alt,n:0)
+L51 call scsynth_set(n:16016,n:0)
+L51 call sc_send_path_float(s:/start_alt,n:0)
+L51 call scsynth_set(n:16017,n:0)
+L51 call sc_send_path_float(s:/size_alt,n:0)
+L51 call scsynth_set(n:16018,n:0)
+L51 call sc_send_path_float(s:/blend_alt,n:0)
+L51 call scsynth_set(n:16019,n:0)
+L51 call sc_send_path_float(s:/density_alt,n:0)
+L51 call scsynth_set(n:16020,n:0)
+L51 call sc_send_path_float(s:/overlap_alt,n:0)
+L51 call scsynth_set(n:16021,n:0)
+L51 call sc_send_path_float(s:/window_alt,n:0)
+L51 call scsynth_set(n:16022,n:0)
+L51 call sc_send_path_float(s:/reset_alt,n:0)
+L51 call scsynth_set(n:16023,n:0)
+L51 call sc_send_path_float(s:/freeze_alt,n:0)
+L51 call scsynth_set(n:16024,n:0)
+L51 call sc_send_path_float(s:/source_alt,n:0)
+L51 call scsynth_set(n:16025,n:0)
+L51 call sc_send_path_float(s:/record_alt,n:0)
+L51 call scsynth_set(n:16026,n:0)
+L51 call sc_send_path_float(s:/file_alt,n:0)
+L51 call scsynth_set(n:16027,n:0)
+L51 call sc_send_path_float(s:/speed,n:1)
+L51 call scsynth_set(n:16000,n:1)
+L51 call sc_send_path_float(s:/pitch,n:1.3)
+L51 call scsynth_set(n:16001,n:1.3)
+L51 call sc_send_path_float(s:/start,n:1)
+L51 call scsynth_set(n:16002,n:1)
+L51 call sc_send_path_float(s:/size,n:0.5514)
+L51 call scsynth_set(n:16003,n:0.5514)
+L51 call sc_send_path_float(s:/blend,n:0.5514)
+L51 call scsynth_set(n:16004,n:0.5514)
+L51 call sc_send_path_float(s:/density,n:0.5514)
+L51 call scsynth_set(n:16005,n:0.5514)
+L51 call sc_send_path_float(s:/overlap,n:0.5514)
+L51 call scsynth_set(n:16006,n:0.5514)
+L51 call sc_send_path_float(s:/window,n:0.5514)
+L51 call scsynth_set(n:16007,n:0.5514)
+L53 host writeSystemFile(W/bootinstr.txt) bank,supercollider|instr,no|
+L53 host reloadKeeping(supercollider,no)
+L53 log INFO: Reloading no from supercollider
+L53 log INFO: Starting loading LED animation
+L53 log INFO: Audio Directory Detected - Checking Capacity
+L53 log INFO: Total Size: 0 MB
+L53 log INFO: Printing List of Loaded Files
+L53 log INFO: =============================
+L53 log INFO: =============================
+L53 log ERROR: Live mode: no does not run in live mode: its nebconfig has live,off
+L53 log INFO: Stopping loading LED animation
+L54 [s:supercollider,s:no,s:s2,s:sc,n:1]
+L55 call led_progress(n:-1,n:0)
+L55 call led_animation(s:loading,s:rainbow)
+L55 call led_animation_stop()
+L55 call led_animation(s:error,s:pulse)
+L57 host writeSystemFile(W/bootinstr.txt) bank,puredata|instr,p|
+L57 host reloadKeeping(puredata,p)
+L57 host kernelSwitch(p)
+L57 host writeSystemFile(W/bootinstr.txt) bank,puredata|instr,p|jack,32-3-48000|
+L57 host quitScsynth
+L57 host setJackOptions(NEB_JACK_PRIORITY=70|NEB_JACK_SOFT=|NEB_JACK_TIMEOUT=3000|)
+L57 host startJack(32-3-48000)
+L57 host handlerCreated
+L57 host startProcess(pd -nogui -audiobuf 11 W/pd/p.pd)
+L57 log INFO: Reloading p from puredata
+L57 log INFO: Starting loading LED animation
+L57 log INFO: Audio Directory Detected - Checking Capacity
+L57 log INFO: Total Size: 0 MB
+L57 log INFO: Printing List of Loaded Files
+L57 log INFO: =============================
+L57 log INFO: =============================
+L57 log INFO: Live mode: p: blocksize 512 -> 32, -audiobuf 11 added
+L57 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L57 log INFO: nebio fast GPIO: off (libgpiod)
+L57 log INFO: nebio gates: polled, hold-off 5.0 ms
+L57 log INFO: Found Previously saved settings
+L57 log INFO: speed: hybrid
+L57 log INFO: pitch: hybrid
+L57 log INFO: Starting pd -nogui -audiobuf 11 W/pd/p.pd
+L57 log INFO: p listening after 0.00 s
+L57 log INFO: Stopping loading LED animation
+L58 [s:puredata,s:p,s:p,s:pd,n:1]
+L59 call led_progress(n:-1,n:0)
+L59 call sc_send_path_int(s:/sclang/quit,n:0)
+L59 call encoder_set_click(n:1,n:0)
+L59 call encoder_set_click(n:0,n:0)
+L59 call sc_send_path_float(s:/sclang/save,n:1)
+L59 call sc_close_sender()
+L59 call led_animation(s:loading,s:rainbow)
+L59 call set_input_rates(n:1200,n:400,n:400)
+L59 call input_scan_hz()
+L59 call input_digital_hz()
+L59 call input_adc_hz()
+L59 call set_gate_holdoff_us(n:5000)
+L59 call set_gate_interrupts(n:0)
+L59 call gate_interrupts()
+L59 call encoder_set_click(n:1,n:0)
+L59 call encoder_set_click(n:0,n:0)
+L59 call led_clear_sc()
+L59 call engine_set(n:2,s:/pd)
+L59 call osc_open(n:3000)
+L59 call osc_send_float(s:/pd/save,n:1)
+L59 call sc_start_listener()
+L59 call encoder_set_click(n:1,n:1)
+L59 call encoder_set_click(n:0,n:1)
+L59 call led_animation_stop()
+L59 call osc_send_float(s:/speed,n:0.625)
+L59 call osc_send_float(s:/pitch,n:0.6)
+L59 call osc_send_float(s:/start,n:0)
+L59 call osc_send_float(s:/size,n:0)
+L59 call osc_send_float(s:/blend,n:0)
+L59 call osc_send_float(s:/density,n:0)
+L59 call osc_send_float(s:/overlap,n:0)
+L59 call osc_send_float(s:/window,n:0)
+L59 call osc_send_float(s:/reset,n:0)
+L59 call osc_send_float(s:/freeze,n:0)
+L59 call osc_send_float(s:/record,n:0)
+L59 call osc_send_float(s:/file,n:0)
+L59 call osc_send_float(s:/source,n:0)
+L59 call osc_send_float(s:/filestate,n:0)
+L59 call osc_send_float(s:/sourcegate,n:0)
+L59 call osc_send_float(s:/speed_alt,n:0)
+L59 call osc_send_float(s:/pitch_alt,n:0)
+L59 call osc_send_float(s:/start_alt,n:0)
+L59 call osc_send_float(s:/size_alt,n:0)
+L59 call osc_send_float(s:/blend_alt,n:0)
+L59 call osc_send_float(s:/density_alt,n:0)
+L59 call osc_send_float(s:/overlap_alt,n:0)
+L59 call osc_send_float(s:/window_alt,n:0)
+L59 call osc_send_float(s:/reset_alt,n:0)
+L59 call osc_send_float(s:/freeze_alt,n:0)
+L59 call osc_send_float(s:/source_alt,n:0)
+L59 call osc_send_float(s:/record_alt,n:0)
+L59 call osc_send_float(s:/file_alt,n:0)
+L59 call osc_send_float(s:/speed,n:1)
+L59 call osc_send_float(s:/pitch,n:1.3)
+L59 call osc_send_float(s:/start,n:1)
+L59 call osc_send_float(s:/size,n:0.5514)
+L59 call osc_send_float(s:/blend,n:0.5514)
+L59 call osc_send_float(s:/density,n:0.5514)
+L59 call osc_send_float(s:/overlap,n:0.5514)
+L59 call osc_send_float(s:/window,n:0.5514)
+L61 host stopProcess
+L61 host writeSystemFile(W/bootinstr.txt) bank,programs|instr,small|
+L61 host reloadKeeping(programs,small)
+L61 host kernelSwitch(small)
+L61 host writeSystemFile(W/bootinstr.txt) bank,programs|instr,small|jack,32-3-48000|
+L61 host quitScsynth
+L61 host setJackOptions(NEB_JACK_PRIORITY=70|NEB_JACK_SOFT=|NEB_JACK_TIMEOUT=3000|)
+L61 host startJack(32-3-48000)
+L61 host handlerCreated
+L61 host startProcess(W/prog/small --port 3021 W/prog/small.prog)
+L61 log INFO: Stopping p
+L61 log INFO: Reloading small from programs
+L61 log INFO: Starting loading LED animation
+L61 log INFO: Audio Directory Detected - Checking Capacity
+L61 log INFO: Total Size: 0 MB
+L61 log INFO: Printing List of Loaded Files
+L61 log INFO: =============================
+L61 log INFO: =============================
+L61 log INFO: Live mode: small: kernel rt -> normal
+L61 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L61 log INFO: nebio fast GPIO: off (libgpiod)
+L61 log INFO: nebio gates: polled, hold-off 5.0 ms
+L61 log INFO: Found Previously saved settings
+L61 log INFO: speed: hybrid
+L61 log INFO: pitch: hybrid
+L61 log INFO: Starting W/prog/small --port 3021 W/prog/small.prog
+L61 log INFO: small listening after 0.00 s
+L61 log INFO: Stopping loading LED animation
+L62 [s:programs,s:small,s:small,s:prog,n:1]
+L63 call led_progress(n:-1,n:0)
+L63 call encoder_set_click(n:1,n:0)
+L63 call encoder_set_click(n:0,n:0)
+L63 call osc_send_float(s:/pd/save,n:1)
+L63 call osc_close()
+L63 call led_animation(s:loading,s:rainbow)
+L63 call set_input_rates(n:1200,n:400,n:400)
+L63 call input_scan_hz()
+L63 call input_digital_hz()
+L63 call input_adc_hz()
+L63 call set_gate_holdoff_us(n:5000)
+L63 call set_gate_interrupts(n:0)
+L63 call gate_interrupts()
+L63 call encoder_set_click(n:1,n:0)
+L63 call encoder_set_click(n:0,n:0)
+L63 call led_clear_sc()
+L63 call engine_set(n:2,s:/small)
+L63 call osc_open(n:3021)
+L63 call osc_send_float(s:/small/save,n:1)
+L63 call sc_start_listener()
+L63 call encoder_set_click(n:1,n:1)
+L63 call encoder_set_click(n:0,n:1)
+L63 call led_animation_stop()
+L63 call osc_send_float(s:/speed,n:0.625)
+L63 call osc_send_float(s:/pitch,n:0.6)
+L63 call osc_send_float(s:/start,n:0)
+L63 call osc_send_float(s:/size,n:0)
+L63 call osc_send_float(s:/blend,n:0)
+L63 call osc_send_float(s:/density,n:0)
+L63 call osc_send_float(s:/overlap,n:0)
+L63 call osc_send_float(s:/window,n:0)
+L63 call osc_send_float(s:/reset,n:0)
+L63 call osc_send_float(s:/freeze,n:0)
+L63 call osc_send_float(s:/record,n:0)
+L63 call osc_send_float(s:/file,n:0)
+L63 call osc_send_float(s:/source,n:0)
+L63 call osc_send_float(s:/filestate,n:0)
+L63 call osc_send_float(s:/sourcegate,n:0)
+L63 call osc_send_float(s:/speed_alt,n:0)
+L63 call osc_send_float(s:/pitch_alt,n:0)
+L63 call osc_send_float(s:/start_alt,n:0)
+L63 call osc_send_float(s:/size_alt,n:0)
+L63 call osc_send_float(s:/blend_alt,n:0)
+L63 call osc_send_float(s:/density_alt,n:0)
+L63 call osc_send_float(s:/overlap_alt,n:0)
+L63 call osc_send_float(s:/window_alt,n:0)
+L63 call osc_send_float(s:/reset_alt,n:0)
+L63 call osc_send_float(s:/freeze_alt,n:0)
+L63 call osc_send_float(s:/source_alt,n:0)
+L63 call osc_send_float(s:/record_alt,n:0)
+L63 call osc_send_float(s:/file_alt,n:0)
+L63 call osc_send_float(s:/speed,n:1)
+L63 call osc_send_float(s:/pitch,n:1.3)
+L63 call osc_send_float(s:/start,n:1)
+L63 call osc_send_float(s:/size,n:0.5514)
+L63 call osc_send_float(s:/blend,n:0.5514)
+L63 call osc_send_float(s:/density,n:0.5514)
+L63 call osc_send_float(s:/overlap,n:0.5514)
+L63 call osc_send_float(s:/window,n:0.5514)
+L64 host stopProcess
+L64 host writeSystemFile(W/bootinstr.txt) bank,programs|instr,big|
+L64 host reloadKeeping(programs,big)
+L64 host kernelSwitch(big)
+L64 host writeSystemFile(W/bootinstr.txt) bank,programs|instr,big|jack,32-3-48000|
+L64 host quitScsynth
+L64 host setJackOptions(NEB_JACK_PRIORITY=70|NEB_JACK_SOFT=|NEB_JACK_TIMEOUT=3000|)
+L64 host startJack(32-3-48000)
+L64 host handlerCreated
+L64 host startProcess(W/prog/big --port 3021 -Z 256 W/prog/big.prog)
+L64 log INFO: Stopping small
+L64 log INFO: Reloading big from programs
+L64 log INFO: Starting loading LED animation
+L64 log INFO: Audio Directory Detected - Checking Capacity
+L64 log INFO: Total Size: 0 MB
+L64 log INFO: Printing List of Loaded Files
+L64 log INFO: =============================
+L64 log INFO: =============================
+L64 log INFO: Live mode: big: blocksize 256 -> 32, -Z 256 added
+L64 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L64 log INFO: nebio fast GPIO: off (libgpiod)
+L64 log INFO: nebio gates: polled, hold-off 5.0 ms
+L64 log INFO: Found Previously saved settings
+L64 log INFO: speed: hybrid
+L64 log INFO: pitch: hybrid
+L64 log INFO: Starting W/prog/big --port 3021 -Z 256 W/prog/big.prog
+L64 log INFO: big listening after 0.00 s
+L64 log INFO: Stopping loading LED animation
+L65 [s:programs,s:big,s:big,s:prog,n:1]
+L66 call led_progress(n:-1,n:0)
+L66 call encoder_set_click(n:1,n:0)
+L66 call encoder_set_click(n:0,n:0)
+L66 call osc_send_float(s:/small/save,n:1)
+L66 call osc_close()
+L66 call led_animation(s:loading,s:rainbow)
+L66 call set_input_rates(n:1200,n:400,n:400)
+L66 call input_scan_hz()
+L66 call input_digital_hz()
+L66 call input_adc_hz()
+L66 call set_gate_holdoff_us(n:5000)
+L66 call set_gate_interrupts(n:0)
+L66 call gate_interrupts()
+L66 call encoder_set_click(n:1,n:0)
+L66 call encoder_set_click(n:0,n:0)
+L66 call led_clear_sc()
+L66 call engine_set(n:2,s:/big)
+L66 call osc_open(n:3021)
+L66 call osc_send_float(s:/big/save,n:1)
+L66 call sc_start_listener()
+L66 call encoder_set_click(n:1,n:1)
+L66 call encoder_set_click(n:0,n:1)
+L66 call led_animation_stop()
+L66 call osc_send_float(s:/speed,n:0.625)
+L66 call osc_send_float(s:/pitch,n:0.6)
+L66 call osc_send_float(s:/start,n:0)
+L66 call osc_send_float(s:/size,n:0)
+L66 call osc_send_float(s:/blend,n:0)
+L66 call osc_send_float(s:/density,n:0)
+L66 call osc_send_float(s:/overlap,n:0)
+L66 call osc_send_float(s:/window,n:0)
+L66 call osc_send_float(s:/reset,n:0)
+L66 call osc_send_float(s:/freeze,n:0)
+L66 call osc_send_float(s:/record,n:0)
+L66 call osc_send_float(s:/file,n:0)
+L66 call osc_send_float(s:/source,n:0)
+L66 call osc_send_float(s:/filestate,n:0)
+L66 call osc_send_float(s:/sourcegate,n:0)
+L66 call osc_send_float(s:/speed_alt,n:0)
+L66 call osc_send_float(s:/pitch_alt,n:0)
+L66 call osc_send_float(s:/start_alt,n:0)
+L66 call osc_send_float(s:/size_alt,n:0)
+L66 call osc_send_float(s:/blend_alt,n:0)
+L66 call osc_send_float(s:/density_alt,n:0)
+L66 call osc_send_float(s:/overlap_alt,n:0)
+L66 call osc_send_float(s:/window_alt,n:0)
+L66 call osc_send_float(s:/reset_alt,n:0)
+L66 call osc_send_float(s:/freeze_alt,n:0)
+L66 call osc_send_float(s:/source_alt,n:0)
+L66 call osc_send_float(s:/record_alt,n:0)
+L66 call osc_send_float(s:/file_alt,n:0)
+L66 call osc_send_float(s:/speed,n:1)
+L66 call osc_send_float(s:/pitch,n:1.3)
+L66 call osc_send_float(s:/start,n:1)
+L66 call osc_send_float(s:/size,n:0.5514)
+L66 call osc_send_float(s:/blend,n:0.5514)
+L66 call osc_send_float(s:/density,n:0.5514)
+L66 call osc_send_float(s:/overlap,n:0.5514)
+L66 call osc_send_float(s:/window,n:0.5514)
+L68 log INFO: Live mode: off, JACK 32-3-48000, -P70, timeout 3000 ms, kernel normal (from the next instrument)
+L69 host stopProcess
+L69 host writeSystemFile(W/bootinstr.txt) bank,supercollider|instr,s1|
+L69 host reloadKeeping(supercollider,s1)
+L69 host kernelSwitch(s1)
+L69 host writeSystemFile(W/bootinstr.txt) bank,supercollider|instr,s1|jack,128-3-48000|sc,64-0|
+L69 host startJack(128-3-48000)
+L69 host handlerCreated
+L69 host startSclang
+L69 log INFO: Stopping big
+L69 log INFO: Reloading s1 from supercollider
+L69 log INFO: Starting loading LED animation
+L69 log INFO: Audio Directory Detected - Checking Capacity
+L69 log INFO: Total Size: 0 MB
+L69 log INFO: Printing List of Loaded Files
+L69 log INFO: =============================
+L69 log INFO: =============================
+L69 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L69 log INFO: nebio fast GPIO: off (libgpiod)
+L69 log INFO: nebio gates: polled, hold-off 5.0 ms
+L69 log INFO: Found Previously saved settings
+L69 log INFO: speed: hybrid
+L69 log INFO: pitch: hybrid
+L69 log INFO: wait until sclang listens on port 3010
+L69 log INFO: Waiting for synth handshake...
+L69 log INFO: Synth is up!
+L69 log INFO: Stopping loading LED animation
+L70 [s:supercollider,s:s1,s:s1,s:sc,n:1]
+L71 call led_progress(n:-1,n:0)
+L71 call encoder_set_click(n:1,n:0)
+L71 call encoder_set_click(n:0,n:0)
+L71 call osc_send_float(s:/big/save,n:1)
+L71 call osc_close()
+L71 call led_animation(s:loading,s:rainbow)
+L71 call set_input_rates(n:1200,n:400,n:400)
+L71 call input_scan_hz()
+L71 call input_digital_hz()
+L71 call input_adc_hz()
+L71 call set_gate_holdoff_us(n:5000)
+L71 call set_gate_interrupts(n:0)
+L71 call gate_interrupts()
+L71 call encoder_set_click(n:1,n:0)
+L71 call encoder_set_click(n:0,n:0)
+L71 call led_clear_sc()
+L71 call engine_set(n:1,s:/sclang)
+L71 call sc_sender_open()
+L71 call sc_open_sender()
+L71 call sc_send_path_float(s:/sclang/save,n:1)
+L71 call sc_sender_open()
+L71 call sc_open_sender()
+L71 call sc_start_listener()
+L71 call sc_set_synth_down()
+L71 call sc_load(s:W/sc/s1.scd,s:scsynth:speed=16000 scsynth:pitch=16001 scsynth:start=16002 scsynth:size=16003 scsynth:blend=16004 scsynth:density=16005 scsynth:overlap=16006 scsynth:window=16007 scsynth:reset=16008 scsynth:freeze=16009 scsynth:record=16010 scsynth:file=16011 scsynth:source=16012 scsynth:filestate=16013 scsynth:sourcegate=16014 scsynth:speed_alt=16015 scsynth:pitch_alt=16016 scsynth:start_alt=16017 scsynth:size_alt=16018 scsynth:blend_alt=16019 scsynth:density_alt=16020 scsynth:overlap_alt=16021 scsynth:window_alt=16022 scsynth:reset_alt=16023 scsynth:freeze_alt=16024 scsynth:source_alt=16025 scsynth:record_alt=16026 scsynth:file_alt=16027)
+L71 call sc_synth_is_up()
+L71 call sc_start_listener()
+L71 call encoder_set_click(n:1,n:1)
+L71 call encoder_set_click(n:0,n:1)
+L71 call led_animation_stop()
+L71 call sc_send_path_float(s:/speed,n:0.625)
+L71 call scsynth_set(n:16000,n:0.625)
+L71 call sc_send_path_float(s:/pitch,n:0.6)
+L71 call scsynth_set(n:16001,n:0.6)
+L71 call sc_send_path_float(s:/start,n:0)
+L71 call scsynth_set(n:16002,n:0)
+L71 call sc_send_path_float(s:/size,n:0)
+L71 call scsynth_set(n:16003,n:0)
+L71 call sc_send_path_float(s:/blend,n:0)
+L71 call scsynth_set(n:16004,n:0)
+L71 call sc_send_path_float(s:/density,n:0)
+L71 call scsynth_set(n:16005,n:0)
+L71 call sc_send_path_float(s:/overlap,n:0)
+L71 call scsynth_set(n:16006,n:0)
+L71 call sc_send_path_float(s:/window,n:0)
+L71 call scsynth_set(n:16007,n:0)
+L71 call sc_send_path_float(s:/reset,n:0)
+L71 call scsynth_set(n:16008,n:0)
+L71 call sc_send_path_float(s:/freeze,n:0)
+L71 call scsynth_set(n:16009,n:0)
+L71 call sc_send_path_float(s:/record,n:0)
+L71 call scsynth_set(n:16010,n:0)
+L71 call sc_send_path_float(s:/file,n:0)
+L71 call scsynth_set(n:16011,n:0)
+L71 call sc_send_path_float(s:/source,n:0)
+L71 call scsynth_set(n:16012,n:0)
+L71 call sc_send_path_float(s:/filestate,n:0)
+L71 call scsynth_set(n:16013,n:0)
+L71 call sc_send_path_float(s:/sourcegate,n:0)
+L71 call scsynth_set(n:16014,n:0)
+L71 call sc_send_path_float(s:/speed_alt,n:0)
+L71 call scsynth_set(n:16015,n:0)
+L71 call sc_send_path_float(s:/pitch_alt,n:0)
+L71 call scsynth_set(n:16016,n:0)
+L71 call sc_send_path_float(s:/start_alt,n:0)
+L71 call scsynth_set(n:16017,n:0)
+L71 call sc_send_path_float(s:/size_alt,n:0)
+L71 call scsynth_set(n:16018,n:0)
+L71 call sc_send_path_float(s:/blend_alt,n:0)
+L71 call scsynth_set(n:16019,n:0)
+L71 call sc_send_path_float(s:/density_alt,n:0)
+L71 call scsynth_set(n:16020,n:0)
+L71 call sc_send_path_float(s:/overlap_alt,n:0)
+L71 call scsynth_set(n:16021,n:0)
+L71 call sc_send_path_float(s:/window_alt,n:0)
+L71 call scsynth_set(n:16022,n:0)
+L71 call sc_send_path_float(s:/reset_alt,n:0)
+L71 call scsynth_set(n:16023,n:0)
+L71 call sc_send_path_float(s:/freeze_alt,n:0)
+L71 call scsynth_set(n:16024,n:0)
+L71 call sc_send_path_float(s:/source_alt,n:0)
+L71 call scsynth_set(n:16025,n:0)
+L71 call sc_send_path_float(s:/record_alt,n:0)
+L71 call scsynth_set(n:16026,n:0)
+L71 call sc_send_path_float(s:/file_alt,n:0)
+L71 call scsynth_set(n:16027,n:0)
+L71 call sc_send_path_float(s:/speed,n:1)
+L71 call scsynth_set(n:16000,n:1)
+L71 call sc_send_path_float(s:/pitch,n:1.3)
+L71 call scsynth_set(n:16001,n:1.3)
+L71 call sc_send_path_float(s:/start,n:1)
+L71 call scsynth_set(n:16002,n:1)
+L71 call sc_send_path_float(s:/size,n:0.5514)
+L71 call scsynth_set(n:16003,n:0.5514)
+L71 call sc_send_path_float(s:/blend,n:0.5514)
+L71 call scsynth_set(n:16004,n:0.5514)
+L71 call sc_send_path_float(s:/density,n:0.5514)
+L71 call scsynth_set(n:16005,n:0.5514)
+L71 call sc_send_path_float(s:/overlap,n:0.5514)
+L71 call scsynth_set(n:16006,n:0.5514)
+L71 call sc_send_path_float(s:/window,n:0.5514)
+L71 call scsynth_set(n:16007,n:0.5514)

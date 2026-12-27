@@ -115,6 +115,7 @@ Request CheckedRequest(const std::map<std::string, std::string> &aValues) {
         if (auto combo = ParseButtonCombo(*v)) out["button_combo"] = *combo;
     if (auto v = get("selector_combo"))
         if (auto combo = ParseSelectorCombo(*v)) out["selector_combo"] = *combo;
+    for (auto &kv : live::Checked(aValues)) out.insert(kv);
     // Not a setting: save the instrument, then restart Nebulae.
     if (auto v = get("restart"); v && *v == "nebulae") out["restart"] = "nebulae";
     return out;
@@ -202,6 +203,7 @@ void ConfigSettings::Load() {
     onOff("gate_interrupts", mGateInterrupts);
     onOff("buffer_16bit", mBuffer16Bit);
     onOff("csound_jack", mCsoundJack);
+    mLive = live::Read(values);
     if (auto v = get("button_combo"))
         if (auto combo = config::ParseButtonCombo(*v)) mButtonCombo = *combo;
     if (auto v = get("selector_combo"))
@@ -267,6 +269,19 @@ NEB_ON_OFF_SETTER(SetNebioFastGpio, mNebioFastGpio, "nebio fast GPIO: %s", (void
 NEB_ON_OFF_SETTER(SetGateInterrupts, mGateInterrupts, "Gate interrupts: %s", (void)0)
 NEB_ON_OFF_SETTER(SetBuffer16Bit, mBuffer16Bit, "Record buffer WAV 16 bit: %s", (void)0)
 NEB_ON_OFF_SETTER(SetCsoundJack, mCsoundJack, "Csound through JACK: %s (from its next start)", (void)0)
+
+// From the next instrument on: a new JACK setting restarts JACK once then.
+void ConfigSettings::SetLive(const live::Settings &aLive) {
+    {
+        std::lock_guard<std::mutex> lock(mMutex);
+        if (aLive == mLive) return;
+        mLive = aLive;
+        Save();
+    }
+    NLOG(CfgLog(), INFO, "Live mode: %s, JACK %d-%d-%d, -P%d%s, timeout %d ms, kernel %s (from the next instrument)",
+         aLive.on ? "on" : "off", aLive.period, aLive.periods, aLive.rate, aLive.priority,
+         aLive.softMode ? " -s" : "", aLive.timeout, aLive.kernel.c_str());
+}
 
 bool ConfigSettings::SetButtonCombo(const std::string &aText) {
     auto combo = config::ParseButtonCombo(aText);
@@ -343,7 +358,7 @@ std::tuple<long long, long long, long long> ConfigSettings::SetNebioRates(std::o
 // Synced with its folder: else the rename reaches the SD card only after up
 // to 5 s, and a case switched off sooner keeps the old values.
 void ConfigSettings::Save() {
-    char buf[1024];
+    char buf[1536];
     std::snprintf(buf, sizeof buf,
                   "power_regulator=%s\nno_pwm=%s\nled_stagger=%s\nservices_quiet=%s\nwifi=%s\nweb_server=%s\n"
                   "led_dim=%.2f\n"
@@ -355,9 +370,10 @@ void ConfigSettings::Save() {
                   mNebioDigitalHz, mNebioAdcHz, mNebioFastGpio ? "on" : "off", mCsoundRtPriority,
                   mGateInterrupts ? "on" : "off", mGateHoldoffMs, mBuffer16Bit ? "on" : "off", mCsoundJack ? "on" : "off",
                   mButtonCombo.c_str(), mSelectorCombo.c_str());
+    std::string text = std::string(buf) + live::Format(mLive);
     ++mGeneration;
     std::string err;
-    if (!textfile::WriteAtomic(gConfigFile, buf, err))
+    if (!textfile::WriteAtomic(gConfigFile, text, err))
         NLOG(CfgLog(), ERROR, "Could not save %s: %s", gConfigFile.c_str(), err.c_str());
 }
 

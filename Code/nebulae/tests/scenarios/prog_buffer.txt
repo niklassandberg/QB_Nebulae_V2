@@ -1,0 +1,49 @@
+# A program's -z (block) and -Z (own buffer) from its .prog: on its command
+# line only when the .prog has them, checked against JACK's period as for
+# scsynth; a program without them is started as before.
+file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23
+mkdir instr
+mkdir sc
+mkdir pd
+mkdir prog
+mkdir fw
+mkdir fw/Code
+mkdir fw/Code/instr
+file.write fw/Code/instr/a_granularlooper.instr nebconfigbegin|ksmps,128|nebconfigend|instr 1|endin
+file.write prog/plain.prog nebconfigbegin|run,plain|oscport,3021|blocksize,32|nebconfigend
+file.write prog/buffered.prog nebconfigbegin|run,buffered|oscport,3021|blocksize,32|-Z,256|nebconfigend
+file.write prog/blocks.prog nebconfigbegin|run,blocks|oscport,3021|blocksize,32|-z,16|-Z,256|nebconfigend
+file.write prog/smallblock.prog nebconfigbegin|run,smallblock|oscport,3021|blocksize,64|-z,32|nebconfigend
+file.write prog/notmultiple.prog nebconfigbegin|run,notmultiple|oscport,3021|blocksize,64|-Z,96|nebconfigend
+calib speed,0.0|pitch,0.0|start,0.0|size,0.0|blend,0.0|density,0.0|overlap,0.0|window,0.0
+# The buttons and encoder clicks released; every program listens at once.
+gpio 22 1
+gpio 26 1
+gpio 25 1
+gpio 4 1
+gpio 24 1
+gpio 23 1
+logs 1
+neb.new
+neb.q
+host.port 1
+# No -z or -Z: as before
+neb.load programs plain
+neb.q
+calls
+# -Z 256 on JACK 32: -Z only
+neb.load programs buffered
+neb.q
+calls
+# -z 16 -Z 256: both
+neb.load programs blocks
+neb.q
+calls
+# -z 32 on JACK 64 without -Z: -z only
+neb.load programs smallblock
+neb.q
+calls
+# -Z 96 is not one of the values: a warning, no -Z
+neb.load programs notmultiple
+neb.q
+calls

@@ -6,8 +6,11 @@ After=sound.target
 
 [Service]
 Type=simple
+# Live mode's -P, -s and --timeout (Nebulae writes it: livemode.h); without
+# it, the defaults below.
+EnvironmentFile=-/home/alarm/QB_Nebulae_V2/Code/config/jack_options.env
 # $$ is a $ for the shell.
-ExecStart=/bin/sh -c 'v=%i; IFS=-; set -- $$v; exec dbus-run-session /usr/bin/jackd --timeout 2000 -ndefault -R -P75 -dalsa -dhw:sndrpiproto -p$$1 -n$${2:-3} -s -r$${3:-48000}'
+ExecStart=/bin/sh -c 'v=%i; IFS=-; set -- $$v; unset IFS; exec dbus-run-session /usr/bin/jackd --timeout $${NEB_JACK_TIMEOUT:-2000} -ndefault -R -P$${NEB_JACK_PRIORITY:-75} -dalsa -dhw:sndrpiproto -p$$1 -n$${2:-3} $${NEB_JACK_SOFT--s} -r$${3:-48000}'
 Restart=no
 # See sclang.service.
 LimitCORE=0

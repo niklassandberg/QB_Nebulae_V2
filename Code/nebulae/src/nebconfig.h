@@ -77,17 +77,17 @@ constexpr int kDefaultBlockSize = 128;
 extern const std::vector<int> kNperiods;
 constexpr int kDefaultNperiods = 3;
 constexpr int kDefaultSampleRate = 48000;
-// An SC instrument's server: its block size (-z) and its own buffer (-Z,
-// frames; 0: none, scsynth computes in JACK's callback). See
-// Resources/engine_build/supercollider/README.md.
-extern const std::vector<int> kScBlockSizes;
-constexpr int kDefaultScBlockSize = 64;
-extern const std::vector<int> kScBuffers;
-struct ScServerOptions {
-    int blockSize = kDefaultScBlockSize;
+// An engine's block size (-z) and own buffer (-Z, frames; 0: none, it
+// computes in JACK's callback): scsynth's (Resources/engine_build/
+// supercollider/README.md) and a program's (Programs/common/neb_jack_buffer.h).
+extern const std::vector<int> kEngineBlockSizes;
+constexpr int kDefaultEngineBlockSize = 64;
+extern const std::vector<int> kOwnBuffers;
+struct EngineBuffer {
+    int blockSize = kDefaultEngineBlockSize;
     int buffer = 0;
-    bool operator==(const ScServerOptions &aO) const { return blockSize == aO.blockSize && buffer == aO.buffer; }
-    bool operator!=(const ScServerOptions &aO) const { return !(*this == aO); }
+    bool operator==(const EngineBuffer &aO) const { return blockSize == aO.blockSize && buffer == aO.buffer; }
+    bool operator!=(const EngineBuffer &aO) const { return !(*this == aO); }
 };
 
 // In the order the encoders first appear in the block.
@@ -107,6 +107,8 @@ public:
     std::optional<std::string> Value(const std::string &aName) const;
     std::string Value(const std::string &aName, const std::string &aFallback) const;
     ConfigBlock AsConfigBlock() const;  // as the handlers' configData
+    // Replaces a key's values, or adds the key at the end.
+    void Set(const std::string &aKey, const std::vector<std::string> &aValues);
 
     std::string EncoderType(const std::string &aName) const;  // rawencoder, pages or hybrid
     // The checks below: nullopt and aError (what is wrong with the line) when
@@ -117,9 +119,9 @@ public:
     std::optional<int> BlockSize(std::string *aError = nullptr) const;
     std::optional<int> NPeriods(std::string *aError = nullptr) const;
     std::optional<int> SampleRate(std::string *aError = nullptr) const;
-    // One of kScBlockSizes, kScBuffers.
-    std::optional<int> ScBlockSize(std::string *aError = nullptr) const;
-    std::optional<int> ScBuffer(std::string *aError = nullptr) const;
+    // One of kEngineBlockSizes, kOwnBuffers.
+    std::optional<int> EngineBlockSize(std::string *aError = nullptr) const;
+    std::optional<int> OwnBuffer(std::string *aError = nullptr) const;
     // A Pd instrument's own buffer (-audiobuf, ms as Pd's flag); 0: none.
     std::optional<int> PdAudioBuf(std::string *aError = nullptr) const;  // 0..1000
     // The program a programs instrument runs, in the programs folder unless

@@ -12,3 +12,5 @@ pkg_check_modules(LIBLO REQUIRED IMPORTED_TARGET liblo)
 
 add_executable(thelaboratory main.cc)
 target_link_libraries(thelaboratory PRIVATE PkgConfig::JACK PkgConfig::LIBLO pthread)
+# -z/-Z: the own buffer (Programs/common).
+target_include_directories(thelaboratory PRIVATE ../../common)

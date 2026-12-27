@@ -39,6 +39,7 @@ add_library(nebport STATIC
     src/filehandler.cpp
     src/scripts.cpp
     src/ui.cpp
+    src/livemode.cpp
     src/nebulae.cpp
     src/loopprofile.cpp
     src/calibration.cpp

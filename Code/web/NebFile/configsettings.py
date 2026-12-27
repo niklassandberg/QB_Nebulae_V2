@@ -18,6 +18,8 @@
 #                          the alt reset and the instr selector (record, file, source, reset, freeze)
 #   selector_combo=file,record,source  0-3 buttons pressed in this order: the instr selector at
 #                          once; empty = none; not the same as button_combo
+#   live_mode=off, live_period=32, live_periods=3, live_rate=48000, live_priority=75,
+#   live_softmode=on, live_timeout=2000, live_kernel=rt   one JACK for all (livemode.py)
 # A missing or invalid value keeps its default.
 
 import os
@@ -25,6 +27,7 @@ import queue
 import subprocess
 import threading
 
+import livemode
 import textfile
 
 CONFIG_FILE = "/home/alarm/QB_Nebulae_V2/Code/config/configsettings.txt"
@@ -80,6 +83,7 @@ def checkedRequest(values):
     combo = parseSelectorCombo(values.get("selector_combo"))
     if combo is not None:
         out["selector_combo"] = combo
+    out.update(livemode.checked(values))
     # Not a setting: save the instrument, then restart Nebulae.
     if values.get("restart") == "nebulae":
         out["restart"] = "nebulae"
@@ -183,6 +187,7 @@ class ConfigSettings(object):
         self._gateInterrupts = False
         self._buffer16Bit = False
         self._csoundJack = False
+        self._live = livemode.read({})
         self._buttonCombo = BUTTON_COMBO_DEFAULT
         self._selectorCombo = SELECTOR_COMBO_DEFAULT
         self._gateHoldoffMs = GATE_HOLDOFF_DEFAULT_MS
@@ -241,6 +246,7 @@ class ConfigSettings(object):
                 self._buffer16Bit = values["buffer_16bit"] == "on"
             if values.get("csound_jack") in ("on", "off"):
                 self._csoundJack = values["csound_jack"] == "on"
+            self._live = livemode.read(values)
             combo = parseButtonCombo(values.get("button_combo"))
             if combo is not None:
                 self._buttonCombo = combo
@@ -324,6 +330,11 @@ class ConfigSettings(object):
     @property
     def csoundJack(self):
         return self._csoundJack
+
+    @property
+    def live(self):
+        """The live_* settings, key: text (livemode.py)."""
+        return dict(self._live)
 
     @property
     def buttonCombo(self):
@@ -493,7 +504,8 @@ class ConfigSettings(object):
                 + "buffer_16bit=%s\n" % ("on" if self._buffer16Bit else "off")
                 + "csound_jack=%s\n" % ("on" if self._csoundJack else "off")
                 + "button_combo=%s\n" % self._buttonCombo
-                + "selector_combo=%s\n" % self._selectorCombo)
+                + "selector_combo=%s\n" % self._selectorCombo
+                + livemode.format(self._live))
         tmp = CONFIG_FILE + ".new"
         try:
             with open(tmp, "w", encoding="utf-8") as f:

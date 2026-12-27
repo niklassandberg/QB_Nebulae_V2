@@ -2,7 +2,9 @@
 // and reset as the granular looper's (Programs/TheLaboratory/thelaboratory.prog).
 // The sound is in looper.h.
 //
-//   thelaboratory --port 3023 [file.prog] [--no-connect]
+//   thelaboratory --port 3023 [file.prog] [--no-connect] [-z <frames>] [-Z <frames>]
+//
+// -z/-Z: its own buffer on JACK (Programs/common/neb_jack_buffer.h).
 
 #include <jack/jack.h>
 #include <lo/lo.h>
@@ -17,6 +19,7 @@
 #include <unistd.h>
 
 #include "looper.h"
+#include "neb_jack_buffer.h"
 
 namespace {
 
@@ -41,7 +44,7 @@ jack_port_t* in_port[2];
 jack_port_t* out_port[2];
 volatile sig_atomic_t quit = 0;
 
-int process(jack_nframes_t nframes, void*) {
+void process(const float* const* in, float* const* out, int nframes) {
   Looper& l = *looper;
   unsigned c = clears.load();
   if (c != clearsDone) {
@@ -59,19 +62,14 @@ int process(jack_nframes_t nframes, void*) {
   float wet = mix.load();
   wet = wet < 0 ? 0 : (wet > 1 ? 1 : wet);
 
-  const float* in[2];
-  float* out[2];
-  for (int ch = 0; ch < 2; ++ch) {
-    in[ch] = static_cast<const float*>(jack_port_get_buffer(in_port[ch], nframes));
-    out[ch] = static_cast<float*>(jack_port_get_buffer(out_port[ch], nframes));
-  }
-  for (jack_nframes_t i = 0; i < nframes; ++i) {
+  for (int i = 0; i < nframes; ++i) {
     float x[2] = {in[0][i], in[1][i]}, y[2];
     l.process(x, y);
     for (int ch = 0; ch < 2; ++ch) out[ch][i] = x[ch] * (1 - wet) + y[ch] * wet;
   }
-  return 0;
 }
+
+neb::JackBuffer buffer;
 
 int onLevel(const char*, const char*, lo_arg** argv, int, lo_message, void* data) {
   static_cast<std::atomic<float>*>(data)->store(argv[0]->f);
@@ -92,6 +90,7 @@ void onSignal(int) { quit = 1; }
 }  // namespace
 
 int main(int argc, char** argv) {
+  neb::BufferArgs buffer_args = neb::TakeBufferArgs(argc, argv);
   std::string port = "3023";
   bool autoconnect = true;
   for (int i = 1; i < argc; ++i) {
@@ -136,7 +135,8 @@ int main(int argc, char** argv) {
     in_port[ch] = jack_port_register(client, in_names[ch], JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput, 0);
     out_port[ch] = jack_port_register(client, out_names[ch], JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput, 0);
   }
-  jack_set_process_callback(client, process, nullptr);
+  buffer.Attach(client, {in_port[0], in_port[1]}, {out_port[0], out_port[1]}, buffer_args, process,
+                "thelaboratory");
   jack_on_shutdown(client, onShutdown, nullptr);
   lo_server_thread_start(osc);
   if (jack_activate(client) != 0) {
@@ -157,7 +157,10 @@ int main(int argc, char** argv) {
   std::fprintf(stderr, "thelaboratory: running (JACK %u Hz, period %u, %.0f s buffer, OSC port %s)\n",
                rate, jack_get_buffer_size(client), Looper::kSeconds, port.c_str());
 
-  while (!quit) usleep(100000);
+  while (!quit) {
+    usleep(100000);
+    buffer.Poll();
+  }
 
   jack_client_close(client);
   lo_server_thread_stop(osc);

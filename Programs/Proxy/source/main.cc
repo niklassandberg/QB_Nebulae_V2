@@ -4,11 +4,13 @@
 // It passes the two audio inputs to the two outputs, times one value it gets
 // over OSC. Copy this folder, rename it, and put your sound in process().
 //
-//   proxy --port 3022 [file.prog]
+//   proxy --port 3022 [-z <frames>] [-Z <frames>] [file.prog]
 //
 // What every program needs (Programs/README.md):
-//   - nebulae.py starts it with --port <oscport of the .prog> and the .prog's
-//     path, and stops it with SIGTERM;
+//   - Nebulae starts it with --port <oscport of the .prog> and the .prog's
+//     path (and -z/-Z when the .prog has them), and stops it with SIGTERM;
+//   - neb::JackBuffer (Programs/common/neb_jack_buffer.h) gives it the own
+//     buffer of -Z: process() runs in JACK's thread or in its own;
 //   - it connects itself to jackd (which may need a moment) and its ports to
 //     system:capture_* / system:playback_*;
 //   - it listens for OSC floats on 127.0.0.1:<port>. Which knob sends which
@@ -24,6 +26,8 @@
 #include <string>
 #include <unistd.h>
 
+#include "neb_jack_buffer.h"
+
 namespace {
 
 std::atomic<float> level{1.0f};  // /proxy/level, 0..1 (proxy.prog: blend)
@@ -33,18 +37,17 @@ jack_port_t* in_port[2];
 jack_port_t* out_port[2];
 volatile sig_atomic_t quit = 0;
 
-// The sound: called by jackd for every period (nframes samples per channel).
-int process(jack_nframes_t nframes, void*) {
+// The sound: nframes samples per channel, in JACK's thread or the own one.
+void process(const float* const* in, float* const* out, int nframes) {
   float gain = level.load();
   for (int c = 0; c < 2; ++c) {
-    const float* in = static_cast<const float*>(jack_port_get_buffer(in_port[c], nframes));
-    float* out = static_cast<float*>(jack_port_get_buffer(out_port[c], nframes));
-    for (jack_nframes_t i = 0; i < nframes; ++i) {
-      out[i] = in[i] * gain;
+    for (int i = 0; i < nframes; ++i) {
+      out[c][i] = in[c][i] * gain;
     }
   }
-  return 0;
 }
+
+neb::JackBuffer buffer;
 
 // One OSC float -> the atomic given as user data.
 int onFloat(const char*, const char*, lo_arg** argv, int, lo_message, void* data) {
@@ -58,6 +61,7 @@ void onSignal(int) { quit = 1; }
 }  // namespace
 
 int main(int argc, char** argv) {
+  neb::BufferArgs buffer_args = neb::TakeBufferArgs(argc, argv);
   std::string port = "3022";
   for (int i = 1; i < argc; ++i) {
     if (!std::strcmp(argv[i], "--port") && i + 1 < argc) port = argv[++i];
@@ -90,7 +94,7 @@ int main(int argc, char** argv) {
     in_port[c] = jack_port_register(client, in_names[c], JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput, 0);
     out_port[c] = jack_port_register(client, out_names[c], JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput, 0);
   }
-  jack_set_process_callback(client, process, nullptr);
+  buffer.Attach(client, {in_port[0], in_port[1]}, {out_port[0], out_port[1]}, buffer_args, process, "proxy");
   jack_on_shutdown(client, onShutdown, nullptr);
   jack_activate(client);
 
@@ -104,7 +108,10 @@ int main(int argc, char** argv) {
   }
   std::fprintf(stderr, "proxy: running (OSC port %s)\n", port.c_str());
 
-  while (!quit) usleep(100000);
+  while (!quit) {
+    usleep(100000);
+    buffer.Poll();
+  }
 
   jack_client_close(client);
   lo_server_thread_stop(osc);
