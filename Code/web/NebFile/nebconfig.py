@@ -6,6 +6,7 @@
 #   kernel,rt                                rt | normal | any
 #   blocksize,256  -n,3  -r,48000            JACK
 #   -z,64  -Z,1024                           .scd: the server's block size and own buffer (0: none)
+#   -audiobuf,3                              .pd: Pd's own buffer in ms (0: none, JACK's callback)
 #   run,miRings                              .prog: binary or .sh/.py script
 #   oscport,3020                             .prog (default 3020), .pd (default 3000)
 #   osc:blend,/rings/structure,0,1[,lin|exp|int|raw]   raw: the value as it is (a counter), min/max unused
@@ -193,6 +194,18 @@ class NebConfig(object):
 
     def scBuffer(self):
         return self._choice("-Z", SC_BUFFERS, 0)
+
+    def pdAudioBuf(self):
+        value = self.value("-audiobuf")
+        if value is None:
+            return 0
+        try:
+            ms = int(value.strip())
+        except ValueError:
+            ms = -1
+        if not 0 <= ms <= 1000:
+            raise ValueError("-audiobuf %r: milliseconds, 0..1000" % value)
+        return ms
 
     def sampleRate(self):
         value = self.value("-r")

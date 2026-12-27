@@ -42,7 +42,8 @@ public:
     virtual void StopCsound() = 0;
 
     // Pd or a program in a process of its own.
-    virtual std::vector<std::string> PdCommand(const std::string &aPatch) = 0;
+    // aAudioBufMs: Pd's own buffer (-audiobuf); 0: Pd computes in JACK's callback.
+    virtual std::vector<std::string> PdCommand(const std::string &aPatch, int aAudioBufMs) = 0;
     virtual bool StartProcess(const std::vector<std::string> &aCommand) = 0;
     virtual bool ProcessRunning() = 0;
     // terminate(), after 4 s kill().
@@ -117,6 +118,8 @@ private:
                         std::optional<ScServerOptions> aSc = std::nullopt);
     // -z and -Z, checked against JACK's period.
     ScServerOptions ScOptionsFor(const std::string &aInstr, const NebConfig &aConfig, int aPeriod);
+    // -audiobuf in ms, checked against JACK's period; 0: -callback.
+    int PdAudioBufFor(const std::string &aInstr, const NebConfig &aConfig, const JackSettings &aJack);
     // Removes bootinstr.txt's jack line (startup.sh's early jackd).
     void DropBootJack();
     JackSettings JackSettingsFor(const std::string &aInstr, const NebConfig &aConfig);
@@ -126,7 +129,8 @@ private:
     std::vector<std::string> CsoundOnCard();
     std::vector<std::string> CsoundOnJack(const std::string &aInstr, const NebConfig &aConfig);
     bool mCsoundOnJack = false;
-    void StartBankEngine(const std::string &aBank, const std::string &aName, const NebConfig &aConfig);
+    void StartBankEngine(const std::string &aBank, const std::string &aName, const NebConfig &aConfig,
+                         const JackSettings &aJack);
     void WaitForPort(int aPort, const std::string &aWhat, double aTimeout = 5.0);
     int OscPort(const std::string &aBank, const std::string &aName, const NebConfig &aConfig);
     void CloseEngine();

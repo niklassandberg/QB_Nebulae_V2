@@ -342,6 +342,38 @@ ScServerOptions Nebulae::ScOptionsFor(const std::string &aInstr, const NebConfig
     return out;
 }
 
+// Pd's -callback mode cuts each JACK period to whole Pd blocks (64): at a
+// smaller period it is silent. Without -callback, JACK's callback fills and
+// empties a ring of -audiobuf ms (whole blocks, at least JACK's period) and
+// wakes Pd's thread, which computes a block when one fits (s_audio_jack.c).
+// The ring needs room for a period and a block, else Pd waits for a block
+// that never fits.
+int Nebulae::PdAudioBufFor(const std::string &aInstr, const NebConfig &aConfig, const JackSettings &aJack) {
+    constexpr int kPdBlock = 64;
+    int period = std::get<0>(aJack);
+    int rate = std::get<2>(aJack);
+    std::string error;
+    auto ms = aConfig.PdAudioBuf(&error);
+    if (!ms) {
+        NLOG(mLog, WARNING, "%s: %s, using none", aInstr.c_str(), error.c_str());
+        ms = 0;
+    }
+    if (*ms == 0 && period % kPdBlock == 0) return 0;
+    auto ringFrames = [&](int aMs) {
+        return std::max(static_cast<int>(1LL * aMs * rate / 1000) / kPdBlock * kPdBlock, period);
+    };
+    int need = (period + 2 * kPdBlock - 1) / kPdBlock * kPdBlock;
+    int out = std::max(*ms, 1);
+    while (ringFrames(out) < need && out < 1000) ++out;
+    if (*ms == 0)
+        NLOG(mLog, WARNING, "%s: JACK's period (%d) is not a multiple of Pd's block (%d): -audiobuf %d",
+             aInstr.c_str(), period, kPdBlock, out);
+    else if (out != *ms)
+        NLOG(mLog, WARNING, "%s: -audiobuf %d is too small for JACK's period (%d): -audiobuf %d", aInstr.c_str(),
+             *ms, period, out);
+    return out;
+}
+
 void Nebulae::LeaveJack() {
     mHost.QuitScsynth();
     mHost.LeaveJack();
@@ -454,7 +486,7 @@ void Nebulae::StartEngine(const std::string &aBank, const std::string &aName) {
     if (!enc.mRefused.empty())
         NLOG(mLog, ERROR, "%s not started: its nebconfig block uses %s, reserved for Nebulae",
              InstrumentPath(aBank, aName).c_str(), Joined(enc.mRefused).c_str());
-    StartBankEngine(aBank, aName, config);
+    StartBankEngine(aBank, aName, config, jack);
     enc.StartRawEncoders();
 
     KillBootled();
@@ -475,7 +507,8 @@ int Nebulae::OscPort(const std::string &aBank, const std::string &aName, const N
     return def;
 }
 
-void Nebulae::StartBankEngine(const std::string &aBank, const std::string &aName, const NebConfig &aConfig) {
+void Nebulae::StartBankEngine(const std::string &aBank, const std::string &aName, const NebConfig &aConfig,
+                              const JackSettings &aJack) {
     std::string path = InstrumentPath(aBank, aName);
     auto &enc = static_cast<EncoderControlHandler &>(*mCHandle);
     if (aBank == "supercollider") {
@@ -486,7 +519,7 @@ void Nebulae::StartBankEngine(const std::string &aBank, const std::string &aName
     if (!enc.mRefused.empty()) return;
     std::vector<std::string> cmd;
     if (aBank == "puredata") {
-        cmd = mHost.PdCommand(path);
+        cmd = mHost.PdCommand(path, PdAudioBufFor(aName, aConfig, aJack));
     } else {
         auto program = aConfig.Run();
         if (!program) {

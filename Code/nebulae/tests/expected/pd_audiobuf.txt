@@ -1,0 +1,452 @@
+L29 [s:puredata,s:bad]
+L29 log INFO: Nebulae Initializing
+L29 log INFO: Starting bad (puredata)
+L30 [s:puredata,s:bad,s:bad,s:none,n:0]
+L32 host writeSystemFile(W/bootinstr.txt) bank,puredata|instr,plain|
+L32 host reloadKeeping(puredata,plain)
+L32 host kernelSwitch(plain)
+L32 host writeSystemFile(W/bootinstr.txt) bank,puredata|instr,plain|jack,64-3-48000|
+L32 host quitScsynth
+L32 host startJack(64-3-48000)
+L32 host handlerCreated
+L32 host startProcess(pd -nogui -callback W/pd/plain.pd)
+L32 bg /home/alarm/QB_Nebulae_V2/Code/scripts/wifi.sh off
+L32 bg 
+L32 log INFO: Reloading plain from puredata
+L32 log INFO: Starting loading LED animation
+L32 log INFO: Audio Directory Detected - Checking Capacity
+L32 log INFO: Total Size: 0 MB
+L32 log INFO: Printing List of Loaded Files
+L32 log INFO: =============================
+L32 log INFO: =============================
+L32 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L32 log INFO: nebio fast GPIO: off (libgpiod)
+L32 log INFO: nebio gates: polled, hold-off 5.0 ms
+L32 log INFO: Could not locate previous settings.
+L32 log INFO: speed: hybrid
+L32 log INFO: pitch: hybrid
+L32 log INFO: Starting pd -nogui -callback W/pd/plain.pd
+L32 log INFO: plain listening after 0.00 s
+L32 log INFO: Stopping loading LED animation
+L32 log INFO: LED dim 1.00
+L33 [s:puredata,s:plain,s:plain,s:pd,n:1]
+L34 call leds_init()
+L34 call led_progress(n:-1,n:0)
+L34 call led_animation(s:loading,s:rainbow)
+L34 call inputs_init()
+L34 call set_input_rates(n:1200,n:400,n:400)
+L34 call input_scan_hz()
+L34 call input_digital_hz()
+L34 call input_adc_hz()
+L34 call set_gate_holdoff_us(n:5000)
+L34 call set_gate_interrupts(n:0)
+L34 call gate_interrupts()
+L34 call encoder_set_click(n:1,n:0)
+L34 call encoder_set_click(n:0,n:0)
+L34 call led_clear_sc()
+L34 call engine_set(n:2,s:/pd)
+L34 call osc_open(n:3000)
+L34 call osc_send_float(s:/pd/save,n:1)
+L34 call sc_start_listener()
+L34 call encoder_set_click(n:1,n:1)
+L34 call encoder_set_click(n:0,n:1)
+L34 call led_animation_stop()
+L34 call encoder_id(n:17,n:27)
+L34 call encoder_id(n:6,n:13)
+L34 call led_set_rgb(n:0,n:4095,n:4095,n:4095,n:0)
+L34 call led_set_rgb(n:1,n:4095,n:4095,n:4095,n:0)
+L34 call led_set_rgb(n:2,n:4095,n:4095,n:4095,n:0)
+L34 call led_set_rgb(n:3,n:4095,n:4095,n:4095,n:0)
+L34 call led_set_button(n:4,n:0)
+L34 call led_set_button(n:0,n:0)
+L34 call led_set_button(n:3,n:0)
+L34 call led_set_button(n:2,n:0)
+L34 call led_set_button(n:1,n:0)
+L34 call led_set_dim(n:1)
+L34 call led_set_no_pwm(n:0)
+L34 call led_set_stagger(n:1)
+L34 call osc_send_float(s:/speed,n:0.625)
+L34 call osc_send_float(s:/pitch,n:0.6)
+L34 call osc_send_float(s:/start,n:0)
+L34 call osc_send_float(s:/size,n:0)
+L34 call osc_send_float(s:/blend,n:0)
+L34 call osc_send_float(s:/density,n:0)
+L34 call osc_send_float(s:/overlap,n:0)
+L34 call osc_send_float(s:/window,n:0)
+L34 call osc_send_float(s:/reset,n:0)
+L34 call osc_send_float(s:/freeze,n:0)
+L34 call osc_send_float(s:/record,n:0)
+L34 call osc_send_float(s:/file,n:0)
+L34 call osc_send_float(s:/source,n:0)
+L34 call osc_send_float(s:/filestate,n:0)
+L34 call osc_send_float(s:/sourcegate,n:0)
+L34 call osc_send_float(s:/speed_alt,n:0)
+L34 call osc_send_float(s:/pitch_alt,n:0)
+L34 call osc_send_float(s:/start_alt,n:0)
+L34 call osc_send_float(s:/size_alt,n:0)
+L34 call osc_send_float(s:/blend_alt,n:0)
+L34 call osc_send_float(s:/density_alt,n:0)
+L34 call osc_send_float(s:/overlap_alt,n:0)
+L34 call osc_send_float(s:/window_alt,n:0)
+L34 call osc_send_float(s:/reset_alt,n:0)
+L34 call osc_send_float(s:/freeze_alt,n:0)
+L34 call osc_send_float(s:/source_alt,n:0)
+L34 call osc_send_float(s:/record_alt,n:0)
+L34 call osc_send_float(s:/file_alt,n:0)
+L34 call osc_send_float(s:/speed,n:1)
+L34 call osc_send_float(s:/pitch,n:1.3)
+L34 call osc_send_float(s:/start,n:1)
+L34 call osc_send_float(s:/size,n:0.5514)
+L34 call osc_send_float(s:/blend,n:0.5514)
+L34 call osc_send_float(s:/density,n:0.5514)
+L34 call osc_send_float(s:/overlap,n:0.5514)
+L34 call osc_send_float(s:/window,n:0.5514)
+L36 host stopProcess
+L36 host writeSystemFile(W/bootinstr.txt) bank,puredata|instr,small|
+L36 host reloadKeeping(puredata,small)
+L36 host kernelSwitch(small)
+L36 host writeSystemFile(W/bootinstr.txt) bank,puredata|instr,small|jack,32-3-48000|
+L36 host quitScsynth
+L36 host startJack(32-3-48000)
+L36 host handlerCreated
+L36 host startProcess(pd -nogui -audiobuf 3 W/pd/small.pd)
+L36 log INFO: Stopping plain
+L36 log INFO: Reloading small from puredata
+L36 log INFO: Starting loading LED animation
+L36 log INFO: Audio Directory Detected - Checking Capacity
+L36 log INFO: Total Size: 0 MB
+L36 log INFO: Printing List of Loaded Files
+L36 log INFO: =============================
+L36 log INFO: =============================
+L36 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L36 log INFO: nebio fast GPIO: off (libgpiod)
+L36 log INFO: nebio gates: polled, hold-off 5.0 ms
+L36 log INFO: Found Previously saved settings
+L36 log INFO: speed: hybrid
+L36 log INFO: pitch: hybrid
+L36 log WARNING: small: JACK's period (32) is not a multiple of Pd's block (64): -audiobuf 3
+L36 log INFO: Starting pd -nogui -audiobuf 3 W/pd/small.pd
+L36 log INFO: small listening after 0.00 s
+L36 log INFO: Stopping loading LED animation
+L37 [s:puredata,s:small,s:small,s:pd,n:1]
+L38 call led_progress(n:-1,n:0)
+L38 call encoder_set_click(n:1,n:0)
+L38 call encoder_set_click(n:0,n:0)
+L38 call osc_send_float(s:/pd/save,n:1)
+L38 call osc_close()
+L38 call led_animation(s:loading,s:rainbow)
+L38 call set_input_rates(n:1200,n:400,n:400)
+L38 call input_scan_hz()
+L38 call input_digital_hz()
+L38 call input_adc_hz()
+L38 call set_gate_holdoff_us(n:5000)
+L38 call set_gate_interrupts(n:0)
+L38 call gate_interrupts()
+L38 call encoder_set_click(n:1,n:0)
+L38 call encoder_set_click(n:0,n:0)
+L38 call led_clear_sc()
+L38 call engine_set(n:2,s:/pd)
+L38 call osc_open(n:3000)
+L38 call osc_send_float(s:/pd/save,n:1)
+L38 call sc_start_listener()
+L38 call encoder_set_click(n:1,n:1)
+L38 call encoder_set_click(n:0,n:1)
+L38 call led_animation_stop()
+L38 call osc_send_float(s:/speed,n:0.625)
+L38 call osc_send_float(s:/pitch,n:0.6)
+L38 call osc_send_float(s:/start,n:0)
+L38 call osc_send_float(s:/size,n:0)
+L38 call osc_send_float(s:/blend,n:0)
+L38 call osc_send_float(s:/density,n:0)
+L38 call osc_send_float(s:/overlap,n:0)
+L38 call osc_send_float(s:/window,n:0)
+L38 call osc_send_float(s:/reset,n:0)
+L38 call osc_send_float(s:/freeze,n:0)
+L38 call osc_send_float(s:/record,n:0)
+L38 call osc_send_float(s:/file,n:0)
+L38 call osc_send_float(s:/source,n:0)
+L38 call osc_send_float(s:/filestate,n:0)
+L38 call osc_send_float(s:/sourcegate,n:0)
+L38 call osc_send_float(s:/speed_alt,n:0)
+L38 call osc_send_float(s:/pitch_alt,n:0)
+L38 call osc_send_float(s:/start_alt,n:0)
+L38 call osc_send_float(s:/size_alt,n:0)
+L38 call osc_send_float(s:/blend_alt,n:0)
+L38 call osc_send_float(s:/density_alt,n:0)
+L38 call osc_send_float(s:/overlap_alt,n:0)
+L38 call osc_send_float(s:/window_alt,n:0)
+L38 call osc_send_float(s:/reset_alt,n:0)
+L38 call osc_send_float(s:/freeze_alt,n:0)
+L38 call osc_send_float(s:/source_alt,n:0)
+L38 call osc_send_float(s:/record_alt,n:0)
+L38 call osc_send_float(s:/file_alt,n:0)
+L38 call osc_send_float(s:/speed,n:1)
+L38 call osc_send_float(s:/pitch,n:1.3)
+L38 call osc_send_float(s:/start,n:1)
+L38 call osc_send_float(s:/size,n:0.5514)
+L38 call osc_send_float(s:/blend,n:0.5514)
+L38 call osc_send_float(s:/density,n:0.5514)
+L38 call osc_send_float(s:/overlap,n:0.5514)
+L38 call osc_send_float(s:/window,n:0.5514)
+L40 host stopProcess
+L40 host writeSystemFile(W/bootinstr.txt) bank,puredata|instr,buffered|
+L40 host reloadKeeping(puredata,buffered)
+L40 host kernelSwitch(buffered)
+L40 host writeSystemFile(W/bootinstr.txt) bank,puredata|instr,buffered|jack,32-3-48000|
+L40 host quitScsynth
+L40 host startJack(32-3-48000)
+L40 host handlerCreated
+L40 host startProcess(pd -nogui -audiobuf 10 W/pd/buffered.pd)
+L40 log INFO: Stopping small
+L40 log INFO: Reloading buffered from puredata
+L40 log INFO: Starting loading LED animation
+L40 log INFO: Audio Directory Detected - Checking Capacity
+L40 log INFO: Total Size: 0 MB
+L40 log INFO: Printing List of Loaded Files
+L40 log INFO: =============================
+L40 log INFO: =============================
+L40 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L40 log INFO: nebio fast GPIO: off (libgpiod)
+L40 log INFO: nebio gates: polled, hold-off 5.0 ms
+L40 log INFO: Found Previously saved settings
+L40 log INFO: speed: hybrid
+L40 log INFO: pitch: hybrid
+L40 log INFO: Starting pd -nogui -audiobuf 10 W/pd/buffered.pd
+L40 log INFO: buffered listening after 0.00 s
+L40 log INFO: Stopping loading LED animation
+L41 [s:puredata,s:buffered,s:buffered,s:pd,n:1]
+L42 call led_progress(n:-1,n:0)
+L42 call encoder_set_click(n:1,n:0)
+L42 call encoder_set_click(n:0,n:0)
+L42 call osc_send_float(s:/pd/save,n:1)
+L42 call osc_close()
+L42 call led_animation(s:loading,s:rainbow)
+L42 call set_input_rates(n:1200,n:400,n:400)
+L42 call input_scan_hz()
+L42 call input_digital_hz()
+L42 call input_adc_hz()
+L42 call set_gate_holdoff_us(n:5000)
+L42 call set_gate_interrupts(n:0)
+L42 call gate_interrupts()
+L42 call encoder_set_click(n:1,n:0)
+L42 call encoder_set_click(n:0,n:0)
+L42 call led_clear_sc()
+L42 call engine_set(n:2,s:/pd)
+L42 call osc_open(n:3000)
+L42 call osc_send_float(s:/pd/save,n:1)
+L42 call sc_start_listener()
+L42 call encoder_set_click(n:1,n:1)
+L42 call encoder_set_click(n:0,n:1)
+L42 call led_animation_stop()
+L42 call osc_send_float(s:/speed,n:0.625)
+L42 call osc_send_float(s:/pitch,n:0.6)
+L42 call osc_send_float(s:/start,n:0)
+L42 call osc_send_float(s:/size,n:0)
+L42 call osc_send_float(s:/blend,n:0)
+L42 call osc_send_float(s:/density,n:0)
+L42 call osc_send_float(s:/overlap,n:0)
+L42 call osc_send_float(s:/window,n:0)
+L42 call osc_send_float(s:/reset,n:0)
+L42 call osc_send_float(s:/freeze,n:0)
+L42 call osc_send_float(s:/record,n:0)
+L42 call osc_send_float(s:/file,n:0)
+L42 call osc_send_float(s:/source,n:0)
+L42 call osc_send_float(s:/filestate,n:0)
+L42 call osc_send_float(s:/sourcegate,n:0)
+L42 call osc_send_float(s:/speed_alt,n:0)
+L42 call osc_send_float(s:/pitch_alt,n:0)
+L42 call osc_send_float(s:/start_alt,n:0)
+L42 call osc_send_float(s:/size_alt,n:0)
+L42 call osc_send_float(s:/blend_alt,n:0)
+L42 call osc_send_float(s:/density_alt,n:0)
+L42 call osc_send_float(s:/overlap_alt,n:0)
+L42 call osc_send_float(s:/window_alt,n:0)
+L42 call osc_send_float(s:/reset_alt,n:0)
+L42 call osc_send_float(s:/freeze_alt,n:0)
+L42 call osc_send_float(s:/source_alt,n:0)
+L42 call osc_send_float(s:/record_alt,n:0)
+L42 call osc_send_float(s:/file_alt,n:0)
+L42 call osc_send_float(s:/speed,n:1)
+L42 call osc_send_float(s:/pitch,n:1.3)
+L42 call osc_send_float(s:/start,n:1)
+L42 call osc_send_float(s:/size,n:0.5514)
+L42 call osc_send_float(s:/blend,n:0.5514)
+L42 call osc_send_float(s:/density,n:0.5514)
+L42 call osc_send_float(s:/overlap,n:0.5514)
+L42 call osc_send_float(s:/window,n:0.5514)
+L44 host stopProcess
+L44 host writeSystemFile(W/bootinstr.txt) bank,puredata|instr,toosmall|
+L44 host reloadKeeping(puredata,toosmall)
+L44 host kernelSwitch(toosmall)
+L44 host writeSystemFile(W/bootinstr.txt) bank,puredata|instr,toosmall|jack,128-3-48000|
+L44 host quitScsynth
+L44 host startJack(128-3-48000)
+L44 host handlerCreated
+L44 host startProcess(pd -nogui -audiobuf 4 W/pd/toosmall.pd)
+L44 log INFO: Stopping buffered
+L44 log INFO: Reloading toosmall from puredata
+L44 log INFO: Starting loading LED animation
+L44 log INFO: Audio Directory Detected - Checking Capacity
+L44 log INFO: Total Size: 0 MB
+L44 log INFO: Printing List of Loaded Files
+L44 log INFO: =============================
+L44 log INFO: =============================
+L44 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L44 log INFO: nebio fast GPIO: off (libgpiod)
+L44 log INFO: nebio gates: polled, hold-off 5.0 ms
+L44 log INFO: Found Previously saved settings
+L44 log INFO: speed: hybrid
+L44 log INFO: pitch: hybrid
+L44 log WARNING: toosmall: -audiobuf 1 is too small for JACK's period (128): -audiobuf 4
+L44 log INFO: Starting pd -nogui -audiobuf 4 W/pd/toosmall.pd
+L44 log INFO: toosmall listening after 0.00 s
+L44 log INFO: Stopping loading LED animation
+L45 [s:puredata,s:toosmall,s:toosmall,s:pd,n:1]
+L46 call led_progress(n:-1,n:0)
+L46 call encoder_set_click(n:1,n:0)
+L46 call encoder_set_click(n:0,n:0)
+L46 call osc_send_float(s:/pd/save,n:1)
+L46 call osc_close()
+L46 call led_animation(s:loading,s:rainbow)
+L46 call set_input_rates(n:1200,n:400,n:400)
+L46 call input_scan_hz()
+L46 call input_digital_hz()
+L46 call input_adc_hz()
+L46 call set_gate_holdoff_us(n:5000)
+L46 call set_gate_interrupts(n:0)
+L46 call gate_interrupts()
+L46 call encoder_set_click(n:1,n:0)
+L46 call encoder_set_click(n:0,n:0)
+L46 call led_clear_sc()
+L46 call engine_set(n:2,s:/pd)
+L46 call osc_open(n:3000)
+L46 call osc_send_float(s:/pd/save,n:1)
+L46 call sc_start_listener()
+L46 call encoder_set_click(n:1,n:1)
+L46 call encoder_set_click(n:0,n:1)
+L46 call led_animation_stop()
+L46 call osc_send_float(s:/speed,n:0.625)
+L46 call osc_send_float(s:/pitch,n:0.6)
+L46 call osc_send_float(s:/start,n:0)
+L46 call osc_send_float(s:/size,n:0)
+L46 call osc_send_float(s:/blend,n:0)
+L46 call osc_send_float(s:/density,n:0)
+L46 call osc_send_float(s:/overlap,n:0)
+L46 call osc_send_float(s:/window,n:0)
+L46 call osc_send_float(s:/reset,n:0)
+L46 call osc_send_float(s:/freeze,n:0)
+L46 call osc_send_float(s:/record,n:0)
+L46 call osc_send_float(s:/file,n:0)
+L46 call osc_send_float(s:/source,n:0)
+L46 call osc_send_float(s:/filestate,n:0)
+L46 call osc_send_float(s:/sourcegate,n:0)
+L46 call osc_send_float(s:/speed_alt,n:0)
+L46 call osc_send_float(s:/pitch_alt,n:0)
+L46 call osc_send_float(s:/start_alt,n:0)
+L46 call osc_send_float(s:/size_alt,n:0)
+L46 call osc_send_float(s:/blend_alt,n:0)
+L46 call osc_send_float(s:/density_alt,n:0)
+L46 call osc_send_float(s:/overlap_alt,n:0)
+L46 call osc_send_float(s:/window_alt,n:0)
+L46 call osc_send_float(s:/reset_alt,n:0)
+L46 call osc_send_float(s:/freeze_alt,n:0)
+L46 call osc_send_float(s:/source_alt,n:0)
+L46 call osc_send_float(s:/record_alt,n:0)
+L46 call osc_send_float(s:/file_alt,n:0)
+L46 call osc_send_float(s:/speed,n:1)
+L46 call osc_send_float(s:/pitch,n:1.3)
+L46 call osc_send_float(s:/start,n:1)
+L46 call osc_send_float(s:/size,n:0.5514)
+L46 call osc_send_float(s:/blend,n:0.5514)
+L46 call osc_send_float(s:/density,n:0.5514)
+L46 call osc_send_float(s:/overlap,n:0.5514)
+L46 call osc_send_float(s:/window,n:0.5514)
+L48 host stopProcess
+L48 host writeSystemFile(W/bootinstr.txt) bank,puredata|instr,bad|
+L48 host reloadKeeping(puredata,bad)
+L48 host kernelSwitch(bad)
+L48 host writeSystemFile(W/bootinstr.txt) bank,puredata|instr,bad|jack,64-3-48000|
+L48 host quitScsynth
+L48 host startJack(64-3-48000)
+L48 host handlerCreated
+L48 host startProcess(pd -nogui -callback W/pd/bad.pd)
+L48 log INFO: Stopping toosmall
+L48 log INFO: Reloading bad from puredata
+L48 log INFO: Starting loading LED animation
+L48 log INFO: Audio Directory Detected - Checking Capacity
+L48 log INFO: Total Size: 0 MB
+L48 log INFO: Printing List of Loaded Files
+L48 log INFO: =============================
+L48 log INFO: =============================
+L48 log INFO: nebio input rates (scan, digital, adc): (0, 0, 0)
+L48 log INFO: nebio fast GPIO: off (libgpiod)
+L48 log INFO: nebio gates: polled, hold-off 5.0 ms
+L48 log INFO: Found Previously saved settings
+L48 log INFO: speed: hybrid
+L48 log INFO: pitch: hybrid
+L48 log WARNING: bad: -audiobuf 'lots': milliseconds, 0..1000, using none
+L48 log INFO: Starting pd -nogui -callback W/pd/bad.pd
+L48 log INFO: bad listening after 0.00 s
+L48 log INFO: Stopping loading LED animation
+L49 [s:puredata,s:bad,s:bad,s:pd,n:1]
+L50 call led_progress(n:-1,n:0)
+L50 call encoder_set_click(n:1,n:0)
+L50 call encoder_set_click(n:0,n:0)
+L50 call osc_send_float(s:/pd/save,n:1)
+L50 call osc_close()
+L50 call led_animation(s:loading,s:rainbow)
+L50 call set_input_rates(n:1200,n:400,n:400)
+L50 call input_scan_hz()
+L50 call input_digital_hz()
+L50 call input_adc_hz()
+L50 call set_gate_holdoff_us(n:5000)
+L50 call set_gate_interrupts(n:0)
+L50 call gate_interrupts()
+L50 call encoder_set_click(n:1,n:0)
+L50 call encoder_set_click(n:0,n:0)
+L50 call led_clear_sc()
+L50 call engine_set(n:2,s:/pd)
+L50 call osc_open(n:3000)
+L50 call osc_send_float(s:/pd/save,n:1)
+L50 call sc_start_listener()
+L50 call encoder_set_click(n:1,n:1)
+L50 call encoder_set_click(n:0,n:1)
+L50 call led_animation_stop()
+L50 call osc_send_float(s:/speed,n:0.625)
+L50 call osc_send_float(s:/pitch,n:0.6)
+L50 call osc_send_float(s:/start,n:0)
+L50 call osc_send_float(s:/size,n:0)
+L50 call osc_send_float(s:/blend,n:0)
+L50 call osc_send_float(s:/density,n:0)
+L50 call osc_send_float(s:/overlap,n:0)
+L50 call osc_send_float(s:/window,n:0)
+L50 call osc_send_float(s:/reset,n:0)
+L50 call osc_send_float(s:/freeze,n:0)
+L50 call osc_send_float(s:/record,n:0)
+L50 call osc_send_float(s:/file,n:0)
+L50 call osc_send_float(s:/source,n:0)
+L50 call osc_send_float(s:/filestate,n:0)
+L50 call osc_send_float(s:/sourcegate,n:0)
+L50 call osc_send_float(s:/speed_alt,n:0)
+L50 call osc_send_float(s:/pitch_alt,n:0)
+L50 call osc_send_float(s:/start_alt,n:0)
+L50 call osc_send_float(s:/size_alt,n:0)
+L50 call osc_send_float(s:/blend_alt,n:0)
+L50 call osc_send_float(s:/density_alt,n:0)
+L50 call osc_send_float(s:/overlap_alt,n:0)
+L50 call osc_send_float(s:/window_alt,n:0)
+L50 call osc_send_float(s:/reset_alt,n:0)
+L50 call osc_send_float(s:/freeze_alt,n:0)
+L50 call osc_send_float(s:/source_alt,n:0)
+L50 call osc_send_float(s:/record_alt,n:0)
+L50 call osc_send_float(s:/file_alt,n:0)
+L50 call osc_send_float(s:/speed,n:1)
+L50 call osc_send_float(s:/pitch,n:1.3)
+L50 call osc_send_float(s:/start,n:1)
+L50 call osc_send_float(s:/size,n:0.5514)
+L50 call osc_send_float(s:/blend,n:0.5514)
+L50 call osc_send_float(s:/density,n:0.5514)
+L50 call osc_send_float(s:/overlap,n:0.5514)
+L50 call osc_send_float(s:/window,n:0.5514)
+L50 host stopProcess
+L50 log INFO: Stopping bad

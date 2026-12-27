@@ -120,6 +120,8 @@ public:
     // One of kScBlockSizes, kScBuffers.
     std::optional<int> ScBlockSize(std::string *aError = nullptr) const;
     std::optional<int> ScBuffer(std::string *aError = nullptr) const;
+    // A Pd instrument's own buffer (-audiobuf, ms as Pd's flag); 0: none.
+    std::optional<int> PdAudioBuf(std::string *aError = nullptr) const;  // 0..1000
     // The program a programs instrument runs, in the programs folder unless
     // absolute; nullopt: no run line.
     std::optional<std::string> Run() const;

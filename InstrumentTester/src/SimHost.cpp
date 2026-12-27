@@ -69,7 +69,8 @@ bool SimHost::StartCsound(const std::vector<std::string> &options, const std::st
     return mCsound.Start(options, orc, sco);
 }
 
-std::vector<std::string> SimHost::PdCommand(const std::string &patch) {
+// Pd on the desktop's own audio, not JACK: its -audiobuf/-callback do not apply.
+std::vector<std::string> SimHost::PdCommand(const std::string &patch, int) {
     return {mPaths.pd.getFullPathName().toStdString(), "-nogui", "-noprefs", "-stderr",
             neb::pdconvert::ForNebulae(patch)};
 }

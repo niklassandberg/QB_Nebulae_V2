@@ -1,0 +1,50 @@
+# A Pd instrument's -audiobuf (its own buffer, ms): without it Pd computes in
+# JACK's callback (-callback), which is silent at a JACK period that is not a
+# multiple of Pd's block (64), so there Nebulae gives it the smallest buffer
+# that holds a period and a block; one too small is raised; a bad one: none.
+file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23
+mkdir instr
+mkdir sc
+mkdir pd
+mkdir prog
+mkdir fw
+mkdir fw/Code
+mkdir fw/Code/instr
+file.write fw/Code/instr/a_granularlooper.instr nebconfigbegin|ksmps,128|nebconfigend|instr 1|endin
+file.write pd/plain.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_text\_20\_40\_nebconfig\_blocksize\_\,\_64;
+file.write pd/small.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_text\_20\_40\_nebconfig\_blocksize\_\,\_32;
+file.write pd/buffered.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_text\_20\_40\_nebconfig\_blocksize\_\,\_32;|#X\_text\_20\_60\_nebconfig\_-audiobuf\_\,\_10;
+file.write pd/toosmall.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_text\_20\_40\_nebconfig\_blocksize\_\,\_128;|#X\_text\_20\_60\_nebconfig\_-audiobuf\_\,\_1;
+file.write pd/bad.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_text\_20\_40\_nebconfig\_blocksize\_\,\_64;|#X\_text\_20\_60\_nebconfig\_-audiobuf\_\,\_lots;
+calib speed,0.0|pitch,0.0|start,0.0|size,0.0|blend,0.0|density,0.0|overlap,0.0|window,0.0
+# The buttons and encoder clicks released; Pd listens on its port (3000).
+gpio 22 1
+gpio 26 1
+gpio 25 1
+gpio 4 1
+gpio 24 1
+gpio 23 1
+file.write proc_udp \_sl\_local_address\_rem_address|\_0:\_0100007F:0BB8\_00000000:0000
+logs 1
+neb.new
+neb.q
+# JACK 64, no -audiobuf: -callback, as before
+neb.load puredata plain
+neb.q
+calls
+# JACK 32, no -audiobuf: the smallest buffer, 3 ms (128 frames at 48 kHz)
+neb.load puredata small
+neb.q
+calls
+# JACK 32, -audiobuf 10: as it is
+neb.load puredata buffered
+neb.q
+calls
+# JACK 128, -audiobuf 1 (48 frames): raised to hold a period and a block
+neb.load puredata toosmall
+neb.q
+calls
+# Not a number: none, -callback at JACK 64
+neb.load puredata bad
+neb.q
+calls

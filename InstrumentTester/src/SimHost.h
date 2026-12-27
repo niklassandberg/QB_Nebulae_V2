@@ -45,7 +45,7 @@ public:
     bool CsoundPlaying() override { return mCsound.Performing(); }
     void StopCsound() override { mCsound.Stop(); }
 
-    std::vector<std::string> PdCommand(const std::string &patch) override;
+    std::vector<std::string> PdCommand(const std::string &patch, int audioBufMs) override;
     bool StartProcess(const std::vector<std::string> &command) override;
     bool ProcessRunning() override { return mEngine.isRunning(); }
     void StopProcess() override { mEngine.kill(); }

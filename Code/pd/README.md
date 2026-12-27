@@ -39,6 +39,23 @@ so a patch without a block works unchanged. A control with one goes only to
 its paths. `/pd/save 1` comes at a mode change and before a restart; it
 and `/pd/enc/...` cannot be a route (the patch is not started).
 
+## Pd's own buffer (-audiobuf)
+
+```
+nebconfig blocksize, 32
+nebconfig -audiobuf, 10
+```
+
+Without `-audiobuf`, Pd computes in JACK's callback (`pd -callback`): every
+block must be done within one JACK period. That works only when `blocksize`
+is a multiple of Pd's block (64); at 32 Pd would be silent, so there Nebulae
+gives it the smallest own buffer (3 ms at 48 kHz, 128 frames), with a
+warning. With `-audiobuf <ms>` (Pd's own flag, 0..1000), JACK's callback
+only fills and empties Pd's ring buffer and wakes Pd, which computes a block
+when one fits: still in step with JACK, but with room for a heavy block, at
+the cost of that much latency. One too small for a JACK period and a block is
+raised, with a warning.
+
 ## Older patches
 
 Patches written for the old link, a TCP `[netreceive 3000]`, keep working:

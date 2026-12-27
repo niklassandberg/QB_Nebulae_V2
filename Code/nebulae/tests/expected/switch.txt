@@ -512,7 +512,7 @@ L60 host writeSystemFile(W/bootinstr.txt) bank,puredata|instr,p|jack,512-3-48000
 L60 host quitScsynth
 L60 host startJack(512-3-48000)
 L60 host handlerCreated
-L60 host startProcess(pd -nogui W/pd/p.pd)
+L60 host startProcess(pd -nogui -callback W/pd/p.pd)
 L60 log INFO: Reloading p from puredata
 L60 log INFO: Starting loading LED animation
 L60 log INFO: Audio Directory Detected - Checking Capacity
@@ -526,7 +526,7 @@ L60 log INFO: nebio gates: polled, hold-off 5.0 ms
 L60 log INFO: Found Previously saved settings
 L60 log INFO: speed: hybrid
 L60 log INFO: pitch: hybrid
-L60 log INFO: Starting pd -nogui W/pd/p.pd
+L60 log INFO: Starting pd -nogui -callback W/pd/p.pd
 L60 log INFO: p listening after 0.00 s
 L60 log INFO: Stopping loading LED animation
 L61 [s:puredata,s:p,s:p,s:pd,n:1]

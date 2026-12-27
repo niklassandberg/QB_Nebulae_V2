@@ -94,8 +94,12 @@ void PiHost::SetRealtime() {
         NLOG(mLog, ERROR, "Csound thread: no real-time priority: %s", std::strerror(err));
 }
 
-std::vector<std::string> PiHost::PdCommand(const std::string &aPatch) {
-    std::vector<std::string> cmd = {"pd", "-jack", "-rt", "-callback", "-nogui"};
+std::vector<std::string> PiHost::PdCommand(const std::string &aPatch, int aAudioBufMs) {
+    std::vector<std::string> cmd = {"pd", "-jack", "-rt", "-nogui"};
+    if (aAudioBufMs > 0)
+        cmd.insert(cmd.end(), {"-audiobuf", std::to_string(aAudioBufMs)});
+    else
+        cmd.push_back("-callback");
     for (const char *lib : {"else", "cyclone"}) {
         std::string libDir = std::string("/usr/lib/pd/extra/") + lib;
         std::error_code ec;

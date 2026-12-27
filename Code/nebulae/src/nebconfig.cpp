@@ -432,6 +432,15 @@ std::optional<int> NebConfig::ScBlockSize(std::string *aError) const {
 
 std::optional<int> NebConfig::ScBuffer(std::string *aError) const { return Choice("-Z", kScBuffers, 0, aError); }
 
+std::optional<int> NebConfig::PdAudioBuf(std::string *aError) const {
+    auto v = Value("-audiobuf");
+    if (!v) return 0;
+    long long ms = ParseInt(*v).value_or(-1);
+    if (!(0 <= ms && ms <= 1000))
+        return Invalid<int>(aError, "-audiobuf " + Quoted(*v) + ": milliseconds, 0..1000");
+    return static_cast<int>(ms);
+}
+
 std::optional<int> NebConfig::SampleRate(std::string *aError) const {
     auto v = Value("-r");
     if (!v) return kDefaultSampleRate;

@@ -273,7 +273,10 @@ public:
     Csound *GetCsound() override { return &mCs; }
     bool CsoundPlaying() override { return mPlaying; }
     void StopCsound() override { mEmit("host stopCsound"); }
-    std::vector<std::string> PdCommand(const std::string &aPatch) override { return {"pd", "-nogui", aPatch}; }
+    std::vector<std::string> PdCommand(const std::string &aPatch, int aAudioBufMs) override {
+        if (aAudioBufMs > 0) return {"pd", "-nogui", "-audiobuf", std::to_string(aAudioBufMs), aPatch};
+        return {"pd", "-nogui", "-callback", aPatch};
+    }
     bool StartProcess(const std::vector<std::string> &aCommand) override {
         mEmit("host startProcess(" + Words(aCommand) + ")");
         mProcRunning = mProcAlive;
