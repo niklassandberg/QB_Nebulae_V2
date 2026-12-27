@@ -113,7 +113,10 @@ private:
     bool RunEngine();
     void TakeReloadRequest();  // a new instrument chosen in the instr selector
     void Cleanup();
-    void WriteBootInstr(std::optional<JackSettings> aJack = std::nullopt);
+    void WriteBootInstr(std::optional<JackSettings> aJack = std::nullopt,
+                        std::optional<ScServerOptions> aSc = std::nullopt);
+    // -z and -Z, checked against JACK's period.
+    ScServerOptions ScOptionsFor(const std::string &aInstr, const NebConfig &aConfig, int aPeriod);
     // Removes bootinstr.txt's jack line (startup.sh's early jackd).
     void DropBootJack();
     JackSettings JackSettingsFor(const std::string &aInstr, const NebConfig &aConfig);

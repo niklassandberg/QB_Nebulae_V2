@@ -21,7 +21,7 @@ Code/engine_packages/                       Resources/engine_build/
 | Package | Source | Why our own |
 |---|---|---|
 | csound 6.18.1-10.1 | Arch Linux ARM recipe, 2 fixes | ALARM builds it without optimisation (3x slower) and 6.18 ignores `-B`; see `csound/README.md` |
-| supercollider-headless 3.14.1-1 | own recipe | headless, JACK, libscsynth (not in the repositories) |
+| supercollider-headless 3.14.1-2 | own recipe, 1 patch | headless, JACK, libscsynth (not in the repositories); scsynth's own buffer on JACK (`-Z`), see `supercollider/README.md` |
 | pd 0.57.0-1 | Arch Linux ARM package | none: it is built with optimisation (checked: plain configure/make with makepkg's `-O2`; ALARM uses Arch's recipe unchanged). Kept here so every Nebulae gets this version |
 | sc3-plugins, sc-guttersynth, sc-xplaybuf, sc-superbufrd | upstream, pinned tag/commit | not packaged for aarch64; were built by hand (old `build_sc.sh`) |
 | pd-cyclone 0.9.4, pd-else 1.0-rc14 | upstream, pinned tag | not packaged; were built by hand (old `build_pd_libs.sh`) |

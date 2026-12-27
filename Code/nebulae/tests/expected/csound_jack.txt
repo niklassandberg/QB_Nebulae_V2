@@ -52,7 +52,7 @@ L40 host stopCsound
 L40 host writeSystemFile(W/bootinstr.txt) bank,supercollider|instr,s1|
 L40 host reloadKeeping(supercollider,s1)
 L40 host kernelSwitch(s1)
-L40 host writeSystemFile(W/bootinstr.txt) bank,supercollider|instr,s1|jack,64-3-48000|
+L40 host writeSystemFile(W/bootinstr.txt) bank,supercollider|instr,s1|jack,64-3-48000|sc,64-0|
 L40 host startJack(64-3-48000)
 L40 host handlerCreated
 L40 host startSclang

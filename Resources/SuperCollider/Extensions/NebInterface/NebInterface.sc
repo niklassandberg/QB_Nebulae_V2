@@ -88,6 +88,7 @@ NebInterface {
 				this.prSaveState; // the old patch's values, before its clocks are cleared
 				currentPatch = PathName(file).fileNameWithoutExtension;
 				routes = (msg[2] ? "").asString;
+				if(s.serverRunning.not) { NebInterface.setServerOptions(s) };
 				file.load;
 			};
         }, '/sclang/loadScFile');
@@ -116,6 +117,22 @@ NebInterface {
 
 		^patch
     }
+
+	// The instrument's -z and -Z for the next boot: Nebulae writes them to
+	// bootinstr.txt ("sc,<-z>-<-Z>") before it loads the patch. -Z 0: nil, the
+	// JACK driver without its own buffer. No line: the options stay.
+	*setServerOptions { |server|
+		var path = "/home/alarm/QB_Nebulae_V2/Code/config/bootinstr.txt";
+		var line = if(File.exists(path)) {
+			File.readAllString(path).split($\n).detect { |l| l.beginsWith("sc,") }
+		};
+		var parts, buffer;
+		if(line.isNil) { ^this };
+		parts = line.drop(3).split($-);
+		buffer = (parts[1] ? "0").asInteger;
+		server.options.blockSize = parts[0].asInteger;
+		server.options.hardwareBufferSize = if(buffer > 0) { buffer } { nil };
+	}
 
 	*onBusChange { |name, action|
 		busCallbacks[name] = action;

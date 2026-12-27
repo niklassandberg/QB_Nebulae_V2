@@ -258,12 +258,13 @@ void Nebulae::Stop() {
     mCHandle.reset();
 }
 
-// The jack line lets startup.sh start jackd (and sclang scsynth) early.
-void Nebulae::WriteBootInstr(std::optional<JackSettings> aJack) {
+// The jack and sc lines let startup.sh start jackd and startup.scd scsynth early.
+void Nebulae::WriteBootInstr(std::optional<JackSettings> aJack, std::optional<ScServerOptions> aSc) {
     std::string text = "bank," + mNewBank + "\n" + "instr," + mNewInstr + "\n";
     if (aJack)
         text += "jack," + std::to_string(std::get<0>(*aJack)) + "-" + std::to_string(std::get<1>(*aJack)) +
                 "-" + std::to_string(std::get<2>(*aJack)) + "\n";
+    if (aSc) text += "sc," + std::to_string(aSc->blockSize) + "-" + std::to_string(aSc->buffer) + "\n";
     if (textfile::Read(mInstrCfg) == text) return;
     std::string error;
     if (!mHost.WriteSystemFile(mInstrCfg, text, error))
@@ -308,6 +309,37 @@ JackSettings Nebulae::JackSettingsFor(const std::string &aInstr, const NebConfig
              list.c_str(), rate);
     }
     return {period, periods, rate};
+}
+
+// scsynth's driver needs -Z a multiple of JACK's period and of -z, and
+// without -Z a block (-z) at most JACK's period: else it would be silent.
+ScServerOptions Nebulae::ScOptionsFor(const std::string &aInstr, const NebConfig &aConfig, int aPeriod) {
+    ScServerOptions out;
+    std::string error;
+    if (auto z = aConfig.ScBlockSize(&error))
+        out.blockSize = *z;
+    else
+        NLOG(mLog, WARNING, "%s: %s, using %d", aInstr.c_str(), error.c_str(), out.blockSize);
+    if (auto buffer = aConfig.ScBuffer(&error))
+        out.buffer = *buffer;
+    else
+        NLOG(mLog, WARNING, "%s: %s, using none", aInstr.c_str(), error.c_str());
+    if (out.buffer > aPeriod && (out.buffer % aPeriod || out.buffer % out.blockSize)) {
+        NLOG(mLog, WARNING, "%s: -Z %d is not a multiple of JACK's period (%d) and -z (%d): no own buffer",
+             aInstr.c_str(), out.buffer, aPeriod, out.blockSize);
+        out.buffer = 0;
+    }
+    if (out.buffer > 0 && out.buffer <= aPeriod) {
+        NLOG(mLog, WARNING, "%s: -Z %d is not larger than JACK's period (%d): no own buffer", aInstr.c_str(),
+             out.buffer, aPeriod);
+        out.buffer = 0;
+    }
+    if (out.buffer == 0 && out.blockSize > aPeriod) {
+        NLOG(mLog, WARNING, "%s: -z %d is larger than JACK's period (%d) without -Z: -z %d", aInstr.c_str(),
+             out.blockSize, aPeriod, aPeriod);
+        out.blockSize = aPeriod;
+    }
+    return out;
 }
 
 void Nebulae::LeaveJack() {
@@ -368,20 +400,27 @@ void Nebulae::StartEngine(const std::string &aBank, const std::string &aName) {
     else
         NLOG(mLog, WARNING, "No nebconfig from %s: %s", aName.c_str(), error.c_str());
 
-    // sclang and its scsynth stay from one patch to the next, unless
-    // the JACK settings change.
+    // sclang and its scsynth stay from one patch to the next, unless the
+    // JACK settings or the server's (-z, -Z) change.
     bool reuse = aBank == "supercollider" && ScHandler();
     mHost.SwitchKernel(aName, config);
     JackSettings jack = JackSettingsFor(aName, config);
+    std::optional<ScServerOptions> sc;
+    if (aBank == "supercollider") sc = ScOptionsFor(aName, config, std::get<0>(jack));
     auto running = mHost.RunningJack();
     if (reuse && running && *running != jack) {
         NLOG(mLog, INFO, "%s wants %s: restarting scsynth", aName.c_str(), JackUnit(jack).c_str());
         CloseEngine();
         reuse = false;
+    } else if (reuse && static_cast<SCControlHandler &>(*mCHandle).mServerOptions != *sc) {
+        NLOG(mLog, INFO, "%s wants -z %d -Z %d: restarting scsynth", aName.c_str(), sc->blockSize, sc->buffer);
+        CloseEngine();
+        mHost.QuitScsynth();
+        reuse = false;
     }
     // After close_engine(), which logs the instrument it stops.
     mCurrentInstr = aName;
-    WriteBootInstr(jack);
+    WriteBootInstr(jack, sc);
     if (aBank != "supercollider") mHost.QuitScsynth();
     mHost.StartJack(jack);
     mHost.WaitForJackToStart();
@@ -409,6 +448,7 @@ void Nebulae::StartEngine(const std::string &aBank, const std::string &aName) {
         mHost.HandlerCreated(*mCHandle);
     }
     auto &enc = static_cast<EncoderControlHandler &>(*mCHandle);
+    if (sc) static_cast<SCControlHandler &>(enc).mServerOptions = *sc;
     enc.SetConfig(config, PagesPath(aBank, aName));
     enc.EnterNormalMode();
     if (!enc.mRefused.empty())

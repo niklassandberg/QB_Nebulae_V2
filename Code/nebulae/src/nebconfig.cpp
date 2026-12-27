@@ -397,6 +397,8 @@ std::optional<int> NebConfig::OscPort(int aDef, std::string *aError) const {
 const std::vector<std::string> kKernels = {"rt", "normal", "any"};
 const std::vector<int> kBlockSizes = {32, 64, 128, 256, 512, 1024};
 const std::vector<int> kNperiods = {2, 3, 4};
+const std::vector<int> kScBlockSizes = {16, 32, 64, 128, 256, 512, 1024};
+const std::vector<int> kScBuffers = {0, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384};
 
 std::string NebConfig::Kernel() const {
     auto v = Value("kernel");
@@ -423,6 +425,12 @@ std::optional<int> NebConfig::BlockSize(std::string *aError) const {
 std::optional<int> NebConfig::NPeriods(std::string *aError) const {
     return Choice("-n", kNperiods, kDefaultNperiods, aError);
 }
+
+std::optional<int> NebConfig::ScBlockSize(std::string *aError) const {
+    return Choice("-z", kScBlockSizes, kDefaultScBlockSize, aError);
+}
+
+std::optional<int> NebConfig::ScBuffer(std::string *aError) const { return Choice("-Z", kScBuffers, 0, aError); }
 
 std::optional<int> NebConfig::SampleRate(std::string *aError) const {
     auto v = Value("-r");

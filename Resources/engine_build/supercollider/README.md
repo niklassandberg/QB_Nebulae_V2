@@ -1,0 +1,84 @@
+# SuperCollider (supercollider-headless)
+
+SuperCollider 3.14.1 from its git tag, headless (no IDE, no Qt), JACK,
+libscsynth on. See `PKGBUILD`; plugins in `plugins/`.
+
+## Own buffer on JACK (`jack-own-buffer.patch`)
+
+Without it, scsynth computes inside JACK's callback: its block size (`-z`)
+can be at most JACK's period, and every block, an FFT frame included, must be
+done within one JACK period. With JACK at a low period (64) a heavy
+instrument then drops out.
+
+The patch gives scsynth a buffer of its own, as Pd's "delay" and Csound's
+`-b`: **`-Z <frames>`** (sclang: `s.options.hardwareBufferSize`), which the
+JACK driver ignored before.
+
+- `-Z` larger than JACK's period: JACK's callback only copies samples into and
+  out of rings. Every `-Z` frames a thread of scsynth's own (real-time, one
+  priority below JACK's) computes all `-Z` frames at once, in blocks of `-z`,
+  which may now be larger than JACK's period.
+- The thread has `-Z` frames of time per chunk, so a spike (all FFTs in one
+  block) is absorbed as long as the average fits.
+- Latency: `2 × -Z` frames more from input to output (2048 frames = 42.7 ms
+  at 48 kHz for `-Z 1024`). Timed OSC bundles still sound at their time: the
+  driver moves its OSC clock by the buffer. JACK is told the extra latency
+  (port latency), so other clients can align to it.
+- `-Z` must be a multiple of JACK's period and of `-z` (both are powers of
+  two, as scsynth rounds `-Z` up to one). Otherwise, or with `-Z` at most
+  JACK's period, or no `-Z`: scsynth runs in JACK's callback exactly as before.
+- A chunk not ready in time plays as silence, and scsynth prints
+  `own buffer too small` (at most once a second). JACK's period may change
+  while scsynth runs: the buffer starts again with the new period.
+
+Code: `server/scsynth/SC_AudioBuffer.h` (the buffer, no JACK in it: other
+drivers can use it later) and `server/scsynth/SC_Jack.cpp` (the JACK driver's
+block loop moved into `RunBlocks`, which both ways use).
+
+To change the patch: clone the tag, `patch -Np1 -i jack-own-buffer.patch`, edit,
+then `git add server/scsynth && git diff --cached > jack-own-buffer.patch`, and
+put its sha256 into `PKGBUILD`.
+
+## Tests (`test/`)
+
+`test/run.sh` builds `scbuftest` (a JACK client measuring scsynth from
+outside) and runs scsynth on a JACK server without a sound card (`jackd -d
+dummy`), at JACK period 64. Needs jack2 and jack-example-tools; the paths to
+scsynth/sclang come from `SC_INST` (default `~/scbuf/install`, the WSL build; `SC_INST=/usr` on the Nebulae).
+
+Results in WSL (Arch, x86, no real-time scheduling), 2026-12-26:
+
+| Case | Expected | Result |
+|---|---|---|
+| no `-Z`, impulse through `\thru` | 0 frames | 0 |
+| `-Z 64` (= JACK's period) | no own buffer, 0 | 0 |
+| `-Z 512` | 1024 frames | 1024 |
+| `-Z 1024`, `-z 256` (block larger than JACK's period) | 2048 frames | 2048 |
+| JACK's period 64 → 128 while `-Z 512` runs | buffer restarts, 1024 | 1024 |
+| timed bundles, no `-Z` / `-Z 512` / `-Z 1024 -z 256` | the same as without `-Z` (a wrong OSC clock would be off by `-Z` + 64 frames) | within one JACK period in all three, −11..−64 frames over several runs (the test reads two clocks one after the other) |
+| 50 synchronized 16384-point FFTs, 6 s | no `-Z`: xruns | 66 xruns; `-Z 2048`: 0 xruns |
+| 150 of them | larger `-Z` needed | `-Z 2048`: 340 late periods; `-Z 8192`: clean |
+| `/quit` with and without `-Z` | clean exit | exit code 0 |
+
+On the Pi 4 (scsynth built from the patch, run as root beside Nebulae on its
+own JACK server, `JACKD_OPTS="-R -P 70"`: the own thread runs real time),
+2026-12-26:
+
+| Case | Result |
+|---|---|
+| latency: no `-Z` / `-Z 64` / `-Z 512` / `-Z 1024 -z 256` | 0 / 0 / 1024 / 2048 frames |
+| JACK's period 64 → 128 while `-Z 512` runs | restarts, 1024 |
+| timed bundles, all three ways | −161..−180 frames, the same in all (the test's clock offset) |
+| 10 synchronized 16384-point FFTs, 6 s | no `-Z`: 328 xruns; `-Z 2048` and `-Z 8192`: 0 |
+| 25 of them | no `-Z`: 746 xruns; `-Z 2048`: 0 xruns, 160 late periods; `-Z 8192`: 0 |
+| `/quit` | clean exit |
+
+Run there: `sudo env SC_INST=<scsynth install> SC_PLUGINS=/usr/lib/SuperCollider/plugins
+JACKD_OPTS="-R -P 70" SPIKE_SYNTHS="10 25" SPIKE_Z="2048 8192" bash test/run.sh`
+(the synth defs from `defs.scd` in `/tmp/scb/defs`, or sclang in `SC_INST`).
+
+Without real-time scheduling (WSL) the own thread is sometimes delayed by the
+system (a few late periods at `-Z 2048`); on the Nebulae it runs one priority
+below JACK. scsynth's real-time memory (`-m`) must hold every `LocalBuf`:
+stock scsynth crashes in `FFT_Ctor` when it runs out (the tests use `-m
+524288`).

@@ -17,7 +17,7 @@
 
 pkgname=supercollider-headless
 pkgver=3.14.1
-pkgrel=1
+pkgrel=2
 pkgdesc="SuperCollider audio synthesis server and language (headless, no IDE, RPi4)"
 arch=('aarch64' 'armv7h')
 url="https://supercollider.github.io"
@@ -46,8 +46,11 @@ conflicts=('supercollider')
 # GitHub auto-generated tarballs do NOT include submodules, so we use git.
 source=(
     "git+https://github.com/supercollider/supercollider.git#tag=Version-${pkgver}"
+    "jack-own-buffer.patch"
 )
-sha256sums=('SKIP')   # git source — integrity guaranteed by tag
+# git source: integrity guaranteed by tag
+sha256sums=('SKIP'
+            '797409723f923e80f86bfbb0509311c5fafe9f0d177a3280ff1f210a29d3e674')
 
 # ── Build options ─────────────────────────────────────────────────────────────
 # !strip  → keep debug symbols (helpful when building/debugging UGens)
@@ -70,6 +73,9 @@ old = '        assert(false);\n    }\n    /* @} */'
 new = '        assert(false);\n        return 0.f;\n    }\n    /* @} */'
 open(fn, 'w').write(content.replace(old, new, 1))
 "
+
+    # scsynth's own buffer on JACK (-Z larger than JACK's period), see README.md.
+    patch -Np1 -i "${srcdir}/jack-own-buffer.patch"
 }
 
 build() {

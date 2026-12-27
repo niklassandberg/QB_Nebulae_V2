@@ -17,8 +17,9 @@ s = Server.default;
 NebInterface.init(s);
 
 // scsynth early: when the boot instrument is SuperCollider and bootinstr.txt
-// has its JACK settings ("jack,64-3-48000"), startup.sh starts that jackd as
-// soon as the card is there. Boot the server on it now instead of when
+// has its JACK settings ("jack,64-3-48000", and "sc,64-0" for its -z and -Z),
+// startup.sh starts that jackd as soon as the card is there. Boot the server
+// on it now, with that -z and -Z, instead of when
 // Nebulae loads the patch (~1 s sooner sound); the patch's s.waitForBoot then
 // finds it running. NebInterface.earlyBoot holds a patch Nebulae sends
 // meanwhile until the boot is confirmed (a second boot from the patch killed
@@ -37,6 +38,7 @@ fork {
 		while { ready.value.not and: { tries < 150 } } { 0.1.wait; tries = tries + 1 };
 		if(ready.value and: { s.serverRunning.not and: { s.serverBooting.not } }) {
 			"Nebulae: jackd is up, booting scsynth early".postln;
+			NebInterface.setServerOptions(s);
 			NebInterface.earlyBoot = true;
 			s.waitForBoot({ NebInterface.earlyBoot = false }, onFailure: { NebInterface.earlyBoot = false });
 		}

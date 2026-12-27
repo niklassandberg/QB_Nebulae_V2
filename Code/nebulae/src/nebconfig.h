@@ -77,6 +77,18 @@ constexpr int kDefaultBlockSize = 128;
 extern const std::vector<int> kNperiods;
 constexpr int kDefaultNperiods = 3;
 constexpr int kDefaultSampleRate = 48000;
+// An SC instrument's server: its block size (-z) and its own buffer (-Z,
+// frames; 0: none, scsynth computes in JACK's callback). See
+// Resources/engine_build/supercollider/README.md.
+extern const std::vector<int> kScBlockSizes;
+constexpr int kDefaultScBlockSize = 64;
+extern const std::vector<int> kScBuffers;
+struct ScServerOptions {
+    int blockSize = kDefaultScBlockSize;
+    int buffer = 0;
+    bool operator==(const ScServerOptions &aO) const { return blockSize == aO.blockSize && buffer == aO.buffer; }
+    bool operator!=(const ScServerOptions &aO) const { return !(*this == aO); }
+};
 
 // In the order the encoders first appear in the block.
 using EncoderPageSpecs = std::vector<std::pair<std::string, PageList>>;
@@ -105,6 +117,9 @@ public:
     std::optional<int> BlockSize(std::string *aError = nullptr) const;
     std::optional<int> NPeriods(std::string *aError = nullptr) const;
     std::optional<int> SampleRate(std::string *aError = nullptr) const;
+    // One of kScBlockSizes, kScBuffers.
+    std::optional<int> ScBlockSize(std::string *aError = nullptr) const;
+    std::optional<int> ScBuffer(std::string *aError = nullptr) const;
     // The program a programs instrument runs, in the programs folder unless
     // absolute; nullopt: no run line.
     std::optional<std::string> Run() const;

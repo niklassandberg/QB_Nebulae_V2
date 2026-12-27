@@ -1,0 +1,626 @@
+diff --git a/server/scsynth/SC_AudioBuffer.h b/server/scsynth/SC_AudioBuffer.h
+new file mode 100644
+index 0000000..225a6c0
+--- /dev/null
++++ b/server/scsynth/SC_AudioBuffer.h
+@@ -0,0 +1,207 @@
++/*
++    SuperCollider real time audio synthesis system
++    Copyright (c) 2002 James McCartney. All rights reserved.
++    http://www.audiosynth.com
++
++    This program is free software; you can redistribute it and/or modify
++    it under the terms of the GNU General Public License as published by
++    the Free Software Foundation; either version 2 of the License, or
++    (at your option) any later version.
++
++    This program is distributed in the hope that it will be useful,
++    but WITHOUT ANY WARRANTY; without even the implied warranty of
++    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++    GNU General Public License for more details.
++
++    You should have received a copy of the GNU General Public License
++    along with this program; if not, write to the Free Software
++    Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
++*/
++
++// A buffer between an audio callback and the engine, so the engine can run
++// chunks larger than the callback's period (as Pd's delay or Csound's -b).
++//
++// The callback only moves samples: its input into a ring, its output from a
++// ring. Every `chunk` frames it wakes a thread of its own, which computes the
++// whole chunk at once. Chunk n's input is frames [n*chunk, (n+1)*chunk); its
++// output is played from frame (n+2)*chunk on. So the thread has one chunk of
++// time to compute, and the buffer adds 2*chunk frames from input to output.
++// A chunk that is not ready in time plays as silence (Late()).
++
++#pragma once
++
++#include <atomic>
++#include <functional>
++#include <vector>
++
++#include <pthread.h>
++#include <sched.h>
++#include <semaphore.h>
++#include <stdint.h>
++#include <string.h>
++
++class SC_AudioBuffer {
++public:
++    // The driver's clock at the callback that completed a chunk's input.
++    struct ChunkTime {
++        double periodTime; // seconds, the start of that callback's period
++        double period; // seconds per callback period
++        double sampleRate;
++    };
++
++    // Computes one chunk: in[ch] and out[ch] hold `frames` samples each.
++    // (frames past the end of a period are later than periodTime)
++    using Compute = std::function<void(float** in, float** out, int frames, const ChunkTime& time)>;
++
++    ~SC_AudioBuffer() { Stop(); }
++
++    // chunk must be a multiple of period. priority: SCHED_FIFO priority of the
++    // thread, or < 1 for a normal thread. Not real-time safe.
++    bool Start(int numIn, int numOut, int period, int chunk, int priority, Compute compute) {
++        Stop();
++        if (period <= 0 || chunk <= period || chunk % period)
++            return false;
++        mNumIn = numIn;
++        mNumOut = numOut;
++        mPeriod = period;
++        mChunk = chunk;
++        mRing = kSlots * chunk;
++        mCompute = std::move(compute);
++        mIn.assign((size_t)numIn * mRing, 0.f);
++        mOut.assign((size_t)numOut * mRing, 0.f);
++        mInPtr.resize(numIn);
++        mOutPtr.resize(numOut);
++        for (auto& c : mOutChunk)
++            c.store(-1);
++        mFrames = 0;
++        mPosted.store(0);
++        mNext = 0;
++        mLate.store(0);
++        mSkipped.store(0);
++        mRun.store(true);
++        sem_init(&mWake, 0, 0);
++
++        pthread_attr_t attr;
++        pthread_attr_init(&attr);
++        if (priority > 0) {
++            sched_param param;
++            param.sched_priority = priority;
++            pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);
++            pthread_attr_setschedpolicy(&attr, SCHED_FIFO);
++            pthread_attr_setschedparam(&attr, &param);
++        }
++        int err = pthread_create(&mThread, &attr, &ThreadMain, this);
++        if (err && priority > 0) {
++            // No permission for real time: a normal thread still works.
++            pthread_attr_setinheritsched(&attr, PTHREAD_INHERIT_SCHED);
++            err = pthread_create(&mThread, &attr, &ThreadMain, this);
++            mRealTime = false;
++        } else {
++            mRealTime = priority > 0;
++        }
++        pthread_attr_destroy(&attr);
++        mStarted = err == 0;
++        if (!mStarted)
++            sem_destroy(&mWake);
++        return mStarted;
++    }
++
++    // Waits for the chunk being computed. Not real-time safe.
++    void Stop() {
++        if (!mStarted)
++            return;
++        mRun.store(false);
++        sem_post(&mWake);
++        pthread_join(mThread, nullptr);
++        sem_destroy(&mWake);
++        mStarted = false;
++    }
++
++    // In the audio callback, once per period: in[ch]/out[ch] hold Period()
++    // samples. Real-time safe: copies and one sem_post per chunk.
++    void Callback(const float* const* in, float* const* out, const ChunkTime& time) {
++        size_t slot = mFrames % mRing;
++        for (int ch = 0; ch < mNumIn; ++ch)
++            memcpy(&mIn[(size_t)ch * mRing + slot], in[ch], mPeriod * sizeof(float));
++
++        int64_t chunk = (int64_t)(mFrames / mChunk) - 2;
++        bool ready = chunk >= 0 && mOutChunk[(chunk + 2) % kSlots].load(std::memory_order_acquire) == chunk;
++        for (int ch = 0; ch < mNumOut; ++ch) {
++            if (ready)
++                memcpy(out[ch], &mOut[(size_t)ch * mRing + slot], mPeriod * sizeof(float));
++            else
++                memset(out[ch], 0, mPeriod * sizeof(float));
++        }
++        if (!ready && chunk >= 0)
++            mLate.fetch_add(1, std::memory_order_relaxed);
++
++        mFrames += mPeriod;
++        if (mFrames % mChunk == 0) {
++            int64_t done = (int64_t)(mFrames / mChunk) - 1;
++            mTimes[done % kSlots] = time;
++            mPosted.store(done + 1, std::memory_order_release);
++            sem_post(&mWake);
++        }
++    }
++
++    int Period() const { return mPeriod; }
++    int Chunk() const { return mChunk; }
++    int Latency() const { return 2 * mChunk; } // frames, input to output
++    bool RealTime() const { return mRealTime; }
++    bool Running() const { return mStarted; }
++    // Periods played as silence because their chunk was not ready.
++    int64_t Late() const { return mLate.load(std::memory_order_relaxed); }
++    // Chunks not computed at all: the thread was more than a chunk behind.
++    int64_t Skipped() const { return mSkipped.load(std::memory_order_relaxed); }
++
++private:
++    static constexpr int kSlots = 4;
++
++    static void* ThreadMain(void* arg) {
++        static_cast<SC_AudioBuffer*>(arg)->Loop();
++        return nullptr;
++    }
++
++    void Loop() {
++        while (true) {
++            sem_wait(&mWake);
++            if (!mRun.load())
++                return;
++            int64_t posted = mPosted.load(std::memory_order_acquire);
++            // More than a chunk behind: the older ones could not be played in
++            // time anyway, and their ring slots are being refilled.
++            if (posted - mNext > 2) {
++                mSkipped.fetch_add(posted - 1 - mNext, std::memory_order_relaxed);
++                mNext = posted - 1;
++            }
++            while (mNext < posted) {
++                int64_t n = mNext++;
++                size_t inPos = (size_t)(n % kSlots) * mChunk;
++                size_t outPos = (size_t)((n + 2) % kSlots) * mChunk;
++                for (int ch = 0; ch < mNumIn; ++ch)
++                    mInPtr[ch] = &mIn[(size_t)ch * mRing + inPos];
++                for (int ch = 0; ch < mNumOut; ++ch)
++                    mOutPtr[ch] = &mOut[(size_t)ch * mRing + outPos];
++                mCompute(mInPtr.data(), mOutPtr.data(), mChunk, mTimes[n % kSlots]);
++                mOutChunk[(n + 2) % kSlots].store(n, std::memory_order_release);
++            }
++        }
++    }
++
++    int mNumIn = 0, mNumOut = 0, mPeriod = 0, mChunk = 0;
++    size_t mRing = 0;
++    std::vector<float> mIn, mOut; // planar: channel ch at ch * mRing
++    std::vector<float*> mInPtr, mOutPtr;
++    // The chunk whose output each slot holds: slot (n + 2) % kSlots holds chunk n.
++    std::atomic<int64_t> mOutChunk[kSlots];
++    ChunkTime mTimes[kSlots];
++    uint64_t mFrames = 0; // callback thread only
++    std::atomic<int64_t> mPosted { 0 }; // chunks whose input is complete
++    int64_t mNext = 0; // compute thread only
++    std::atomic<int64_t> mLate { 0 }, mSkipped { 0 };
++    std::atomic<bool> mRun { false };
++    Compute mCompute;
++    sem_t mWake;
++    pthread_t mThread;
++    bool mStarted = false, mRealTime = false;
++};
+diff --git a/server/scsynth/SC_Jack.cpp b/server/scsynth/SC_Jack.cpp
+index 02db8d8..3316421 100644
+--- a/server/scsynth/SC_Jack.cpp
++++ b/server/scsynth/SC_Jack.cpp
+@@ -30,8 +30,10 @@
+ #include "SC_WorldOptions.h"
+ #include "SC_TimeDLL.hpp"
+ #include "SC_Time.hpp"
++#include "SC_AudioBuffer.h"
+ 
+ #include <jack/jack.h>
++#include <jack/thread.h>
+ #ifdef SC_JACK_USE_METADATA_API
+ #    include <jack/metadata.h>
+ #    include <jack/uuid.h>
+@@ -66,6 +68,7 @@ static int sc_jack_bufsize_cb(jack_nframes_t numSamples, void* arg);
+ static int sc_jack_srate_cb(jack_nframes_t sampleRate, void* arg);
+ static int sc_jack_graph_order_cb(void* arg);
+ static void sc_jack_shutdown_cb(void* arg);
++static void sc_jack_latency_cb(jack_latency_callback_mode_t mode, void* arg);
+ 
+ typedef jack_default_audio_sample_t sc_jack_sample_t;
+ 
+@@ -84,6 +87,11 @@ class SC_JackDriver : public SC_AudioDriver {
+     SC_JackPortList* mOutputList;
+     double mMaxOutputLatency;
+     SC_TimeDLL mDLL;
++    // Own buffer (-Z larger than JACK's period): SC computes chunks of -Z
++    // frames in a thread of its own, JACK's callback only moves samples.
++    SC_AudioBuffer mBuffer;
++    int64 mReportedLate = 0, mReportedSkipped = 0;
++    int mReportCountdown = 0;
+ 
+ protected:
+     // driver interface methods
+@@ -97,6 +105,11 @@ public:
+ 
+     // process loop
+     void Run();
++    void RunBlocks(sc_jack_sample_t** inBuffers, sc_jack_sample_t** outBuffers, int numFrames, int64 oscTime,
++                   int64 oscInc);
++    void ComputeChunk(float** in, float** out, int frames, const SC_AudioBuffer::ChunkTime& time);
++    void UpdateCPU(double cpuUsage);
++    void ConfigureBuffer(int period);
+ 
+     // reset state
+     void Reset(double sampleRate, int bufferSize);
+@@ -106,6 +119,7 @@ public:
+     bool SampleRateChanged(double sampleRate);
+     bool GraphOrderChanged();
+     bool XRun();
++    void LatencyChanged(jack_latency_callback_mode_t mode);
+ 
+ private:
+     void ConnectPorts(const char* src, const char* dst) {
+@@ -178,6 +192,10 @@ int sc_jack_graph_order_cb(void* arg) { return !((SC_JackDriver*)arg)->GraphOrde
+ 
+ int sc_jack_xrun_cb(void* arg) { return !((SC_JackDriver*)arg)->XRun(); }
+ 
++void sc_jack_latency_cb(jack_latency_callback_mode_t mode, void* arg) {
++    ((SC_JackDriver*)arg)->LatencyChanged(mode);
++}
++
+ void sc_jack_shutdown_cb(void* arg) {
+     scprintf("%s: killed by jack\n", kJackDriverIdent);
+     World* world = (World*)arg;
+@@ -255,6 +273,7 @@ bool SC_JackDriver::DriverSetup(int* outNumSamples, double* outSampleRate) {
+     jack_set_graph_order_callback(mClient, sc_jack_graph_order_cb, this);
+     jack_set_xrun_callback(mClient, sc_jack_xrun_cb, this);
+     jack_on_shutdown(mClient, sc_jack_shutdown_cb, mWorld);
++    jack_set_latency_callback(mClient, sc_jack_latency_cb, this);
+ 
+     *outNumSamples = (int)jack_get_buffer_size(mClient);
+     *outSampleRate = (double)jack_get_sample_rate(mClient);
+@@ -316,6 +335,8 @@ bool SC_JackDriver::DriverStart() {
+     jack_port_t** ports;
+     int numPorts;
+ 
++    ConfigureBuffer(mNumSamplesPerCallback);
++
+     // activate client
+     err = jack_activate(mClient);
+     if (err) {
+@@ -365,6 +386,7 @@ bool SC_JackDriver::DriverStop() {
+     int err = 0;
+     if (mClient)
+         err = jack_deactivate(mClient);
++    mBuffer.Stop();
+     return err == 0;
+ }
+ 
+@@ -372,8 +394,6 @@ bool SC_JackDriver::DriverStop() {
+ void sc_SetDenormalFlags();
+ void SC_JackDriver::Run() {
+     sc_SetDenormalFlags();
+-    jack_client_t* client = mClient;
+-    World* world = mWorld;
+ 
+     mDLL.Update(jackOscTimeSeconds());
+ #if SC_JACK_DEBUG_DLL
+@@ -385,117 +405,187 @@ void SC_JackDriver::Run() {
+     }
+ #endif
+ 
++    int numSamples = NumSamplesPerCallback();
++    sc_jack_sample_t** inBuffers = mInputList->mBuffers;
++    sc_jack_sample_t** outBuffers = mOutputList->mBuffers;
++    for (int i = 0; i < mInputList->mSize; ++i)
++        inBuffers[i] = (sc_jack_sample_t*)jack_port_get_buffer(mInputList->mPorts[i], numSamples);
++    for (int i = 0; i < mOutputList->mSize; ++i)
++        outBuffers[i] = (sc_jack_sample_t*)jack_port_get_buffer(mOutputList->mPorts[i], numSamples);
++
++    if (mBuffer.Running()) {
++        mBuffer.Callback(inBuffers, outBuffers, { mDLL.PeriodTime(), mDLL.Period(), mDLL.SampleRate() });
++        return;
++    }
+ 
+     try {
+-        mFromEngine.Free();
+-        mToEngine.Perform();
+-        mOscPacketsToEngine.Perform();
+-
+-        int numInputs = mInputList->mSize;
+-        int numOutputs = mOutputList->mSize;
+-        jack_port_t** inPorts = mInputList->mPorts;
+-        jack_port_t** outPorts = mOutputList->mPorts;
+-        sc_jack_sample_t** inBuffers = mInputList->mBuffers;
+-        sc_jack_sample_t** outBuffers = mOutputList->mBuffers;
+-
+-        int numSamples = NumSamplesPerCallback();
+-        int bufFrames = mWorld->mBufLength;
+-        int numBufs = numSamples / bufFrames;
+-
+-        float* inBuses = mWorld->mAudioBus + mWorld->mNumOutputs * bufFrames;
+-        float* outBuses = mWorld->mAudioBus;
+-        int32* inTouched = mWorld->mAudioBusTouched + mWorld->mNumOutputs;
+-        int32* outTouched = mWorld->mAudioBusTouched;
+-
+-        int minInputs = sc_min(numInputs, (int)mWorld->mNumInputs);
+-        int minOutputs = sc_min(numOutputs, (int)mWorld->mNumOutputs);
+-
+-        int bufFramePos = 0;
+-
+-        // cache I/O buffers
+-        for (int i = 0; i < minInputs; ++i) {
+-            inBuffers[i] = (sc_jack_sample_t*)jack_port_get_buffer(inPorts[i], numSamples);
+-        }
++        int numBufs = numSamples / mWorld->mBufLength;
++        int64 oscTime = (mDLL.PeriodTime() + mMaxOutputLatency) * kSecondsToOSCunits + .5;
++        int64 oscInc = (mDLL.Period() / numBufs) * kSecondsToOSCunits + .5;
++        mSmoothSampleRate = mDLL.SampleRate();
++        RunBlocks(inBuffers, outBuffers, numSamples, oscTime, oscInc);
++    } catch (std::exception& exc) {
++        scprintf("%s: exception in real time: %s\n", kJackDriverIdent, exc.what());
++    } catch (...) { scprintf("%s: unknown exception in real time\n", kJackDriverIdent); }
+ 
+-        for (int i = 0; i < minOutputs; ++i) {
+-            outBuffers[i] = (sc_jack_sample_t*)jack_port_get_buffer(outPorts[i], numSamples);
++    UpdateCPU((double)jack_cpu_load(mClient));
++    mAudioSync.Signal();
++}
++
++// The own buffer's thread: a chunk of several JACK periods. It is played from
++// the period after the next chunk on (SC_AudioBuffer.h), hence the OSC time.
++void SC_JackDriver::ComputeChunk(float** in, float** out, int frames, const SC_AudioBuffer::ChunkTime& time) {
++    sc_SetDenormalFlags();
++    double start = jackOscTimeSeconds();
++    int periods = frames / mBuffer.Period();
++    try {
++        int64 oscTime =
++            (time.periodTime + (periods + 1) * time.period + mMaxOutputLatency) * kSecondsToOSCunits + .5;
++        int64 oscInc = (time.period * mWorld->mBufLength / mBuffer.Period()) * kSecondsToOSCunits + .5;
++        mSmoothSampleRate = time.sampleRate;
++        RunBlocks(in, out, frames, oscTime, oscInc);
++    } catch (std::exception& exc) {
++        scprintf("%s: exception in real time: %s\n", kJackDriverIdent, exc.what());
++    } catch (...) { scprintf("%s: unknown exception in real time\n", kJackDriverIdent); }
++
++    UpdateCPU(100. * (jackOscTimeSeconds() - start) * time.sampleRate / frames);
++    mAudioSync.Signal();
++
++    // At most about once a second.
++    if (--mReportCountdown <= 0) {
++        mReportCountdown = (int)(time.sampleRate / frames) + 1;
++        int64 late = mBuffer.Late(), skipped = mBuffer.Skipped();
++        if (late != mReportedLate || skipped != mReportedSkipped) {
++            scprintf("%s: own buffer too small: %lld periods late, %lld chunks skipped in total\n", kJackDriverIdent,
++                     (long long)late, (long long)skipped);
++            mReportedLate = late;
++            mReportedSkipped = skipped;
+         }
++    }
++}
+ 
+-        // main loop
+-        int64 oscTime = mOSCbuftime = (mDLL.PeriodTime() + mMaxOutputLatency) * kSecondsToOSCunits + .5;
+-        int64 oscInc = mOSCincrement = (mDLL.Period() / numBufs) * kSecondsToOSCunits + .5;
+-        mSmoothSampleRate = mDLL.SampleRate();
+-        double oscToSamples = mOSCtoSamples = mSmoothSampleRate * kOSCtoSecs /* 1/pow(2,32) */;
++void SC_JackDriver::RunBlocks(sc_jack_sample_t** inBuffers, sc_jack_sample_t** outBuffers, int numFrames,
++                              int64 oscTime, int64 oscInc) {
++    World* world = mWorld;
+ 
+-        for (int i = 0; i < numBufs; ++i, mWorld->mBufCounter++, bufFramePos += bufFrames) {
+-            int32 bufCounter = mWorld->mBufCounter;
+-            int32* tch;
++    mFromEngine.Free();
++    mToEngine.Perform();
++    mOscPacketsToEngine.Perform();
+ 
+-            // copy+touch inputs
+-            tch = inTouched;
+-            for (int k = 0; k < minInputs; ++k) {
+-                sc_jack_sample_t* src = inBuffers[k] + bufFramePos;
+-                float* dst = inBuses + k * bufFrames;
+-                for (int n = 0; n < bufFrames; ++n) {
+-                    *dst++ = *src++;
+-                }
+-                *tch++ = bufCounter;
+-            }
++    int bufFrames = mWorld->mBufLength;
++    int numBufs = numFrames / bufFrames;
+ 
+-            // run engine
+-            int64 schedTime;
+-            int64 nextTime = oscTime + oscInc;
++    float* inBuses = mWorld->mAudioBus + mWorld->mNumOutputs * bufFrames;
++    float* outBuses = mWorld->mAudioBus;
++    int32* inTouched = mWorld->mAudioBusTouched + mWorld->mNumOutputs;
++    int32* outTouched = mWorld->mAudioBusTouched;
+ 
+-            while ((schedTime = mScheduler.NextTime()) <= nextTime) {
+-                float diffTime = (float)(schedTime - oscTime) * oscToSamples + 0.5;
+-                float diffTimeFloor = floor(diffTime);
+-                world->mSampleOffset = (int)diffTimeFloor;
+-                world->mSubsampleOffset = diffTime - diffTimeFloor;
++    int minInputs = sc_min(mInputList->mSize, (int)mWorld->mNumInputs);
++    int minOutputs = sc_min(mOutputList->mSize, (int)mWorld->mNumOutputs);
+ 
+-                if (world->mSampleOffset < 0)
+-                    world->mSampleOffset = 0;
+-                else if (world->mSampleOffset >= world->mBufLength)
+-                    world->mSampleOffset = world->mBufLength - 1;
++    int bufFramePos = 0;
+ 
+-                SC_ScheduledEvent event = mScheduler.Remove();
+-                event.Perform();
++    mOSCbuftime = oscTime;
++    mOSCincrement = oscInc;
++    double oscToSamples = mOSCtoSamples = mSmoothSampleRate * kOSCtoSecs /* 1/pow(2,32) */;
++
++    for (int i = 0; i < numBufs; ++i, mWorld->mBufCounter++, bufFramePos += bufFrames) {
++        int32 bufCounter = mWorld->mBufCounter;
++        int32* tch;
++
++        // copy+touch inputs
++        tch = inTouched;
++        for (int k = 0; k < minInputs; ++k) {
++            sc_jack_sample_t* src = inBuffers[k] + bufFramePos;
++            float* dst = inBuses + k * bufFrames;
++            for (int n = 0; n < bufFrames; ++n) {
++                *dst++ = *src++;
+             }
++            *tch++ = bufCounter;
++        }
++
++        // run engine
++        int64 schedTime;
++        int64 nextTime = oscTime + oscInc;
++
++        while ((schedTime = mScheduler.NextTime()) <= nextTime) {
++            float diffTime = (float)(schedTime - oscTime) * oscToSamples + 0.5;
++            float diffTimeFloor = floor(diffTime);
++            world->mSampleOffset = (int)diffTimeFloor;
++            world->mSubsampleOffset = diffTime - diffTimeFloor;
++
++            if (world->mSampleOffset < 0)
++                world->mSampleOffset = 0;
++            else if (world->mSampleOffset >= world->mBufLength)
++                world->mSampleOffset = world->mBufLength - 1;
++
++            SC_ScheduledEvent event = mScheduler.Remove();
++            event.Perform();
++        }
+ 
+-            world->mSampleOffset = 0;
+-            world->mSubsampleOffset = 0.f;
+-            World_Run(world);
+-
+-            // copy touched outputs
+-            tch = outTouched;
+-            for (int k = 0; k < minOutputs; ++k) {
+-                sc_jack_sample_t* dst = outBuffers[k] + bufFramePos;
+-                if (*tch++ == bufCounter) {
+-                    float* src = outBuses + k * bufFrames;
+-                    for (int n = 0; n < bufFrames; ++n) {
+-                        *dst++ = *src++;
+-                    }
+-                } else {
+-                    for (int n = 0; n < bufFrames; ++n) {
+-                        *dst++ = 0.0f;
+-                    }
++        world->mSampleOffset = 0;
++        world->mSubsampleOffset = 0.f;
++        World_Run(world);
++
++        // copy touched outputs
++        tch = outTouched;
++        for (int k = 0; k < minOutputs; ++k) {
++            sc_jack_sample_t* dst = outBuffers[k] + bufFramePos;
++            if (*tch++ == bufCounter) {
++                float* src = outBuses + k * bufFrames;
++                for (int n = 0; n < bufFrames; ++n) {
++                    *dst++ = *src++;
++                }
++            } else {
++                for (int n = 0; n < bufFrames; ++n) {
++                    *dst++ = 0.0f;
+                 }
+             }
+-
+-            // advance OSC time
+-            mOSCbuftime = oscTime = nextTime;
+         }
+-    } catch (std::exception& exc) {
+-        scprintf("%s: exception in real time: %s\n", kJackDriverIdent, exc.what());
+-    } catch (...) { scprintf("%s: unknown exception in real time\n", kJackDriverIdent); }
+ 
+-    double cpuUsage = (double)jack_cpu_load(mClient);
++        // advance OSC time
++        mOSCbuftime = oscTime = nextTime;
++    }
++}
++
++void SC_JackDriver::UpdateCPU(double cpuUsage) {
+     mAvgCPU = mAvgCPU + 0.1 * (cpuUsage - mAvgCPU);
+     if (cpuUsage > mPeakCPU || --mPeakCounter <= 0) {
+         mPeakCPU = cpuUsage;
+         mPeakCounter = mMaxPeakCounter;
+     }
++}
+ 
+-    mAudioSync.Signal();
++// -Z larger than JACK's period: SC's own buffer of -Z frames. It must be a
++// multiple of JACK's period and of the block size (-z); else SC runs in
++// JACK's callback as before.
++void SC_JackDriver::ConfigureBuffer(int period) {
++    int chunk = (int)mPreferredHardwareBufferFrameSize;
++    // JACK reports its period again at activation.
++    if (mBuffer.Running() && mBuffer.Period() == period && mBuffer.Chunk() == chunk)
++        return;
++    mBuffer.Stop();
++    if (chunk <= period)
++        return;
++    if (chunk % period || chunk % mWorld->mBufLength) {
++        scprintf("%s: -Z %d is not a multiple of JACK's period (%d) and the block size (%d): no own buffer\n",
++                 kJackDriverIdent, chunk, period, mWorld->mBufLength);
++        return;
++    }
++    int priority = jack_is_realtime(mClient) ? jack_client_real_time_priority(mClient) - 1 : 0;
++    bool ok = mBuffer.Start(mInputList->mSize, mOutputList->mSize, period, chunk, priority,
++                            [this](float** in, float** out, int frames, const SC_AudioBuffer::ChunkTime& time) {
++                                ComputeChunk(in, out, frames, time);
++                            });
++    if (!ok) {
++        scprintf("%s: could not start the own buffer's thread: no own buffer\n", kJackDriverIdent);
++        return;
++    }
++    mReportCountdown = 0;
++    mReportedLate = mReportedSkipped = 0;
++    scprintf("%s: own buffer of %d frames (%d JACK periods), %.1f ms more latency, %s thread\n", kJackDriverIdent,
++             chunk, chunk / period, 1e3 * mBuffer.Latency() / mSampleRate,
++             mBuffer.RealTime() ? "real time" : "normal");
+ }
+ 
+ void SC_JackDriver::Reset(double sampleRate, int bufferSize) {
+@@ -512,6 +602,8 @@ void SC_JackDriver::Reset(double sampleRate, int bufferSize) {
+ 
+ bool SC_JackDriver::BufferSizeChanged(int numSamples) {
+     Reset(jack_get_sample_rate(mClient), numSamples);
++    if (mPreferredHardwareBufferFrameSize > 0)
++        ConfigureBuffer(numSamples);
+     return true;
+ }
+ 
+@@ -542,6 +634,27 @@ bool SC_JackDriver::GraphOrderChanged() {
+     return true;
+ }
+ 
++// The own buffer delays everything passing through by its latency.
++void SC_JackDriver::LatencyChanged(jack_latency_callback_mode_t mode) {
++    jack_nframes_t extra = mBuffer.Running() ? mBuffer.Latency() : 0;
++    bool capture = mode == JackCaptureLatency;
++    SC_JackPortList* from = capture ? mInputList : mOutputList;
++    SC_JackPortList* to = capture ? mOutputList : mInputList;
++    jack_latency_range_t range = { 0, 0 };
++    for (int i = 0; i < from->mSize; ++i) {
++        jack_latency_range_t r;
++        jack_port_get_latency_range(from->mPorts[i], mode, &r);
++        if (i == 0 || r.min < range.min)
++            range.min = r.min;
++        if (r.max > range.max)
++            range.max = r.max;
++    }
++    range.min += extra;
++    range.max += extra;
++    for (int i = 0; i < to->mSize; ++i)
++        jack_port_set_latency_range(to->mPorts[i], mode, &range);
++}
++
+ bool SC_JackDriver::XRun() {
+     Reset(mSampleRate, mNumSamplesPerCallback);
+     return true;
