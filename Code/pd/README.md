@@ -49,12 +49,15 @@ nebconfig -audiobuf, 10
 Without `-audiobuf`, Pd computes in JACK's callback (`pd -callback`): every
 block must be done within one JACK period. That works only when `blocksize`
 is a multiple of Pd's block (64); at 32 Pd would be silent, so there Nebulae
-gives it the smallest own buffer (3 ms at 48 kHz, 128 frames), with a
-warning. With `-audiobuf <ms>` (Pd's own flag, 0..1000), JACK's callback
-only fills and empties Pd's ring buffer and wakes Pd, which computes a block
-when one fits: still in step with JACK, but with room for a heavy block, at
-the cost of that much latency. One too small for a JACK period and a block is
-raised, with a warning.
+gives it its own buffer of a period and a block (3 ms at 48 kHz, 128 frames),
+with a warning. With `-audiobuf <ms>` (Pd's own flag, 0..1000), JACK's
+callback only fills and empties Pd's ring buffer and wakes Pd, which computes
+a block when one fits: still in step with JACK, but with room for a heavy
+block. Pd's own delay is the buffer plus one block (3 ms: 192 frames, 4 ms).
+Pd needs a buffer of one block (less is silent); Nebulae keeps one block more,
+as Pd's messages (a `soundfiler` read, a burst of messages) run in its audio
+thread between blocks. A smaller `-audiobuf` is raised to that, with a
+warning. Measured on the Pi: `Resources/engine_build/puredata/test/run.sh`.
 
 ## Older patches
 

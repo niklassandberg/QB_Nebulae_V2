@@ -345,9 +345,11 @@ ScServerOptions Nebulae::ScOptionsFor(const std::string &aInstr, const NebConfig
 // Pd's -callback mode cuts each JACK period to whole Pd blocks (64): at a
 // smaller period it is silent. Without -callback, JACK's callback fills and
 // empties a ring of -audiobuf ms (whole blocks, at least JACK's period) and
-// wakes Pd's thread, which computes a block when one fits (s_audio_jack.c).
-// The ring needs room for a period and a block, else Pd waits for a block
-// that never fits.
+// wakes Pd's thread, which computes a block when one fits (s_audio_jack.c);
+// Pd's own delay is the ring plus a block. Pd needs a ring of one block (less
+// is silent); Nebulae gives it a period and a block: Pd's messages (a
+// soundfiler read, a burst) run in its audio thread between blocks, and the
+// extra block is their room. Measured: Resources/engine_build/puredata/test.
 int Nebulae::PdAudioBufFor(const std::string &aInstr, const NebConfig &aConfig, const JackSettings &aJack) {
     constexpr int kPdBlock = 64;
     int period = std::get<0>(aJack);
