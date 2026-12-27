@@ -62,9 +62,6 @@ EOF
 mkdir -p /etc/systemd/resolved.conf.d
 printf '[Resolve]\nMulticastDNS=yes\n' > /etc/systemd/resolved.conf.d/nebulae.conf
 systemctl enable systemd-networkd systemd-resolved >/dev/null 2>&1
-mkdir -p /etc/systemd/system/sshd.service.d
-printf '[Unit]\n  After=network-online.target\n  Wants=network-online.target\n' \
-    > /etc/systemd/system/sshd.service.d/wait-network.conf
 
 echo "== /boot on first access"
 # nebulae.service waits for local-fs.target; /boot's udev device comes late

@@ -127,7 +127,12 @@ then
         bash -c "cat /home/alarm/QB_Nebulae_V2/Code/localfiles/nebwifi.service > /etc/systemd/system/nebwifi.service"
         systemctl --system daemon-reload
     fi
-    
+    # sshd waited for network-online.target: with a cable straight to a PC
+    # (no DHCP) that timed out after 2 min. sshd listens on all addresses
+    # and needs no network to start.
+    rm -f /etc/systemd/system/sshd.service.d/wait-network.conf
+    rmdir /etc/systemd/system/sshd.service.d 2>/dev/null
+
     systemctl --system daemon-reload
 
     reboot
