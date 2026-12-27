@@ -14,6 +14,10 @@ const std::vector<std::string> kKeys = {"live_mode",     "live_period",   "live_
 const std::vector<int> kRates = {48000, 96000};
 const std::vector<std::string> kKernels = {"rt", "normal"};
 
+std::function<bool(const std::string &)> gKernelMissing = [](const std::string &) { return false; };
+
+bool NeedsKernelRestart(const Settings &aS) { return aS.on && gKernelMissing(aS.kernel); }
+
 bool Settings::operator==(const Settings &aO) const {
     return on == aO.on && period == aO.period && periods == aO.periods && rate == aO.rate &&
            priority == aO.priority && softMode == aO.softMode && timeout == aO.timeout && kernel == aO.kernel;

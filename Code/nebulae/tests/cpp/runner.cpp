@@ -1031,6 +1031,11 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
     else if (aOp == "config.combo") { Put(B(TheConfigSettings().SetButtonCombo(aA.at(0)))); }
     else if (aOp == "config.selectorCombo") { Put(B(TheConfigSettings().SetSelectorCombo(aA.at(0)))); }
     else if (aOp == "config.csoundJack") { TheConfigSettings().SetCsoundJack(Val(aA.at(0)).Truthy()); }
+    // live.kernelMissing 1: the Pi would not run the live kernel (PiHost's check).
+    else if (aOp == "live.kernelMissing") {
+        bool missing = Val(aA.at(0)).Truthy();
+        live::gKernelMissing = [missing](const std::string &) { return missing; };
+    }
     // config.live live_mode=on live_period=32 ...: over the current live settings.
     else if (aOp == "config.live") {
         std::map<std::string, std::string> values;

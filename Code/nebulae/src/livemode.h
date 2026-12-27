@@ -8,6 +8,7 @@
 // in live mode. Off: nothing changes.
 #pragma once
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -57,6 +58,13 @@ struct Translation {
     std::optional<std::string> refused;
 };
 Translation Translate(const NebConfig &aConfig, const std::string &aBank, const Settings &aLive);
+
+// true: the Pi does not run aKernel and could boot it (PiHost sets it; else
+// never, as on the desktop and in the tests).
+extern std::function<bool(const std::string &aKernel)> gKernelMissing;
+// Saved live settings that want another kernel than the running one: the
+// instrument starts again at once, and its kernel switch restarts the Pi.
+bool NeedsKernelRestart(const Settings &aSettings);
 
 // Translates aConfig when live mode is on, logging what changed. false: the
 // instrument does not run in live mode (logged); the caller does not start it.

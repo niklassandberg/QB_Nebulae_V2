@@ -15,6 +15,17 @@ DEFAULTS = {"live_mode": "off", "live_period": "32", "live_periods": "3", "live_
             "live_priority": "75", "live_softmode": "on", "live_timeout": "2000", "live_kernel": "rt"}
 
 
+# As Nebulae's kernelswitch.cpp: the RT kernel's image, how it shows.
+RT_IMAGE = "/boot/kernel8-nebulae-rt.img"
+
+
+def kernelMissing(kernel):
+    """True: the Pi does not run kernel and could boot it (saving restarts it)."""
+    import os
+    rt = os.path.exists("/sys/kernel/realtime") or "PREEMPT_RT" in os.uname().version
+    return (not rt and os.path.isfile(RT_IMAGE)) if kernel == "rt" else rt
+
+
 def _whole(text):
     try:
         return int(str(text).strip())

@@ -67,6 +67,10 @@ void SendOscInt(int aPort, const std::string &aAddress, int aValue) {
 
 PiHost::PiHost() : mCsound([this](const std::string &aLine) { NLOG(mLog, INFO, "%s", aLine.c_str()); }) {
     mCsound.mOnPerformanceThread = [this] { SetRealtime(); };
+    live::gKernelMissing = [](const std::string &aKernel) {
+        bool rt = kernelswitch::RunningRt();
+        return aKernel == "rt" ? !rt && kernelswitch::RtInstalled() : rt;
+    };
 }
 
 std::vector<std::string> PiHost::CsoundAudioOptions() {

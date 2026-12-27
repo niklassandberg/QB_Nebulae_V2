@@ -162,6 +162,7 @@ class Root():
                              'live_rate': livemode.RATES, 'live_kernel': livemode.KERNELS,
                              'live_priority': [livemode.PRIORITY_MIN, livemode.PRIORITY_MAX],
                              'live_timeout': [livemode.TIMEOUT_MIN, livemode.TIMEOUT_MAX]},
+            'live_kernel_missing': {k: livemode.kernelMissing(k) for k in livemode.KERNELS},
         }
         values.update(s.live)
         cherrypy.response.headers['Content-Type'] = "application/json"

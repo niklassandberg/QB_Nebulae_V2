@@ -776,6 +776,7 @@ void UserInterface::ApplyWebRequest() {
     if (has("buffer_16bit")) cs.SetBuffer16Bit(on("buffer_16bit"));
     if (has("csound_jack")) cs.SetCsoundJack(on("csound_jack"));
     if (std::any_of(live::kKeys.begin(), live::kKeys.end(), has)) cs.SetLive(live::Read(request, cs.Live()));
+    bool kernelRestart = (has("live_mode") || has("live_kernel")) && live::NeedsKernelRestart(cs.Live());
     if (has("button_combo")) cs.SetButtonCombo(request.at("button_combo"));
     if (has("selector_combo")) cs.SetSelectorCombo(request.at("selector_combo"));
     if (mScriptFhandle) mScriptFhandle->Refresh();
@@ -785,6 +786,8 @@ void UserInterface::ApplyWebRequest() {
         ui::gPopen({"systemctl", "reboot"});
     } else if (has("restart") && request.at("restart") == "nebulae") {
         RestartNebulae("the web page");
+    } else if (kernelRestart) {
+        RestartNebulae("live mode's kernel " + cs.Live().kernel);
     }
 }
 

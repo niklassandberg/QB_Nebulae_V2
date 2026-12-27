@@ -289,7 +289,7 @@ select:disabled { opacity: .45; }
                 period gets that as its engine's own buffer (more latency, no dropouts); its own -z/-Z, -b or
                 -audiobuf are kept; the files are not changed. Csound always plays through JACK then. An instrument
                 with live,off in its nebconfig does not load. Takes effect at the next instrument; a new JACK setting
-                restarts JACK once then, a new kernel the Pi.</div>
+                restarts JACK once then. A kernel that is not running restarts the Pi into it at once, when saved.</div>
         </div>
         <div class="row" data-key="live_period">
             <div class="name">JACK period <button type="button" class="info" aria-label="About">i</button></div>
@@ -327,8 +327,8 @@ select:disabled { opacity: .45; }
         <div class="row" data-key="live_kernel">
             <div class="name">Kernel <button type="button" class="info" aria-label="About">i</button></div>
             <div class="control"><select name="live_kernel" class="live"></select></div>
-            <div class="tip">The kernel every instrument runs on: rt (real time) or normal. A change restarts the Pi
-                at the next instrument.</div>
+            <div class="tip">The kernel every instrument runs on: rt (real time) or normal. Saving one that is not
+                running restarts the Pi into it at once.</div>
         </div>
     </div>
 
@@ -768,10 +768,15 @@ select:disabled { opacity: .45; }
         if ("power_regulator" in c && (c.power_regulator === "nohlt" || loaded.power_regulator === "nohlt")
                 && !confirm("This power regulator change restarts the Pi. Save?")) return;
         var liveWas = loaded.live_mode === "on", liveNow = read("live_mode") === "on";
-        if ((liveWas || liveNow) && LIVE_RESTART.some(function (k) { return k in c; })
-                && !confirm("Live mode: the next instrument restarts JACK once" +
-                            ("live_kernel" in c || "live_mode" in c ? " (and the Pi, if the kernel changes)" : "") +
-                            ". Save?")) return;
+        // A live kernel the Pi does not run: Nebulae restarts the Pi into it at once (as nohlt).
+        var kernel = read("live_kernel");
+        var kernelRestart = liveNow && ("live_kernel" in c || "live_mode" in c) &&
+            !!(loaded.live_kernel_missing && loaded.live_kernel_missing[kernel]);
+        if (kernelRestart) {
+            if (!confirm("Live mode's kernel (" + kernel + ") is not the one running: the Pi restarts into it now. " +
+                         "Save?")) return;
+        } else if ((liveWas || liveNow) && LIVE_RESTART.some(function (k) { return k in c; })
+                && !confirm("Live mode: the next instrument restarts JACK once. Save?")) return;
         saveBtn.disabled = true;
         cancelBtn.disabled = true;
         setStatus("Saving...");
@@ -786,6 +791,10 @@ select:disabled { opacity: .45; }
                 if (c.wifi === "off") { setStatus("Saved. Wi-Fi is going off."); return; }
                 if ("power_regulator" in c && (c.power_regulator === "nohlt" || loaded.power_regulator === "nohlt")) {
                     setStatus("Saved. The Pi restarts.");
+                    return;
+                }
+                if (kernelRestart) {
+                    setStatus("Saved. The Pi restarts into the " + kernel + " kernel.");
                     return;
                 }
                 waitApplied(10);

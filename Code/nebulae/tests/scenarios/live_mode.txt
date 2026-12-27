@@ -69,3 +69,13 @@ config.live live_mode=off
 neb.load supercollider s1
 neb.q
 calls
+# From the page: a live kernel the Pi does not run restarts Nebulae at once
+# (its kernel switch then restarts the Pi); one it runs does not.
+live.kernelMissing 0
+cfg.writeRequest live_mode=on live_kernel=normal
+neb.step 400
+calls
+live.kernelMissing 1
+cfg.writeRequest live_kernel=rt
+neb.step 400
+calls
