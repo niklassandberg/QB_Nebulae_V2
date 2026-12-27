@@ -235,7 +235,7 @@ void PiHost::WaitForJackToDie() {
     }
 }
 
-// Csound opens the card itself.
+// JACK stops: Csound opens the card itself (csound_jack off).
 void PiHost::LeaveJack() {
     StopJack();
     WaitForJackToDie();

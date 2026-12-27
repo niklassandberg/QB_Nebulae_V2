@@ -1,4 +1,4 @@
-// adc.h - MCP3208 over spidev. Same command bytes as MCP3208.py.
+// adc.h - MCP3208 over spidev.
 #pragma once
 
 #include <cstdint>

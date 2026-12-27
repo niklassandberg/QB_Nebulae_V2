@@ -33,7 +33,7 @@ private:
     // The instr selector lists the loaded instrument's folder for its bank
     // and the repository's folders for the others.
     void setBankDirs(const Paths &paths, const std::string &bank);
-    // calibration_collector.py: the CV inputs with nothing plugged in.
+    // The CV inputs averaged with nothing plugged in, as check_calibration does.
     void calibrate();
 
     SimNebio &mNebio;

@@ -122,7 +122,7 @@ bool inTable(Get get, int port) {
     return false;
 }
 #elif !JUCE_MAC
-// /proc/net/udp: a row's local address ends in the port, as nebulae.py reads it.
+// /proc/net/udp: a row's local address ends in the port, as Nebulae reads it.
 bool inProcTable(const char *path, int port) {
     std::ifstream f(path);
     std::string line, sl, local;

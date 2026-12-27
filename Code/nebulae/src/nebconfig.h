@@ -1,6 +1,6 @@
 // The nebconfig block of an instrument, one
 // "key,value[,value...]" per line (in a .pd: one comment box per entry,
-// "nebconfig key,value"). The JACK, kernel and run keys are not ported yet.
+// "nebconfig key,value").
 #pragma once
 
 #include <optional>

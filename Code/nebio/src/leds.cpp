@@ -30,13 +30,13 @@ constexpr uint8_t kSleep = 0x10;
 constexpr uint8_t kAllCall = 0x01;
 constexpr uint8_t kOutDrv = 0x04;
 
-constexpr unsigned kResetLedPin = 12;  // leddriver.py RESET_LED_PIN
-constexpr int kResetPwmHz = 150;       // leddriver.py GPIOLed
+constexpr unsigned kResetLedPin = 12;
+constexpr int kResetPwmHz = 150;
 constexpr int kAnimFrameMs = 15;
 // The PCA9685's I2C bus can come after nebio at boot: opened again this often.
 constexpr int kReopenMs = 500;
 
-// leddriver.py addresses
+// PCA9685 channels.
 constexpr int kButtonChannel[4] = {9, 10, 11, 12};  // record, next, source, freeze
 constexpr int kRgbChannel[4][3] = {
     {8, 0, 1},    // pitch_pos
@@ -139,7 +139,7 @@ int Leds::init() {
     animating_ = false;
     uiResetDuty_ = 100;
 
-    pca_.open("/dev/i2c-1", 0x40, 250.0);  // leddriver.py set_pwm_freq(250)
+    pca_.open("/dev/i2c-1", 0x40, 250.0);
     pcaOpen_ = pca_.ok();
     resetLed_.requestOutputs({kResetLedPin}, 1);
 
@@ -185,7 +185,7 @@ void Leds::setRgb(int id, double r, double g, double b, double brightness) {
     staged_[kRgbChannel[id][2]] = rgbOff(b, brightness);
 }
 
-// Staged and committed at once: sclang's colours do not wait for Python's
+// Staged and committed at once: sclang's colours do not wait for Nebulae's
 // next commit.
 void Leds::showRgb(int id, const int off[3]) {
     for (int k = 0; k < 3; ++k) staged_[kRgbChannel[id][k]] = committed_[kRgbChannel[id][k]] = off[k];
@@ -214,7 +214,7 @@ void Leds::setScOwned(int id, bool owned) {
         std::lock_guard<std::mutex> lock(mutex_);
         if (scOwned_[id] == owned) return;
         scOwned_[id] = owned;
-        if (!owned) return;  // Python sets the LED on its next update
+        if (!owned) return;  // Nebulae sets the LED on its next update
         const int off[3] = {kLedOff, kLedOff, kLedOff};
         showRgb(id, scValid_[id] ? scRgb_[id] : off);
     }
@@ -236,7 +236,6 @@ void Leds::commit() {
 }
 
 void Leds::animation(const std::string &color, const std::string &behavior) {
-    // bootleds.py colors
     double c[3] = {4095, 0, 1024};
     if (color == "booting") { c[0] = 4095; c[1] = 4095; c[2] = 4095; }
     else if (color == "loading") { c[0] = 0; c[1] = 0; c[2] = 4095; }
@@ -338,7 +337,6 @@ void Leds::setStagger(bool on) {
     cv_.notify_all();
 }
 
-// Same math as bootleds.py.
 void Leds::renderAnimation(int out[16], int &resetDutyOut) {
     timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);

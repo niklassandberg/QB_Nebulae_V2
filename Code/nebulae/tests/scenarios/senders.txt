@@ -1,9 +1,9 @@
-# nebconfig.py ports and the nebio.py SC/OSC/settings functions
+# nebconfig.cpp ports and the nebio.cpp SC/OSC/settings functions
 time 50
 sc.const
 calls
 calls
-# nebio.py sclang: open, ready handshake, Nebulae's own messages
+# nebio.cpp sclang: open, ready handshake, Nebulae's own messages
 n.sc_is_open
 sc.wait f:0.05
 ret sc_synth_is_up i:1
@@ -26,7 +26,7 @@ n.sc_send s:save i:1
 n.sc_send s:quit
 n.sc_send s:free f:2.0
 calls
-# nebio.py functions the handlers call
+# nebio.cpp functions the handlers call
 n.sc_send_path_float s:/sclang/x f:0.5
 n.sc_send_path_float s:/sclang/x i:1
 n.osc_open i:3023

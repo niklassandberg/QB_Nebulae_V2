@@ -1,5 +1,6 @@
 // The Pi's answers to what the main program (nebulae.cpp) asks the machine:
-// Csound on the card through ALSA, JACK units of systemd for SC and Pd, sclang
+// Csound on the card through ALSA or through JACK, JACK units of systemd for
+// the other engines, sclang
 // as a service, the stick, the kernel switch, the logs. The Pi only.
 #pragma once
 

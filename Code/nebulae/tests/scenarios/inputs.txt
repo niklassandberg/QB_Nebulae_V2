@@ -1,4 +1,4 @@
-# nebio.py inputs, switch.py, shiftregister.py
+# inputs.cpp: nebio's input snapshot, the GPIO inputs and the shift register
 time 1000.0
 gpio 23 1
 gpio 24 0

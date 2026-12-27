@@ -1,4 +1,4 @@
-# settings.py: defaults, saved values, the instrument's _alt values
+# settings.cpp: defaults, saved values, the instrument's _alt values
 file.write defaultnebsettings.txt speed,0.625|pitch,0.5|start,0.0|file,0|speed_alt,1.0|pitch_alt,0.0|reset_alt,0|name,granular,extra|blend,1
 cfgdata None
 set.new s

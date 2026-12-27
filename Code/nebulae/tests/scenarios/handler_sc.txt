@@ -1,4 +1,4 @@
-# controlhandlerSC.py on controlhandlerEncoders.py and controlhandler.py:
+# controlhandlerSC.cpp on controlhandlerEncoders.cpp and controlhandler.cpp:
 # encoder sources, pages, hold layers, CV assign, the modes, sclang handshakes
 cs.none
 mx.reset lib

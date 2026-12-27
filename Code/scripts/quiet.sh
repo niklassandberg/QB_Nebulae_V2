@@ -1,5 +1,5 @@
 #!/bin/bash
-# Switches the quiet settings (saved by configsettings.py). Power noise is
+# Switches the quiet settings (saved by Nebulae and the web page). Power noise is
 # heard through the codec.
 #   quiet.sh spin off|yield|shell   the CPU never sleeps: each wake-up was a
 #                                   tone. yield, as shell slows Csound on a Pi 3.

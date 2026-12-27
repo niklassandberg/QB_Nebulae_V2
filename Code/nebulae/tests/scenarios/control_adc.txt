@@ -1,4 +1,4 @@
-# control.py: addHysteresis, AdcData (knob + CV), StaticData, RawEncoderData
+# control.cpp: addHysteresis, AdcData (knob + CV), StaticData, RawEncoderData
 hyst f:0.5 f:0.5 f:0.002
 hyst f:0.5 f:0.503 f:0.002
 hyst f:0.5 f:0.497 f:0.002

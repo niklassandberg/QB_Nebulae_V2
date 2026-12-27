@@ -25,7 +25,7 @@ struct GateHoldoff {
     int feed(int v, int64_t nowNs, int64_t holdNs);
 };
 
-// Remembers transitions Python has not seen yet (max one full pulse queued).
+// Remembers transitions Nebulae has not seen yet (max one full pulse queued).
 struct StretchBit {
     int current = 0;
     int reported = 0;

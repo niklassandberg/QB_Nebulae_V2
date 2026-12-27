@@ -1,4 +1,4 @@
-# controlhandlerProg.py: the programs bank with audrey's and miRings' blocks
+# controlhandlerProg.h: the programs bank with audrey's and miRings' blocks
 # (osc: bindings, pages, hold layers), resends, playback speed, the modes
 cs.none
 mx.reset lib

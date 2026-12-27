@@ -1,4 +1,4 @@
-# configsettings.py: load, setters, the saved file, web requests, cmdline
+# configsettings.cpp: load, setters, the saved file, web requests, cmdline
 cfg.new c
 cfg.props c
 file.read configsettings.txt

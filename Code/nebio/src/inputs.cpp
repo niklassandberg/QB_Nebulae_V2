@@ -15,18 +15,18 @@ namespace nebio {
 
 namespace {
 
-// BCM pin numbers, same as the Python modules.
-constexpr unsigned kSrData = 5;    // shiftregister.py
+// BCM pin numbers.
+constexpr unsigned kSrData = 5;
 constexpr unsigned kSrLatch = 15;
 constexpr unsigned kSrClock = 14;
-constexpr unsigned kEolPin = 16;   // control.py EOL_OUT_PIN
-constexpr unsigned kClickPitch = 22;  // ui.py
+constexpr unsigned kEolPin = 16;
+constexpr unsigned kClickPitch = 22;
 constexpr unsigned kClickSpeed = 26;
 // Per encoder id (0 = pitch, 1 = speed).
 constexpr unsigned kEncClick[2] = {kClickPitch, kClickSpeed};
 constexpr const char *kEncName[2] = {"pitch", "speed"};
 const std::vector<unsigned> kGates = {4, 25, 23, 24};  // freeze, reset, next, record
-// NOTE: GPIO 7/8 (POT/CV select in control.py) are the SPI chip selects and
+// NOTE: GPIO 7/8 (POT/CV select) are the SPI chip selects and
 // are owned by the spidev driver, so they are deliberately not touched here.
 
 constexpr int kSrGateBit = 6;        // source gate arrives through the shift register
@@ -136,7 +136,7 @@ int Inputs::init() {
     adc_[1].open("/dev/spidev0.1", kSpiHz);
     adc_[1].setChannelMask(kPotChannels);
 
-    // Slots for the pins Python reads through switch.py.
+    // Slots for the pins Nebulae reads from the snapshot.
     auto addSlot = [&](unsigned pin, int debounce) {
         int s = slotCount_++;
         slotOfPin_[pin] = s;
@@ -598,8 +598,8 @@ int Inputs::gpioLevels(int *out, int n) const {
 }
 
 int Inputs::encoderId(int pinA, int pinB) const {
-    if (pinA == 17 && pinB == 27) return 0;  // pitch, ui.py
-    if (pinA == 6 && pinB == 13) return 1;   // speed, ui.py
+    if (pinA == 17 && pinB == 27) return 0;  // pitch
+    if (pinA == 6 && pinB == 13) return 1;   // speed
     return -1;
 }
 

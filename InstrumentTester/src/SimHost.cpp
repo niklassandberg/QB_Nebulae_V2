@@ -119,7 +119,7 @@ void SimHost::StartSclang() {
     mLog("sclang does not listen on " + juce::String(neb::kSclangPort));
 }
 
-// nebulae.py quit_scsynth(): sclang quits its scsynth.
+// As on the Pi (PiHost::QuitScsynth): sclang quits its scsynth.
 void SimHost::QuitScsynth() {
     if (!platform::udpPortBusy(neb::kSclangPort)) return;
     juce::OSCSender sclang;
@@ -149,7 +149,7 @@ std::string SimHost::BootInstrPath() { return mDataDir.getChildFile("bootinstr.t
 
 std::string SimHost::FirmwareDir() { return forwardSlashes(mRepoDir).toStdString() + "/"; }
 
-// The audio files as conductor.py's file handler lists them: forward
+// The audio files as the Pi's file handler lists them: forward
 // slashes, so a path in Csound's orchestra needs no escapes.
 void SimHost::SetupConductor(neb::Conductor &conductor) {
     conductor.mDir = forwardSlashes(mPaths.audio).toStdString() + "/";

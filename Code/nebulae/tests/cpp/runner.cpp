@@ -1,6 +1,6 @@
-// Runs a scenario (tests/scenarios/*.txt) against the C++ port and prints the
-// trace: "L<line> <result>". The same ops and fakes as the Python originals'
-// runner had (tests/py/runner.py in git history), which recorded tests/expected/.
+// Runs a scenario (tests/scenarios/*.txt) against Nebulae and prints the
+// trace: "L<line> <result>". The ops, the fakes and the trace format are
+// those the Python Nebulae's runner recorded tests/expected/ with.
 #include <dirent.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -653,7 +653,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
     auto need = [&](size_t aN) {
         if (aA.size() < aN) throw ScenarioError("IndexError", "list index out of range");
     };
-    // --- fakes -----------------------------------------------------------------
+    // --- fakes -------------------------------------------------------------------
     if (aOp == "time") { gFakeClock.mT = Val(aA.at(0)).Number(); }
     else if (aOp == "advance") { gFakeClock.mT += Val(aA.at(0)).Number(); }
     else if (aOp == "rand") { for (auto &x : aA) gFakeRandom.mQueue.push_back(Ival(x)); }
@@ -797,12 +797,12 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
     }
     else if (aOp == "mkdir") { ::mkdir(Path(aA.at(0)).c_str(), 0777); }
     else if (aOp == "rmdir") { std::system(("rm -rf '" + Path(aA.at(0)) + "'").c_str()); }
-    // --- nebio.py ----------------------------------------------------------------
+    // --- nebio.cpp ---------------------------------------------------------------
     else if (aOp.rfind("n.", 0) == 0) { NebioOp(aOp.substr(2), aA); }
-    // --- switch / shiftregister ---------------------------------------------------
+    // --- inputs.cpp: the GPIO inputs and the shift register ---------------------
     else if (aOp == "sw.new") { mObjs[aA.at(0)].sw = std::make_unique<Switch>(Ival(aA.at(1))); }
     else if (aOp == "sr.new") { mObjs[aA.at(0)].sr = std::make_unique<ShiftRegister>(); }
-    // --- control.py -------------------------------------------------------------
+    // --- control.cpp -------------------------------------------------------------
     else if (aOp == "hyst") { Put(AddHysteresis(ToFloat(Val(aA.at(0))), ToFloat(Val(aA.at(1))), ToFloat(Val(aA.at(2))))); }
     else if (aOp == "control.reload") {
         if (aA.at(0) == "none") std::remove(Path("nebulae.opt").c_str());
@@ -852,7 +852,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
         c.Collect(Path(aA.at(0)));
     }
     else if (aOp == "calib.none") { std::remove(Path("calibration_data.txt").c_str()); }
-    // --- digitaldata.py -----------------------------------------------------------
+    // --- digitaldata.cpp ---------------------------------------------------------
     else if (aOp == "dd.new") {
         need(12);
         ShiftRegister *sr = mObjs.count(aA[5]) ? mObjs[aA[5]].sr.get() : nullptr;
@@ -860,7 +860,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
             aA[1], Ival(aA[2]), Ival(aA[3]), Ival(aA[4]), sr, aA[6], aA[7], ToFloat(Val(aA[8])),
             aA[9] == "1" ? LtCb(aA[1]) : std::function<void()>(), Ival(aA[10]), ToFloat(Val(aA[11])));
     }
-    // --- encoderpages.py ----------------------------------------------------------
+    // --- encoderpages.cpp --------------------------------------------------------
     else if (aOp == "scale") { Put(Scale(ToFloat(Val(aA.at(0))), ToFloat(Val(aA.at(1))), ToFloat(Val(aA.at(2))), aA.at(3))); }
     else if (aOp == "pulse") { Put(Pulse(ToFloat(Val(aA.at(0))))); }
     else if (aOp == "pg.new") {
@@ -911,7 +911,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
     else if (aOp == "ps.changed") { O(aA.at(0)).ps->Changed(ToFloat(Val(aA.at(1)))); }
     else if (aOp == "ps.saveIfDue") { O(aA.at(0)).ps->SaveIfDue(ToFloat(Val(aA.at(1))), PagesMap(aA.at(2))); }
     else if (aOp == "ps.dirty") { Put(O(aA.at(0)).ps->mDirtyTime); }
-    // --- settings.py --------------------------------------------------------------
+    // --- settings.cpp ------------------------------------------------------------
     else if (aOp == "cfgdata") {
         if (aA.at(0) == "None") mCfgdata = nullptr;
         else {
@@ -945,7 +945,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
             Put(L(items));
         }
     }
-    // --- wavewriter.py ------------------------------------------------------------
+    // --- wavewriter.cpp ----------------------------------------------------------
     else if (aOp == "wav.new") {
         mObjs[aA.at(0)].wav = MakeWriter();
     }
@@ -959,7 +959,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
         Put(B(w.WriteStereoWaveFile(left, right, ToFloat(Val(aA[1])))));
         Put(I(w.mNumWritten));
     }
-    // --- nebmixer.py --------------------------------------------------------------
+    // --- nebmixer.cpp ------------------------------------------------------------
     else if (aOp == "mx.reset") {
         mAsound = std::make_unique<FakeAsound>(*this);
         nebmixer::SetAsound(aA.at(0) == "lib" ? mAsound.get() : nullptr);
@@ -972,13 +972,13 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
     else if (aOp == "mx.enable") { nebmixer::Enable(); Put(Value()); }
     else if (aOp == "mx.disable") { nebmixer::Disable(); Put(Value()); }
     else if (aOp == "mx.inputLevel") { nebmixer::InputLevel(ToFloat(Val(aA.at(0)))); Put(Value()); }
-    // --- nebconfig.py ports, nebio.py sclang ----------------------------------------
+    // --- nebconfig.cpp ports, nebio.cpp sclang -----------------------------------
     else if (aOp == "sc.const") { Put(L({I(kSclangPort), I(kListenPort), I(kPdPort)})); }
     else if (aOp == "sc.wait") {
         Put(B(nebio::ScWaitSynthUp(Val(aA.at(0)).Number())));
         Put(F(gFakeClock.mT));
     }
-    // --- configsettings.py --------------------------------------------------------
+    // --- configsettings.cpp ------------------------------------------------------
     else if (aOp == "cmdline.nohlt") { mCmdlineNohlt = aA.at(0) == "1"; }
     else if (aOp == "cfg.new") {
         auto c = std::make_unique<ConfigSettings>();
@@ -1037,7 +1037,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
         auto [s, d, ad] = O(aA.at(0)).cfg->SetNebioRates(v[0], v[1], v[2]);
         Put(L({I(s), I(d), I(ad)}));
     }
-    // --- nebulae.py: starting, switching and stopping instruments -------------------
+    // --- nebulae.cpp: starting, switching and stopping instruments ---------------
     else if (aOp == "logs") {
         mLogs = aA.at(0) == "1";
         Logger::SetRootLevel(mLogs ? INFO : CRITICAL);
@@ -1136,7 +1136,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
         Put(L({S(mNeb->mNewBank), S(mNeb->mNewInstr), S(mNeb->mCurrentInstr), S(kind),
                B(mNeb->GetUserInterface() != nullptr)}));
     }
-    // --- classlogger.py -----------------------------------------------------------
+    // --- classlogger.cpp ---------------------------------------------------------
     else if (aOp == "log.priority") { Put(I(JournalPriority(Ival(aA.at(0))))); }
     else if (aOp == "log.format") {
         need(5);
@@ -1145,7 +1145,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
             if (c == '|') c = '\n';
         Put(S(JournalFormat(Ival(aA[0]), aA[1], Ival(aA[2]), msg, aA[4] == "1")));
     }
-    // --- nconfig.py ---------------------------------------------------------------
+    // --- nconfig.cpp -------------------------------------------------------------
     else if (aOp == "ini.new") {
         auto &ini = mObjs[aA.at(0)].ini = std::make_unique<NConfig>();
         Put(ini->Error().empty() ? Value() : S(ini->Error()));
@@ -1154,7 +1154,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
         auto v = O(aA.at(0)).ini->GetValue(aA.at(1), aA.at(2));
         Put(v ? S(*v) : Val(aA.at(3)));
     }
-    // --- nebconfig.py -------------------------------------------------------------
+    // --- nebconfig.cpp -----------------------------------------------------------
     // Every instrument of the repository: read, and its block asked for what
     // Nebulae asks at a start. Only the files that fail are in the trace.
     else if (aOp == "nc.repo") {
@@ -1194,7 +1194,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
         for (auto &b : bad) Emit("BAD " + b);
         Emit("repo instruments checked");
     }
-    // --- conductor.py, filehandler.py ------------------------------------------------
+    // --- conductor.cpp, filehandler.cpp ------------------------------------------
     else if (aOp == "fh.new") {
         mObjs[aA.at(0)].fh = std::make_unique<FileHandler>(Path(aA.at(1)) + "/", std::vector<std::string>(aA.begin() + 2, aA.end()));
     }
@@ -1267,7 +1267,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
         auto *e = O(aA.at(0)).nc->Entry(aA.at(1));
         Put(e ? Strs(*e) : Value());
     }
-    // --- controlhandler*.py ------------------------------------------------------
+    // --- controlhandler*.cpp, .h ------------------------------------------------
     else if (aOp == "h.new") {
         Obj &ob = mObjs[aA.at(0)];
         ob.h.reset();
@@ -1289,7 +1289,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
         Csound *cs = mCs.get();
         try {
             if (aA.at(1) == "prog" || aA.at(1) == "pd") {
-                // As nebulae.py's oscPort(): the block's oscport, else the bank's default.
+                // As Nebulae::OscPort(): the block's oscport, else the bank's default.
                 int port = aA.at(1) == "pd" ? kPdPort : kProgPort;
                 if (aA.at(5) != "None") port = O(aA[5]).nc->OscPort(port).value_or(port);
                 if (aA.at(1) == "pd")
@@ -1368,7 +1368,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
         for (auto *chn : Enc(aA.at(0)).RawChannels()) l.push_back(S(chn->mName));
         Put(L(l));
     }
-    // --- any method of an object ----------------------------------------------------
+    // --- any method of an object -------------------------------------------------
     else {
         size_t dot = aOp.find('.');
         if (dot == std::string::npos) throw ScenarioError("ValueError", "unknown op " + aOp);

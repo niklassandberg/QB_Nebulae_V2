@@ -1,4 +1,4 @@
-# ui.py through Nebulae: the encoders and clicks in normal mode, secondary
+# ui.cpp through Nebulae: the encoders and clicks in normal mode, secondary
 # controls (source held), the instr selector (source, file and record held, then
 # a speed click held 1.5 s: the five buttons choose, speed turns to the next
 # bank, a click loads), the configsettings page (Wi-Fi, LED dim, a script) and

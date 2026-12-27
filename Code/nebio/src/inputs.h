@@ -1,5 +1,5 @@
 // Input thread: shift register, gate/click GPIOs, encoders, ADCs. A change
-// between two snapshots is stretched so Python sees it at least once.
+// between two snapshots is stretched so Nebulae sees it at least once.
 #pragma once
 
 #include <atomic>
@@ -107,7 +107,7 @@ private:
     uint64_t rng_ = 88172645463325252ULL;  // input thread only (xorshift)
 
     std::atomic<bool> fastGpio_{false};
-    std::atomic<bool> fastRequest_{false};  // Python asks the input thread to self-check
+    std::atomic<bool> fastRequest_{false};  // Nebulae asks the input thread to self-check
     std::atomic<int> fastResult_{0};        // 1 ok, -1 failed
 
     // Live state, guarded by mutex_

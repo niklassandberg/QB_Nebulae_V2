@@ -1,8 +1,8 @@
 // log.h - minimal logging for nebio. Goes to stderr, which ends up in the
-// nebulae.service journal next to the Python log. "<6>" / "<3>" in front is
+// nebulae.service journal next to Nebulae's log. "<6>" / "<3>" in front is
 // the syslog priority (info / error): the journal stores it as the level of
 // the line ("journalctl -u nebulae -p err") and removes it. Not on a
-// terminal (nebio tools, nebulae.py started by hand), where it would show.
+// terminal (nebio tools, Nebulae started by hand), where it would show.
 #pragma once
 
 #include <cstdarg>

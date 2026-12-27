@@ -1,4 +1,4 @@
-# control.py: ControlChannel with Csound channels or without, every source,
+# control.cpp: ControlChannel with Csound channels or without, every source,
 # the calibration file, mute; CommChannel
 time 1000
 gpio 23 1

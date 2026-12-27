@@ -1,7 +1,7 @@
 /*
- * nebio - hardware and communication layer for QB Nebulae V2, loaded by
- * Python with ctypes. Its threads never call into Python. All functions are
- * thread-safe.
+ * nebio - hardware and communication layer for QB Nebulae V2, used by
+ * Nebulae; the Python test tools load it with ctypes. Its threads never call
+ * back into its user. All functions are thread-safe.
  */
 #ifndef NEBIO_H
 #define NEBIO_H

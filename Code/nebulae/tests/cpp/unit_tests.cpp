@@ -1,4 +1,4 @@
-// Unit tests of the port's Python-semantics helpers (textnum.h) against
+// Unit tests of Nebulae's Python-semantics helpers (textnum.h) against
 // values taken from CPython 3.14. Scenario tests cover the classes.
 #include <cmath>
 #include <cstdio>

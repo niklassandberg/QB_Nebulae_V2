@@ -1,4 +1,5 @@
-// The record buffer as a 16-bit stereo 48 kHz WAV on the USB
+// The record buffer as a stereo 48 kHz WAV (32-bit float, or 16-bit with
+// buffer_16bit) on the USB
 // stick (neb_buffer_<n>.wav), n counted in buffer_cnt.txt.
 #pragma once
 

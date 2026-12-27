@@ -9,8 +9,7 @@
 namespace neb {
 
 // The libasound mixer calls nebmixer makes. The real one (nebmixer_alsa.cpp)
-// looks "Capture" up by a proper selem id, where the original passed the
-// name's text as the id.
+// looks "Capture" up by a proper selem id.
 class Asound {
 public:
     virtual ~Asound() = default;

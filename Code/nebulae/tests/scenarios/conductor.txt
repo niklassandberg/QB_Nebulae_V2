@@ -1,4 +1,4 @@
-# filehandler.py: the files of a folder with given extensions, sorted (upper
+# filehandler.cpp: the files of a folder with given extensions, sorted (upper
 # case first by name), no hidden files; an "audio" folder only up to 75 MB.
 mkdir samples
 file.write samples/b.wav x
@@ -21,7 +21,7 @@ file.write myaudio/one.wav x
 file.write myaudio/two.flac xx
 fh.new g myaudio .wav .flac
 fh.q g
-# conductor.py: the orchestra (ksmps and sr of the block, else 128 and 48000)
+# conductor.cpp: the orchestra (ksmps and sr of the block, else 128 and 48000)
 # and the score, one table per audio file
 mkdir audio
 file.write audio/loop.wav x

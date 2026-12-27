@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.13)
 project(nebio LANGUAGES CXX)
 
-# Hardware/communication layer for QB Nebulae V2, loaded by Python via ctypes.
+# Hardware/communication layer for QB Nebulae V2: used by Nebulae, and by the
+# Python test tools through ctypes.
 # Build on the device:  sh Code/scripts/build_nebio.sh
 # Needs: cmake, gcc, libgpiod (>= 2.0), liblo   ->  pacman -S cmake gcc libgpiod liblo
 

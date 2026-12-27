@@ -1,4 +1,4 @@
-// PCA9685 LED driver (I2C) + reset LED (GPIO 12 software PWM). Python stages
+// PCA9685 LED driver (I2C) + reset LED (GPIO 12 software PWM). Nebulae stages
 // values and commits; the LED thread writes the changed channels.
 #pragma once
 

@@ -1,4 +1,4 @@
-# control.py: HybridData (encoder + CV) for speed, pitch and others
+# control.cpp: HybridData (encoder + CV) for speed, pitch and others
 adc 0 1 2048
 adc 0 4 2048
 n.snapshot

@@ -1,4 +1,4 @@
-// Nebulae on the desktop: the panel, the C++ port of Nebulae and the real
+// Nebulae on the desktop: the panel, Nebulae (Code/nebulae) and the real
 // engines (sclang, Pd) on this computer.
 #include <juce_gui_basics/juce_gui_basics.h>
 

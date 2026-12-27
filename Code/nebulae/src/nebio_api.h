@@ -1,4 +1,4 @@
-// What the port needs from outside: nebio's C functions (Code/nebio/include/
+// What Nebulae needs from outside: nebio's C functions (Code/nebio/include/
 // nebio.h), Csound's channels, the clock and random numbers. Production code
 // passes the real ones (nebio_c_real.cpp); tests pass fakes.
 #pragma once

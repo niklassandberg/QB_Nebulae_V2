@@ -4,11 +4,8 @@
 
 namespace nebio {
 
-// RGBLed.post_brightness_color + update: 4095 - int(color * brightness)
 int rgbOff(double color, double brightness) { return 4095 - static_cast<int>(color * brightness); }
-// ButtonLed: int((1.0 - brightness) * 4095)
 int buttonOff(double brightness) { return static_cast<int>((1.0 - brightness) * 4095); }
-// GPIOLed: ChangeDutyCycle(int((1.0 - brightness) * 100))
 int resetDuty(double brightness) {
     int d = static_cast<int>((1.0 - brightness) * 100);
     return d < 0 ? 0 : (d > 100 ? 100 : d);

@@ -1,4 +1,4 @@
-# textfile.py and fatal.py: UTF-8 with or without a BOM, any line end; any
+# textfile.cpp and fatal.cpp: UTF-8 with or without a BOM, any line end; any
 # other encoding stops Nebulae (fatal on) or raises BadTextFile (fatal off,
 # as in NebFile).
 # --- textfile: what is read ---------------------------------------------------

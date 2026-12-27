@@ -147,7 +147,7 @@ NebInterface {
 	   is loaded or on /sclang/quit. File: statePath ++ <patch> ++ ".state", next
 	   to the .scd. A firmware update keeps it, a USB load leaves it, and a
 	   <patch>.state on the USB stick replaces it when that one is new or
-	   changed (fileloader.py).
+	   changed (Nebulae's file loader).
 
 	   ~cutoff = NebInterface.stateAt(\cutoff, 1000);
 	   NebInterface.statePut(\cutoff, ~cutoff);
@@ -214,16 +214,16 @@ NebInterface {
 	       page:pitch:note,/scsynth/note,16,76,lin,0.4  (no sclang on the way)
 	       osc:reset,/sclang/strum,0,1                  to sclang: onBusChange(\strum, ...)
 
-	   Nebulae reads the block (nebconfig.py) and sends the result with
+	   Nebulae reads the block and sends the result with
 	   /sclang/loadScFile: "scsynth:<name>=<bus> ... sclang:<name> ...". A SynthDef
 	   reads any of them with NebCtl.kr(\feedback). A name with both: the bus
 	   comes from scsynth, sclang only calls its function. A control without a
 	   line is not sent at all.
 
-	   Encoder pages (page: lines) are owned by Python (encoderpages.py: click =
+	   Encoder pages (page: lines) are owned by Nebulae (click =
 	   next page, turn = value, LEDs, CV target, saved as <patch>.pages); each
 	   page goes to its path like an osc: line. (Pages and rawencoder are two
-	   ways to give an encoder more values: with pages Python does the encoder,
+	   ways to give an encoder more values: with pages Nebulae does the encoder,
 	   with rawencoder sclang.)
 	*/
 	*prRoutes {
@@ -341,7 +341,7 @@ NebInterface {
 
 	/* Press/release of the speed or pitch encoder, raw or not: nebio sends it
 	   for both encoders (not in secondary controls or
-	   the instr selector). For a hybrid encoder Python still does its own
+	   the instr selector). For a hybrid encoder Nebulae still does its own
 	   thing with the click too (speed jumps between 0.625 and 0.375, pitch
 	   goes back to 0.6).
 	   func gets 1 when pressed, 0 when released.

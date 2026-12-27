@@ -63,7 +63,7 @@ public:
     virtual std::optional<JackSettings> RunningJack() { return std::nullopt; }
     virtual void StartJack(const JackSettings &) {}
     virtual void WaitForJackToStart() {}
-    // Csound opens the card itself.
+    // JACK stops: Csound opens the card itself (csound_jack off).
     virtual void LeaveJack() {}
 
     // System data, CPU temperature and memory into the Pi's logs.

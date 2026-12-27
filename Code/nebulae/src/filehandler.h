@@ -9,7 +9,7 @@
 
 namespace neb {
 
-// glob.glob(directory + '*' + ext): the names ending in ext, not hidden.
+// The names ending in ext, not hidden.
 std::vector<std::string> GlobEnding(const std::string &aDirectory, const std::string &aExt);
 
 // What the instr selector lists: a bank's files, or the configsettings page.
@@ -23,7 +23,7 @@ public:
 
 class FileHandler : public FileList {
 public:
-    // directory ends in "/", as glob.glob(directory + '*' + ext) needs.
+    // directory ends in "/".
     FileHandler(std::string aDirectory, const std::vector<std::string> &aExtensions);
 
     std::vector<std::string> GetFileNames() const;  // without folder and extension

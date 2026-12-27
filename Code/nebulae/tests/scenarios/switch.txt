@@ -1,4 +1,4 @@
-# nebulae.py: starting and switching instruments and engines (Csound, SC, Pd,
+# nebulae.cpp: starting and switching instruments and engines (Csound, SC, Pd,
 # programs, both ways) through Nebulae, with a fake host that writes every
 # call into the trace: what stops before what starts, JACK, sclang/scsynth,
 # the processes, the boot instrument file and nebio's calls.

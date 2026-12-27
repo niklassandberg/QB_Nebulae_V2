@@ -54,11 +54,11 @@ target_link_libraries(nebport PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 option(NEB_TESTS "Build the tests" ON)
 if(NEB_TESTS)
 
-# Runs a scenario against the port and writes or checks its trace.
+# Runs a scenario against Nebulae and writes or checks its trace.
 add_executable(scenario_runner tests/cpp/runner.cpp tests/cpp/value.cpp)
 target_link_libraries(scenario_runner PRIVATE nebport)
 
-# Plain C++ unit tests of the port.
+# Plain C++ unit tests.
 add_executable(unit_tests tests/cpp/unit_tests.cpp tests/cpp/value.cpp)
 target_link_libraries(unit_tests PRIVATE nebport)
 target_compile_definitions(unit_tests PRIVATE
@@ -97,7 +97,7 @@ target_include_directories(nebio_tests PRIVATE ../nebio/src ../nebio/include)
 add_test(NAME nebio_tests COMMAND nebio_tests)
 endif()
 
-# The programs of the Pi: nebulae (nebulae.py), bootleds and check_calibration,
+# The programs of the Pi: nebulae, bootleds and check_calibration,
 # on nebio (Code/nebio: libgpiod, liblo) and libasound. Skipped where those
 # are missing.
 find_package(PkgConfig)

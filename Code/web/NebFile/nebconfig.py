@@ -66,7 +66,7 @@ OSC_CURVES = ("lin", "exp", "int", "raw")
 PAGE_STEP = 0.01
 PAGE_FIELDS = "<path>,<min>,<max>[,curve[,default[,step]]]"
 ENCODERS = ("speed", "pitch")
-# Buttons on the shift register (controlhandlerEncoders.HOLD_PINS).
+# Buttons on the shift register (kHoldPins in Nebulae's controlhandlerEncoders.cpp).
 HOLD_BUTTONS = ("record", "file", "reset", "freeze", "source")
 
 KERNELS = ("rt", "normal", "any")

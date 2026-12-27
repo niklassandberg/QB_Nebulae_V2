@@ -1,4 +1,4 @@
-// The POSIX calls the port uses that Windows (MinGW: the instrument tester)
+// The POSIX calls Nebulae uses that Windows (MinGW: the instrument tester)
 // lacks or names differently.
 #pragma once
 
@@ -18,7 +18,7 @@ inline int mkdir(const char *path, int) { return _mkdir(path); }
 struct statvfs {
     unsigned long long f_bsize = 0, f_bfree = 0;
 };
-// posix_compat_win.cpp: <windows.h> stays out of the port's headers.
+// posix_compat_win.cpp: <windows.h> stays out of Nebulae's headers.
 int statvfs(const char *path, struct statvfs *st);
 // The library's own DLLs next to it are found too.
 void *OpenLibrary(const char *aPath);

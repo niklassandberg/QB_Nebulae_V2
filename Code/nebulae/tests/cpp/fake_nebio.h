@@ -154,8 +154,8 @@ public:
     void LedPoint(double aPosition, double aSpread, double aSeconds) override {
         Call("led_point", {F(aPosition), F(aSpread), F(aSeconds)});
     }
-    // Not in the trace: C++ only (the Python originals have no bar), and
-    // every mode change calls it.
+    // Not in the trace: the traces were recorded without it, and every mode
+    // change calls it.
     void LedProgressShown(int) override {}
     void Shutdown() override { Call("shutdown"); }
     int ScOpenSender() override { return Call("sc_open_sender"); }

@@ -1,4 +1,4 @@
-# classlogger.py formatting and nconfig.py (configparser rules)
+# classlogger.cpp formatting and nconfig.cpp (configparser rules)
 log.priority 50
 log.priority 49
 log.priority 40
@@ -43,7 +43,7 @@ file.write nebulae.opt [a]|novalue
 ini.new n5
 file.write nebulae.opt [a]|=5
 ini.new n6
-# the coefficients control.py reads at import
+# the coefficients control.cpp reads at import
 file.write nebulae.opt [filterCoeff]|analog=0.5|hybrid=0.1
 control.reload [filterCoeff]|analog=0.5|hybrid=0.1|start=0.2
 adc 1 1 4095

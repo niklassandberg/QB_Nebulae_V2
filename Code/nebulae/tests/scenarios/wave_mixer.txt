@@ -1,4 +1,4 @@
-# wavewriter.py and nebmixer.py
+# wavewriter.cpp and nebmixer.cpp
 mkdir memory
 wav.new w
 # 16 bits (buffer_16bit=on); 32-bit float below

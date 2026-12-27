@@ -1,7 +1,7 @@
-# controlhandlerPD.py: the Pure Data bank: OSC "/name value" on port 3000 for
+# controlhandlerPD.h: the Pure Data bank: OSC "/name value" on port 3000 for
 # a control without an osc: line, everything on the first pass, then only
 # changes; modes; the programs bank's nebconfig block (osc:, page:, button
-# modes). nebconfig.py's .pd comment boxes.
+# modes). nebconfig.cpp's .pd comment boxes.
 cs.none
 mx.reset lib
 # CV inputs at 0 V

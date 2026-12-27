@@ -1,6 +1,6 @@
 # Hold layers in a fixed order (#9): record and file going down in the same
-# pass give the record+file layer every time (Python looped over a set, whose
-# order changed with the hash seed): pressed together, and held through an
+# pass give the record+file layer every time, whatever order they are found
+# in: pressed together, and held through an
 # instrument switch (setConfig() starts the holds again).
 cs.none
 mx.reset lib

@@ -1,4 +1,4 @@
-# encoderpages.py: scale, pulse, Page, EncoderPages, PageState
+# encoderpages.cpp: scale, pulse, Page, EncoderPages, PageState
 scale f:0.5 f:0.0 f:1.0 s:lin
 scale f:0.5 f:20.0 f:20000.0 exp
 scale f:0.5 f:20.0 f:20000.0 lin

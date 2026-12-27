@@ -1,4 +1,4 @@
-# controlhandler.py: the Csound bank's handler: channels, Csound's channels
+# controlhandler.cpp: the Csound bank's handler: channels, Csound's channels
 # back (end of loop, record status), secondary controls, the instrument
 # selector, a file-edit freeze writing the record buffer
 cs.new
@@ -163,7 +163,7 @@ advance 0.002
 h.updateAll k
 h.getValue k s:reset
 cs.calls
-# a mode without an edge, no values at all, an _alt mode (settings.py reads it as a number)
+# a mode without an edge, no values at all, an _alt mode (settings.cpp reads it as a number)
 file.write k3.instr nebconfigbegin|freeze,triggered|nebconfigend
 nc.new k3 k3.instr
 h.new k3 base 2 other instr k3

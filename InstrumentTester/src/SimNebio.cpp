@@ -141,7 +141,7 @@ void SimNebio::LedCommit() {
     }
 }
 
-// The colours of nebio's leds.cpp (bootleds.py).
+// The colours of nebio's leds.cpp.
 void SimNebio::LedAnimation(const std::string &color, const std::string &behavior) {
     static const std::map<std::string, std::array<float, 3>> kColors = {
         {"booting", {1, 1, 1}},   {"loading", {0, 0, 1}},          {"loadingusb", {0, 0.5f, 0.5f}},

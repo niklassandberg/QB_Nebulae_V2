@@ -1,4 +1,4 @@
-# digitaldata.py: every mode and edge, button/gate sources, long press,
+# digitaldata.cpp: every mode and edge, button/gate sources, long press,
 # ignores, incremental orders, LED pulses.
 # dd.new id name bgmode gate button sr mode edge max longtouch inc init
 time 2000
