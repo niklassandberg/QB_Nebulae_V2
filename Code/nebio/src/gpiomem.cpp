@@ -15,12 +15,12 @@ namespace {
 
 // SoC from the device tree "compatible" list (NUL separated strings).
 // Returns a description for supported SoCs, "" otherwise.
-std::string supportedBoard(std::string &found) {
+std::string SupportedBoard(std::string &aFound) {
     std::ifstream f("/proc/device-tree/compatible", std::ios::binary);
     std::string all((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     for (char &c : all)
         if (c == '\0') c = ' ';
-    found = all;
+    aFound = all;
     struct Soc {
         const char *compatible;
         const char *board;
@@ -43,51 +43,51 @@ std::string supportedBoard(std::string &found) {
 
 }  // namespace
 
-GpioMem &GpioMem::instance() {
-    static GpioMem *mem = new GpioMem();  // never destroyed, see GpioChip
-    return *mem;
+GpioMem &GpioMem::Instance() {
+    static GpioMem *sMem = new GpioMem();  // never destroyed, see GpioChip
+    return *sMem;
 }
 
-bool GpioMem::open() {
-    if (regs_) return true;
+bool GpioMem::Open() {
+    if (mRegs) return true;
     std::string compatible;
-    board_ = supportedBoard(compatible);
-    if (board_.empty()) {
-        logError("fast GPIO not supported on this board (compatible: %s)", compatible.c_str());
+    mBoard = SupportedBoard(compatible);
+    if (mBoard.empty()) {
+        LogError("fast GPIO not supported on this board (compatible: %s)", compatible.c_str());
         return false;
     }
     int fd = ::open("/dev/gpiomem", O_RDWR | O_SYNC | O_CLOEXEC);
     if (fd < 0) {
-        logError("could not open /dev/gpiomem");
+        LogError("could not open /dev/gpiomem");
         return false;
     }
     void *p = mmap(nullptr, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     ::close(fd);
     if (p == MAP_FAILED) {
-        logError("could not map /dev/gpiomem");
+        LogError("could not map /dev/gpiomem");
         return false;
     }
-    regs_ = static_cast<volatile uint32_t *>(p);
-    logInfo("fast GPIO available on %s", board_.c_str());
+    mRegs = static_cast<volatile uint32_t *>(p);
+    LogInfo("fast GPIO available on %s", mBoard.c_str());
     return true;
 }
 
-int GpioMem::function(unsigned pin) const {
-    if (!regs_ || pin > 53) return -1;
-    return static_cast<int>((regs_[kFsel0 + pin / 10] >> ((pin % 10) * 3)) & 7);
+int GpioMem::Function(unsigned aPin) const {
+    if (!mRegs || aPin > 53) return -1;
+    return static_cast<int>((mRegs[kFsel0 + aPin / 10] >> ((aPin % 10) * 3)) & 7);
 }
 
-void GpioMem::write(uint32_t setMask, uint32_t clearMask) {
-    if (!regs_) return;
-    if (((setMask | clearMask) & ~writable_) != 0 && !warned_) {
-        warned_ = true;
-        logError("fast GPIO: write to pins outside the allowed mask ignored (0x%08x)",
-                 static_cast<unsigned>((setMask | clearMask) & ~writable_));
+void GpioMem::Write(uint32_t aSetMask, uint32_t aClearMask) {
+    if (!mRegs) return;
+    if (((aSetMask | aClearMask) & ~mWritable) != 0 && !mWarned) {
+        mWarned = true;
+        LogError("fast GPIO: write to pins outside the allowed mask ignored (0x%08x)",
+                 static_cast<unsigned>((aSetMask | aClearMask) & ~mWritable));
     }
-    setMask &= writable_;
-    clearMask &= writable_;
-    if (setMask) regs_[kSet0] = setMask;
-    if (clearMask) regs_[kClr0] = clearMask;
+    aSetMask &= mWritable;
+    aClearMask &= mWritable;
+    if (aSetMask) mRegs[kSet0] = aSetMask;
+    if (aClearMask) mRegs[kClr0] = aClearMask;
     __sync_synchronize();  // the write reaches the pin before any later read
 }
 

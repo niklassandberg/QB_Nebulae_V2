@@ -48,12 +48,12 @@ constexpr int kButtonReset = 4;
 constexpr int kButtonNext = 1;    // the file LED (index in kButtonChannel)
 constexpr int kButtonFreeze = 3;  // the freeze LED
 
-void sleepMs(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+void SleepMs(int aMs) { std::this_thread::sleep_for(std::chrono::milliseconds(aMs)); }
 
-void sleepNs(int64_t ns) {
+void SleepNs(int64_t aNs) {
     timespec ts;
-    ts.tv_sec = ns / 1000000000LL;
-    ts.tv_nsec = ns % 1000000000LL;
+    ts.tv_sec = aNs / 1000000000LL;
+    ts.tv_nsec = aNs % 1000000000LL;
     clock_nanosleep(CLOCK_MONOTONIC, 0, &ts, nullptr);
 }
 
@@ -65,48 +65,48 @@ constexpr int kResetPos = 3;
 
 }  // namespace
 
-Pca9685::~Pca9685() { close(); }
+Pca9685::~Pca9685() { Close(); }
 
-void Pca9685::close() {
-    if (fd_ >= 0) ::close(fd_);
-    fd_ = -1;
+void Pca9685::Close() {
+    if (mFd >= 0) ::close(mFd);
+    mFd = -1;
 }
 
-bool Pca9685::writeReg(uint8_t reg, uint8_t value) {
-    uint8_t buf[2] = {reg, value};
-    return ::write(fd_, buf, 2) == 2;
+bool Pca9685::WriteReg(uint8_t aReg, uint8_t aValue) {
+    uint8_t buf[2] = {aReg, aValue};
+    return ::write(mFd, buf, 2) == 2;
 }
 
-bool Pca9685::readReg(uint8_t reg, uint8_t &value) {
-    return ::write(fd_, &reg, 1) == 1 && ::read(fd_, &value, 1) == 1;
+bool Pca9685::ReadReg(uint8_t aReg, uint8_t &aValue) {
+    return ::write(mFd, &aReg, 1) == 1 && ::read(mFd, &aValue, 1) == 1;
 }
 
-bool Pca9685::open(const char *bus, int address, double pwmFreqHz, bool quiet) {
-    close();
-    fd_ = ::open(bus, O_RDWR);
-    if (fd_ < 0 || ioctl(fd_, I2C_SLAVE, address) < 0) {
-        if (!quiet) logError("could not open PCA9685 at %s 0x%02x", bus, address);
-        close();
+bool Pca9685::Open(const char *aBus, int aAddress, double aPwmFreqHz, bool aQuiet) {
+    Close();
+    mFd = ::open(aBus, O_RDWR);
+    if (mFd < 0 || ioctl(mFd, I2C_SLAVE, aAddress) < 0) {
+        if (!aQuiet) LogError("could not open PCA9685 at %s 0x%02x", aBus, aAddress);
+        Close();
         return false;
     }
     // Same init as Adafruit_PCA9685, plus register auto-increment.
     uint8_t mode1 = 0;
-    bool ok = writeReg(kMode2, kOutDrv) && writeReg(kMode1, kAllCall | kAutoIncrement);
-    sleepMs(5);
-    ok = ok && readReg(kMode1, mode1);
-    ok = ok && writeReg(kMode1, (mode1 & ~kSleep) | kAutoIncrement);
-    sleepMs(5);
-    int prescale = static_cast<int>(std::floor(25000000.0 / 4096.0 / pwmFreqHz - 1.0 + 0.5));
+    bool ok = WriteReg(kMode2, kOutDrv) && WriteReg(kMode1, kAllCall | kAutoIncrement);
+    SleepMs(5);
+    ok = ok && ReadReg(kMode1, mode1);
+    ok = ok && WriteReg(kMode1, (mode1 & ~kSleep) | kAutoIncrement);
+    SleepMs(5);
+    int prescale = static_cast<int>(std::floor(25000000.0 / 4096.0 / aPwmFreqHz - 1.0 + 0.5));
     uint8_t old = 0;
-    ok = ok && readReg(kMode1, old);
-    ok = ok && writeReg(kMode1, (old & 0x7F) | kSleep);
-    ok = ok && writeReg(kPrescale, static_cast<uint8_t>(prescale));
-    ok = ok && writeReg(kMode1, old);
-    sleepMs(5);
-    ok = ok && writeReg(kMode1, old | kRestart);
+    ok = ok && ReadReg(kMode1, old);
+    ok = ok && WriteReg(kMode1, (old & 0x7F) | kSleep);
+    ok = ok && WriteReg(kPrescale, static_cast<uint8_t>(prescale));
+    ok = ok && WriteReg(kMode1, old);
+    SleepMs(5);
+    ok = ok && WriteReg(kMode1, old | kRestart);
     if (!ok) {
-        logError("PCA9685 init failed");
-        close();
+        LogError("PCA9685 init failed");
+        Close();
     }
     return ok;
 }
@@ -114,240 +114,240 @@ bool Pca9685::open(const char *bus, int address, double pwmFreqHz, bool quiet) {
 // Fully off/on uses the full bit: else one tick of the other level every
 // period (250 Hz edges). Stagger: channel n starts at n * 256, moved back so
 // the pulse never wraps past 4095 (a wrapped pulse shows fully on).
-bool Pca9685::writeRange(const int *offValues, int first, int last, bool stagger) {
-    if (fd_ < 0) return false;
+bool Pca9685::WriteRange(const int *aOffValues, int aFirst, int aLast, bool aStagger) {
+    if (mFd < 0) return false;
     uint8_t buf[1 + 16 * 4];
     int n = 0;
-    buf[n++] = static_cast<uint8_t>(kLed0OnL + 4 * first);
-    for (int ch = first; ch <= last; ++ch) {
-        pwmRegisters(ch, offValues[ch], stagger, buf + n);
+    buf[n++] = static_cast<uint8_t>(kLed0OnL + 4 * aFirst);
+    for (int ch = aFirst; ch <= aLast; ++ch) {
+        PwmRegisters(ch, aOffValues[ch], aStagger, buf + n);
         n += 4;
     }
-    return ::write(fd_, buf, n) == n;
+    return ::write(mFd, buf, n) == n;
 }
 
 
-Leds &Leds::instance() {
-    static Leds *leds = new Leds();  // never destroyed, see GpioChip
-    return *leds;
+Leds &Leds::Instance() {
+    static Leds *sLeds = new Leds();  // never destroyed, see GpioChip
+    return *sLeds;
 }
 
-int Leds::init() {
-    if (running_) return pcaOpen_ ? 0 : -1;
-    for (int i = 0; i < 16; ++i) staged_[i] = committed_[i] = written_[i] = kLedOff;
-    writtenValid_ = false;
-    animating_ = false;
-    uiResetDuty_ = 100;
+int Leds::Init() {
+    if (mRunning) return mPcaOpen ? 0 : -1;
+    for (int i = 0; i < 16; ++i) mStaged[i] = mCommitted[i] = mWritten[i] = kLedOff;
+    mWrittenValid = false;
+    mAnimating = false;
+    mUiResetDuty = 100;
 
-    pca_.open("/dev/i2c-1", 0x40, 250.0);
-    pcaOpen_ = pca_.ok();
-    resetLed_.requestOutputs({kResetLedPin}, 1);
+    mPca.Open("/dev/i2c-1", 0x40, 250.0);
+    mPcaOpen = mPca.Ok();
+    mResetLed.RequestOutputs({kResetLedPin}, 1);
 
-    stop_ = false;
-    running_ = true;
-    dirty_ = true;
-    thread_ = std::thread(&Leds::run, this);
-    pwmThread_ = std::thread(&Leds::runResetPwm, this);
-    logInfo("LEDs running (pca9685=%d reset=%d)", pca_.ok(), resetLed_.ok());
-    return pca_.ok() ? 0 : -1;
+    mStop = false;
+    mRunning = true;
+    mDirty = true;
+    mThread = std::thread(&Leds::Run, this);
+    mPwmThread = std::thread(&Leds::RunResetPwm, this);
+    LogInfo("LEDs running (pca9685=%d reset=%d)", mPca.Ok(), mResetLed.Ok());
+    return mPca.Ok() ? 0 : -1;
 }
 
-void Leds::shutdown() {
-    if (!running_) return;
-    stop_ = true;
-    cv_.notify_all();
-    pwmCv_.notify_all();
-    if (thread_.joinable()) thread_.join();
-    if (pwmThread_.joinable()) pwmThread_.join();
-    pca_.close();
-    pcaOpen_ = false;
-    resetLed_.release();
-    running_ = false;
+void Leds::Shutdown() {
+    if (!mRunning) return;
+    mStop = true;
+    mCv.notify_all();
+    mPwmCv.notify_all();
+    if (mThread.joinable()) mThread.join();
+    if (mPwmThread.joinable()) mPwmThread.join();
+    mPca.Close();
+    mPcaOpen = false;
+    mResetLed.Release();
+    mRunning = false;
 }
 
-void Leds::setButton(int id, double brightness) {
-    if (id == kButtonReset) {
-        uiResetDuty_ = resetDuty(brightness);  // immediate, like GPIOLed
-        pwmCv_.notify_all();
+void Leds::SetButton(int aId, double aBrightness) {
+    if (aId == kButtonReset) {
+        mUiResetDuty = ResetDuty(aBrightness);  // immediate, like GPIOLed
+        mPwmCv.notify_all();
         return;
     }
-    if (id < 0 || id > 3) return;
-    std::lock_guard<std::mutex> lock(mutex_);
-    staged_[kButtonChannel[id]] = buttonOff(brightness);
+    if (aId < 0 || aId > 3) return;
+    std::lock_guard<std::mutex> lock(mMutex);
+    mStaged[kButtonChannel[aId]] = ButtonOff(aBrightness);
 }
 
-void Leds::setRgb(int id, double r, double g, double b, double brightness) {
-    if (id < 0 || id > 3) return;
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (scOwned_[id]) return;  // the engine drives this LED (raw encoder)
-    staged_[kRgbChannel[id][0]] = rgbOff(r, brightness);
-    staged_[kRgbChannel[id][1]] = rgbOff(g, brightness);
-    staged_[kRgbChannel[id][2]] = rgbOff(b, brightness);
+void Leds::SetRgb(int aId, double aR, double aG, double aB, double aBrightness) {
+    if (aId < 0 || aId > 3) return;
+    std::lock_guard<std::mutex> lock(mMutex);
+    if (mScOwned[aId]) return;  // the engine drives this LED (raw encoder)
+    mStaged[kRgbChannel[aId][0]] = RgbOff(aR, aBrightness);
+    mStaged[kRgbChannel[aId][1]] = RgbOff(aG, aBrightness);
+    mStaged[kRgbChannel[aId][2]] = RgbOff(aB, aBrightness);
 }
 
 // Staged and committed at once: sclang's colours do not wait for Nebulae's
 // next commit.
-void Leds::showRgb(int id, const int off[3]) {
-    for (int k = 0; k < 3; ++k) staged_[kRgbChannel[id][k]] = committed_[kRgbChannel[id][k]] = off[k];
-    dirty_ = true;
+void Leds::ShowRgb(int aId, const int aOff[3]) {
+    for (int k = 0; k < 3; ++k) mStaged[kRgbChannel[aId][k]] = mCommitted[kRgbChannel[aId][k]] = aOff[k];
+    mDirty = true;
 }
 
-void Leds::setScRgb(int id, double r, double g, double b) {
-    if (id < 0 || id > 3) return;
+void Leds::SetScRgb(int aId, double aR, double aG, double aB) {
+    if (aId < 0 || aId > 3) return;
     {
-        std::lock_guard<std::mutex> lock(mutex_);
-        const double rgb[3] = {r, g, b};
+        std::lock_guard<std::mutex> lock(mMutex);
+        const double rgb[3] = {aR, aG, aB};
         for (int k = 0; k < 3; ++k) {
             double c = !(rgb[k] > 0) ? 0 : (rgb[k] > 4095 ? 4095 : rgb[k]);  // from sclang: clamp, NaN -> 0
-            scRgb_[id][k] = rgbOff(c, 1.0);
+            mScRgb[aId][k] = RgbOff(c, 1.0);
         }
-        scValid_[id] = true;
-        if (!scOwned_[id]) return;
-        showRgb(id, scRgb_[id]);
+        mScValid[aId] = true;
+        if (!mScOwned[aId]) return;
+        ShowRgb(aId, mScRgb[aId]);
     }
-    cv_.notify_all();
+    mCv.notify_all();
 }
 
-void Leds::setScOwned(int id, bool owned) {
-    if (id < 0 || id > 3) return;
+void Leds::SetScOwned(int aId, bool aOwned) {
+    if (aId < 0 || aId > 3) return;
     {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (scOwned_[id] == owned) return;
-        scOwned_[id] = owned;
-        if (!owned) return;  // Nebulae sets the LED on its next update
+        std::lock_guard<std::mutex> lock(mMutex);
+        if (mScOwned[aId] == aOwned) return;
+        mScOwned[aId] = aOwned;
+        if (!aOwned) return;  // Nebulae sets the LED on its next update
         const int off[3] = {kLedOff, kLedOff, kLedOff};
-        showRgb(id, scValid_[id] ? scRgb_[id] : off);
+        ShowRgb(aId, mScValid[aId] ? mScRgb[aId] : off);
     }
-    cv_.notify_all();
+    mCv.notify_all();
 }
 
-void Leds::clearSc() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    for (bool &v : scValid_) v = false;
+void Leds::ClearSc() {
+    std::lock_guard<std::mutex> lock(mMutex);
+    for (bool &v : mScValid) v = false;
 }
 
-void Leds::commit() {
+void Leds::Commit() {
     {
-        std::lock_guard<std::mutex> lock(mutex_);
-        std::memcpy(committed_, staged_, sizeof(committed_));
-        dirty_ = true;
+        std::lock_guard<std::mutex> lock(mMutex);
+        std::memcpy(mCommitted, mStaged, sizeof(mCommitted));
+        mDirty = true;
     }
-    cv_.notify_all();
+    mCv.notify_all();
 }
 
-void Leds::animation(const std::string &color, const std::string &behavior) {
+void Leds::Animation(const std::string &aColor, const std::string &aBehavior) {
     double c[3] = {4095, 0, 1024};
-    if (color == "booting") { c[0] = 4095; c[1] = 4095; c[2] = 4095; }
-    else if (color == "loading") { c[0] = 0; c[1] = 0; c[2] = 4095; }
-    else if (color == "loadingusb") { c[0] = 0; c[1] = 2047.5; c[2] = 2047.5; }  // blend(blue, green, 0.5)
-    else if (color == "updating") { c[0] = 0; c[1] = 4095; c[2] = 0; }
-    else if (color == "error") { c[0] = 4095; c[1] = 0; c[2] = 0; }
-    else if (color == "calibration") { c[0] = 4095; c[1] = 3395; c[2] = 0; }
-    else if (color == "wifi") { c[0] = 511; c[1] = 0; c[2] = 4095; }
-    else if (color == "compiling") { c[0] = 4095; c[1] = 0; c[2] = 2600; }
+    if (aColor == "booting") { c[0] = 4095; c[1] = 4095; c[2] = 4095; }
+    else if (aColor == "loading") { c[0] = 0; c[1] = 0; c[2] = 4095; }
+    else if (aColor == "loadingusb") { c[0] = 0; c[1] = 2047.5; c[2] = 2047.5; }  // blend(blue, green, 0.5)
+    else if (aColor == "updating") { c[0] = 0; c[1] = 4095; c[2] = 0; }
+    else if (aColor == "error") { c[0] = 4095; c[1] = 0; c[2] = 0; }
+    else if (aColor == "calibration") { c[0] = 4095; c[1] = 3395; c[2] = 0; }
+    else if (aColor == "wifi") { c[0] = 511; c[1] = 0; c[2] = 4095; }
+    else if (aColor == "compiling") { c[0] = 4095; c[1] = 0; c[2] = 2600; }
     {
-        std::lock_guard<std::mutex> lock(mutex_);
-        std::memcpy(animColor_, c, sizeof(c));
-        animBehavior_ = behavior == "pulse" ? 1 : (behavior == "rainbow" ? 2 : 0);
-        animating_ = true;
-        dirty_ = true;
+        std::lock_guard<std::mutex> lock(mMutex);
+        std::memcpy(mAnimColor, c, sizeof(c));
+        mAnimBehavior = aBehavior == "pulse" ? 1 : (aBehavior == "rainbow" ? 2 : 0);
+        mAnimating = true;
+        mDirty = true;
     }
-    cv_.notify_all();
-    pwmCv_.notify_all();
+    mCv.notify_all();
+    mPwmCv.notify_all();
 }
 
-void Leds::setPoint(double position, double spread, double seconds) {
-    if (spread > 1) spread = 1;
+void Leds::SetPoint(double aPosition, double aSpread, double aSeconds) {
+    if (aSpread > 1) aSpread = 1;
     // Also NaN.
-    if (!(spread >= 0)) spread = 0;
-    setBar(position, spread, seconds);
+    if (!(aSpread >= 0)) aSpread = 0;
+    SetBar(aPosition, aSpread, aSeconds);
 }
 
-void Leds::setProgress(double fraction, double seconds) { setBar(fraction, -1, seconds); }
+void Leds::SetProgress(double aFraction, double aSeconds) { SetBar(aFraction, -1, aSeconds); }
 
-void Leds::setBar(double fraction, double spread, double seconds) {
-    if (fraction > 1) fraction = 1;
+void Leds::SetBar(double aFraction, double aSpread, double aSeconds) {
+    if (aFraction > 1) aFraction = 1;
     // Tenths of a second.
-    seconds = std::floor(seconds * 10.0) / 10.0;
+    aSeconds = std::floor(aSeconds * 10.0) / 10.0;
     // Also NaN: off.
-    if (!(fraction >= 0)) fraction = -1;
+    if (!(aFraction >= 0)) aFraction = -1;
     {
-        std::lock_guard<std::mutex> lock(mutex_);
-        progress_ = fraction;
-        pointSpread_ = spread;
-        progressTimed_ = fraction >= 0 && seconds > 0;
-        if (progressTimed_)
-            progressUntil_ = std::chrono::steady_clock::now() +
-                             std::chrono::microseconds(static_cast<long long>(seconds * 1e6));
-        dirty_ = true;
+        std::lock_guard<std::mutex> lock(mMutex);
+        mProgress = aFraction;
+        mPointSpread = aSpread;
+        mProgressTimed = aFraction >= 0 && aSeconds > 0;
+        if (mProgressTimed)
+            mProgressUntil = std::chrono::steady_clock::now() +
+                             std::chrono::microseconds(static_cast<long long>(aSeconds * 1e6));
+        mDirty = true;
     }
-    cv_.notify_all();
-    pwmCv_.notify_all();
+    mCv.notify_all();
+    mPwmCv.notify_all();
 }
 
-void Leds::setProgressShown(bool shown) {
+void Leds::SetProgressShown(bool aShown) {
     {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (progressShown_ == shown) return;
-        progressShown_ = shown;
-        dirty_ = true;
+        std::lock_guard<std::mutex> lock(mMutex);
+        if (mProgressShown == aShown) return;
+        mProgressShown = aShown;
+        mDirty = true;
     }
-    cv_.notify_all();
-    pwmCv_.notify_all();
+    mCv.notify_all();
+    mPwmCv.notify_all();
 }
 
-void Leds::animationStop() {
+void Leds::AnimationStop() {
     {
-        std::lock_guard<std::mutex> lock(mutex_);
-        animating_ = false;
-        dirty_ = true;
+        std::lock_guard<std::mutex> lock(mMutex);
+        mAnimating = false;
+        mDirty = true;
     }
-    cv_.notify_all();
-    pwmCv_.notify_all();
+    mCv.notify_all();
+    mPwmCv.notify_all();
 }
 
-void Leds::setDim(double dim) {
-    if (!(dim > 0)) dim = 0;  // also NaN
-    if (dim > 1) dim = 1;
+void Leds::SetDim(double aDim) {
+    if (!(aDim > 0)) aDim = 0;  // also NaN
+    if (aDim > 1) aDim = 1;
     {
-        std::lock_guard<std::mutex> lock(mutex_);
-        dim_ = dim;
-        dirty_ = true;
+        std::lock_guard<std::mutex> lock(mMutex);
+        mDim = aDim;
+        mDirty = true;
     }
-    cv_.notify_all();
-    pwmCv_.notify_all();
+    mCv.notify_all();
+    mPwmCv.notify_all();
 }
 
-void Leds::setNoPwm(bool on) {
+void Leds::SetNoPwm(bool aOn) {
     {
-        std::lock_guard<std::mutex> lock(mutex_);
-        noPwm_ = on;
-        dirty_ = true;
+        std::lock_guard<std::mutex> lock(mMutex);
+        mNoPwm = aOn;
+        mDirty = true;
     }
-    cv_.notify_all();
-    pwmCv_.notify_all();
+    mCv.notify_all();
+    mPwmCv.notify_all();
 }
 
-void Leds::setStagger(bool on) {
+void Leds::SetStagger(bool aOn) {
     {
-        std::lock_guard<std::mutex> lock(mutex_);
-        stagger_ = on;
-        dirty_ = true;
+        std::lock_guard<std::mutex> lock(mMutex);
+        mStagger = aOn;
+        mDirty = true;
     }
-    cv_.notify_all();
+    mCv.notify_all();
 }
 
-void Leds::renderAnimation(int out[16], int &resetDutyOut) {
+void Leds::RenderAnimation(int aOut[16], int &aResetDutyOut) {
     timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
     double secs = ts.tv_sec + ts.tv_nsec / 1e9;
     long long now = static_cast<long long>(std::llround(secs * 1000.0));
 
-    double col[3] = {animColor_[0], animColor_[1], animColor_[2]};
-    if (animBehavior_ == 2) {
+    double col[3] = {mAnimColor[0], mAnimColor[1], mAnimColor[2]};
+    if (mAnimBehavior == 2) {
         double phaser = std::fmod(secs * 2.13, 1.0);
         double r, g, b;
-        hsvToRgb(phaser, r, g, b);
+        HsvToRgb(phaser, r, g, b);
         col[0] = static_cast<int>(r * 4095);
         col[1] = static_cast<int>(g * 4095);
         col[2] = static_cast<int>(b * 4095);
@@ -355,70 +355,70 @@ void Leds::renderAnimation(int out[16], int &resetDutyOut) {
     double bright[5];
     for (int i = 0; i < 5; ++i) {
         long long t = now + i * 200;
-        if (animBehavior_ == 1)
+        if (mAnimBehavior == 1)
             bright[i] = std::fabs(static_cast<double>(now & 400) - 200.0) / 400.0;
         else
             bright[i] = std::fabs(std::fmod(static_cast<double>(t), 1000.0) / 500.0 - 1.0);
     }
     const int rgbBright[4] = {1, 2, 3, 4};  // pitch_pos, pitch_neg, speed_pos, speed_neg
     for (int id = 0; id < 4; ++id) {
-        for (int k = 0; k < 3; ++k) out[kRgbChannel[id][k]] = rgbOff(col[k], bright[rgbBright[id]]);
+        for (int k = 0; k < 3; ++k) aOut[kRgbChannel[id][k]] = RgbOff(col[k], bright[rgbBright[id]]);
     }
     const int buttonBright[4] = {0, 1, 2, 4};  // record, next, source, freeze
-    for (int id = 0; id < 4; ++id) out[kButtonChannel[id]] = buttonOff(bright[buttonBright[id]]);
-    resetDutyOut = resetDuty(bright[3]);
+    for (int id = 0; id < 4; ++id) aOut[kButtonChannel[id]] = ButtonOff(bright[buttonBright[id]]);
+    aResetDutyOut = ResetDuty(bright[3]);
 }
 
-void Leds::run() {
+void Leds::Run() {
     int out[16];
     auto nextOpen = std::chrono::steady_clock::now();
-    while (!stop_) {
+    while (!mStop) {
         int animDuty = 100;
         bool animating;
         {
-            std::unique_lock<std::mutex> lock(mutex_);
-            if (animating_)
-                cv_.wait_for(lock, std::chrono::milliseconds(kAnimFrameMs), [&] { return stop_.load(); });
-            else if (!pcaOpen_)
-                cv_.wait_for(lock, std::chrono::milliseconds(kReopenMs),
-                             [&] { return dirty_ || animating_ || stop_; });
-            else if (progressTimed_)
-                cv_.wait_until(lock, progressUntil_, [&] { return dirty_ || animating_ || stop_; });
+            std::unique_lock<std::mutex> lock(mMutex);
+            if (mAnimating)
+                mCv.wait_for(lock, std::chrono::milliseconds(kAnimFrameMs), [&] { return mStop.load(); });
+            else if (!mPcaOpen)
+                mCv.wait_for(lock, std::chrono::milliseconds(kReopenMs),
+                             [&] { return mDirty || mAnimating || mStop; });
+            else if (mProgressTimed)
+                mCv.wait_until(lock, mProgressUntil, [&] { return mDirty || mAnimating || mStop; });
             else
-                cv_.wait(lock, [&] { return dirty_ || animating_ || stop_; });
-            if (stop_) break;
-            if (progressTimed_ && std::chrono::steady_clock::now() >= progressUntil_) {
-                progress_ = -1;
-                progressTimed_ = false;
+                mCv.wait(lock, [&] { return mDirty || mAnimating || mStop; });
+            if (mStop) break;
+            if (mProgressTimed && std::chrono::steady_clock::now() >= mProgressUntil) {
+                mProgress = -1;
+                mProgressTimed = false;
             }
-            animating = animating_;
+            animating = mAnimating;
             if (animating)
-                renderAnimation(out, animDuty);
+                RenderAnimation(out, animDuty);
             else
-                std::memcpy(out, committed_, sizeof(out));
-            if (progress_ >= 0 && progressShown_) {
+                std::memcpy(out, mCommitted, sizeof(out));
+            if (mProgress >= 0 && mProgressShown) {
                 for (int id = 0; id < 4; ++id)
                     out[kButtonChannel[id]] =
-                        buttonOff(nebioBarBrightness(progress_, pointSpread_, kButtonPos[id]));
+                        ButtonOff(NebioBarBrightness(mProgress, mPointSpread, kButtonPos[id]));
             }
-            dirty_ = false;
+            mDirty = false;
         }
         if (animating) {
-            animResetDuty_ = animDuty;
-            pwmCv_.notify_all();
+            mAnimResetDuty = animDuty;
+            mPwmCv.notify_all();
         }
-        if (!pcaOpen_) {
+        if (!mPcaOpen) {
             auto now = std::chrono::steady_clock::now();
             if (now < nextOpen) continue;
             nextOpen = now + std::chrono::milliseconds(kReopenMs);
-            if (!pca_.open("/dev/i2c-1", 0x40, 250.0, true)) continue;
-            pcaOpen_ = true;
-            writtenValid_ = false;
-            logInfo("PCA9685 opened");
+            if (!mPca.Open("/dev/i2c-1", 0x40, 250.0, true)) continue;
+            mPcaOpen = true;
+            mWrittenValid = false;
+            LogInfo("PCA9685 opened");
         }
 
         // LEDs are active low, 4095 = off.
-        double dim = dim_.load();
+        double dim = mDim.load();
         const int noPwmCh[2] = {kButtonChannel[kButtonNext], kButtonChannel[kButtonFreeze]};
         int noPwmOut[2];
         for (int k = 0; k < 2; ++k)
@@ -427,64 +427,64 @@ void Leds::run() {
             for (int ch = 0; ch < 16; ++ch)
                 out[ch] = kLedOff - static_cast<int>(std::lround((kLedOff - out[ch]) * dim));
         }
-        if (noPwm_) {
+        if (mNoPwm) {
             for (int k = 0; k < 2; ++k) out[noPwmCh[k]] = noPwmOut[k];
         }
         // A stagger switch moves every channel's start: write all.
-        const bool stagger = stagger_;
-        if (stagger != staggered_) {
-            staggered_ = stagger;
-            writtenValid_ = false;
+        const bool stagger = mStagger;
+        if (stagger != mStaggered) {
+            mStaggered = stagger;
+            mWrittenValid = false;
         }
 
         // No PCA9685 sleep at dim 0: sleep drives the outputs low, and the
         // LEDs are active low.
         bool ok = true;
         for (int ch = 0; ch < 16;) {
-            if (writtenValid_ && out[ch] == written_[ch]) {
+            if (mWrittenValid && out[ch] == mWritten[ch]) {
                 ++ch;
                 continue;
             }
             int first = ch;
-            while (ch < 16 && (!writtenValid_ || out[ch] != written_[ch])) ++ch;
-            if (pca_.writeRange(out, first, ch - 1, staggered_))
-                std::memcpy(written_ + first, out + first, (ch - first) * sizeof(int));
+            while (ch < 16 && (!mWrittenValid || out[ch] != mWritten[ch])) ++ch;
+            if (mPca.WriteRange(out, first, ch - 1, mStaggered))
+                std::memcpy(mWritten + first, out + first, (ch - first) * sizeof(int));
             else
                 ok = false;
         }
-        if (ok) writtenValid_ = true;
+        if (ok) mWrittenValid = true;
     }
 }
 
 // Software PWM like RPi.GPIO: pin HIGH for duty% of each 1/150 s period.
-void Leds::runResetPwm() {
+void Leds::RunResetPwm() {
     const int64_t periodNs = 1000000000LL / kResetPwmHz;
     int lastLevel = -1;
-    while (!stop_) {
+    while (!mStop) {
         int duty;
         {
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (progress_ >= 0 && progressShown_)
-                duty = resetDuty(nebioBarBrightness(progress_, pointSpread_, kResetPos));
+            std::lock_guard<std::mutex> lock(mMutex);
+            if (mProgress >= 0 && mProgressShown)
+                duty = ResetDuty(NebioBarBrightness(mProgress, mPointSpread, kResetPos));
             else
-                duty = animating_ ? animResetDuty_.load() : uiResetDuty_.load();
+                duty = mAnimating ? mAnimResetDuty.load() : mUiResetDuty.load();
         }
         // Dim: duty is the off (HIGH) part, so the on part is scaled.
-        double dim = dim_.load();
+        double dim = mDim.load();
         if (dim < 1.0) duty = 100 - static_cast<int>(std::lround((100 - duty) * dim));
         if (duty <= 0 || duty >= 100) {
             int level = duty >= 100 ? 1 : 0;
-            if (level != lastLevel) resetLed_.set(kResetLedPin, level);
+            if (level != lastLevel) mResetLed.Set(kResetLedPin, level);
             lastLevel = level;
-            std::unique_lock<std::mutex> lock(pwmMutex_);
-            pwmCv_.wait_for(lock, std::chrono::milliseconds(20));
+            std::unique_lock<std::mutex> lock(mPwmMutex);
+            mPwmCv.wait_for(lock, std::chrono::milliseconds(20));
             continue;
         }
         int64_t highNs = periodNs * duty / 100;
-        resetLed_.set(kResetLedPin, 1);
-        sleepNs(highNs);
-        resetLed_.set(kResetLedPin, 0);
-        sleepNs(periodNs - highNs);
+        mResetLed.Set(kResetLedPin, 1);
+        SleepNs(highNs);
+        mResetLed.Set(kResetLedPin, 0);
+        SleepNs(periodNs - highNs);
         lastLevel = 0;
     }
 }

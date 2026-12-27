@@ -9,21 +9,21 @@ namespace nebio {
 
 class CardClip {
 public:
-    static CardClip &instance();
+    static CardClip &Instance();
 
     // See nebio_card_clip_count.
-    int count();
+    int Count();
 
 private:
     CardClip() = default;
-    bool open();
-    void close();
+    bool Open();
+    void Close();
 
-    std::mutex mutex_;
-    void *ctl_ = nullptr;    // snd_ctl_t
-    void *value_ = nullptr;  // snd_ctl_elem_value_t
-    std::chrono::steady_clock::time_point nextOpen_{};
-    bool reported_ = false;  // found / not found is logged once
+    std::mutex mMutex;
+    void *mCtl = nullptr;    // snd_ctl_t
+    void *mValue = nullptr;  // snd_ctl_elem_value_t
+    std::chrono::steady_clock::time_point mNextOpen{};
+    bool mReported = false;  // found / not found is logged once
 };
 
 }  // namespace nebio

@@ -12,14 +12,14 @@ namespace nebio {
 // One open /dev/gpiochipN, shared by inputs and LEDs.
 class GpioChip {
 public:
-    static GpioChip &instance();
-    gpiod_chip *get();  // opens lazily, nullptr on failure
+    static GpioChip &Instance();
+    gpiod_chip *Get();  // opens lazily, nullptr on failure
 
 private:
     GpioChip() = default;
     ~GpioChip();
-    std::mutex mutex_;
-    gpiod_chip *chip_ = nullptr;
+    std::mutex mMutex;
+    gpiod_chip *mChip = nullptr;
 };
 
 enum class Bias { Off, PullUp };  // Off = pull disabled, like RPi.GPIO PUD_OFF
@@ -32,35 +32,35 @@ public:
     GpioLines(const GpioLines &) = delete;
     GpioLines &operator=(const GpioLines &) = delete;
 
-    bool requestInputs(const std::vector<unsigned> &pins, Bias bias, bool edgeEvents);
-    bool requestOutputs(const std::vector<unsigned> &pins, int initialValue);
-    void release();
+    bool RequestInputs(const std::vector<unsigned> &aPins, Bias aBias, bool aEdgeEvents);
+    bool RequestOutputs(const std::vector<unsigned> &aPins, int aInitialValue);
+    void Release();
     // Inputs only: edge detection on/off on the same request. Off frees the
     // kernel interrupts; the levels can still be read.
-    bool setEdgeDetection(bool on);
+    bool SetEdgeDetection(bool aOn);
 
-    bool ok() const { return req_ != nullptr; }
-    int get(unsigned pin) const;            // 0/1, -1 on error
-    bool getAll(std::vector<int> &values);  // in request order
-    void set(unsigned pin, int value);
+    bool Ok() const { return mReq != nullptr; }
+    int Get(unsigned aPin) const;            // 0/1, -1 on error
+    bool GetAll(std::vector<int> &aValues);  // in request order
+    void Set(unsigned aPin, int aValue);
 
-    // Edge events (only for requestInputs(..., edgeEvents=true)).
-    // Waits up to timeoutNs; returns number of events read, 0 on timeout, -1 on error.
+    // Edge events (only for RequestInputs(..., aEdgeEvents=true)).
+    // Waits up to aTimeoutNs; returns number of events read, 0 on timeout, -1 on error.
     struct Edge {
         unsigned pin;
         int level;
     };
-    int waitEdges(int64_t timeoutNs, std::vector<Edge> &out);
+    int WaitEdges(int64_t aTimeoutNs, std::vector<Edge> &aOut);
 
-    const std::vector<unsigned> &pins() const { return pins_; }
+    const std::vector<unsigned> &Pins() const { return mPins; }
 
 private:
-    bool request(const std::vector<unsigned> &pins, gpiod_line_settings *settings);
-    gpiod_line_settings *inputSettings(Bias bias, bool edgeEvents) const;
-    gpiod_line_request *req_ = nullptr;
-    Bias bias_ = Bias::Off;
-    gpiod_edge_event_buffer *events_ = nullptr;
-    std::vector<unsigned> pins_;
+    bool Request(const std::vector<unsigned> &aPins, gpiod_line_settings *aSettings);
+    gpiod_line_settings *InputSettings(Bias aBias, bool aEdgeEvents) const;
+    gpiod_line_request *mReq = nullptr;
+    Bias mBias = Bias::Off;
+    gpiod_edge_event_buffer *mEvents = nullptr;
+    std::vector<unsigned> mPins;
 };
 
 }  // namespace nebio

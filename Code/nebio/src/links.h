@@ -14,44 +14,44 @@ namespace nebio {
 class OscTarget {
 public:
     // 127.0.0.1:port, replacing the old address.
-    bool open(int port);
-    void close();
-    bool isOpen() const { return address_ != nullptr; }
+    bool Open(int aPort);
+    void Close();
+    bool IsOpen() const { return mAddress != nullptr; }
     // Nothing is sent while closed. Frees message.
-    void send(const char *path, lo_message message);
-    void sendInt(const char *path, int value);
-    void sendFloat(const char *path, double value);
+    void Send(const char *aPath, lo_message aMessage);
+    void SendInt(const char *aPath, int aValue);
+    void SendFloat(const char *aPath, double aValue);
 
 private:
-    std::mutex mutex_;
-    lo_address address_ = nullptr;
+    std::mutex mMutex;
+    lo_address mAddress = nullptr;
 };
 
-OscTarget &sclang();
-bool openSclang();
+OscTarget &Sclang();
+bool OpenSclang();
 // Pd or a program, nebio_osc_open's port.
-OscTarget &oscEngine();
-OscTarget &scsynth();
+OscTarget &OscEngine();
+OscTarget &Scsynth();
 // The bank's engine (NEBIO_ENGINE_*), for the raw encoders.
-void setEngine(int target);
-OscTarget &engine();
+void SetEngine(int aTarget);
+OscTarget &Engine();
 
 // "/sclang/loadScFile <file> <routes>": the routes ride along with the load,
 // so sclang has them before the patch runs, and nothing is asked back.
-void loadPatch(const char *file, const char *routes);
+void LoadPatch(const char *aFile, const char *aRoutes);
 
 // The listener on 3011: /neb/sc/up from sclang, /neb/led/... (raw encoders) from
 // any engine.
-bool startListener();
-void stopListener();
-bool listenerRunning();
-extern std::atomic<bool> synthIsUp;
+bool StartListener();
+void StopListener();
+bool ListenerRunning();
+extern std::atomic<bool> gSynthIsUp;
 // Until /neb/sc/up arrives (woken by it, as a snapshot by the input thread),
 // at most aSeconds; true: it is up.
-bool waitSynthUp(double aSeconds);
-void setSynthDown();
+bool WaitSynthUp(double aSeconds);
+void SetSynthDown();
 
 // OSC number argument i as double (an engine sends f, i, d or h).
-bool oscNumber(const char *types, lo_arg **argv, int argc, int i, double &out);
+bool OscNumber(const char *aTypes, lo_arg **aArgv, int aArgc, int aI, double &aOut);
 
 }  // namespace nebio

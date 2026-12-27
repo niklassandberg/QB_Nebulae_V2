@@ -12,16 +12,16 @@
 namespace nebio {
 
 namespace {
-std::mutex errorMutex;
-char errorText[512] = "";
+std::mutex gErrorMutex;
+char gErrorText[512] = "";
 }  // namespace
 
-void setLastError(const std::string &msg) {
-    std::lock_guard<std::mutex> lock(errorMutex);
-    std::snprintf(errorText, sizeof(errorText), "%s", msg.c_str());
+void SetLastError(const std::string &aMsg) {
+    std::lock_guard<std::mutex> lock(gErrorMutex);
+    std::snprintf(gErrorText, sizeof(gErrorText), "%s", aMsg.c_str());
 }
 
-const char *lastError() { return errorText; }
+const char *LastError() { return gErrorText; }
 
 }  // namespace nebio
 
@@ -33,121 +33,121 @@ extern "C" {
 
 // ---- lifetime --------------------------------------------------------------
 
-int nebio_inputs_init(void) { return Inputs::instance().init(); }
-int nebio_leds_init(void) { return Leds::instance().init(); }
+int nebio_inputs_init(void) { return Inputs::Instance().Init(); }
+int nebio_leds_init(void) { return Leds::Instance().Init(); }
 
 void nebio_shutdown(void) {
-    nebio::stopListener();
-    nebio::sclang().close();
-    Leds::instance().shutdown();
-    Inputs::instance().shutdown();
+    nebio::StopListener();
+    nebio::Sclang().Close();
+    Leds::Instance().Shutdown();
+    Inputs::Instance().Shutdown();
 }
 
-const char *nebio_last_error(void) { return nebio::lastError(); }
+const char *nebio_last_error(void) { return nebio::LastError(); }
 
 // ---- inputs ----------------------------------------------------------------
 
-long long nebio_snapshot(void) { return Inputs::instance().snapshot(); }
-int nebio_sr_bits(void) { return Inputs::instance().srBits(); }
-int nebio_gpio_level(int bcm_pin) { return Inputs::instance().gpioLevel(bcm_pin); }
-int nebio_adc_code(int device, int channel) { return Inputs::instance().adcCode(device, channel); }
-int nebio_adc_codes(int *out, int n) { return Inputs::instance().adcCodes(out, n); }
-int nebio_gpio_levels(int *out, int n) { return Inputs::instance().gpioLevels(out, n); }
-int nebio_encoder_id(int pin_a, int pin_b) { return Inputs::instance().encoderId(pin_a, pin_b); }
-int nebio_encoder_steps(int id) { return Inputs::instance().encoderSteps(id); }
-void nebio_encoder_set_raw(int id, int on) {
-    if (id < 0 || id > 1) return;
-    Inputs::instance().setEncoderRaw(id, on != 0);
+long long nebio_snapshot(void) { return Inputs::Instance().Snapshot(); }
+int nebio_sr_bits(void) { return Inputs::Instance().SrBits(); }
+int nebio_gpio_level(int aBcmPin) { return Inputs::Instance().GpioLevel(aBcmPin); }
+int nebio_adc_code(int aDevice, int aChannel) { return Inputs::Instance().AdcCode(aDevice, aChannel); }
+int nebio_adc_codes(int *aOut, int aN) { return Inputs::Instance().AdcCodes(aOut, aN); }
+int nebio_gpio_levels(int *aOut, int aN) { return Inputs::Instance().GpioLevels(aOut, aN); }
+int nebio_encoder_id(int aPinA, int aPinB) { return Inputs::Instance().EncoderId(aPinA, aPinB); }
+int nebio_encoder_steps(int aId) { return Inputs::Instance().EncoderSteps(aId); }
+void nebio_encoder_set_raw(int aId, int aOn) {
+    if (aId < 0 || aId > 1) return;
+    Inputs::Instance().SetEncoderRaw(aId, aOn != 0);
     // pitch (0) -> NEBIO_RGB_PITCH_POS/NEG, speed (1) -> NEBIO_RGB_SPEED_POS/NEG
-    Leds::instance().setScOwned(id * 2, on != 0);
-    Leds::instance().setScOwned(id * 2 + 1, on != 0);
+    Leds::Instance().SetScOwned(aId * 2, aOn != 0);
+    Leds::Instance().SetScOwned(aId * 2 + 1, aOn != 0);
 }
-int nebio_encoder_raw(int id) { return Inputs::instance().encoderRaw(id) ? 1 : 0; }
-void nebio_encoder_set_click(int id, int on) { Inputs::instance().setEncoderClick(id, on != 0); }
-void nebio_engine_set(int target, const char *prefix) {
-    nebio::setEngine(target);
-    Inputs::instance().setEnginePrefix(prefix ? prefix : "");
+int nebio_encoder_raw(int aId) { return Inputs::Instance().EncoderRaw(aId) ? 1 : 0; }
+void nebio_encoder_set_click(int aId, int aOn) { Inputs::Instance().SetEncoderClick(aId, aOn != 0); }
+void nebio_engine_set(int aTarget, const char *aPrefix) {
+    nebio::SetEngine(aTarget);
+    Inputs::Instance().SetEnginePrefix(aPrefix ? aPrefix : "");
 }
-void nebio_set_eol(int high) { Inputs::instance().setEol(high); }
-int nebio_set_input_rates(int scan_hz, int digital_hz, int adc_hz) {
-    return Inputs::instance().setRates(scan_hz, digital_hz, adc_hz);
+void nebio_set_eol(int aHigh) { Inputs::Instance().SetEol(aHigh); }
+int nebio_set_input_rates(int aScanHz, int aDigitalHz, int aAdcHz) {
+    return Inputs::Instance().SetRates(aScanHz, aDigitalHz, aAdcHz);
 }
-int nebio_input_scan_hz(void) { return Inputs::instance().scanHz(); }
-int nebio_input_digital_hz(void) { return Inputs::instance().digitalHz(); }
-int nebio_set_fast_gpio(int on) { return Inputs::instance().setFastGpio(on != 0); }
-int nebio_fast_gpio(void) { return Inputs::instance().fastGpio() ? 1 : 0; }
-int nebio_set_gate_interrupts(int on) { return Inputs::instance().setGateInterrupts(on != 0); }
-int nebio_gate_interrupts(void) { return Inputs::instance().gateInterrupts() ? 1 : 0; }
-void nebio_set_gate_holdoff_us(int us) { Inputs::instance().setGateHoldoffUs(us); }
-int nebio_gate_holdoff_us(void) { return Inputs::instance().gateHoldoffUs(); }
-int nebio_input_adc_hz(void) { return Inputs::instance().adcHz(); }
-void nebio_set_scan_jitter(double fraction) { Inputs::instance().setScanJitter(fraction); }
-void nebio_set_scan_trigger(int external) { Inputs::instance().setScanTrigger(external != 0); }
-void nebio_scan_trigger(void) { Inputs::instance().scanTrigger(); }
+int nebio_input_scan_hz(void) { return Inputs::Instance().ScanHz(); }
+int nebio_input_digital_hz(void) { return Inputs::Instance().DigitalHz(); }
+int nebio_set_fast_gpio(int aOn) { return Inputs::Instance().SetFastGpio(aOn != 0); }
+int nebio_fast_gpio(void) { return Inputs::Instance().FastGpio() ? 1 : 0; }
+int nebio_set_gate_interrupts(int aOn) { return Inputs::Instance().SetGateInterrupts(aOn != 0); }
+int nebio_gate_interrupts(void) { return Inputs::Instance().GateInterrupts() ? 1 : 0; }
+void nebio_set_gate_holdoff_us(int aUs) { Inputs::Instance().SetGateHoldoffUs(aUs); }
+int nebio_gate_holdoff_us(void) { return Inputs::Instance().GateHoldoffUs(); }
+int nebio_input_adc_hz(void) { return Inputs::Instance().AdcHz(); }
+void nebio_set_scan_jitter(double aFraction) { Inputs::Instance().SetScanJitter(aFraction); }
+void nebio_set_scan_trigger(int aExternal) { Inputs::Instance().SetScanTrigger(aExternal != 0); }
+void nebio_scan_trigger(void) { Inputs::Instance().ScanTrigger(); }
 
 // ---- LEDs ------------------------------------------------------------------
 
-void nebio_led_set_button(int id, double brightness) { Leds::instance().setButton(id, brightness); }
-void nebio_led_set_rgb(int id, double r, double g, double b, double brightness) {
-    Leds::instance().setRgb(id, r, g, b, brightness);
+void nebio_led_set_button(int aId, double aBrightness) { Leds::Instance().SetButton(aId, aBrightness); }
+void nebio_led_set_rgb(int aId, double aR, double aG, double aB, double aBrightness) {
+    Leds::Instance().SetRgb(aId, aR, aG, aB, aBrightness);
 }
-void nebio_led_commit(void) { Leds::instance().commit(); }
-void nebio_led_animation(const char *color, const char *behavior) {
-    Leds::instance().animation(color ? color : "", behavior ? behavior : "");
+void nebio_led_commit(void) { Leds::Instance().Commit(); }
+void nebio_led_animation(const char *aColor, const char *aBehavior) {
+    Leds::Instance().Animation(aColor ? aColor : "", aBehavior ? aBehavior : "");
 }
-void nebio_led_animation_stop(void) { Leds::instance().animationStop(); }
-void nebio_led_clear_sc(void) { Leds::instance().clearSc(); }
-void nebio_led_set_dim(double dim) { Leds::instance().setDim(dim); }
-void nebio_led_set_no_pwm(int on) { Leds::instance().setNoPwm(on != 0); }
-void nebio_led_set_stagger(int on) { Leds::instance().setStagger(on != 0); }
-void nebio_led_progress(double fraction, double seconds) {
-    Leds::instance().setProgress(fraction, seconds);
+void nebio_led_animation_stop(void) { Leds::Instance().AnimationStop(); }
+void nebio_led_clear_sc(void) { Leds::Instance().ClearSc(); }
+void nebio_led_set_dim(double aDim) { Leds::Instance().SetDim(aDim); }
+void nebio_led_set_no_pwm(int aOn) { Leds::Instance().SetNoPwm(aOn != 0); }
+void nebio_led_set_stagger(int aOn) { Leds::Instance().SetStagger(aOn != 0); }
+void nebio_led_progress(double aFraction, double aSeconds) {
+    Leds::Instance().SetProgress(aFraction, aSeconds);
 }
-void nebio_led_point(double position, double spread, double seconds) {
-    Leds::instance().setPoint(position, spread, seconds);
+void nebio_led_point(double aPosition, double aSpread, double aSeconds) {
+    Leds::Instance().SetPoint(aPosition, aSpread, aSeconds);
 }
-void nebio_led_progress_shown(int on) { Leds::instance().setProgressShown(on != 0); }
+void nebio_led_progress_shown(int aOn) { Leds::Instance().SetProgressShown(aOn != 0); }
 
 // ---- SuperCollider ---------------------------------------------------------
 
-int nebio_sc_open_sender(void) { return nebio::openSclang() ? 0 : -1; }
-void nebio_sc_close_sender(void) { nebio::sclang().close(); }
-int nebio_sc_sender_open(void) { return nebio::sclang().isOpen(); }
-int nebio_sc_start_listener(void) { return nebio::startListener() ? 0 : -1; }
-void nebio_sc_stop_listener(void) { nebio::stopListener(); }
-int nebio_sc_listener_running(void) { return nebio::listenerRunning(); }
+int nebio_sc_open_sender(void) { return nebio::OpenSclang() ? 0 : -1; }
+void nebio_sc_close_sender(void) { nebio::Sclang().Close(); }
+int nebio_sc_sender_open(void) { return nebio::Sclang().IsOpen(); }
+int nebio_sc_start_listener(void) { return nebio::StartListener() ? 0 : -1; }
+void nebio_sc_stop_listener(void) { nebio::StopListener(); }
+int nebio_sc_listener_running(void) { return nebio::ListenerRunning(); }
 
-void nebio_sc_send_path_int(const char *path, int value) { nebio::sclang().sendInt(path, value); }
-void nebio_sc_send_path_float(const char *path, double value) { nebio::sclang().sendFloat(path, value); }
-void nebio_sc_load(const char *file, const char *routes) { nebio::loadPatch(file, routes); }
+void nebio_sc_send_path_int(const char *aPath, int aValue) { nebio::Sclang().SendInt(aPath, aValue); }
+void nebio_sc_send_path_float(const char *aPath, double aValue) { nebio::Sclang().SendFloat(aPath, aValue); }
+void nebio_sc_load(const char *aFile, const char *aRoutes) { nebio::LoadPatch(aFile, aRoutes); }
 
-int nebio_sc_synth_is_up(void) { return nebio::synthIsUp; }
-void nebio_sc_set_synth_down(void) { nebio::setSynthDown(); }
-int nebio_sc_wait_synth_up(double seconds) { return nebio::waitSynthUp(seconds); }
+int nebio_sc_synth_is_up(void) { return nebio::gSynthIsUp; }
+void nebio_sc_set_synth_down(void) { nebio::SetSynthDown(); }
+int nebio_sc_wait_synth_up(double aSeconds) { return nebio::WaitSynthUp(aSeconds); }
 
 // ---- Programs bank ---------------------------------------------------------
 
-int nebio_osc_open(int port) { return nebio::oscEngine().open(port) ? 0 : -1; }
-void nebio_osc_close(void) { nebio::oscEngine().close(); }
-void nebio_osc_send_float(const char *path, double value) { nebio::oscEngine().sendFloat(path, value); }
+int nebio_osc_open(int aPort) { return nebio::OscEngine().Open(aPort) ? 0 : -1; }
+void nebio_osc_close(void) { nebio::OscEngine().Close(); }
+void nebio_osc_send_float(const char *aPath, double aValue) { nebio::OscEngine().SendFloat(aPath, aValue); }
 
-void nebio_scsynth_set(int bus, double value) {
+void nebio_scsynth_set(int aBus, double aValue) {
     lo_message m = lo_message_new();
-    lo_message_add_int32(m, bus);
-    lo_message_add_float(m, static_cast<float>(value));
-    nebio::scsynth().send("/c_set", m);
+    lo_message_add_int32(m, aBus);
+    lo_message_add_float(m, static_cast<float>(aValue));
+    nebio::Scsynth().Send("/c_set", m);
 }
 
 // ---- Codec card ------------------------------------------------------------
 
-int nebio_card_clip_count(void) { return CardClip::instance().count(); }
+int nebio_card_clip_count(void) { return CardClip::Instance().Count(); }
 
 // ---- diagnostics -----------------------------------------------------------
 
 const char *nebio_stats(void) {
-    static char buf[160];
-    Inputs::instance().stats(buf, sizeof(buf));
-    return buf;
+    static char sBuf[160];
+    Inputs::Instance().Stats(sBuf, sizeof(sBuf));
+    return sBuf;
 }
 
 }  // extern "C"

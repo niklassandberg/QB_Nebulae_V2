@@ -4,63 +4,63 @@
 
 namespace nebio {
 
-int seqDirection(int a, int b, int c) {
-    static const int fwd[4][3] = {{0, 1, 3}, {1, 3, 2}, {3, 2, 0}, {2, 0, 1}};
-    static const int rev[4][3] = {{0, 2, 3}, {2, 3, 1}, {3, 1, 0}, {1, 0, 2}};
+int SeqDirection(int aA, int aB, int aC) {
+    static const int kFwd[4][3] = {{0, 1, 3}, {1, 3, 2}, {3, 2, 0}, {2, 0, 1}};
+    static const int kRev[4][3] = {{0, 2, 3}, {2, 3, 1}, {3, 1, 0}, {1, 0, 2}};
     for (int i = 0; i < 4; ++i) {
-        if (fwd[i][0] == a && fwd[i][1] == b && fwd[i][2] == c) return 1;
-        if (rev[i][0] == a && rev[i][1] == b && rev[i][2] == c) return -1;
+        if (kFwd[i][0] == aA && kFwd[i][1] == aB && kFwd[i][2] == aC) return 1;
+        if (kRev[i][0] == aA && kRev[i][1] == aB && kRev[i][2] == aC) return -1;
     }
     return 0;
 }
 
-bool inputRates(int scanHz, int digitalHz, int adcHz, InputRates &out) {
-    if (scanHz < kMinScanHz || scanHz > kMaxScanHz || digitalHz < 1 || digitalHz > scanHz || adcHz < 1 ||
-        adcHz > scanHz)
+bool ComputeInputRates(int aScanHz, int aDigitalHz, int aAdcHz, InputRates &aOut) {
+    if (aScanHz < kMinScanHz || aScanHz > kMaxScanHz || aDigitalHz < 1 || aDigitalHz > aScanHz || aAdcHz < 1 ||
+        aAdcHz > aScanHz)
         return false;
-    out.scanPeriodUs = 1000000 / scanHz;
-    out.digitalNth = std::max(1, (scanHz + digitalHz / 2) / digitalHz);
-    out.adcNth = std::max(1, (scanHz + adcHz / 2) / adcHz);
+    aOut.scanPeriodUs = 1000000 / aScanHz;
+    aOut.digitalNth = std::max(1, (aScanHz + aDigitalHz / 2) / aDigitalHz);
+    aOut.adcNth = std::max(1, (aScanHz + aAdcHz / 2) / aAdcHz);
     return true;
 }
 
-int debounceReads(int scanPeriodUs, int digitalNth) {
-    const int readUs = scanPeriodUs * digitalNth;
+int DebounceReads(int aScanPeriodUs, int aDigitalNth) {
+    const int readUs = aScanPeriodUs * aDigitalNth;
     return std::max(1, (kButtonDebounceUs + readUs / 2) / readUs);
 }
 
-int Debounce::feed(int v) {
-    if (v == raw) {
+int Debounce::Feed(int aV) {
+    if (aV == raw) {
         if (count < need) ++count;
     } else {
-        raw = v;
+        raw = aV;
         count = 0;
     }
     if (count >= need) stable = raw;
     return stable;
 }
 
-int GateHoldoff::feed(int v, int64_t nowNs, int64_t holdNs) {
-    if (nowNs >= untilNs && v != stable) {
-        stable = v;
-        untilNs = nowNs + holdNs;
+int GateHoldoff::Feed(int aV, int64_t aNowNs, int64_t aHoldNs) {
+    if (aNowNs >= untilNs && aV != stable) {
+        stable = aV;
+        untilNs = aNowNs + aHoldNs;
     }
     return stable;
 }
 
-void StretchBit::reset(int v) {
-    current = reported = v;
+void StretchBit::Reset(int aV) {
+    current = reported = aV;
     pending = 0;
 }
 
-void StretchBit::transition(int v) {
-    if (v == current) return;
-    current = v;
+void StretchBit::Transition(int aV) {
+    if (aV == current) return;
+    current = aV;
     ++pending;
     if (pending > 2) pending -= 2;  // drop a whole pulse, keep the parity
 }
 
-int StretchBit::consume() {
+int StretchBit::Consume() {
     if (pending > 0) {
         reported ^= 1;
         --pending;
@@ -70,16 +70,16 @@ int StretchBit::consume() {
     return reported;
 }
 
-void Encoder::reset(int state) {
-    hist[0] = state;
+void Encoder::Reset(int aState) {
+    hist[0] = aState;
     histLen = 1;
 }
 
-void Encoder::update(int state) {
-    if (hist[histLen - 1] == state) return;
-    hist[histLen++] = state;
+void Encoder::Update(int aState) {
+    if (hist[histLen - 1] == aState) return;
+    hist[histLen++] = aState;
     if (histLen != 3) return;
-    steps += seqDirection(hist[0], hist[1], hist[2]);
+    steps += SeqDirection(hist[0], hist[1], hist[2]);
     hist[0] = hist[1];
     hist[1] = hist[2];
     histLen = 2;

@@ -10,25 +10,25 @@ namespace nebio {
 
 class GpioMem {
 public:
-    static GpioMem &instance();
+    static GpioMem &Instance();
 
     // Checks the SoC and maps the GPIO registers. Idempotent. false (and
-    // lastError) if the board is not supported or /dev/gpiomem is missing.
-    bool open();
-    bool ok() const { return regs_ != nullptr; }
-    const std::string &board() const { return board_; }
+    // LastError) if the board is not supported or /dev/gpiomem is missing.
+    bool Open();
+    bool Ok() const { return mRegs != nullptr; }
+    const std::string &Board() const { return mBoard; }
 
     // Function of a pin from GPFSEL: 0 = input, 1 = output, 2-7 = alt. -1 on error.
-    int function(unsigned pin) const;
+    int Function(unsigned aPin) const;
 
     // GPLEV0: levels of pins 0-31.
-    uint32_t levels() const { return regs_[kLev0]; }
+    uint32_t Levels() const { return mRegs[kLev0]; }
 
     // Only pins in this mask can ever be written (set once, by Inputs).
-    void setWritable(uint32_t mask) { writable_ = mask; }
-    // Sets the pins in setMask high and those in clearMask low. Pins outside
+    void SetWritable(uint32_t aMask) { mWritable = aMask; }
+    // Sets the pins in aSetMask high and those in aClearMask low. Pins outside
     // the writable mask are ignored (and logged once).
-    void write(uint32_t setMask, uint32_t clearMask);
+    void Write(uint32_t aSetMask, uint32_t aClearMask);
 
 private:
     GpioMem() = default;
@@ -37,10 +37,10 @@ private:
     static constexpr int kClr0 = 10;   // GPCLR0  (0x28)
     static constexpr int kLev0 = 13;   // GPLEV0  (0x34)
 
-    volatile uint32_t *regs_ = nullptr;
-    uint32_t writable_ = 0;
-    bool warned_ = false;
-    std::string board_;
+    volatile uint32_t *mRegs = nullptr;
+    uint32_t mWritable = 0;
+    bool mWarned = false;
+    std::string mBoard;
 };
 
 }  // namespace nebio

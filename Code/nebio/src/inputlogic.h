@@ -14,7 +14,7 @@ struct Debounce {
     int raw = -1;
     int count = 0;
     int stable = 0;
-    int feed(int v);
+    int Feed(int aV);
 };
 
 // A polled gate as a Schmitt trigger: a change counts at once, then the pin
@@ -22,7 +22,7 @@ struct Debounce {
 struct GateHoldoff {
     int stable = 1;
     int64_t untilNs = 0;
-    int feed(int v, int64_t nowNs, int64_t holdNs);
+    int Feed(int aV, int64_t aNowNs, int64_t aHoldNs);
 };
 
 // Remembers transitions Nebulae has not seen yet (max one full pulse queued).
@@ -30,9 +30,9 @@ struct StretchBit {
     int current = 0;
     int reported = 0;
     int pending = 0;
-    void reset(int v);
-    void transition(int v);
-    int consume();
+    void Reset(int aV);
+    void Transition(int aV);
+    int Consume();
 };
 
 // Rotary encoder with a 3-state sequence check.
@@ -42,12 +42,12 @@ struct Encoder {
     int hist[3] = {0, 0, 0};
     int histLen = 0;
     std::atomic<int> steps{0};
-    void reset(int state);
-    void update(int state);
+    void Reset(int aState);
+    void Update(int aState);
 };
 
 // +1 or -1 when a, b, c are three states in a row of one direction, else 0.
-int seqDirection(int a, int b, int c);
+int SeqDirection(int aA, int aB, int aC);
 
 constexpr int kMinScanHz = 100;
 constexpr int kMaxScanHz = 2000;
@@ -62,8 +62,8 @@ struct InputRates {
 };
 // false when the rates are not allowed: scan kMinScanHz..kMaxScanHz, the
 // others 1..scan.
-bool inputRates(int scanHz, int digitalHz, int adcHz, InputRates &out);
+bool ComputeInputRates(int aScanHz, int aDigitalHz, int aAdcHz, InputRates &aOut);
 // The reads in a row a button needs to keep kButtonDebounceUs, at least 1.
-int debounceReads(int scanPeriodUs, int digitalNth);
+int DebounceReads(int aScanPeriodUs, int aDigitalNth);
 
 }  // namespace nebio

@@ -90,7 +90,7 @@ float SimNebio::buttonLed(int id) {
     if (mProgress >= 0 && mProgressShown) {
         // NEBIO_LED_* id -> panel position (record, file, source, reset, freeze).
         const int kPos[5] = {0, 1, 2, 4, 3};
-        b = (float) nebioBarBrightness(mProgress, mPointSpread, kPos[id]);
+        b = (float) NebioBarBrightness(mProgress, mPointSpread, kPos[id]);
     }
     return b * mDim;
 }

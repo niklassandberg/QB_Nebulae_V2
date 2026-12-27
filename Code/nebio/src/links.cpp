@@ -22,198 +22,198 @@ constexpr int kScsynthPort = 57110;
 constexpr const char *kLedPath[4] = {"/neb/led/pitch_pos", "/neb/led/pitch_neg",
                                      "/neb/led/speed_pos", "/neb/led/speed_neg"};
 
-std::atomic<int> engineTarget{NEBIO_ENGINE_SCLANG};
-std::mutex listenerMutex;
-lo_server_thread server = nullptr;
+std::atomic<int> gEngineTarget{NEBIO_ENGINE_SCLANG};
+std::mutex gListenerMutex;
+lo_server_thread gServer = nullptr;
 
-void onError(int num, const char *msg, const char *where) {
-    logError("OSC server error %d in %s: %s", num, where ? where : "?", msg ? msg : "?");
+void OnError(int aNum, const char *aMsg, const char *aWhere) {
+    LogError("OSC server error %d in %s: %s", aNum, aWhere ? aWhere : "?", aMsg ? aMsg : "?");
 }
 
-std::mutex synthMutex;
-std::condition_variable synthCv;
+std::mutex gSynthMutex;
+std::condition_variable gSynthCv;
 
-int onSynthUp(const char *, const char *, lo_arg **, int, lo_message, void *) {
+int OnSynthUp(const char *, const char *, lo_arg **, int, lo_message, void *) {
     {
-        std::lock_guard<std::mutex> lock(synthMutex);
-        synthIsUp = true;
+        std::lock_guard<std::mutex> lock(gSynthMutex);
+        gSynthIsUp = true;
     }
-    synthCv.notify_all();
+    gSynthCv.notify_all();
     return 0;
 }
 
-int onLed(const char *path, const char *types, lo_arg **argv, int argc, lo_message, void *user) {
-    int id = static_cast<int>(reinterpret_cast<intptr_t>(user));
+int OnLed(const char *aPath, const char *aTypes, lo_arg **aArgv, int aArgc, lo_message, void *aUser) {
+    int id = static_cast<int>(reinterpret_cast<intptr_t>(aUser));
     double rgb[3];
     for (int k = 0; k < 3; ++k) {
-        if (!oscNumber(types, argv, argc, k, rgb[k])) {
-            logError("%s: expected r g b (0-4095)", path);
+        if (!OscNumber(aTypes, aArgv, aArgc, k, rgb[k])) {
+            LogError("%s: expected r g b (0-4095)", aPath);
             return 0;
         }
     }
-    Leds::instance().setScRgb(id, rgb[0], rgb[1], rgb[2]);
+    Leds::Instance().SetScRgb(id, rgb[0], rgb[1], rgb[2]);
     return 0;
 }
 
-int onProgress(const char *path, const char *types, lo_arg **argv, int argc, lo_message, void *) {
+int OnProgress(const char *aPath, const char *aTypes, lo_arg **aArgv, int aArgc, lo_message, void *) {
     double fraction, seconds = 0;
-    if (!oscNumber(types, argv, argc, 0, fraction)) {
-        logError("%s: expected a fraction 0-1 (< 0: off) [and seconds 1-10]", path);
+    if (!OscNumber(aTypes, aArgv, aArgc, 0, fraction)) {
+        LogError("%s: expected a fraction 0-1 (< 0: off) [and seconds 1-10]", aPath);
         return 0;
     }
     // Optional: shown that long after this message.
-    if (argc > 1 && oscNumber(types, argv, argc, 1, seconds))
+    if (aArgc > 1 && OscNumber(aTypes, aArgv, aArgc, 1, seconds))
         seconds = seconds < 1 ? 1 : (seconds > 10 ? 10 : seconds);
-    Leds::instance().setProgress(fraction, seconds);
+    Leds::Instance().SetProgress(fraction, seconds);
     return 0;
 }
 
-int onPoint(const char *path, const char *types, lo_arg **argv, int argc, lo_message, void *) {
+int OnPoint(const char *aPath, const char *aTypes, lo_arg **aArgv, int aArgc, lo_message, void *) {
     double position, spread = 0, seconds = 0;
-    if (!oscNumber(types, argv, argc, 0, position)) {
-        logError("%s: expected a position 0-1 (< 0: off) [spread 0-1] [seconds 1-10]", path);
+    if (!OscNumber(aTypes, aArgv, aArgc, 0, position)) {
+        LogError("%s: expected a position 0-1 (< 0: off) [spread 0-1] [seconds 1-10]", aPath);
         return 0;
     }
-    if (argc > 1) oscNumber(types, argv, argc, 1, spread);
+    if (aArgc > 1) OscNumber(aTypes, aArgv, aArgc, 1, spread);
     // Optional: shown that long after this message.
-    if (argc > 2 && oscNumber(types, argv, argc, 2, seconds))
+    if (aArgc > 2 && OscNumber(aTypes, aArgv, aArgc, 2, seconds))
         seconds = seconds < 1 ? 1 : (seconds > 10 ? 10 : seconds);
-    Leds::instance().setPoint(position, spread, seconds);
+    Leds::Instance().SetPoint(position, spread, seconds);
     return 0;
 }
 
-int onOther(const char *path, const char *, lo_arg **, int, lo_message, void *) {
-    logError("OSC message not handled: %s", path ? path : "?");
+int OnOther(const char *aPath, const char *, lo_arg **, int, lo_message, void *) {
+    LogError("OSC message not handled: %s", aPath ? aPath : "?");
     return 0;
 }
 }  // namespace
 
-std::atomic<bool> synthIsUp{false};
+std::atomic<bool> gSynthIsUp{false};
 
-bool waitSynthUp(double aSeconds) {
-    std::unique_lock<std::mutex> lock(synthMutex);
-    return synthCv.wait_for(lock, std::chrono::duration<double>(aSeconds), [] { return synthIsUp.load(); });
+bool WaitSynthUp(double aSeconds) {
+    std::unique_lock<std::mutex> lock(gSynthMutex);
+    return gSynthCv.wait_for(lock, std::chrono::duration<double>(aSeconds), [] { return gSynthIsUp.load(); });
 }
 
-void setSynthDown() {
-    std::lock_guard<std::mutex> lock(synthMutex);
-    synthIsUp = false;
+void SetSynthDown() {
+    std::lock_guard<std::mutex> lock(gSynthMutex);
+    gSynthIsUp = false;
 }
 
-bool oscNumber(const char *types, lo_arg **argv, int argc, int i, double &out) {
-    if (i >= argc || !types) return false;
-    switch (types[i]) {
-        case 'f': out = argv[i]->f; return true;
-        case 'i': out = argv[i]->i; return true;
-        case 'd': out = argv[i]->d; return true;
-        case 'h': out = static_cast<double>(argv[i]->h); return true;
+bool OscNumber(const char *aTypes, lo_arg **aArgv, int aArgc, int aI, double &aOut) {
+    if (aI >= aArgc || !aTypes) return false;
+    switch (aTypes[aI]) {
+        case 'f': aOut = aArgv[aI]->f; return true;
+        case 'i': aOut = aArgv[aI]->i; return true;
+        case 'd': aOut = aArgv[aI]->d; return true;
+        case 'h': aOut = static_cast<double>(aArgv[aI]->h); return true;
         default: return false;
     }
 }
 
-bool OscTarget::open(int port) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (address_) lo_address_free(address_);
-    std::string p = std::to_string(port);
-    address_ = lo_address_new(kHost, p.c_str());
-    if (!address_) logError("could not create OSC address %s:%s", kHost, p.c_str());
-    return address_ != nullptr;
+bool OscTarget::Open(int aPort) {
+    std::lock_guard<std::mutex> lock(mMutex);
+    if (mAddress) lo_address_free(mAddress);
+    std::string p = std::to_string(aPort);
+    mAddress = lo_address_new(kHost, p.c_str());
+    if (!mAddress) LogError("could not create OSC address %s:%s", kHost, p.c_str());
+    return mAddress != nullptr;
 }
 
-void OscTarget::close() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (address_) lo_address_free(address_);
-    address_ = nullptr;
+void OscTarget::Close() {
+    std::lock_guard<std::mutex> lock(mMutex);
+    if (mAddress) lo_address_free(mAddress);
+    mAddress = nullptr;
 }
 
-void OscTarget::send(const char *path, lo_message message) {
+void OscTarget::Send(const char *aPath, lo_message aMessage) {
     {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (address_ && lo_send_message(address_, path, message) < 0)
-            logError("could not send %s: %s", path, lo_address_errstr(address_));
+        std::lock_guard<std::mutex> lock(mMutex);
+        if (mAddress && lo_send_message(mAddress, aPath, aMessage) < 0)
+            LogError("could not send %s: %s", aPath, lo_address_errstr(mAddress));
     }
-    lo_message_free(message);
+    lo_message_free(aMessage);
 }
 
-void OscTarget::sendInt(const char *path, int value) {
+void OscTarget::SendInt(const char *aPath, int aValue) {
     lo_message m = lo_message_new();
-    lo_message_add_int32(m, value);
-    send(path, m);
+    lo_message_add_int32(m, aValue);
+    Send(aPath, m);
 }
 
-void OscTarget::sendFloat(const char *path, double value) {
+void OscTarget::SendFloat(const char *aPath, double aValue) {
     lo_message m = lo_message_new();
-    lo_message_add_float(m, static_cast<float>(value));
-    send(path, m);
+    lo_message_add_float(m, static_cast<float>(aValue));
+    Send(aPath, m);
 }
 
 // Never destroyed, see GpioChip.
-OscTarget &sclang() {
-    static OscTarget *t = new OscTarget();
-    return *t;
+OscTarget &Sclang() {
+    static OscTarget *sTarget = new OscTarget();
+    return *sTarget;
 }
 
-OscTarget &oscEngine() {
-    static OscTarget *t = new OscTarget();
-    return *t;
+OscTarget &OscEngine() {
+    static OscTarget *sTarget = new OscTarget();
+    return *sTarget;
 }
 
-OscTarget &scsynth() {
-    static OscTarget *t = [] {
+OscTarget &Scsynth() {
+    static OscTarget *sTarget = [] {
         auto *target = new OscTarget();
-        target->open(kScsynthPort);
+        target->Open(kScsynthPort);
         return target;
     }();
-    return *t;
+    return *sTarget;
 }
 
-void setEngine(int target) { engineTarget = target; }
+void SetEngine(int aTarget) { gEngineTarget = aTarget; }
 
-OscTarget &engine() { return engineTarget == NEBIO_ENGINE_OSC ? oscEngine() : sclang(); }
+OscTarget &Engine() { return gEngineTarget == NEBIO_ENGINE_OSC ? OscEngine() : Sclang(); }
 
-bool openSclang() { return sclang().open(kSclangPort); }
+bool OpenSclang() { return Sclang().Open(kSclangPort); }
 
-void loadPatch(const char *file, const char *routes) {
+void LoadPatch(const char *aFile, const char *aRoutes) {
     lo_message m = lo_message_new();
-    lo_message_add_string(m, file ? file : "");
-    lo_message_add_string(m, routes ? routes : "");
-    sclang().send("/sclang/loadScFile", m);
+    lo_message_add_string(m, aFile ? aFile : "");
+    lo_message_add_string(m, aRoutes ? aRoutes : "");
+    Sclang().Send("/sclang/loadScFile", m);
 }
 
-bool startListener() {
-    std::lock_guard<std::mutex> lock(listenerMutex);
-    if (server) return true;
-    server = lo_server_thread_new(kListenPort, &onError);
-    if (!server) {
-        logError("could not listen for OSC on port %s", kListenPort);
+bool StartListener() {
+    std::lock_guard<std::mutex> lock(gListenerMutex);
+    if (gServer) return true;
+    gServer = lo_server_thread_new(kListenPort, &OnError);
+    if (!gServer) {
+        LogError("could not listen for OSC on port %s", kListenPort);
         return false;
     }
-    lo_server_thread_add_method(server, "/neb/sc/up", nullptr, &onSynthUp, nullptr);
-    lo_server_thread_add_method(server, "/neb/led/progress", nullptr, &onProgress, nullptr);
-    lo_server_thread_add_method(server, "/neb/led/point", nullptr, &onPoint, nullptr);
+    lo_server_thread_add_method(gServer, "/neb/sc/up", nullptr, &OnSynthUp, nullptr);
+    lo_server_thread_add_method(gServer, "/neb/led/progress", nullptr, &OnProgress, nullptr);
+    lo_server_thread_add_method(gServer, "/neb/led/point", nullptr, &OnPoint, nullptr);
     for (intptr_t id = 0; id < 4; ++id)
-        lo_server_thread_add_method(server, kLedPath[id], nullptr, &onLed, reinterpret_cast<void *>(id));
-    lo_server_thread_add_method(server, nullptr, nullptr, &onOther, nullptr);
-    if (lo_server_thread_start(server) != 0) {
-        logError("could not start OSC listener thread");
-        lo_server_thread_free(server);
-        server = nullptr;
+        lo_server_thread_add_method(gServer, kLedPath[id], nullptr, &OnLed, reinterpret_cast<void *>(id));
+    lo_server_thread_add_method(gServer, nullptr, nullptr, &OnOther, nullptr);
+    if (lo_server_thread_start(gServer) != 0) {
+        LogError("could not start OSC listener thread");
+        lo_server_thread_free(gServer);
+        gServer = nullptr;
         return false;
     }
     return true;
 }
 
-void stopListener() {
-    std::lock_guard<std::mutex> lock(listenerMutex);
-    if (!server) return;
-    lo_server_thread_stop(server);
-    lo_server_thread_free(server);
-    server = nullptr;
+void StopListener() {
+    std::lock_guard<std::mutex> lock(gListenerMutex);
+    if (!gServer) return;
+    lo_server_thread_stop(gServer);
+    lo_server_thread_free(gServer);
+    gServer = nullptr;
 }
 
-bool listenerRunning() {
-    std::lock_guard<std::mutex> lock(listenerMutex);
-    return server != nullptr;
+bool ListenerRunning() {
+    std::lock_guard<std::mutex> lock(gListenerMutex);
+    return gServer != nullptr;
 }
 
 }  // namespace nebio

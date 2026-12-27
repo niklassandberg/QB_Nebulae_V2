@@ -13,40 +13,40 @@
 
 namespace nebio {
 
-void setLastError(const std::string &msg);
-const char *lastError();
+void SetLastError(const std::string &aMsg);
+const char *LastError();
 
-inline const char *logPrefix(int prio) {
-    static const bool journal = !isatty(STDERR_FILENO);
-    if (!journal)
+inline const char *LogPrefix(int aPrio) {
+    static const bool sJournal = !isatty(STDERR_FILENO);
+    if (!sJournal)
         return "";
-    return prio <= 3 ? "<3>" : "<6>";
+    return aPrio <= 3 ? "<3>" : "<6>";
 }
 
-inline void logLine(int prio, const char *level, const char *fmt, va_list ap) {
-    static std::mutex m;
-    std::lock_guard<std::mutex> lock(m);
-    std::fprintf(stderr, "%s[nebio] %s: ", logPrefix(prio), level);
-    std::vfprintf(stderr, fmt, ap);
+inline void LogLine(int aPrio, const char *aLevel, const char *aFmt, va_list aAp) {
+    static std::mutex sMutex;
+    std::lock_guard<std::mutex> lock(sMutex);
+    std::fprintf(stderr, "%s[nebio] %s: ", LogPrefix(aPrio), aLevel);
+    std::vfprintf(stderr, aFmt, aAp);
     std::fputc('\n', stderr);
     std::fflush(stderr);
 }
 
-inline void logInfo(const char *fmt, ...) {
+inline void LogInfo(const char *aFmt, ...) {
     va_list ap;
-    va_start(ap, fmt);
-    logLine(6, "INFO", fmt, ap);
+    va_start(ap, aFmt);
+    LogLine(6, "INFO", aFmt, ap);
     va_end(ap);
 }
 
-inline void logError(const char *fmt, ...) {
+inline void LogError(const char *aFmt, ...) {
     char buf[512];
     va_list ap;
-    va_start(ap, fmt);
-    std::vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_start(ap, aFmt);
+    std::vsnprintf(buf, sizeof(buf), aFmt, ap);
     va_end(ap);
-    setLastError(buf);
-    std::fprintf(stderr, "%s[nebio] ERROR: %s\n", logPrefix(3), buf);
+    SetLastError(buf);
+    std::fprintf(stderr, "%s[nebio] ERROR: %s\n", LogPrefix(3), buf);
     std::fflush(stderr);
 }
 

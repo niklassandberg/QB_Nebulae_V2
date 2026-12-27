@@ -9,19 +9,19 @@ namespace nebio {
 class Mcp3208 {
 public:
     ~Mcp3208();
-    bool open(const std::string &device, uint32_t speedHz);
-    void close();
-    bool ok() const { return fd_ >= 0; }
+    bool Open(const std::string &aDevice, uint32_t aSpeedHz);
+    void Close();
+    bool Ok() const { return mFd >= 0; }
     // Channels to read (bit n = channel n). Unread channels keep the value
     // codes[] already holds. Default: all 8.
-    void setChannelMask(uint8_t mask) { mask_ = mask; }
+    void SetChannelMask(uint8_t aMask) { mMask = aMask; }
     // Reads the masked channels in one ioctl. Returns false on error.
-    bool readAll(uint16_t codes[8]);
+    bool ReadAll(uint16_t aCodes[8]);
 
 private:
-    int fd_ = -1;
-    uint32_t speedHz_ = 1000000;
-    uint8_t mask_ = 0xFF;
+    int mFd = -1;
+    uint32_t mSpeedHz = 1000000;
+    uint8_t mMask = 0xFF;
 };
 
 }  // namespace nebio

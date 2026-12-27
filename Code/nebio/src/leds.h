@@ -18,104 +18,104 @@ class Pca9685 {
 public:
     ~Pca9685();
     // quiet: no error log (the LED thread's retries).
-    bool open(const char *bus, int address, double pwmFreqHz, bool quiet = false);
-    void close();
-    bool ok() const { return fd_ >= 0; }
+    bool Open(const char *aBus, int aAddress, double aPwmFreqHz, bool aQuiet = false);
+    void Close();
+    bool Ok() const { return mFd >= 0; }
     // Writes OFF values for channels [first, last] in one transaction (pulses
     // start at 0, or at channel * 256 with stagger; 4095 and 0 use the full
     // OFF/ON bit, so those outputs are static).
-    bool writeRange(const int *offValues, int first, int last, bool stagger);
+    bool WriteRange(const int *aOffValues, int aFirst, int aLast, bool aStagger);
 
 private:
-    bool writeReg(uint8_t reg, uint8_t value);
-    bool readReg(uint8_t reg, uint8_t &value);
-    int fd_ = -1;
+    bool WriteReg(uint8_t aReg, uint8_t aValue);
+    bool ReadReg(uint8_t aReg, uint8_t &aValue);
+    int mFd = -1;
 };
 
 class Leds {
 public:
-    static Leds &instance();
+    static Leds &Instance();
 
-    int init();
-    void shutdown();
+    int Init();
+    void Shutdown();
 
-    void setButton(int id, double brightness);
-    void setRgb(int id, double r, double g, double b, double brightness);
-    void commit();
-    void animation(const std::string &color, const std::string &behavior);
-    void animationStop();
-    void setDim(double dim);
+    void SetButton(int aId, double aBrightness);
+    void SetRgb(int aId, double aR, double aG, double aB, double aBrightness);
+    void Commit();
+    void Animation(const std::string &aColor, const std::string &aBehavior);
+    void AnimationStop();
+    void SetDim(double aDim);
     // File and freeze LEDs: on from half brightness, else off.
-    void setNoPwm(bool on);
-    void setStagger(bool on);
+    void SetNoPwm(bool aOn);
+    void SetStagger(bool aOn);
     // A bar on the five button LEDs (record, file, source, reset, freeze):
     // 0..1, the LED at the bar's end dimmed in between; < 0: off, the LEDs
     // back to whoever drives them. Over the UI's values and an animation.
     // seconds > 0: off by itself that long after the last call.
-    void setProgress(double fraction, double seconds = 0);
+    void SetProgress(double aFraction, double aSeconds = 0);
     // One point on the same five LEDs instead of a bar: position 0..1 (0 =
     // record, 1 = freeze), spread 0..1 how far it fades to the neighbours.
     // Shares the bar's takeover: either one is shown.
-    void setPoint(double position, double spread, double seconds = 0);
+    void SetPoint(double aPosition, double aSpread, double aSeconds = 0);
     // Off while Nebulae needs the button LEDs itself (instr selector,
     // secondary controls): the bar or point is kept, not shown.
-    void setProgressShown(bool shown);
+    void SetProgressShown(bool aShown);
 
     // Remembered always, shown while sclang owns the LED.
-    void setScRgb(int id, double r, double g, double b);
-    void setScOwned(int id, bool owned);
-    void clearSc();  // new instrument: forget the engine's colours
+    void SetScRgb(int aId, double aR, double aG, double aB);
+    void SetScOwned(int aId, bool aOwned);
+    void ClearSc();  // new instrument: forget the engine's colours
 
 private:
     Leds() = default;
-    void run();
-    void runResetPwm();
-    void renderAnimation(int out[16], int &resetDuty);
-    void showRgb(int id, const int off[3]);  // caller holds mutex_
+    void Run();
+    void RunResetPwm();
+    void RenderAnimation(int aOut[16], int &aResetDuty);
+    void ShowRgb(int aId, const int aOff[3]);  // caller holds mMutex
 
-    Pca9685 pca_;
-    GpioLines resetLed_;
-    std::thread thread_;
-    std::thread pwmThread_;
-    std::atomic<bool> running_{false};
-    // The PCA9685 is open (pca_ is the LED thread's once it runs).
-    std::atomic<bool> pcaOpen_{false};
-    std::atomic<bool> stop_{false};
+    Pca9685 mPca;
+    GpioLines mResetLed;
+    std::thread mThread;
+    std::thread mPwmThread;
+    std::atomic<bool> mRunning{false};
+    // The PCA9685 is open (mPca is the LED thread's once it runs).
+    std::atomic<bool> mPcaOpen{false};
+    std::atomic<bool> mStop{false};
 
-    std::mutex mutex_;
-    std::condition_variable cv_;
-    bool dirty_ = false;
-    int staged_[16];
-    int committed_[16];
-    int written_[16];
-    bool writtenValid_ = false;
+    std::mutex mMutex;
+    std::condition_variable mCv;
+    bool mDirty = false;
+    int mStaged[16];
+    int mCommitted[16];
+    int mWritten[16];
+    bool mWrittenValid = false;
 
-    // sclang's RGB colours (as PCA9685 off values), guarded by mutex_
-    int scRgb_[4][3];
-    bool scValid_[4] = {false, false, false, false};
-    bool scOwned_[4] = {false, false, false, false};
+    // sclang's RGB colours (as PCA9685 off values), guarded by mMutex
+    int mScRgb[4][3];
+    bool mScValid[4] = {false, false, false, false};
+    bool mScOwned[4] = {false, false, false, false};
 
     // Animation
-    bool animating_ = false;
-    double animColor_[3] = {0, 0, 0};
-    int animBehavior_ = 0;  // 0 cycle, 1 pulse, 2 rainbow
+    bool mAnimating = false;
+    double mAnimColor[3] = {0, 0, 0};
+    int mAnimBehavior = 0;  // 0 cycle, 1 pulse, 2 rainbow
 
     // Reset LED: duty in percent the pin is HIGH (LED is active low), as RPi.GPIO PWM.
-    std::atomic<int> uiResetDuty_{100};
-    std::atomic<int> animResetDuty_{100};
-    std::atomic<double> dim_{1.0};
-    std::atomic<bool> noPwm_{false};
-    std::atomic<bool> stagger_{false};
-    void setBar(double fraction, double spread, double seconds);
+    std::atomic<int> mUiResetDuty{100};
+    std::atomic<int> mAnimResetDuty{100};
+    std::atomic<double> mDim{1.0};
+    std::atomic<bool> mNoPwm{false};
+    std::atomic<bool> mStagger{false};
+    void SetBar(double aFraction, double aSpread, double aSeconds);
 
-    double progress_ = -1.0;  // mutex_
-    double pointSpread_ = -1.0;  // mutex_; < 0: a bar, else a point
-    bool progressShown_ = true;  // mutex_
-    bool progressTimed_ = false;  // mutex_
-    std::chrono::steady_clock::time_point progressUntil_;  // mutex_
-    bool staggered_ = false;  // LED thread only: channels written staggered
-    std::mutex pwmMutex_;
-    std::condition_variable pwmCv_;
+    double mProgress = -1.0;  // mMutex
+    double mPointSpread = -1.0;  // mMutex; < 0: a bar, else a point
+    bool mProgressShown = true;  // mMutex
+    bool mProgressTimed = false;  // mMutex
+    std::chrono::steady_clock::time_point mProgressUntil;  // mMutex
+    bool mStaggered = false;  // LED thread only: channels written staggered
+    std::mutex mPwmMutex;
+    std::condition_variable mPwmCv;
 };
 
 }  // namespace nebio

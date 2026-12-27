@@ -18,123 +18,123 @@ namespace nebio {
 
 class Inputs {
 public:
-    static Inputs &instance();
+    static Inputs &Instance();
 
-    int init();
-    void shutdown();
-    bool running() const { return running_; }
+    int Init();
+    void Shutdown();
+    bool Running() const { return mRunning; }
 
-    long long snapshot();
-    int srBits() const;
-    int gpioLevel(int pin) const;
-    int adcCode(int device, int channel) const;
-    int adcCodes(int *out, int n) const;
-    int gpioLevels(int *out, int n) const;
-    int encoderId(int pinA, int pinB) const;
-    int encoderSteps(int id);
+    long long Snapshot();
+    int SrBits() const;
+    int GpioLevel(int aPin) const;
+    int AdcCode(int aDevice, int aChannel) const;
+    int AdcCodes(int *aOut, int aN) const;
+    int GpioLevels(int *aOut, int aN) const;
+    int EncoderId(int aPinA, int aPinB) const;
+    int EncoderSteps(int aId);
     // See nebio_encoder_set_raw / nebio_encoder_set_click.
-    void setEncoderRaw(int id, bool on);
-    bool encoderRaw(int id) const;
-    void setEncoderClick(int id, bool on);
+    void SetEncoderRaw(int aId, bool aOn);
+    bool EncoderRaw(int aId) const;
+    void SetEncoderClick(int aId, bool aOn);
     // The raw paths: <prefix>/enc/<name>.
-    void setEnginePrefix(const std::string &prefix);
-    void setEol(int high);
-    void stats(char *buf, size_t len);
+    void SetEnginePrefix(const std::string &aPrefix);
+    void SetEol(int aHigh);
+    void Stats(char *aBuf, size_t aLen);
 
     // See nebio_set_input_rates.
-    int setRates(int scanHz, int digitalHz, int adcHz);
-    int scanHz() const;
-    int digitalHz() const;
-    int adcHz() const;
+    int SetRates(int aScanHz, int aDigitalHz, int aAdcHz);
+    int ScanHz() const;
+    int DigitalHz() const;
+    int AdcHz() const;
 
     // See nebio_set_fast_gpio.
-    int setFastGpio(bool on);
-    bool fastGpio() const { return fastGpio_.load(std::memory_order_relaxed); }
+    int SetFastGpio(bool aOn);
+    bool FastGpio() const { return mFastGpio.load(std::memory_order_relaxed); }
 
     // See nebio_set_gate_interrupts / nebio_set_gate_holdoff_us.
-    int setGateInterrupts(bool on);
-    bool gateInterrupts() const { return !gatesPolled_ && gateIrq_.load(std::memory_order_relaxed); }
-    void setGateHoldoffUs(int us);
-    int gateHoldoffUs() const { return gateHoldoffUs_.load(std::memory_order_relaxed); }
+    int SetGateInterrupts(bool aOn);
+    bool GateInterrupts() const { return !mGatesPolled && mGateIrq.load(std::memory_order_relaxed); }
+    void SetGateHoldoffUs(int aUs);
+    int GateHoldoffUs() const { return mGateHoldoffUs.load(std::memory_order_relaxed); }
 
     // See nebio_set_scan_jitter / nebio_set_scan_trigger.
-    void setScanJitter(double fraction);
-    void setScanTrigger(bool external);
-    void scanTrigger();
+    void SetScanJitter(double aFraction);
+    void SetScanTrigger(bool aExternal);
+    void ScanTrigger();
 
 private:
     Inputs() = default;
-    void run();
-    void runEdges();
-    bool readShiftRegister(uint8_t &bits);
-    bool readShiftRegisterFast(uint8_t &bits);
-    uint32_t readPolledFast(const std::vector<unsigned> &pins, std::vector<int> &levels);
-    bool fastSelfCheck();
-    int pinSlot(int pin) const;
-    void applyDebounce(int scanPeriodUs, int digitalNth);
-    bool clickPressed(int id) const;
-    void sendRawEncoders(const int clickLevel[2]);
-    void routeChanged(int id, bool clickBefore);
-    bool readGates(const uint32_t *gpioWord, const std::vector<unsigned> &polledPins,
-                   const std::vector<int> &levels, int out[]);
+    void Run();
+    void RunEdges();
+    bool ReadShiftRegister(uint8_t &aBits);
+    bool ReadShiftRegisterFast(uint8_t &aBits);
+    uint32_t ReadPolledFast(const std::vector<unsigned> &aPins, std::vector<int> &aLevels);
+    bool FastSelfCheck();
+    int PinSlot(int aPin) const;
+    void ApplyDebounce(int aScanPeriodUs, int aDigitalNth);
+    bool ClickPressed(int aId) const;
+    void SendRawEncoders(const int aClickLevel[2]);
+    void RouteChanged(int aId, bool aClickBefore);
+    bool ReadGates(const uint32_t *aGpioWord, const std::vector<unsigned> &aPolledPins,
+                   const std::vector<int> &aLevels, int aOut[]);
 
     // Hardware
-    GpioLines srOut_;    // clock, latch
-    GpioLines srIn_;     // data (no pull)
-    GpioLines polled_;   // clicks, encoders (+ gates if no edge events)
-    GpioLines edges_;    // gates with edge events
-    GpioLines eolOut_;
-    Mcp3208 adc_[2];     // 0 = CV, 1 = POT
+    GpioLines mSrOut;    // clock, latch
+    GpioLines mSrIn;     // data (no pull)
+    GpioLines mPolled;   // clicks, encoders (+ gates if no edge events)
+    GpioLines mEdges;    // gates with edge events
+    GpioLines mEolOut;
+    Mcp3208 mAdc[2];     // 0 = CV, 1 = POT
 
-    std::thread thread_;
-    std::thread edgeThread_;
-    std::atomic<bool> running_{false};
-    std::atomic<bool> stop_{false};
-    bool gatesPolled_ = false;  // no edge events at all: gates always polled
-    std::atomic<bool> gateIrq_{true};     // edge events, else polled with hold-off
-    std::atomic<int> gateHoldoffUs_{5000};
-    std::mutex gateSwitchMutex_;
+    std::thread mThread;
+    std::thread mEdgeThread;
+    std::atomic<bool> mRunning{false};
+    std::atomic<bool> mStop{false};
+    bool mGatesPolled = false;  // no edge events at all: gates always polled
+    std::atomic<bool> mGateIrq{true};     // edge events, else polled with hold-off
+    std::atomic<int> mGateHoldoffUs{5000};
+    std::mutex mGateSwitchMutex;
 
-    std::atomic<int> scanPeriodUs_{1000};
-    std::atomic<int> digitalEveryNth_{1};
-    std::atomic<int> adcEveryNth_{2};
+    std::atomic<int> mScanPeriodUs{1000};
+    std::atomic<int> mDigitalEveryNth{1};
+    std::atomic<int> mAdcEveryNth{2};
 
-    std::atomic<double> scanJitter_{0.0};
-    std::atomic<bool> externalTrigger_{false};
-    std::mutex triggerMutex_;
-    std::condition_variable triggerCv_;
-    int triggers_ = 0;  // pending, guarded by triggerMutex_
-    uint64_t rng_ = 88172645463325252ULL;  // input thread only (xorshift)
+    std::atomic<double> mScanJitter{0.0};
+    std::atomic<bool> mExternalTrigger{false};
+    std::mutex mTriggerMutex;
+    std::condition_variable mTriggerCv;
+    int mTriggers = 0;  // pending, guarded by mTriggerMutex
+    uint64_t mRng = 88172645463325252ULL;  // input thread only (xorshift)
 
-    std::atomic<bool> fastGpio_{false};
-    std::atomic<bool> fastRequest_{false};  // Nebulae asks the input thread to self-check
-    std::atomic<int> fastResult_{0};        // 1 ok, -1 failed
+    std::atomic<bool> mFastGpio{false};
+    std::atomic<bool> mFastRequest{false};  // Nebulae asks the input thread to self-check
+    std::atomic<int> mFastResult{0};        // 1 ok, -1 failed
 
-    // Live state, guarded by mutex_
-    mutable std::mutex mutex_;
-    std::condition_variable adcCv_;
-    Debounce srDebounce_[8];
-    StretchBit srBits_[8];
+    // Live state, guarded by mMutex
+    mutable std::mutex mMutex;
+    std::condition_variable mAdcCv;
+    Debounce mSrDebounce[8];
+    StretchBit mSrBits[8];
     static constexpr int kMaxPins = 32;
-    int slotOfPin_[64];
-    int slotPin_[kMaxPins];
-    int slotCount_ = 0;
-    Debounce pinDebounce_[kMaxPins];
-    StretchBit pinBits_[kMaxPins];
-    GateHoldoff gateHold_[4];  // per kGates entry
-    uint16_t adcLive_[2][8] = {};
-    uint64_t adcGen_ = 0;
+    int mSlotOfPin[64];
+    int mSlotPin[kMaxPins];
+    int mSlotCount = 0;
+    Debounce mPinDebounce[kMaxPins];
+    StretchBit mPinBits[kMaxPins];
+    GateHoldoff mGateHold[4];  // per kGates entry
+    uint16_t mAdcLive[2][8] = {};
+    uint64_t mAdcGen = 0;
 
-    // Last snapshot, guarded by mutex_
-    int snapSr_ = 0;
-    int snapPin_[kMaxPins] = {};
-    uint16_t snapAdc_[2][8] = {};
-    uint64_t snapAdcGen_ = 0;
-    long long snapCount_ = 0;
+    // Last snapshot, guarded by mMutex
+    int mSnapSr = 0;
+    int mSnapPin[kMaxPins] = {};
+    uint16_t mSnapAdc[2][8] = {};
+    uint64_t mSnapAdcGen = 0;
+    long long mSnapCount = 0;
 
-    Encoder enc_[2];  // 0 = pitch, 1 = speed (encoderId)
+    Encoder mEnc[2];  // 0 = pitch, 1 = speed (EncoderId)
 
-    // Raw encoders, guarded by rawMutex_ (taken before mutex_, never after).
+    // Raw encoders, guarded by mRawMutex (taken before mMutex, never after).
     struct RawState {
         std::atomic<bool> on{false};     // steps and click to the engine
         std::atomic<bool> click{false};  // click only to the engine
@@ -142,19 +142,19 @@ private:
         bool waitRelease = false;  // held when the click was routed: skip until released
         int lastDir = 0;
         std::string stepsPath, clickPath;
-        bool sendsClick() const { return on || click; }
+        bool SendsClick() const { return on || click; }
     };
-    std::mutex rawMutex_;
-    RawState raw_[2];
-    std::atomic<bool> anyRaw_{false};  // any steps or clicks routed to the engine
+    std::mutex mRawMutex;
+    RawState mRaw[2];
+    std::atomic<bool> mAnyRaw{false};  // any steps or clicks routed to the engine
 
     // Stats
-    std::atomic<uint64_t> scans_{0};
-    std::atomic<uint64_t> snapshots_{0};
-    std::atomic<int64_t> worstScanUs_{0};
-    uint64_t lastStatScans_ = 0;
-    uint64_t lastStatSnaps_ = 0;
-    int64_t lastStatNs_ = 0;
+    std::atomic<uint64_t> mScans{0};
+    std::atomic<uint64_t> mSnapshots{0};
+    std::atomic<int64_t> mWorstScanUs{0};
+    uint64_t mLastStatScans = 0;
+    uint64_t mLastStatSnaps = 0;
+    int64_t mLastStatNs = 0;
 };
 
 }  // namespace nebio
