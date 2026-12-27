@@ -3,6 +3,7 @@
 # what comes out of the Nebulae), for noise_test.sh. Run as root while a
 # noise test step plays digital silence:
 #   noise_measure.py [seconds] [label]     default 10 s
+#   NOISE_JACK=1 noise_measure.py ...      through JACK (noise_engines.sh)
 # Prints and appends to /tmp/noise_measure.txt, per channel (L, R):
 #   rms    level of everything 20 Hz - 20 kHz (dBFS)
 #   floor  noise floor between the tones (median of the bins, dB per bin)
@@ -12,9 +13,12 @@
 #   pulses short events (peaks, pulses a second, how they repeat), see pulses()
 # Levels: a full-scale sine is 0 dBFS. Welch average, Hann window,
 # 32768-sample segments (1.46 Hz bins), so runs are comparable.
+import os
+import shutil
 import subprocess
 import sys
 import time
+import wave
 
 import numpy as np
 
@@ -25,9 +29,23 @@ OUT = "/tmp/noise_measure.txt"
 
 
 def record(seconds):
-    raw = subprocess.run(["arecord", "-q", "-D", "hw:0,0", "-f", "S16_LE", "-r", str(RATE),
-                          "-c", "2", "-t", "raw", "-d", str(seconds)],
-                         stdout=subprocess.PIPE, check=True).stdout
+    # NOISE_JACK=1: through JACK (it holds the card), 16 bit as arecord.
+    if os.environ.get("NOISE_JACK"):
+        path = "/tmp/noise_measure.wav"
+        subprocess.run(["jack_rec", "-f", path, "-d", str(seconds), "-b", "16",
+                        "system:capture_1", "system:capture_2"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        with wave.open(path) as w:
+            raw = w.readframes(w.getnframes())
+        # NOISE_KEEP=<file.wav>: keep the recording to listen to.
+        if os.environ.get("NOISE_KEEP"):
+            shutil.move(path, os.environ["NOISE_KEEP"])
+        else:
+            os.remove(path)
+    else:
+        raw = subprocess.run(["arecord", "-q", "-D", "hw:0,0", "-f", "S16_LE", "-r", str(RATE),
+                              "-c", "2", "-t", "raw", "-d", str(seconds)],
+                             stdout=subprocess.PIPE, check=True).stdout
     x = np.frombuffer(raw, dtype="<i2").astype(np.float64) / 32768.0
     return x.reshape(-1, 2).T  # [L, R]
 

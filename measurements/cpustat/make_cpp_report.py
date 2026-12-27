@@ -188,7 +188,7 @@ def build():
 
     s.append(p("2.4 How it was measured, and what is not compared", H3))
     s.extend(bullets([
-        "All three on the Pi 4 itself with Code/scripts/cpustat.sh (/proc, per thread), not in "
+        "All three on the Pi 4 itself with measurements/cpustat/cpustat.sh (/proc, per thread), not in "
         "WSL or on the PC; WSL only builds this PDF.",
         "<b>Csound's thread is left out:</b> the instrument's settings and the audio files were "
         "not the same (5.6 MB then, 29 MB now). In the C++ run it was higher (74.8 against about "

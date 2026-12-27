@@ -13,6 +13,8 @@
 #   noise_test.sh measure [seconds] [label]
 
 CODE=/home/alarm/QB_Nebulae_V2/Code
+# The tools next to this one (measurements/noise, copied to the Pi).
+HERE="$(cd "$(dirname "$0")" && pwd)"
 STATE=/tmp/noise_test_active
 USB_DEV=0000:01:00.0
 USB_DRV=/sys/bus/pci/drivers/xhci_hcd
@@ -22,7 +24,7 @@ PWR_LED=/sys/class/leds/PWR; [ -e $PWR_LED ] || PWR_LED=/sys/class/leds/led1
 SERVICES="systemd-timesyncd.service netctl-auto@wlan0.service"
 TIMERS="archlinux-keyring-wkd-sync.timer shadow.timer systemd-tmpfiles-clean.timer"
 FMT="-D hw:0,0 -f S16_LE -r 48000 -c 2 -t raw"  # as Csound: 16-bit, 48 kHz
-LOAD=$CODE/python_test_that_needs_to_be_cpp/noise_test_load.py
+LOAD=$HERE/noise_test_load.py
 CSD=/tmp/noise_test_load.csd
 CPU_VOICES=8  # Csound load: voices of vco2 + moogladder (tuned to ~ the granular looper)
 JITTER=0.3    # step "jitter": scan intervals vary by up to +-30 %
@@ -196,6 +198,6 @@ case "$1" in
     start) start "$2" "$3" ;;
     stop) stop ;;
     status) status ;;
-    measure) shift; python3 $CODE/python_test_that_needs_to_be_cpp/noise_measure.py "${1:-10}" "${2:-$(cat $STATE 2>/dev/null || echo nebulae)} ${*:3}" ;;
+    measure) shift; python3 $HERE/noise_measure.py "${1:-10}" "${2:-$(cat $STATE 2>/dev/null || echo nebulae)} ${*:3}" ;;
     *) echo "usage: sudo bash $0 start [silence|thru|poll|leds|cpu|jitter|lock|wake|gpio|spi] [spin|spin=yield|work|shell[:cores]] | stop | status | measure [secs] [label]"; exit 2 ;;
 esac

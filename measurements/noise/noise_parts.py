@@ -32,7 +32,7 @@ import noise_measure  # noqa: E402  (record, analyse)
 
 CODE = "/home/alarm/QB_Nebulae_V2/Code"
 SCRIPTS = CODE + "/scripts"
-NOISE_TEST = SCRIPTS + "/noise_test.sh"
+NOISE_TEST = HERE + "/noise_test.sh"
 WIFI = SCRIPTS + "/wifi.sh"
 # Newer kernels: brcmfmac is held by brcmfmac_cyw, plain -r fails silently.
 WIFI_UNLOAD = "modprobe -r brcmfmac_cyw brcmfmac 2>/dev/null || modprobe -r brcmfmac"

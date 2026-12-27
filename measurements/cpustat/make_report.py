@@ -204,7 +204,7 @@ def build():
                "(<font face='Courier'>updateAll: N calls/s</font>) in /tmp/nebulae_logging.log. nebio "
                "also logs its own rates (<font face='Courier'>nebio: scan 1200 Hz, snapshot 400 Hz, worst "
                "scan ... us</font>); its snapshot count matched the Python counter."))
-    s.append(p("<b>CPU.</b> Code/scripts/cpustat.sh (sh + awk + /proc only), 300 s, one sample per second. "
+    s.append(p("<b>CPU.</b> measurements/cpustat/cpustat.sh (sh + awk + /proc only), 300 s, one sample per second. "
                "CPU values are <b>% of one core</b> like top; the whole-Pi value uses /proc/stat, where all "
                "4 cores = 100 %. Raspberry Pi 4, Arch Linux ARM armv7h (32 bit), kernel 5.15, governor "
                "performance, 1200 MHz. The nebio run started after 60 s of warm-up after boot."))
@@ -467,7 +467,7 @@ def build():
          "nebio rates, worst scan, fast GPIO state"],
         ["make_report.py", "builds this PDF"],
     ], [92 * mm, W - 92 * mm]), p("All files are in measurements/cpustat/. The measurement script is "
-                                  "Code/scripts/cpustat.sh.", NOTE)]))
+                                  "measurements/cpustat/cpustat.sh.", NOTE)]))
 
     doc = SimpleDocTemplate(OUT, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm,
                             topMargin=16 * mm, bottomMargin=18 * mm,
