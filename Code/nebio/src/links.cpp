@@ -1,6 +1,9 @@
 #include "links.h"
 
+#include <chrono>
+#include <condition_variable>
 #include <cstdint>
+#include <mutex>
 #include <string>
 
 #include "leds.h"
@@ -27,8 +30,15 @@ void onError(int num, const char *msg, const char *where) {
     logError("OSC server error %d in %s: %s", num, where ? where : "?", msg ? msg : "?");
 }
 
+std::mutex synthMutex;
+std::condition_variable synthCv;
+
 int onSynthUp(const char *, const char *, lo_arg **, int, lo_message, void *) {
-    synthIsUp = true;
+    {
+        std::lock_guard<std::mutex> lock(synthMutex);
+        synthIsUp = true;
+    }
+    synthCv.notify_all();
     return 0;
 }
 
@@ -79,6 +89,16 @@ int onOther(const char *path, const char *, lo_arg **, int, lo_message, void *) 
 }  // namespace
 
 std::atomic<bool> synthIsUp{false};
+
+bool waitSynthUp(double aSeconds) {
+    std::unique_lock<std::mutex> lock(synthMutex);
+    return synthCv.wait_for(lock, std::chrono::duration<double>(aSeconds), [] { return synthIsUp.load(); });
+}
+
+void setSynthDown() {
+    std::lock_guard<std::mutex> lock(synthMutex);
+    synthIsUp = false;
+}
 
 bool oscNumber(const char *types, lo_arg **argv, int argc, int i, double &out) {
     if (i >= argc || !types) return false;

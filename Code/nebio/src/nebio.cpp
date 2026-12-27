@@ -122,7 +122,8 @@ void nebio_sc_send_path_float(const char *path, double value) { nebio::sclang().
 void nebio_sc_load(const char *file, const char *routes) { nebio::loadPatch(file, routes); }
 
 int nebio_sc_synth_is_up(void) { return nebio::synthIsUp; }
-void nebio_sc_set_synth_down(void) { nebio::synthIsUp = false; }
+void nebio_sc_set_synth_down(void) { nebio::setSynthDown(); }
+int nebio_sc_wait_synth_up(double seconds) { return nebio::waitSynthUp(seconds); }
 
 // ---- Programs bank ---------------------------------------------------------
 

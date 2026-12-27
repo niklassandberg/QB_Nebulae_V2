@@ -3,6 +3,7 @@
 // passes the real ones (nebio_c_real.cpp); tests pass fakes.
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -64,6 +65,8 @@ public:
     virtual void ScLoad(const std::string &aFile, const std::string &aRoutes) = 0;
     virtual int ScSynthIsUp() = 0;
     virtual void ScSetSynthDown() = 0;
+    // Woken by /neb/sc/up (nebio); nullopt: not here, nebio.cpp polls ScSynthIsUp.
+    virtual std::optional<bool> ScWaitSynthUp(double) { return std::nullopt; }
     virtual int CardClipCount() = 0;
     virtual int OscOpen(int aPort) = 0;
     virtual void OscClose() = 0;

@@ -406,6 +406,9 @@ NebInterface {
         OSCdef.new(\hasBeenLoaded, { |msg|
             remote.sendMsg("/neb/sc/up", 0);
         }, '/sclang/hasbeenloaded');
+		// At once: Nebulae checks for it every 10 ms (it cleared it before the
+		// load), instead of at its next ping, up to 0.5 s later.
+		remote.sendMsg("/neb/sc/up", 0);
     }
 	
     *synthDef { |name, defFunc|

@@ -46,6 +46,10 @@ bool startListener();
 void stopListener();
 bool listenerRunning();
 extern std::atomic<bool> synthIsUp;
+// Until /neb/sc/up arrives (woken by it, as a snapshot by the input thread),
+// at most aSeconds; true: it is up.
+bool waitSynthUp(double aSeconds);
+void setSynthDown();
 
 // OSC number argument i as double (an engine sends f, i, d or h).
 bool oscNumber(const char *types, lo_arg **argv, int argc, int i, double &out);

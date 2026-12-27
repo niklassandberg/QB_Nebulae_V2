@@ -233,6 +233,7 @@ void ScSend(const std::string &aName, int aValue) { TheNebioC().ScSendPathInt("/
 void ScSetSynthDown() { TheNebioC().ScSetSynthDown(); }
 
 bool ScWaitSynthUp(double aTimeout) {
+    if (auto up = TheNebioC().ScWaitSynthUp(aTimeout)) return *up;
     double end = TheClock().Time() + aTimeout;
     while (!TheNebioC().ScSynthIsUp()) {
         if (TheClock().Time() >= end) return false;
