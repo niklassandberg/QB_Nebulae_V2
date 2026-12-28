@@ -1,4 +1,4 @@
-#include "loopprofile.h"
+#include "ui/loopprofile.h"
 
 #include <algorithm>
 #include <cstdio>

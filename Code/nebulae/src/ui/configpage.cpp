@@ -1,4 +1,4 @@
-#include "scripts.h"
+#include "ui/configpage.h"
 #include "util/nebassert.h"
 
 #include <algorithm>

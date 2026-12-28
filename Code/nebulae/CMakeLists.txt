@@ -37,8 +37,8 @@ add_library(nebport STATIC
     src/controls/controlhandlerEncoders.cpp
     src/engines/conductor.cpp
     src/host/filehandler.cpp
-    src/scripts.cpp
-    src/ui.cpp
+    src/ui/configpage.cpp
+    src/ui/ui.cpp
     src/config/livemode.cpp
     src/host/nebulaehost.cpp
     src/config/bootinstr.cpp
@@ -51,7 +51,7 @@ add_library(nebport STATIC
     src/engines/engineset.cpp
     src/enginemix/enginefader.cpp
     src/nebulae.cpp
-    src/loopprofile.cpp
+    src/ui/loopprofile.cpp
     src/controls/calibration.cpp
     src/engines/pdconvert.cpp
     src/engines/csoundlib.cpp

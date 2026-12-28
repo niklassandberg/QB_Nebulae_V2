@@ -45,7 +45,7 @@
 #include "host/nebio.h"
 #include "host/nebmixer.h"
 #include "nebulae.h"
-#include "scripts.h"
+#include "ui/configpage.h"
 #include "config/settings.h"
 #include "util/textfile.h"
 #include "fake_nebio.h"

@@ -18,10 +18,10 @@
 #include "enginemix/enginefader.h"
 #include "engines/engineoptions.h"
 #include "engines/engineset.h"
-#include "loopprofile.h"
+#include "ui/loopprofile.h"
 #include "config/nebconfig.h"
 #include "host/nebulaehost.h"
-#include "ui.h"
+#include "ui/ui.h"
 
 namespace neb {
 

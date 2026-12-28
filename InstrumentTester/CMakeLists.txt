@@ -47,8 +47,8 @@ add_library(nebport_sim STATIC
     ${PORT}/controls/controlhandlerSC.cpp
     ${PORT}/engines/conductor.cpp
     ${PORT}/host/filehandler.cpp
-    ${PORT}/scripts.cpp
-    ${PORT}/ui.cpp
+    ${PORT}/ui/configpage.cpp
+    ${PORT}/ui/ui.cpp
     ${PORT}/config/livemode.cpp
     ${PORT}/host/nebulaehost.cpp
     ${PORT}/config/bootinstr.cpp
@@ -61,7 +61,7 @@ add_library(nebport_sim STATIC
     ${PORT}/engines/engineset.cpp
     ${PORT}/enginemix/enginefader.cpp
     ${PORT}/nebulae.cpp
-    ${PORT}/loopprofile.cpp
+    ${PORT}/ui/loopprofile.cpp
     ${PORT}/controls/calibration.cpp
     ${PORT}/engines/pdconvert.cpp
     ${PORT}/engines/csoundlib.cpp

@@ -19,7 +19,7 @@
 #include "host/filehandler.h"
 #include "controls/inputs.h"
 #include "host/nebio.h"
-#include "scripts.h"
+#include "ui/configpage.h"
 
 namespace neb {
 

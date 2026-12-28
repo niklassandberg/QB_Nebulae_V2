@@ -11,7 +11,7 @@
 #include "util/fastmath.h"
 #include "enginemix/gainramp.h"
 #include "config/livemode.h"
-#include "ui.h"
+#include "ui/ui.h"
 #include "value.h"
 
 using namespace neb;

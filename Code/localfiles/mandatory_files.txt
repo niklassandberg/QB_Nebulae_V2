@@ -4,7 +4,7 @@ nebulae/src/controls/controlhandler.cpp
 nebulae/src/main_bootleds.cpp
 nebulae/src/main_nebulae.cpp
 nebulae/src/nebulae.cpp
-nebulae/src/ui.cpp
+nebulae/src/ui/ui.cpp
 scripts/build_nebulae.sh
 scripts/enable_inputs.sh
 scripts/mountfs.sh
