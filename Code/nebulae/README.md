@@ -20,45 +20,45 @@ the Python tools (`hwtest.py`, `ledwalk.py`, the noise scripts).
 
 | Python (B) | C++ (W) | |
 |---|---|---|
-| `control.py`: `addHysteresis`, `AdcData`, `StaticData`, `HybridData`, `RawEncoderData`, `CommChannel`, `ControlChannel` | `src/control.*` | |
-| `digitaldata.py`: `DigitalData` | `src/digitaldata.*` | |
-| `switch.py`, `shiftregister.py` | `src/inputs.*` | the ADCs are read from `nebio::adc_codes()` in `control.*` |
-| `nebio.py` (inputs, SC/OSC/PD, gate and rate settings, LEDs), `leddriver.py`: `Color`, `LedDriver` | `src/nebio.*` | |
-| `encoderpages.py`: `scale`, `pulse`, `Page`, `EncoderPages`, `PageState` | `src/encoderpages.*` | |
-| `settings.py`: `SettingManager` | `src/settings.*` | |
-| `wavewriter.py`: `WaveWriter` | `src/wavewriter.*` | |
-| `nebmixer.py` | `src/nebmixer.*` | |
-| `configsettings.py` | `src/configsettings.*` | |
-| `classlogger.py` | `src/classlogger.*` | formatting and levels; not the crash hooks |
-| `nconfig.py` (configparser) | `src/nconfig.*` | |
-| `nebconfig.py`: `NebConfig` (block, `entry`, `value`, `asDict`, `encoderType`, `outputPeriod`, `encoderPages`, `holdPages`, `cvTargets`, `oscBindings`, `oscPort`, `speedLeds`, the SC routes: `routeNames`, `scsynthBuses`, `reservedRoutes`, `scRoutes`) | `src/nebconfig.*` | also the `.pd` comment boxes, the JACK (`blockSize`, `nPeriods`, `sampleRate`), `kernel` and `run` keys |
-| `controlhandler.py`: `ControlHandler` | `src/controlhandler.*` | the Csound bank; settings dir, WAV writer and the writing thread in `HandlerEnv` |
-| `controlhandlerEncoders.py`: `EncoderControlHandler` | `src/controlhandlerEncoders.*` | |
-| `controlhandlerSC.py`: `SCControlHandler` | `src/controlhandlerSC.*` | `/proc/net/udp` paths in `udpTables` |
-| `controlhandlerProg.py`: `ProgControlHandler` | `src/controlhandlerProg.h` | only its mode name |
-| `controlhandlerPD.py`: `PDControlHandler` | `src/controlhandlerPD.h` | its mode name and `/pd` |
-| `textfile.py`: UTF-8 (BOM, any line end) or `fatal` | `src/textfile.*` | Python's strict decoder rejects the same bytes |
-| `filehandler.py`: `FileHandler` | `src/filehandler.*` | |
-| `conductor.py`: `Conductor` | `src/conductor.*` | the csd log path in `logPath` |
-| `ui.py`: `UserInterface` | `src/ui.*` | `systemctl` through `ui::popen` |
-| `scripts.py`: `ScriptHandler` | `src/scripts.*` | processes and threads through `scripts::popen`, `runStatus`, `startThread` |
-| `encoder.py`: `EncoderWorker` | `src/encoder.h` | |
-| `nebulae.py`: `Nebulae` | `src/nebulae.*`, `src/pihost.*`, `src/main_nebulae.cpp` | what only the machine knows behind `NebulaeHost` (Pi: `PiHost`, simulator: `SimHost`); the run loop as `step()` |
-| ctcsound (Csound's own wrapper, not ported) | `src/csoundlib.*` | the Csound library loaded at run time, the performance thread |
-| `fileloader.py`: `FileLoader` | `src/fileloader.*` | not its unused state machine |
-| `kernelswitch.py` | `src/kernelswitch.*` | |
-| `pdconvert.py` | `src/pdconvert.*` | |
-| `logger.py`: `NebLogger` | `src/logger.*` | |
-| `calibration_collector.py`, `check_calibration.py` | `src/calibration.*`, `src/main_check_calibration.cpp` | |
+| `control.py`: `addHysteresis`, `AdcData`, `StaticData`, `HybridData`, `RawEncoderData`, `CommChannel`, `ControlChannel` | `src/controls/control.*` | |
+| `digitaldata.py`: `DigitalData` | `src/controls/digitaldata.*` | |
+| `switch.py`, `shiftregister.py` | `src/controls/inputs.*` | the ADCs are read from `nebio::adc_codes()` in `control.*` |
+| `nebio.py` (inputs, SC/OSC/PD, gate and rate settings, LEDs), `leddriver.py`: `Color`, `LedDriver` | `src/host/nebio.*` | |
+| `encoderpages.py`: `scale`, `pulse`, `Page`, `EncoderPages`, `PageState` | `src/controls/encoderpages.*` | |
+| `settings.py`: `SettingManager` | `src/config/settings.*` | |
+| `wavewriter.py`: `WaveWriter` | `src/util/wavewriter.*` | |
+| `nebmixer.py` | `src/host/nebmixer.*` | |
+| `configsettings.py` | `src/config/configsettings.*` | |
+| `classlogger.py` | `src/util/classlogger.*` | formatting and levels; not the crash hooks |
+| `nconfig.py` (configparser) | `src/config/nconfig.*` | |
+| `nebconfig.py`: `NebConfig` (block, `entry`, `value`, `asDict`, `encoderType`, `outputPeriod`, `encoderPages`, `holdPages`, `cvTargets`, `oscBindings`, `oscPort`, `speedLeds`, the SC routes: `routeNames`, `scsynthBuses`, `reservedRoutes`, `scRoutes`) | `src/config/nebconfig.*` | also the `.pd` comment boxes, the JACK (`blockSize`, `nPeriods`, `sampleRate`), `kernel` and `run` keys |
+| `controlhandler.py`: `ControlHandler` | `src/controls/controlhandler.*` | the Csound bank; settings dir, WAV writer and the writing thread in `HandlerEnv` |
+| `controlhandlerEncoders.py`: `EncoderControlHandler` | `src/controls/controlhandlerEncoders.*` | |
+| `controlhandlerSC.py`: `SCControlHandler` | `src/controls/controlhandlerSC.*` | `/proc/net/udp` paths in `udpTables` |
+| `controlhandlerProg.py`: `ProgControlHandler` | `src/controls/controlhandlerProg.h` | only its mode name |
+| `controlhandlerPD.py`: `PDControlHandler` | `src/controls/controlhandlerPD.h` | its mode name and `/pd` |
+| `textfile.py`: UTF-8 (BOM, any line end) or `fatal` | `src/util/textfile.*` | Python's strict decoder rejects the same bytes |
+| `filehandler.py`: `FileHandler` | `src/host/filehandler.*` | |
+| `conductor.py`: `Conductor` | `src/engines/conductor.*` | the csd log path in `logPath` |
+| `ui.py`: `UserInterface` | `src/ui/ui.*` | `systemctl` through `ui::popen` |
+| `scripts.py`: `ScriptHandler` | `src/ui/configpage.*` | processes and threads through `scripts::popen`, `runStatus`, `startThread` |
+| `encoder.py`: `EncoderWorker` | `src/controls/encoder.h` | |
+| `nebulae.py`: `Nebulae` | `src/nebulae.*`, `src/host/pihost.*`, `src/main_nebulae.cpp` | what only the machine knows behind `NebulaeHost` (Pi: `PiHost`, simulator: `SimHost`); the run loop as `step()` |
+| ctcsound (Csound's own wrapper, not ported) | `src/engines/csoundlib.*` | the Csound library loaded at run time, the performance thread |
+| `fileloader.py`: `FileLoader` | `src/host/fileloader.*` | not its unused state machine |
+| `kernelswitch.py` | `src/host/kernelswitch.*` | |
+| `pdconvert.py` | `src/engines/pdconvert.*` | |
+| `logger.py`: `NebLogger` | `src/util/logger.*` | |
+| `calibration_collector.py`, `check_calibration.py` | `src/controls/calibration.*`, `src/main_check_calibration.cpp` | |
 | `bootleds.py` | `src/main_bootleds.cpp` | 10 ms per frame (Python's loop was its own frame rate) |
-| `loopprofile.py` | `src/loopprofile.*` | passes per second and pass times (no cProfile in C++) |
-| `endtimer.py` | `src/endtimer.h` | |
-| `fatal.py`: stop on a file that is not UTF-8 | `src/fatal.*` | LEDs, stick, journal, exit behind `fatal::Backend` |
-| numbers in text, `str.strip()` | `src/textnum.*` | `std::from_chars`/`to_chars`: no `_` in numbers; strip keeps Unicode spaces (pasted text), not `\x1c`-`\x1f` |
+| `loopprofile.py` | `src/ui/loopprofile.*` | passes per second and pass times (no cProfile in C++) |
+| `endtimer.py` | `src/util/endtimer.h` | |
+| `fatal.py`: stop on a file that is not UTF-8 | `src/util/fatal.*` | LEDs, stick, journal, exit behind `fatal::Backend` |
+| numbers in text, `str.strip()` | `src/util/textnum.*` | `std::from_chars`/`to_chars`: no `_` in numbers; strip keeps Unicode spaces (pasted text), not `\x1c`-`\x1f` |
 
-Everything outside goes through interfaces in `src/nebio_api.h`: nebio's C
+Everything outside goes through interfaces in `src/host/nebio_api.h`: nebio's C
 functions (`NebioC`), Csound's channels, the clock and random numbers, and in
-`nebmixer.h`/`wavewriter.h` libasound and the USB stick. `src/real_backends.cpp`
+`nebmixer.h`/`wavewriter.h` libasound and the USB stick. `src/host/real_backends.cpp`
 has the production ones (nebio's `include/nebio.h`, libasound); it is
 compiled, not run by the tests.
 
