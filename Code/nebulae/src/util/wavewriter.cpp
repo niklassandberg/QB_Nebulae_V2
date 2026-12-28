@@ -3,7 +3,7 @@
 #include "util/fastmath.h"
 
 #include <sys/stat.h>
-#include "posix_compat.h"
+#include "host/posix_compat.h"
 
 #include <cerrno>
 #include <cmath>

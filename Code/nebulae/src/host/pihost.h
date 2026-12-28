@@ -11,7 +11,7 @@
 #include "util/classlogger.h"
 #include "computepriority.h"
 #include "csoundlib.h"
-#include "fileloader.h"
+#include "host/fileloader.h"
 #include "jackenginemix.h"
 #include "util/logger.h"
 #include "nebulae.h"

@@ -1,4 +1,4 @@
-#include "posix_compat.h"
+#include "host/posix_compat.h"
 
 #include <windows.h>
 

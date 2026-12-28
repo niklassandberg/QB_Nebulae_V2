@@ -16,9 +16,9 @@
 #include "controlhandler.h"
 #include "encoder.h"
 #include "encoderpages.h"
-#include "filehandler.h"
+#include "host/filehandler.h"
 #include "inputs.h"
-#include "nebio.h"
+#include "host/nebio.h"
 #include "scripts.h"
 
 namespace neb {

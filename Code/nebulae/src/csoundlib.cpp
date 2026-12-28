@@ -1,6 +1,6 @@
 #include "csoundlib.h"
 
-#include "posix_compat.h"
+#include "host/posix_compat.h"
 
 namespace neb {
 

@@ -6,8 +6,8 @@
 #include "config/configsettings.h"
 #include "digitaldata.h"
 #include "util/fastmath.h"
-#include "nebio.h"
-#include "nebmixer.h"
+#include "host/nebio.h"
+#include "host/nebmixer.h"
 
 namespace neb {
 

@@ -9,7 +9,7 @@
 #include "util/classlogger.h"
 #include "digitaldata.h"
 #include "config/nconfig.h"
-#include "nebio.h"
+#include "host/nebio.h"
 #include "util/textfile.h"
 
 namespace neb {

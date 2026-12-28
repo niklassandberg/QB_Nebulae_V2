@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "util/classlogger.h"
-#include "filehandler.h"
+#include "host/filehandler.h"
 
 namespace neb::scripts {
 

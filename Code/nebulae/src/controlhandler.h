@@ -15,7 +15,7 @@
 #include "util/classlogger.h"
 #include "control.h"
 #include "inputs.h"
-#include "nebio_api.h"
+#include "host/nebio_api.h"
 #include "config/settings.h"
 #include "util/wavewriter.h"
 

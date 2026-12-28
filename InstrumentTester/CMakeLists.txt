@@ -32,25 +32,25 @@ add_library(nebport_sim STATIC
     ${PORT}/util/classlogger.cpp
     ${PORT}/config/configsettings.cpp
     ${PORT}/config/nconfig.cpp
-    ${PORT}/nebio.cpp
+    ${PORT}/host/nebio.cpp
     ${PORT}/inputs.cpp
     ${PORT}/control.cpp
     ${PORT}/digitaldata.cpp
     ${PORT}/encoderpages.cpp
     ${PORT}/config/settings.cpp
     ${PORT}/util/wavewriter.cpp
-    ${PORT}/nebmixer.cpp
+    ${PORT}/host/nebmixer.cpp
     ${PORT}/config/nebconfig.cpp
     ${PORT}/buttoncombos.cpp
     ${PORT}/controlhandler.cpp
     ${PORT}/controlhandlerEncoders.cpp
     ${PORT}/controlhandlerSC.cpp
     ${PORT}/conductor.cpp
-    ${PORT}/filehandler.cpp
+    ${PORT}/host/filehandler.cpp
     ${PORT}/scripts.cpp
     ${PORT}/ui.cpp
     ${PORT}/config/livemode.cpp
-    ${PORT}/nebulaehost.cpp
+    ${PORT}/host/nebulaehost.cpp
     ${PORT}/config/bootinstr.cpp
     ${PORT}/engineoptions.cpp
     ${PORT}/engine.cpp
@@ -65,7 +65,7 @@ add_library(nebport_sim STATIC
     ${PORT}/calibration.cpp
     ${PORT}/pdconvert.cpp
     ${PORT}/csoundlib.cpp
-    ${PORT}/posix_compat_win.cpp)
+    ${PORT}/host/posix_compat_win.cpp)
 target_include_directories(nebport_sim PUBLIC ${PORT})
 
 juce_add_gui_app(InstrumentTester PRODUCT_NAME "Nebulae Instrument Tester")

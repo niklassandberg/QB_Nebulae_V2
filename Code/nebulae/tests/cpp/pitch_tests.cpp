@@ -13,7 +13,7 @@
 #include "control.h"
 #include "encoderpages.h"
 #include "fake_nebio.h"
-#include "nebio.h"
+#include "host/nebio.h"
 
 using namespace neb;
 using namespace neb::fakes;

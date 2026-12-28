@@ -9,7 +9,7 @@
 #include <string>
 
 #include "fake_nebio.h"
-#include "inject.h"
+#include "host/inject.h"
 #include "inputs.h"
 
 using namespace neb;

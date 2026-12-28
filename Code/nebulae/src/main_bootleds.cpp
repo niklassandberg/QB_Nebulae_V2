@@ -7,8 +7,8 @@
 #include <string>
 #include <thread>
 
-#include "nebio.h"
-#include "real_backends.h"
+#include "host/nebio.h"
+#include "host/real_backends.h"
 
 namespace {
 

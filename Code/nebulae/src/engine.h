@@ -13,7 +13,7 @@
 #include "controlhandlerEncoders.h"
 #include "engineoptions.h"
 #include "config/nebconfig.h"
-#include "nebulaehost.h"
+#include "host/nebulaehost.h"
 
 namespace neb {
 

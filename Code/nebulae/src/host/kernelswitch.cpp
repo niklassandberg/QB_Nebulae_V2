@@ -1,4 +1,4 @@
-#include "kernelswitch.h"
+#include "host/kernelswitch.h"
 
 #include <fcntl.h>
 #include <sys/utsname.h>

@@ -2,8 +2,8 @@
 // programs. The tests pass fakes.
 #include <alsa/asoundlib.h>
 
-#include "real_backends.h"
-#include "../../nebio/include/nebio.h"
+#include "host/real_backends.h"
+#include "../../../nebio/include/nebio.h"
 
 namespace neb {
 

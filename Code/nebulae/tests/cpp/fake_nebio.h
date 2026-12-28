@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "nebio_api.h"
+#include "host/nebio_api.h"
 #include "value.h"
 
 namespace neb::fakes {

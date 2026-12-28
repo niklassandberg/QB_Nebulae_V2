@@ -1,4 +1,4 @@
-#include "nebulaehost.h"
+#include "host/nebulaehost.h"
 
 #include "util/textfile.h"
 

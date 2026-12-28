@@ -1,4 +1,4 @@
-#include "fileloader.h"
+#include "host/fileloader.h"
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -14,7 +14,7 @@
 #include "config/configsettings.h"
 #include "util/endtimer.h"
 #include "config/nebconfig.h"
-#include "nebio.h"
+#include "host/nebio.h"
 #include "config/settings.h"
 #include "util/textfile.h"
 #include "util/textnum.h"

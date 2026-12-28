@@ -1,4 +1,4 @@
-#include "pihost.h"
+#include "host/pihost.h"
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -18,9 +18,9 @@
 
 #include "config/configsettings.h"
 #include "controlhandlerSC.h"
-#include "fileloader.h"
-#include "kernelswitch.h"
-#include "nebio.h"
+#include "host/fileloader.h"
+#include "host/kernelswitch.h"
+#include "host/nebio.h"
 #include "pdconvert.h"
 #include "config/settings.h"
 #include "util/textfile.h"

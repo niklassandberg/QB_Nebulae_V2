@@ -20,7 +20,7 @@
 #include "engineset.h"
 #include "loopprofile.h"
 #include "config/nebconfig.h"
-#include "nebulaehost.h"
+#include "host/nebulaehost.h"
 #include "ui.h"
 
 namespace neb {

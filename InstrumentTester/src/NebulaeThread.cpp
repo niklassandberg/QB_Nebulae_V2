@@ -5,7 +5,7 @@
 #include "control.h"
 #include "controlhandlerEncoders.h"
 #include "config/nebconfig.h"
-#include "nebmixer.h"
+#include "host/nebmixer.h"
 #include "ui.h"
 
 namespace sim {

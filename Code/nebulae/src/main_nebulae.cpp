@@ -14,12 +14,12 @@
 #include "util/classlogger.h"
 #include "config/configsettings.h"
 #include "util/fatal.h"
-#include "nebio.h"
+#include "host/nebio.h"
 #include "nebulae.h"
-#include "pihost.h"
-#include "real_backends.h"
+#include "host/pihost.h"
+#include "host/real_backends.h"
 #ifdef NEB_INJECT
-#include "inject.h"
+#include "host/inject.h"
 #endif
 
 namespace {

@@ -9,7 +9,7 @@
 #include <tuple>
 #include <vector>
 
-#include "nebio_api.h"
+#include "host/nebio_api.h"
 #include "util/textnum.h"
 
 namespace neb::nebio {

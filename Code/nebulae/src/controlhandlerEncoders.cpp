@@ -4,7 +4,7 @@
 #include <algorithm>
 
 #include "digitaldata.h"
-#include "nebio.h"
+#include "host/nebio.h"
 
 namespace neb {
 

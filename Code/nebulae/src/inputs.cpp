@@ -1,7 +1,7 @@
 #include "inputs.h"
 #include "util/nebassert.h"
 
-#include "nebio.h"
+#include "host/nebio.h"
 
 namespace neb {
 

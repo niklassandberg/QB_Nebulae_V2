@@ -5,7 +5,7 @@
 #include <ctime>
 #include <fstream>
 
-#include "posix_compat.h"
+#include "host/posix_compat.h"
 #include "util/textnum.h"
 #include "config/settings.h"
 #include "util/textfile.h"

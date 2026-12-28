@@ -1,4 +1,4 @@
-#include "inject.h"
+#include "host/inject.h"
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "inputs.h"
-#include "nebio.h"
+#include "host/nebio.h"
 #include "util/textnum.h"
 
 namespace neb {

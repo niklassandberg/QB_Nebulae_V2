@@ -23,24 +23,24 @@ add_library(nebport STATIC
     src/util/classlogger.cpp
     src/config/configsettings.cpp
     src/config/nconfig.cpp
-    src/nebio.cpp
+    src/host/nebio.cpp
     src/inputs.cpp
     src/control.cpp
     src/digitaldata.cpp
     src/encoderpages.cpp
     src/config/settings.cpp
     src/util/wavewriter.cpp
-    src/nebmixer.cpp
+    src/host/nebmixer.cpp
     src/config/nebconfig.cpp
     src/buttoncombos.cpp
     src/controlhandler.cpp
     src/controlhandlerEncoders.cpp
     src/conductor.cpp
-    src/filehandler.cpp
+    src/host/filehandler.cpp
     src/scripts.cpp
     src/ui.cpp
     src/config/livemode.cpp
-    src/nebulaehost.cpp
+    src/host/nebulaehost.cpp
     src/config/bootinstr.cpp
     src/engineoptions.cpp
     src/engine.cpp
@@ -103,7 +103,7 @@ add_test(NAME combo_tests COMMAND combo_tests)
 
 # The test builds' input injection (a FIFO: not on Windows).
 if(UNIX)
-    add_executable(inject_tests tests/cpp/inject_tests.cpp tests/cpp/value.cpp src/inject.cpp)
+    add_executable(inject_tests tests/cpp/inject_tests.cpp tests/cpp/value.cpp src/host/inject.cpp)
     target_link_libraries(inject_tests PRIVATE nebport)
     add_test(NAME inject_tests COMMAND inject_tests)
 endif()
@@ -127,8 +127,8 @@ if(PkgConfig_FOUND)
 endif()
 if(GPIOD_FOUND AND LIBLO_FOUND AND ALSA_FOUND AND JACK_FOUND)
     add_subdirectory(../nebio nebio)
-    add_library(nebport_pi STATIC src/real_backends.cpp src/pihost.cpp src/fileloader.cpp
-                src/kernelswitch.cpp src/jackenginemix.cpp src/computepriority.cpp)
+    add_library(nebport_pi STATIC src/host/real_backends.cpp src/host/pihost.cpp src/host/fileloader.cpp
+                src/host/kernelswitch.cpp src/jackenginemix.cpp src/computepriority.cpp)
     target_link_libraries(nebport_pi PUBLIC nebport nebio PkgConfig::ALSA PkgConfig::JACK)
     foreach(program nebulae bootleds check_calibration)
         add_executable(${program} src/main_${program}.cpp)
@@ -137,7 +137,7 @@ if(GPIOD_FOUND AND LIBLO_FOUND AND ALSA_FOUND AND JACK_FOUND)
     # Test builds: the panel's inputs from a script (inject.h). Never in a release.
     option(NEB_INJECT "Inputs injected from /tmp/neb_inject (tests only)" OFF)
     if(NEB_INJECT)
-        target_sources(nebulae PRIVATE src/inject.cpp)
+        target_sources(nebulae PRIVATE src/host/inject.cpp)
         target_compile_definitions(nebulae PRIVATE NEB_INJECT)
     endif()
 else()

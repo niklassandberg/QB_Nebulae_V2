@@ -3,7 +3,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-#include "posix_compat.h"
+#include "host/posix_compat.h"
 
 #include <cerrno>
 #include <cstdio>

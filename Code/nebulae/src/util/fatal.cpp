@@ -4,7 +4,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "posix_compat.h"
+#include "host/posix_compat.h"
 
 #include <cerrno>
 #include <cstdio>
@@ -13,7 +13,7 @@
 #include <ctime>
 #include <fstream>
 
-#include "nebio_api.h"
+#include "host/nebio_api.h"
 #include "util/textnum.h"
 #include "config/settings.h"
 

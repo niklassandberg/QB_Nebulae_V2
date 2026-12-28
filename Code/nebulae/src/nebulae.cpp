@@ -10,8 +10,8 @@
 #include "controlhandlerSC.h"
 #include "encoderpages.h"
 #include "config/livemode.h"
-#include "nebio.h"
-#include "nebmixer.h"
+#include "host/nebio.h"
+#include "host/nebmixer.h"
 #include "util/textfile.h"
 
 namespace neb {

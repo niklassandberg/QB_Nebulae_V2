@@ -7,7 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "posix_compat.h"
+#include "host/posix_compat.h"
 
 #include <algorithm>
 #include <cerrno>

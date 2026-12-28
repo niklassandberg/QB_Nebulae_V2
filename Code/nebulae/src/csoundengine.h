@@ -9,7 +9,7 @@
 #include "config/bootinstr.h"
 #include "util/classlogger.h"
 #include "engineoptions.h"
-#include "nebulaehost.h"
+#include "host/nebulaehost.h"
 
 namespace neb {
 
