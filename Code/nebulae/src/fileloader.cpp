@@ -12,12 +12,12 @@
 #include <sstream>
 
 #include "configsettings.h"
-#include "endtimer.h"
+#include "util/endtimer.h"
 #include "nebconfig.h"
 #include "nebio.h"
 #include "settings.h"
-#include "textfile.h"
-#include "textnum.h"
+#include "util/textfile.h"
+#include "util/textnum.h"
 
 namespace neb {
 

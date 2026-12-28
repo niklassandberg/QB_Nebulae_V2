@@ -1,6 +1,6 @@
 #include "ui.h"
 
-#include "fastmath.h"
+#include "util/fastmath.h"
 
 #include <algorithm>
 #include <cmath>

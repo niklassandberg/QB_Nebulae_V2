@@ -1,4 +1,4 @@
-#include "textfile.h"
+#include "util/textfile.h"
 
 #include <fcntl.h>
 #include <unistd.h>
@@ -9,8 +9,8 @@
 #include <cstdio>
 #include <cstring>
 
-#include "fatal.h"
-#include "textnum.h"
+#include "util/fatal.h"
+#include "util/textnum.h"
 
 namespace neb {
 namespace textfile {

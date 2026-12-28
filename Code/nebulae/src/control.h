@@ -11,7 +11,7 @@
 
 #include "inputs.h"
 #include "nebio_api.h"
-#include "textnum.h"
+#include "util/textnum.h"
 
 namespace neb {
 

@@ -1,7 +1,7 @@
 // A rotary encoder, polled by nebio.
 #pragma once
 
-#include "classlogger.h"
+#include "util/classlogger.h"
 #include "nebio.h"
 
 namespace neb {

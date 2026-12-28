@@ -14,7 +14,7 @@
 #include <thread>
 #include <vector>
 
-#include "classlogger.h"
+#include "util/classlogger.h"
 #include "configsettings.h"
 #include "web_request.h"
 

@@ -11,7 +11,7 @@
 #include <utility>
 
 #include "bootinstr.h"
-#include "classlogger.h"
+#include "util/classlogger.h"
 #include "conductor.h"
 #include "controlhandler.h"
 #include "csoundengine.h"

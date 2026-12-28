@@ -12,12 +12,12 @@
 #include <vector>
 
 #include "buttoncombos.h"
-#include "classlogger.h"
+#include "util/classlogger.h"
 #include "control.h"
 #include "inputs.h"
 #include "nebio_api.h"
 #include "settings.h"
-#include "wavewriter.h"
+#include "util/wavewriter.h"
 
 namespace neb {
 

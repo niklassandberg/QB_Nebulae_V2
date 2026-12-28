@@ -1,5 +1,5 @@
 #include "inputs.h"
-#include "nebassert.h"
+#include "util/nebassert.h"
 
 #include "nebio.h"
 

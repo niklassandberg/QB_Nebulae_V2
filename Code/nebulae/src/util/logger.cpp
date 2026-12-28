@@ -1,4 +1,4 @@
-#include "logger.h"
+#include "util/logger.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -6,9 +6,9 @@
 #include <fstream>
 
 #include "posix_compat.h"
-#include "textnum.h"
+#include "util/textnum.h"
 #include "settings.h"
-#include "textfile.h"
+#include "util/textfile.h"
 
 namespace neb {
 

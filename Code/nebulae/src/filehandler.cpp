@@ -1,11 +1,11 @@
 #include "filehandler.h"
-#include "nebassert.h"
+#include "util/nebassert.h"
 
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
 
-#include "textnum.h"
+#include "util/textnum.h"
 
 namespace neb {
 

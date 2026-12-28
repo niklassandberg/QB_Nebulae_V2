@@ -1,7 +1,7 @@
 #include "encoderpages.h"
-#include "nebassert.h"
+#include "util/nebassert.h"
 
-#include "fastmath.h"
+#include "util/fastmath.h"
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -17,7 +17,7 @@
 #include <fstream>
 #include <sstream>
 
-#include "textfile.h"
+#include "util/textfile.h"
 
 namespace neb {
 

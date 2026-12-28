@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "nebio_api.h"
-#include "textnum.h"
+#include "util/textnum.h"
 
 namespace neb::nebio {
 

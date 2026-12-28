@@ -2,9 +2,9 @@
 
 #include <algorithm>
 
-#include "classlogger.h"
+#include "util/classlogger.h"
 #include "configsettings.h"
-#include "textnum.h"
+#include "util/textnum.h"
 
 namespace neb::live {
 

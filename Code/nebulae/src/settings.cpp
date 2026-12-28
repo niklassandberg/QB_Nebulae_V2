@@ -6,8 +6,8 @@
 #include <cstdlib>
 #include <fstream>
 
-#include "fatal.h"
-#include "textfile.h"
+#include "util/fatal.h"
+#include "util/textfile.h"
 
 namespace neb {
 

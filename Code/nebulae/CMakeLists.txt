@@ -16,11 +16,11 @@ endif()
 
 # The port (W): no hardware, everything outside goes through nebio_api.h.
 add_library(nebport STATIC
-    src/textnum.cpp
-    src/textfile.cpp
-    src/fatal.cpp
-    src/globals.cpp
-    src/classlogger.cpp
+    src/util/textnum.cpp
+    src/util/textfile.cpp
+    src/util/fatal.cpp
+    src/util/globals.cpp
+    src/util/classlogger.cpp
     src/configsettings.cpp
     src/nconfig.cpp
     src/nebio.cpp
@@ -29,7 +29,7 @@ add_library(nebport STATIC
     src/digitaldata.cpp
     src/encoderpages.cpp
     src/settings.cpp
-    src/wavewriter.cpp
+    src/util/wavewriter.cpp
     src/nebmixer.cpp
     src/nebconfig.cpp
     src/buttoncombos.cpp
@@ -55,7 +55,7 @@ add_library(nebport STATIC
     src/calibration.cpp
     src/pdconvert.cpp
     src/csoundlib.cpp
-    src/logger.cpp
+    src/util/logger.cpp
     src/controlhandlerSC.cpp)
 target_include_directories(nebport PUBLIC src)
 find_package(Threads REQUIRED)

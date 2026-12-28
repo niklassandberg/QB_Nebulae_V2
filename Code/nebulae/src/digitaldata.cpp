@@ -1,11 +1,11 @@
 #include "digitaldata.h"
-#include "nebassert.h"
+#include "util/nebassert.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 
-#include "classlogger.h"
+#include "util/classlogger.h"
 
 namespace neb {
 

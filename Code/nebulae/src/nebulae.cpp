@@ -12,7 +12,7 @@
 #include "livemode.h"
 #include "nebio.h"
 #include "nebmixer.h"
-#include "textfile.h"
+#include "util/textfile.h"
 
 namespace neb {
 

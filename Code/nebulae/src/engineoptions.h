@@ -5,7 +5,7 @@
 
 #include <string>
 
-#include "classlogger.h"
+#include "util/classlogger.h"
 #include "nebconfig.h"
 #include "nebulaehost.h"
 

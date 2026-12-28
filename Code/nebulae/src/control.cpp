@@ -1,16 +1,16 @@
 #include "control.h"
-#include "nebassert.h"
+#include "util/nebassert.h"
 
-#include "fastmath.h"
+#include "util/fastmath.h"
 
 #include <cmath>
 #include <fstream>
 
-#include "classlogger.h"
+#include "util/classlogger.h"
 #include "digitaldata.h"
 #include "nconfig.h"
 #include "nebio.h"
-#include "textfile.h"
+#include "util/textfile.h"
 
 namespace neb {
 

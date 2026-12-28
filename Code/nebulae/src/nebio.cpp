@@ -1,11 +1,11 @@
 #include "nebio.h"
-#include "nebassert.h"
+#include "util/nebassert.h"
 
 #include <array>
 #include <cmath>
 #include <cstdlib>
 
-#include "classlogger.h"
+#include "util/classlogger.h"
 
 namespace neb::nebio {
 

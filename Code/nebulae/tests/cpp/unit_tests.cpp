@@ -8,7 +8,7 @@
 #include <string>
 
 #include "configsettings.h"
-#include "fastmath.h"
+#include "util/fastmath.h"
 #include "gainramp.h"
 #include "livemode.h"
 #include "ui.h"

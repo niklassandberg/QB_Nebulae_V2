@@ -3,7 +3,7 @@
 #include <cctype>
 #include <sstream>
 
-#include "textfile.h"
+#include "util/textfile.h"
 
 namespace neb {
 

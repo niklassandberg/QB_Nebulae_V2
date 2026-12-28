@@ -8,8 +8,8 @@
 #include <utility>
 #include <vector>
 
-#include "classlogger.h"
-#include "textnum.h"
+#include "util/classlogger.h"
+#include "util/textnum.h"
 
 namespace neb {
 

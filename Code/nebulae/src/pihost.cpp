@@ -23,7 +23,7 @@
 #include "nebio.h"
 #include "pdconvert.h"
 #include "settings.h"
-#include "textfile.h"
+#include "util/textfile.h"
 
 extern char **environ;
 

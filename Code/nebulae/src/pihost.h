@@ -8,14 +8,14 @@
 
 #include <memory>
 
-#include "classlogger.h"
+#include "util/classlogger.h"
 #include "computepriority.h"
 #include "csoundlib.h"
 #include "fileloader.h"
 #include "jackenginemix.h"
-#include "logger.h"
+#include "util/logger.h"
 #include "nebulae.h"
-#include "wavewriter.h"
+#include "util/wavewriter.h"
 
 namespace neb {
 

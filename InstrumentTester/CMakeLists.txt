@@ -25,11 +25,11 @@ FetchContent_MakeAvailable(juce)
 # Nebulae (Code/nebulae), without its Linux backends.
 set(PORT ${CMAKE_CURRENT_SOURCE_DIR}/../Code/nebulae/src)
 add_library(nebport_sim STATIC
-    ${PORT}/textnum.cpp
-    ${PORT}/textfile.cpp
-    ${PORT}/fatal.cpp
-    ${PORT}/globals.cpp
-    ${PORT}/classlogger.cpp
+    ${PORT}/util/textnum.cpp
+    ${PORT}/util/textfile.cpp
+    ${PORT}/util/fatal.cpp
+    ${PORT}/util/globals.cpp
+    ${PORT}/util/classlogger.cpp
     ${PORT}/configsettings.cpp
     ${PORT}/nconfig.cpp
     ${PORT}/nebio.cpp
@@ -38,7 +38,7 @@ add_library(nebport_sim STATIC
     ${PORT}/digitaldata.cpp
     ${PORT}/encoderpages.cpp
     ${PORT}/settings.cpp
-    ${PORT}/wavewriter.cpp
+    ${PORT}/util/wavewriter.cpp
     ${PORT}/nebmixer.cpp
     ${PORT}/nebconfig.cpp
     ${PORT}/buttoncombos.cpp

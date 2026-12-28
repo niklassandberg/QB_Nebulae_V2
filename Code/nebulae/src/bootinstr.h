@@ -5,7 +5,7 @@
 #include <optional>
 #include <string>
 
-#include "classlogger.h"
+#include "util/classlogger.h"
 #include "nebulaehost.h"
 
 namespace neb {

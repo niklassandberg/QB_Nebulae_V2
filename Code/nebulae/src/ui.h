@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-#include "classlogger.h"
+#include "util/classlogger.h"
 #include "controlhandler.h"
 #include "encoder.h"
 #include "encoderpages.h"

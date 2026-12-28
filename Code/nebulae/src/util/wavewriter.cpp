@@ -1,6 +1,6 @@
-#include "wavewriter.h"
+#include "util/wavewriter.h"
 
-#include "fastmath.h"
+#include "util/fastmath.h"
 
 #include <sys/stat.h>
 #include "posix_compat.h"
@@ -13,7 +13,7 @@
 #include <fstream>
 
 #include "settings.h"
-#include "textfile.h"
+#include "util/textfile.h"
 
 namespace neb {
 

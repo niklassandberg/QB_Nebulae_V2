@@ -7,9 +7,9 @@
 #include <utility>
 #include <vector>
 
-#include "classlogger.h"
-#include "nebassert.h"
-#include "textnum.h"
+#include "util/classlogger.h"
+#include "util/nebassert.h"
+#include "util/textnum.h"
 
 namespace neb {
 

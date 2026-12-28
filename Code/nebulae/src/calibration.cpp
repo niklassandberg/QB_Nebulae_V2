@@ -5,14 +5,14 @@
 #include <fstream>
 #include <map>
 
-#include "classlogger.h"
+#include "util/classlogger.h"
 #include "control.h"
 #include "controlhandler.h"
 #include "inputs.h"
 #include "nebio.h"
 #include "settings.h"
-#include "textfile.h"
-#include "textnum.h"
+#include "util/textfile.h"
+#include "util/textnum.h"
 
 namespace neb {
 

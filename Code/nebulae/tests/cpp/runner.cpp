@@ -25,11 +25,11 @@
 #include <vector>
 
 #include "calibration.h"
-#include "fastmath.h"
-#include "classlogger.h"
+#include "util/fastmath.h"
+#include "util/classlogger.h"
 #include "conductor.h"
 #include "configsettings.h"
-#include "nebassert.h"
+#include "util/nebassert.h"
 #include "control.h"
 #include "controlhandler.h"
 #include "controlhandlerPD.h"
@@ -37,7 +37,7 @@
 #include "controlhandlerSC.h"
 #include "digitaldata.h"
 #include "encoderpages.h"
-#include "fatal.h"
+#include "util/fatal.h"
 #include "filehandler.h"
 #include "inputs.h"
 #include "nconfig.h"
@@ -47,10 +47,10 @@
 #include "nebulae.h"
 #include "scripts.h"
 #include "settings.h"
-#include "textfile.h"
+#include "util/textfile.h"
 #include "fake_nebio.h"
 #include "value.h"
-#include "wavewriter.h"
+#include "util/wavewriter.h"
 #include "web_request.h"
 
 using namespace neb;

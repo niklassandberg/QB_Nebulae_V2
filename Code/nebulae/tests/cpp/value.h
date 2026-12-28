@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "textnum.h"
+#include "util/textnum.h"
 
 namespace neb {
 

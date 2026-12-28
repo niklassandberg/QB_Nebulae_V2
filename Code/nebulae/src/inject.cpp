@@ -13,7 +13,7 @@
 
 #include "inputs.h"
 #include "nebio.h"
-#include "textnum.h"
+#include "util/textnum.h"
 
 namespace neb {
 

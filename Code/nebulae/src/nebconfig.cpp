@@ -6,7 +6,7 @@
 #include <functional>
 #include <set>
 
-#include "textfile.h"
+#include "util/textfile.h"
 
 namespace neb {
 

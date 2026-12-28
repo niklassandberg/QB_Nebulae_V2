@@ -11,9 +11,9 @@
 #include <string>
 #include <thread>
 
-#include "classlogger.h"
+#include "util/classlogger.h"
 #include "configsettings.h"
-#include "fatal.h"
+#include "util/fatal.h"
 #include "nebio.h"
 #include "nebulae.h"
 #include "pihost.h"

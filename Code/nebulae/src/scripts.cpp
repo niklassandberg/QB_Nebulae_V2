@@ -1,5 +1,5 @@
 #include "scripts.h"
-#include "nebassert.h"
+#include "util/nebassert.h"
 
 #include <algorithm>
 #include <atomic>
@@ -16,7 +16,7 @@
 #endif
 
 #include "configsettings.h"
-#include "textnum.h"
+#include "util/textnum.h"
 
 namespace neb::scripts {
 

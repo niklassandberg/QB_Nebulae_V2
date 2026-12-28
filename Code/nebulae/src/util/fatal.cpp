@@ -1,4 +1,4 @@
-#include "fatal.h"
+#include "util/fatal.h"
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -14,7 +14,7 @@
 #include <fstream>
 
 #include "nebio_api.h"
-#include "textnum.h"
+#include "util/textnum.h"
 #include "settings.h"
 
 namespace neb {

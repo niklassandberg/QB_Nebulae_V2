@@ -12,7 +12,7 @@
 #include <cstring>
 #include <string>
 
-#include "fatal.h"
+#include "util/fatal.h"
 
 #define NEB_ASSERT(aCond, aFmt, ...) \
     do { \
