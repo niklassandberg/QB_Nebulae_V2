@@ -10,6 +10,21 @@ The port was faithful first, then the Python shape was taken out with these
 tests as the safety net: Nebulae uses plain C++ types (`neb::Value` is only
 the scenario runner's, `tests/cpp/value.h`).
 
+## Source layout
+
+Includes are relative to `src/` (`#include "enginemix/gainramp.h"`).
+
+| Directory | What it holds |
+|---|---|
+| `src/` | `nebulae.*` (the main program: boot instrument, loads, the run loop), `main_*.cpp` (the programs) |
+| `src/engines/` | the engines: `Engine` and its Csound, SC, Pd and program classes, the engine set and options, the conductor (Csound's orchestra), compute priorities |
+| `src/enginemix/` | the engines' mix on JACK in live mode: fades, the gain ramp, the first-sound detection |
+| `src/controls/` | the panel's controls: control handlers per engine, inputs, encoders and pages, button combinations, calibration |
+| `src/config/` | settings: `configsettings.txt`, live mode, the instruments' nebconfig, saved control values, the boot instrument |
+| `src/ui/` | the UI (LEDs, modes), the device config page (`configpage`), the loop profiler |
+| `src/host/` | what only the machine knows: `NebulaeHost` / `PiHost`, nebio, the ALSA mixer, the stick, the kernel switch, the test injection |
+| `src/util/` | small shared parts: text files, numbers, logging, fatal stop, asserts, the WAV writer |
+
 ## B → W
 
 The Python files are removed (git history: `Code/nebulae/*.py`; this folder
