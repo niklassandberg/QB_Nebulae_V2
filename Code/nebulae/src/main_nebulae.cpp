@@ -18,6 +18,9 @@
 #include "nebulae.h"
 #include "pihost.h"
 #include "real_backends.h"
+#ifdef NEB_INJECT
+#include "inject.h"
+#endif
 
 namespace {
 
@@ -67,6 +70,10 @@ int Building(const std::string &aProgressFile) {
 int main(int argc, char **argv) {
     neb::SetNebioC(&neb::TheRealNebioC());
     if (argc == 3 && std::strcmp(argv[1], "--building") == 0) return Building(argv[2]);
+#ifdef NEB_INJECT
+    neb::InjectNebioC inject(neb::TheRealNebioC());
+    neb::SetNebioC(&inject);
+#endif
 
     neb::fatal::gEnabled = true;
     neb::nebmixer::SetAsound(&neb::TheAlsaAsound());
@@ -74,6 +81,9 @@ int main(int argc, char **argv) {
     neb::Nebulae app(host);
     app.StartBank(app.mNewBank, app.mNewInstr);
     while (app.Step()) {
+#ifdef NEB_INJECT
+        if (auto load = inject.TakeLoad()) app.Load(load->first, load->second);
+#endif
     }
     return 0;
 }

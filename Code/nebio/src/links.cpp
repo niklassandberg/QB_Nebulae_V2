@@ -42,6 +42,11 @@ int OnSynthUp(const char *, const char *, lo_arg **, int, lo_message, void *) {
     return 0;
 }
 
+int OnScIdle(const char *, const char *, lo_arg **, int, lo_message, void *) {
+    gScIdle = true;
+    return 0;
+}
+
 int OnLed(const char *aPath, const char *aTypes, lo_arg **aArgv, int aArgc, lo_message, void *aUser) {
     int id = static_cast<int>(reinterpret_cast<intptr_t>(aUser));
     double rgb[3];
@@ -89,6 +94,7 @@ int OnOther(const char *aPath, const char *, lo_arg **, int, lo_message, void *)
 }  // namespace
 
 std::atomic<bool> gSynthIsUp{false};
+std::atomic<bool> gScIdle{false};
 
 bool WaitSynthUp(double aSeconds) {
     std::unique_lock<std::mutex> lock(gSynthMutex);
@@ -98,6 +104,7 @@ bool WaitSynthUp(double aSeconds) {
 void SetSynthDown() {
     std::lock_guard<std::mutex> lock(gSynthMutex);
     gSynthIsUp = false;
+    gScIdle = false;
 }
 
 bool OscNumber(const char *aTypes, lo_arg **aArgv, int aArgc, int aI, double &aOut) {
@@ -188,7 +195,8 @@ bool StartListener() {
         LogError("could not listen for OSC on port %s", kListenPort);
         return false;
     }
-    lo_server_thread_add_method(gServer, "/neb/sc/up", nullptr, &OnSynthUp, nullptr);
+    lo_server_thread_add_method(gServer, "/neb/sc/ready", nullptr, &OnSynthUp, nullptr);
+    lo_server_thread_add_method(gServer, "/neb/sc/idle", nullptr, &OnScIdle, nullptr);
     lo_server_thread_add_method(gServer, "/neb/led/progress", nullptr, &OnProgress, nullptr);
     lo_server_thread_add_method(gServer, "/neb/led/point", nullptr, &OnPoint, nullptr);
     for (intptr_t id = 0; id < 4; ++id)

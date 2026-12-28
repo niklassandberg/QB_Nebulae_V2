@@ -9,6 +9,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -46,6 +47,17 @@ std::string Unit(const JackSettings &aS) {
            std::to_string(std::get<2>(aS)) + ".service";
 }
 
+void SendUdp(int aPort, const std::string &aBytes) {
+    int sock = ::socket(AF_INET, SOCK_DGRAM, 0);
+    if (sock < 0) return;
+    sockaddr_in to{};
+    to.sin_family = AF_INET;
+    to.sin_port = htons(static_cast<uint16_t>(aPort));
+    to.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    ::sendto(sock, aBytes.data(), aBytes.size(), 0, reinterpret_cast<sockaddr *>(&to), sizeof to);
+    ::close(sock);
+}
+
 // An OSC message with one int, packed by hand.
 void SendOscInt(int aPort, const std::string &aAddress, int aValue) {
     std::string msg = aAddress;
@@ -53,14 +65,25 @@ void SendOscInt(int aPort, const std::string &aAddress, int aValue) {
     msg += std::string(",i\0\0", 4);
     uint32_t be = htonl(static_cast<uint32_t>(aValue));
     msg.append(reinterpret_cast<const char *>(&be), 4);
-    int sock = ::socket(AF_INET, SOCK_DGRAM, 0);
-    if (sock < 0) return;
-    sockaddr_in to{};
-    to.sin_family = AF_INET;
-    to.sin_port = htons(static_cast<uint16_t>(aPort));
-    to.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    ::sendto(sock, msg.data(), msg.size(), 0, reinterpret_cast<sockaddr *>(&to), sizeof to);
-    ::close(sock);
+    SendUdp(aPort, msg);
+}
+
+// Opened beside every Pd instrument: "exit;" from Nebulae ends Pd as its
+// menu does, which closes its JACK client first. A signal or "pd quit" ends
+// the process in the middle of a JACK cycle, an xrun for every client.
+const char *kPdControlPatch = "/tmp/neb_pd_control.pd";
+
+bool WritePdControlPatch() {
+    std::string text = "#N canvas 0 50 300 150 12;\n"
+                       "#X obj 10 10 loadbang;\n"
+                       "#X msg 10 40 listen " + std::to_string(kPdControlPort) + " 127.0.0.1;\n"
+                       "#X obj 10 70 netreceive -u;\n"
+                       "#X obj 10 100 s pd;\n"
+                       "#X connect 0 0 1 0;\n"
+                       "#X connect 1 0 2 0;\n"
+                       "#X connect 2 0 3 0;\n";
+    std::string error;
+    return textfile::WriteAtomic(kPdControlPatch, text, error);
 }
 
 }  // namespace
@@ -83,7 +106,34 @@ std::vector<std::string> PiHost::CsoundJackOptions() {
 
 bool PiHost::StartCsound(const std::vector<std::string> &aOptions, const std::string &aOrc,
                          const std::string &aSco) {
+    mCsoundOnJack = std::find(aOptions.begin(), aOptions.end(), "-+rtaudio=jack") != aOptions.end();
     return mCsound.Load("libcsound64.so") && mCsound.Start(aOptions, aOrc, aSco);
+}
+
+namespace {
+
+// jackd's -P minus 5: its clients' threads.
+int JackClientPriority() {
+    live::Settings live = TheConfigSettings().Live();
+    return (live.on ? live.priority : live::Settings().priority) - 5;
+}
+
+pid_t ScsynthPid() {
+    std::error_code ec;
+    for (auto &entry : fs::directory_iterator("/proc", ec)) {
+        std::string name = entry.path().filename().string();
+        if (name.find_first_not_of("0123456789") != std::string::npos) continue;
+        auto comm = textfile::Read(entry.path().string() + "/comm");
+        if (comm && *comm == "scsynth\n") return static_cast<pid_t>(std::atoi(name.c_str()));
+    }
+    return -1;
+}
+
+}  // namespace
+
+void PiHost::EngineStarted(const std::string &aBank) {
+    pid_t pid = aBank == "supercollider" ? ScsynthPid() : mEngine;
+    if (pid > 0) mCompute.Watch(pid, aBank == "puredata", JackClientPriority());
 }
 
 // At normal priority even SCHED_IDLE threads interrupt the performance
@@ -91,6 +141,9 @@ bool PiHost::StartCsound(const std::vector<std::string> &aOptions, const std::st
 void PiHost::SetRealtime() {
     int prio = static_cast<int>(TheConfigSettings().CsoundRtPriority());
     if (prio == 0) return;
+    // Through JACK a compute thread as the other engines' (computepriority.h).
+    if (mCsoundOnJack)
+        prio = std::max(1, std::min({prio, kComputePriority, JackClientPriority() - 1}));
     sched_param param{};
     param.sched_priority = prio;
     int err = pthread_setschedparam(pthread_self(), SCHED_FIFO, &param);
@@ -111,6 +164,10 @@ std::vector<std::string> PiHost::PdCommand(const std::string &aPatch, int aAudio
         std::error_code ec;
         if (fs::is_directory(libDir, ec)) cmd.insert(cmd.end(), {"-path", libDir, "-lib", lib});
     }
+    if (WritePdControlPatch())
+        cmd.insert(cmd.end(), {"-open", kPdControlPatch});
+    else
+        NLOG(mLog, ERROR, "no %s: Pd stops with a signal (an xrun)", kPdControlPatch);
     cmd.push_back(pdconvert::ForNebulae(aPatch));
     return cmd;
 }
@@ -130,6 +187,20 @@ bool PiHost::ProcessRunning() {
     if (waitpid(mEngine, nullptr, WNOHANG) == 0) return true;
     mEngine = -1;
     return false;
+}
+
+void PiHost::StopPd() {
+    if (!ProcessRunning()) return;
+    SendUdp(kPdControlPort, "exit;\n");
+    for (int i = 0; i < 20; ++i) {
+        if (waitpid(mEngine, nullptr, WNOHANG) != 0) {
+            mEngine = -1;
+            return;
+        }
+        usleep(50000);
+    }
+    NLOG(mLog, WARNING, "Pd did not exit by itself, stopping it");
+    StopProcess();
 }
 
 // terminate(), after 4 s kill().
@@ -158,7 +229,13 @@ bool PiHost::UdpPortBusy(int aPort) {
 // A scsynth killed by jackd is never rebooted by sclang: the next SC
 // instrument would stay silent.
 void PiHost::QuitScsynth() {
-    if (!Running("pgrep -x scsynth > /dev/null")) return;
+    // The SC handler's close has usually asked sclang already. A second
+    // /sclang/quit that sclang handles late quits the NEXT server, the one
+    // booted for the new instrument: wait for the first before asking again.
+    for (int i = 0; i < 20; ++i) {
+        if (!Running("pgrep -x scsynth > /dev/null")) return;
+        usleep(100000);
+    }
     NLOG(mLog, INFO, "scsynth still runs on jackd: asking sclang to quit it");
     SendOscInt(kSclangPort, "/sclang/quit", 0);
     for (int i = 0; i < 50; ++i) {
@@ -241,7 +318,11 @@ void PiHost::WaitForJackToStart() {
         NLOG(mLog, ERROR, "jackd does not take clients after %d s", timeout);
 }
 
-void PiHost::StopJack() { std::system("systemctl stop 'jack@*.service'"); }
+// The engines' mix leaves while jackd still answers.
+void PiHost::StopJack() {
+    mMix.Close();
+    std::system("systemctl stop 'jack@*.service'");
+}
 
 void PiHost::WaitForJackToDie() {
     int count = 0;

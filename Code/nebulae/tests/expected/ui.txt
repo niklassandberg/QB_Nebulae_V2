@@ -3531,8 +3531,8 @@ L110 log INFO: Found Previously saved settings
 L110 log INFO: speed: hybrid
 L110 log INFO: pitch: hybrid
 L110 log INFO: wait until sclang listens on port 3010
-L110 log INFO: Waiting for synth handshake...
-L110 log INFO: Synth is up!
+L110 log INFO: Waiting for sclang's /neb/sc/ready...
+L110 log INFO: sclang is ready
 L110 log INFO: Stopping loading LED animation
 L111 [s:supercollider,s:s2,s:s2,s:sc,n:1]
 L112 call encoder_steps(n:1)
@@ -17109,7 +17109,7 @@ L266 call encoder_steps(n:1)
 L266 call encoder_steps(n:2)
 L266 call card_clip_count()
 L266 call set_eol(n:1)
-L267 file configsettings.txt power_regulator=off|no_pwm=off|led_stagger=on|services_quiet=off|wifi=on|web_server=off|led_dim=0.94|log_level=INFO|nebio_scan_hz=1200|nebio_digital_hz=400|nebio_adc_hz=400|nebio_fast_gpio=off|csound_rt_priority=70|gate_interrupts=off|gate_holdoff_ms=5.0|buffer_16bit=off|csound_jack=off|button_combo=source,file,record|selector_combo=|live_mode=off|live_period=32|live_periods=3|live_rate=48000|live_priority=75|live_softmode=on|live_timeout=2000|live_kernel=rt|
+L267 file configsettings.txt power_regulator=off|no_pwm=off|led_stagger=on|services_quiet=off|wifi=on|web_server=off|led_dim=0.94|log_level=INFO|nebio_scan_hz=1200|nebio_digital_hz=400|nebio_adc_hz=400|nebio_fast_gpio=off|csound_rt_priority=70|gate_interrupts=off|gate_holdoff_ms=5.0|buffer_16bit=off|csound_jack=off|button_combo=source,file,record|selector_combo=|live_mode=off|live_period=32|live_periods=3|live_rate=48000|live_priority=75|live_softmode=on|live_timeout=2000|live_kernel=rt|live_keep_engines=off|live_fade=50|live_fadein_timeout=4000|
 L268 file bootinstr.txt bank,instr|instr,a|
 L268 host stopCsound
 L268 log INFO: Cleaning Up

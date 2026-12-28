@@ -124,6 +124,7 @@ void nebio_sc_load(const char *aFile, const char *aRoutes) { nebio::LoadPatch(aF
 int nebio_sc_synth_is_up(void) { return nebio::gSynthIsUp; }
 void nebio_sc_set_synth_down(void) { nebio::SetSynthDown(); }
 int nebio_sc_wait_synth_up(double aSeconds) { return nebio::WaitSynthUp(aSeconds); }
+int nebio_sc_idle(void) { return nebio::gScIdle; }
 
 // ---- Programs bank ---------------------------------------------------------
 

@@ -71,8 +71,8 @@ L40 log INFO: Could not locate previous settings.
 L40 log INFO: speed: hybrid
 L40 log INFO: pitch: hybrid
 L40 log INFO: wait until sclang listens on port 3010
-L40 log INFO: Waiting for synth handshake...
-L40 log INFO: Synth is up!
+L40 log INFO: Waiting for sclang's /neb/sc/ready...
+L40 log INFO: sclang is ready
 L40 log INFO: Stopping loading LED animation
 L41 [s:supercollider,s:s1,s:s1,s:sc,n:1]
 L42 call led_progress(n:-1,n:0)

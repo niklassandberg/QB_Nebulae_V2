@@ -96,6 +96,7 @@ def lib():
         "nebio_sc_send_path_float": (None, [c_char_p, c_double]),
         "nebio_sc_synth_is_up": (c_int, []),
         "nebio_sc_set_synth_down": (None, []),
+        "nebio_sc_idle": (c_int, []),
         "nebio_card_clip_count": (c_int, []),
         "nebio_osc_open": (c_int, [c_int]),
         "nebio_osc_close": (None, []),
@@ -203,7 +204,7 @@ def engine_set(target, prefix):
     lib().nebio_engine_set(ENGINE_TARGETS[target], _b(prefix))
 
 
-# The engine's LED colours (/neb/led/...) and sclang's /neb/sc/up, on 3011.
+# The engine's LED colours (/neb/led/...) and sclang's /neb/sc/ready, on 3011.
 def engine_start_listener():
     if lib().nebio_sc_start_listener() != 0:
         _log.error("nebio: %s", last_error())
@@ -375,11 +376,16 @@ def sc_send(name, value=0):
     lib().nebio_sc_send_path_int(_b("/sclang/" + name), int(value))
 
 
+def sc_idle():
+    """sclang sent /neb/sc/idle: the old patch gone, scsynth silent."""
+    return bool(lib().nebio_sc_idle())
+
+
 def sc_set_synth_down():
     lib().nebio_sc_set_synth_down()
 
 
-# True as soon as sclang sent /neb/sc/up, False after timeout seconds.
+# True as soon as sclang sent /neb/sc/ready, False after timeout seconds.
 def sc_wait_synth_up(timeout):
     end = time.time() + timeout
     while not lib().nebio_sc_synth_is_up():

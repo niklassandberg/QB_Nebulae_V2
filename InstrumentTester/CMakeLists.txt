@@ -50,6 +50,16 @@ add_library(nebport_sim STATIC
     ${PORT}/scripts.cpp
     ${PORT}/ui.cpp
     ${PORT}/livemode.cpp
+    ${PORT}/nebulaehost.cpp
+    ${PORT}/bootinstr.cpp
+    ${PORT}/engineoptions.cpp
+    ${PORT}/engine.cpp
+    ${PORT}/scengine.cpp
+    ${PORT}/pdengine.cpp
+    ${PORT}/programengine.cpp
+    ${PORT}/csoundengine.cpp
+    ${PORT}/engineset.cpp
+    ${PORT}/enginefader.cpp
     ${PORT}/nebulae.cpp
     ${PORT}/loopprofile.cpp
     ${PORT}/calibration.cpp

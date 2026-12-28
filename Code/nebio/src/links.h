@@ -40,15 +40,18 @@ OscTarget &Engine();
 // so sclang has them before the patch runs, and nothing is asked back.
 void LoadPatch(const char *aFile, const char *aRoutes);
 
-// The listener on 3011: /neb/sc/up from sclang, /neb/led/... (raw encoders) from
-// any engine.
+// The listener on 3011: /neb/sc/ready and /neb/sc/idle from sclang, /neb/led/...
+// (raw encoders) from any engine.
 bool StartListener();
 void StopListener();
 bool ListenerRunning();
 extern std::atomic<bool> gSynthIsUp;
-// Until /neb/sc/up arrives (woken by it, as a snapshot by the input thread),
+// /neb/sc/idle: sclang's soft reset is done, the old patch gone, scsynth silent.
+extern std::atomic<bool> gScIdle;
+// Until /neb/sc/ready arrives (woken by it, as a snapshot by the input thread),
 // at most aSeconds; true: it is up.
 bool WaitSynthUp(double aSeconds);
+// Clears ready and idle, before a load.
 void SetSynthDown();
 
 // OSC number argument i as double (an engine sends f, i, d or h).

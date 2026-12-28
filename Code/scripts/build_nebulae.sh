@@ -5,6 +5,8 @@
 # Needs: pacman -S cmake gcc libgpiod liblo alsa-lib
 #   build_nebulae.sh         build unless up to date
 #   build_nebulae.sh check   only test: exit 0 if up to date, 1 if a build is needed
+#   NEB_INJECT=ON build_nebulae.sh   a test build (inject.h); any other run builds
+#                            without it again, also the check at boot
 # While building, PROGRESS holds make's percentage, then "done" or "failed"
 # (nebulae --building shows it on the LEDs).
 
@@ -22,6 +24,7 @@ BUILDING_MODE=$BUILD/.building_mode
 stamp() {
     cat "$SRC/CMakeLists.txt" "$SRC"/src/* "$NEBIO/CMakeLists.txt" "$NEBIO"/include/* "$NEBIO"/src/* | md5sum
     pkg-config --modversion libgpiod liblo alsa 2>/dev/null
+    echo "inject ${NEB_INJECT:-OFF}"
 }
 
 if [ -x "$BUILD/nebulae" ] && [ -x "$BUILD/bootleds" ] && [ -x "$BUILD/check_calibration" ] \
@@ -36,7 +39,7 @@ rm -f "$STAMP" "$BUILDING_MODE" $RESULT
 echo 0 > $PROGRESS
 . "$ROOT/Code/scripts/ccache.sh"
 {
-    cmake -S "$SRC" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DNEB_TESTS=OFF $CCACHE_CMAKE \
+    cmake -S "$SRC" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DNEB_TESTS=OFF -DNEB_INJECT=${NEB_INJECT:-OFF} $CCACHE_CMAKE \
         && cmake --build "$BUILD" -- -j3
     echo $? > $RESULT
 } 2>&1 | while IFS= read -r line

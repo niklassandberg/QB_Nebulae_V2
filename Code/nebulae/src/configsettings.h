@@ -19,7 +19,9 @@
 //   selector_combo=file,record,source  0-3 buttons pressed in this order: the instr selector at
 //                          once; empty = none; not the same as button_combo
 //   live_mode=off, live_period=32, live_periods=3, live_rate=48000, live_priority=75,
-//   live_softmode=on, live_timeout=2000, live_kernel=rt   one JACK for all (livemode.h)
+//   live_softmode=on, live_timeout=2000, live_kernel=rt,
+//   live_keep_engines=off, live_fade=50,
+//   live_fadein_timeout=4000 (by hand)               one JACK for all (livemode.h)
 // A missing or invalid value keeps its default.
 #pragma once
 
@@ -163,7 +165,8 @@ private:
     std::string mLogLevel = "INFO";
     long long mNebioScanHz = 1200, mNebioDigitalHz = 400, mNebioAdcHz = 400;
     bool mNebioFastGpio = false;
-    long long mCsoundRtPriority = 70;  // below jackd's 75
+    // Below jackd's 75; through JACK below its clients' (PiHost::SetRealtime).
+    long long mCsoundRtPriority = 70;
     bool mGateInterrupts = false;
     bool mBuffer16Bit = false;
     bool mCsoundJack = false;

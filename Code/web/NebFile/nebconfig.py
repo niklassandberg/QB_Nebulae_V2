@@ -61,7 +61,7 @@ INSTR_DIRS = {"instr": ("/home/alarm/instr/", ".instr"),
 SCLANG_PORT = 3010
 PD_PORT = 3000
 PROG_PORT = 3020
-# nebio's listener for every engine: /neb/led/..., /neb/sc/up.
+# nebio's listener for every engine: /neb/led/..., /neb/sc/ready.
 LISTEN_PORT = 3011
 OSC_CURVES = ("lin", "exp", "int", "raw")
 PAGE_STEP = 0.01

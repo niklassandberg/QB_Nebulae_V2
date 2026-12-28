@@ -34,7 +34,7 @@ void EncoderSetClick(const std::string &aName, bool aOn);
 // The bank's engine, "sclang" or "osc" (ENGINE_TARGETS): where the raw
 // encoders go, as "<prefix>/enc/<name>".
 void EngineSet(const std::string &aTarget, const std::string &aPrefix);  // NEB_ASSERT: unknown target
-// The engine's LED colours (/neb/led/...) and sclang's /neb/sc/up, on 3011.
+// The engine's LED colours (/neb/led/...) and sclang's /neb/sc/ready, on 3011.
 void EngineStartListener();
 void SetEol(bool aHigh);
 std::tuple<int, int, int> SetInputRates(int aScan, int aDigital, int aAdc);
@@ -89,8 +89,10 @@ bool ScIsOpen();
 // Nebulae's own "/sclang/<name> <value>" (kSclangReserved).
 void ScSend(const std::string &aName, int aValue = 0);
 void ScSetSynthDown();
-// True as soon as sclang sent /neb/sc/up, false after timeout seconds.
+// True as soon as sclang sent /neb/sc/ready, false after timeout seconds.
 bool ScWaitSynthUp(double aTimeout);
+// True when sclang sent /neb/sc/idle since the last ScSetSynthDown.
+bool ScIdle();
 void ScLoad(const std::string &aFile, const std::string &aRoutes);
 void ScSendPathFloat(const std::string &aPath, double aValue);
 bool OscOpen(int aPort);

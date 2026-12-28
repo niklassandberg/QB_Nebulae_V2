@@ -73,6 +73,7 @@ public:
     int ScSynthIsUp() override { return nebio_sc_synth_is_up(); }
     void ScSetSynthDown() override { nebio_sc_set_synth_down(); }
     std::optional<bool> ScWaitSynthUp(double aTimeout) override { return nebio_sc_wait_synth_up(aTimeout) != 0; }
+    int ScIdle() override { return nebio_sc_idle(); }
     int CardClipCount() override { return nebio_card_clip_count(); }
     int OscOpen(int aPort) override { return nebio_osc_open(aPort); }
     void OscClose() override { nebio_osc_close(); }

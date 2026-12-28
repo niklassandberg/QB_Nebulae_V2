@@ -242,6 +242,8 @@ bool ScWaitSynthUp(double aTimeout) {
     return true;
 }
 
+bool ScIdle() { return TheNebioC().ScIdle() != 0; }
+
 void ScLoad(const std::string &aFile, const std::string &aRoutes) { TheNebioC().ScLoad(aFile, aRoutes); }
 void ScSendPathFloat(const std::string &aPath, double aValue) { TheNebioC().ScSendPathFloat(aPath, aValue); }
 

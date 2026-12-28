@@ -49,8 +49,10 @@ std::string InstrumentPath(const std::string &aBank, const std::string &aInstr);
 constexpr int kSclangPort = 3010;
 constexpr int kPdPort = 3000;
 constexpr int kProgPort = 3020;
-// nebio's listener for every engine: /neb/led/..., /neb/sc/up.
+// nebio's listener for every engine: /neb/led/..., /neb/sc/ready.
 constexpr int kListenPort = 3011;
+// Pd's control patch beside the instrument (pihost.cpp): "exit;" ends Pd.
+constexpr int kPdControlPort = 3012;
 
 extern const std::string kScsynthPrefix;  // "/scsynth/"
 extern const std::string kSclangPrefix;   // "/sclang/"

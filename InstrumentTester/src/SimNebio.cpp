@@ -285,7 +285,7 @@ void SimNebio::sendToEngine(const std::string &path, int value) {
 
 void SimNebio::oscMessageReceived(const juce::OSCMessage &message) {
     auto path = message.getAddressPattern().toString();
-    if (path == "/neb/sc/up") {
+    if (path == "/neb/sc/ready") {
         mSynthIsUp = true;
         return;
     }

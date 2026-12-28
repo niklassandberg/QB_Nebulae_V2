@@ -404,11 +404,11 @@ NebInterface {
     *ready { |s|
 		storedBuffers = IdentityDictionary.new;
         OSCdef.new(\hasBeenLoaded, { |msg|
-            remote.sendMsg("/neb/sc/up", 0);
+            remote.sendMsg("/neb/sc/ready", 0);
         }, '/sclang/hasbeenloaded');
 		// At once: Nebulae checks for it every 10 ms (it cleared it before the
 		// load), instead of at its next ping, up to 0.5 s later.
-		remote.sendMsg("/neb/sc/up", 0);
+		remote.sendMsg("/neb/sc/ready", 0);
     }
 	
     *synthDef { |name, defFunc|
@@ -467,6 +467,9 @@ NebInterface {
 		// The old patch's progress bar: the LEDs back to Nebulae.
 		this.progressOff;
 		"Soft reset complete".postln;
+		// The old patch is gone and scsynth silent (after the syncs): Nebulae's
+		// engine mix now waits for the new patch's first sound to fade it in.
+		remote.sendMsg("/neb/sc/idle", 0);
     }
 	
 	*loadBuffers { | path, regex, storeBuff = false, callback |

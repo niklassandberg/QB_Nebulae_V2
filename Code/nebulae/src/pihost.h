@@ -9,8 +9,10 @@
 #include <memory>
 
 #include "classlogger.h"
+#include "computepriority.h"
 #include "csoundlib.h"
 #include "fileloader.h"
+#include "jackenginemix.h"
 #include "logger.h"
 #include "nebulae.h"
 #include "wavewriter.h"
@@ -44,6 +46,7 @@ public:
     bool StartProcess(const std::vector<std::string> &aCommand) override;
     bool ProcessRunning() override;
     void StopProcess() override;
+    void StopPd() override;
     bool UdpPortBusy(int aPort) override;
 
     void QuitScsynth() override;
@@ -54,12 +57,15 @@ public:
     void StartJack(const JackSettings &aSettings) override;
     void WaitForJackToStart() override;
     void LeaveJack() override;
+    EngineMix *Mix() override { return &mMix; }
 
     void SpillBasicInfo() override { mLogger.SpillBasicInfo(); }
     void ReloadFiles() override;
     void ReloadKeeping(const std::string &aBank, const std::string &aName) override;
     void SwitchKernel(const std::string &aInstr, const NebConfig &aConfig) override;
     void KillBootLedProgram() override;
+    void EngineStarted(const std::string &aBank) override;
+    void Poll() override { mCompute.Poll(); }
 
     std::string BootInstrPath() override { return "/home/alarm/QB_Nebulae_V2/Code/config/bootinstr.txt"; }
     bool WriteSystemFile(const std::string &aPath, const std::string &aText, std::string &aError) override;
@@ -72,10 +78,13 @@ private:
     void WaitForJackToDie();
 
     CsoundLib mCsound;
+    JackEngineMix mMix;
     FileLoaderStick mStick;
     std::unique_ptr<WaveWriter> mWriter;
     NebLogger mLogger;
     pid_t mEngine = -1;
+    bool mCsoundOnJack = false;
+    ComputePriority mCompute;
     // SetJackOptions wrote other options than the running jackd has.
     bool mJackOptionsChanged = false;
     Logger mLog{"Nebulae"};

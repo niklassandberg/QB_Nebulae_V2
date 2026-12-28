@@ -40,6 +40,16 @@ add_library(nebport STATIC
     src/scripts.cpp
     src/ui.cpp
     src/livemode.cpp
+    src/nebulaehost.cpp
+    src/bootinstr.cpp
+    src/engineoptions.cpp
+    src/engine.cpp
+    src/scengine.cpp
+    src/pdengine.cpp
+    src/programengine.cpp
+    src/csoundengine.cpp
+    src/engineset.cpp
+    src/enginefader.cpp
     src/nebulae.cpp
     src/loopprofile.cpp
     src/calibration.cpp
@@ -91,6 +101,13 @@ add_executable(combo_tests tests/cpp/combo_tests.cpp)
 target_link_libraries(combo_tests PRIVATE nebport)
 add_test(NAME combo_tests COMMAND combo_tests)
 
+# The test builds' input injection (a FIFO: not on Windows).
+if(UNIX)
+    add_executable(inject_tests tests/cpp/inject_tests.cpp tests/cpp/value.cpp src/inject.cpp)
+    target_link_libraries(inject_tests PRIVATE nebport)
+    add_test(NAME inject_tests COMMAND inject_tests)
+endif()
+
 # nebio's input and LED logic, without its hardware (libgpiod, SPI, I2C).
 add_executable(nebio_tests ../nebio/tests/nebio_tests.cpp ../nebio/src/inputlogic.cpp
                            ../nebio/src/ledlogic.cpp)
@@ -99,22 +116,30 @@ add_test(NAME nebio_tests COMMAND nebio_tests)
 endif()
 
 # The programs of the Pi: nebulae, bootleds and check_calibration,
-# on nebio (Code/nebio: libgpiod, liblo) and libasound. Skipped where those
+# on nebio (Code/nebio: libgpiod, liblo), libasound and libjack. Skipped where those
 # are missing.
 find_package(PkgConfig)
 if(PkgConfig_FOUND)
     pkg_check_modules(GPIOD IMPORTED_TARGET libgpiod>=2.0)
     pkg_check_modules(LIBLO IMPORTED_TARGET liblo)
     pkg_check_modules(ALSA IMPORTED_TARGET alsa)
+    pkg_check_modules(JACK IMPORTED_TARGET jack)
 endif()
-if(GPIOD_FOUND AND LIBLO_FOUND AND ALSA_FOUND)
+if(GPIOD_FOUND AND LIBLO_FOUND AND ALSA_FOUND AND JACK_FOUND)
     add_subdirectory(../nebio nebio)
-    add_library(nebport_pi STATIC src/real_backends.cpp src/pihost.cpp src/fileloader.cpp src/kernelswitch.cpp)
-    target_link_libraries(nebport_pi PUBLIC nebport nebio PkgConfig::ALSA)
+    add_library(nebport_pi STATIC src/real_backends.cpp src/pihost.cpp src/fileloader.cpp
+                src/kernelswitch.cpp src/jackenginemix.cpp src/computepriority.cpp)
+    target_link_libraries(nebport_pi PUBLIC nebport nebio PkgConfig::ALSA PkgConfig::JACK)
     foreach(program nebulae bootleds check_calibration)
         add_executable(${program} src/main_${program}.cpp)
         target_link_libraries(${program} PRIVATE nebport_pi)
     endforeach()
+    # Test builds: the panel's inputs from a script (inject.h). Never in a release.
+    option(NEB_INJECT "Inputs injected from /tmp/neb_inject (tests only)" OFF)
+    if(NEB_INJECT)
+        target_sources(nebulae PRIVATE src/inject.cpp)
+        target_compile_definitions(nebulae PRIVATE NEB_INJECT)
+    endif()
 else()
-    message(STATUS "No libgpiod, liblo or alsa: the Pi programs are not built")
+    message(STATUS "No libgpiod, liblo, alsa or jack: the Pi programs are not built")
 endif()

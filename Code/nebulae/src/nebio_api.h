@@ -65,8 +65,10 @@ public:
     virtual void ScLoad(const std::string &aFile, const std::string &aRoutes) = 0;
     virtual int ScSynthIsUp() = 0;
     virtual void ScSetSynthDown() = 0;
-    // Woken by /neb/sc/up (nebio); nullopt: not here, nebio.cpp polls ScSynthIsUp.
+    // Woken by /neb/sc/ready (nebio); nullopt: not here, nebio.cpp polls ScSynthIsUp.
     virtual std::optional<bool> ScWaitSynthUp(double) { return std::nullopt; }
+    // /neb/sc/idle came (nebio); 0 where there is none: the mix waits from the ready.
+    virtual int ScIdle() { return 0; }
     virtual int CardClipCount() = 0;
     virtual int OscOpen(int aPort) = 0;
     virtual void OscClose() = 0;

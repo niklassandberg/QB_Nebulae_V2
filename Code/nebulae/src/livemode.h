@@ -32,6 +32,12 @@ struct Settings {
     bool softMode = true;
     int timeout = 2000;
     std::string kernel = "rt";
+    // The engines stay between instruments and fade (enginemix.h), in fadeMs.
+    bool keepEngines = false;
+    int fadeMs = 50;
+    // The fade in waits for the engine's first sound, at most this long
+    // (set by hand, no web row).
+    int fadeInTimeoutMs = 4000;
     bool operator==(const Settings &aO) const;
     bool operator!=(const Settings &aO) const { return !(*this == aO); }
 };
@@ -41,6 +47,8 @@ extern const std::vector<int> kRates;
 extern const std::vector<std::string> kKernels;
 constexpr int kPriorityMin = 20, kPriorityMax = 95;
 constexpr int kTimeoutMin = 200, kTimeoutMax = 10000;
+constexpr int kFadeMin = 0, kFadeMax = 5000;
+constexpr int kFadeInTimeoutMin = 0, kFadeInTimeoutMax = 30000;
 
 // The valid live_* values (configsettings.txt, a web request) over aBase.
 Settings Read(const std::map<std::string, std::string> &aValues, Settings aBase = {});

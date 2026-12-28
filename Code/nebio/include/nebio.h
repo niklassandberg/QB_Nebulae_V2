@@ -135,7 +135,8 @@ NEBIO_API void nebio_led_progress_shown(int aOn);
 NEBIO_API int  nebio_sc_open_sender(void);      /* to 127.0.0.1:3010 */
 NEBIO_API void nebio_sc_close_sender(void);
 NEBIO_API int  nebio_sc_sender_open(void);
-/* On :3011, for every engine: "/neb/led/..." (nebio_encoder_set_raw), "/neb/sc/up". */
+/* On :3011, for every engine: "/neb/led/..." (nebio_encoder_set_raw), "/neb/sc/ready",
+   "/neb/sc/idle". */
 NEBIO_API int  nebio_sc_start_listener(void);
 NEBIO_API void nebio_sc_stop_listener(void);
 NEBIO_API int  nebio_sc_listener_running(void);
@@ -147,11 +148,14 @@ NEBIO_API void nebio_sc_send_path_float(const char *aPath, double aValue);
    ... sclang:<name> ...", the /scsynth/ and /sclang/ paths of its nebconfig block. */
 NEBIO_API void nebio_sc_load(const char *aFile, const char *aRoutes);
 
-/* Set by "/neb/sc/up" from sclang. */
+/* Set by "/neb/sc/ready" from sclang. */
 NEBIO_API int  nebio_sc_synth_is_up(void);
 NEBIO_API void nebio_sc_set_synth_down(void);
-/* Until "/neb/sc/up" arrives, at most seconds; 1: it is up. */
+/* Until "/neb/sc/ready" arrives, at most seconds; 1: it is up. */
 NEBIO_API int  nebio_sc_wait_synth_up(double aSeconds);
+/* Set by "/neb/sc/idle" (the old patch gone, scsynth silent); cleared with the
+   ready flag by nebio_sc_set_synth_down. */
+NEBIO_API int  nebio_sc_idle(void);
 
 /* ---- Engine of the Pd or programs bank (OSC to its port) ----------------- */
 

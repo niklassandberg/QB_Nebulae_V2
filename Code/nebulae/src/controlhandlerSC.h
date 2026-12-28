@@ -1,8 +1,9 @@
 // The SuperCollider bank. The engine is sclang, which
-// loads the patches (/sclang/loadScFile) and answers /neb/sc/up; /scsynth/ routes
-// go straight onto scsynth's control buses.
+// loads the patches (/sclang/loadScFile) and answers /neb/sc/ready; /scsynth/
+// routes go straight onto scsynth's control buses.
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -31,7 +32,12 @@ public:
     void SetConfig(const NebConfig &aConfig, const std::string &aPagesPath) override;
     void OpenEngine() override;
     void CloseEngine() override;
+    // Until sclang's /neb/sc/ready: the patch is loaded, its controls can go.
     void SynthIsUpStatus();
+    // Called once (Idle) during a load: at sclang's /neb/sc/idle (the old
+    // patch gone, scsynth silent), else at its ready or a refused patch.
+    std::function<void()> mOnIdle;
+    void Idle();
     // A loadScFile sent before sclang listens is lost: the bank stays silent.
     bool WaitForSclangPort(double aTimeout = 30.0);
     // A refused patch is not loaded: sclang frees the old one, so the bank

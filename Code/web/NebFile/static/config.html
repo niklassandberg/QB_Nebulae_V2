@@ -330,6 +330,19 @@ select:disabled { opacity: .45; }
             <div class="tip">The kernel every instrument runs on: rt (real time) or normal. Saving one that is not
                 running restarts the Pi into it at once.</div>
         </div>
+        <div class="row" data-key="live_keep_engines">
+            <div class="name">Engine fade <button type="button" class="info" aria-label="About">i</button></div>
+            <div class="control"><label class="switch"><input type="checkbox" name="live_keep_engines" class="live"><span class="slider-knob"></span></label></div>
+            <div class="tip">Off (default): an instrument stops and the next one starts, as without live mode. On: the
+                engines play through Nebulae's mixer; the old instrument fades out, then the new one fades in, over
+                the fade time below. Takes effect at the next instrument.</div>
+        </div>
+        <div class="row" data-key="live_fade">
+            <div class="name">Fade time <button type="button" class="info" aria-label="About">i</button></div>
+            <div class="control"><input type="number" name="live_fade" class="live" step="1" required> ms</div>
+            <div class="hint" id="live_fade_hint"></div>
+            <div class="tip">How long the fade out and the fade in each take, with Engine fade on. Default 50.</div>
+        </div>
     </div>
 
     <h2>Controls</h2>
@@ -386,11 +399,12 @@ select:disabled { opacity: .45; }
 (function () {
     var RATES = ["nebio_scan_hz", "nebio_digital_hz", "nebio_adc_hz"];
     var LIVE = ["live_mode", "live_period", "live_periods", "live_rate", "live_priority", "live_softmode",
-                "live_timeout", "live_kernel"];
+                "live_timeout", "live_kernel", "live_keep_engines", "live_fade"];
     // The live settings that restart JACK (or, the kernel, the Pi) at the next instrument.
     var LIVE_RESTART = ["live_mode", "live_period", "live_periods", "live_rate", "live_priority", "live_softmode",
                         "live_timeout", "live_kernel"];
-    var liveRanges = { live_priority: [20, 95], live_timeout: [200, 10000] };
+    var liveRanges = { live_priority: [20, 95], live_timeout: [200, 10000], live_fade: [0, 5000] };
+    var LIVE_NUMBERS = ["live_priority", "live_timeout", "live_fade"];
     var KEYS = ["wifi", "web_server", "power_regulator", "no_pwm", "led_stagger", "services_quiet", "led_dim",
                 "gate_interrupts", "gate_holdoff_ms", "nebio_fast_gpio", "buffer_16bit", "csound_jack",
                 "button_combo", "selector_combo"].concat(RATES).concat(LIVE);
@@ -523,9 +537,8 @@ select:disabled { opacity: .45; }
             choices[key].forEach(function (c) { menu.add(new Option(String(c), String(c))); });
         });
         if (choices) {
-            liveRanges.live_priority = choices.live_priority;
-            liveRanges.live_timeout = choices.live_timeout;
-            ["live_priority", "live_timeout"].forEach(function (key) {
+            LIVE_NUMBERS.forEach(function (key) {
+                if (choices[key]) liveRanges[key] = choices[key];
                 field(key).min = liveRanges[key][0];
                 field(key).max = liveRanges[key][1];
             });
@@ -612,9 +625,10 @@ select:disabled { opacity: .45; }
         var live = field("live_mode").checked;
         document.querySelectorAll(".live").forEach(function (el) { el.disabled = !live; });
         field("csound_jack").disabled = live;
+        field("live_fade").disabled = !live || !field("live_keep_engines").checked;
         var liveNumbersOk = true;
-        ["live_priority", "live_timeout"].forEach(function (key) {
-            var good = !live || liveOk(key);
+        LIVE_NUMBERS.forEach(function (key) {
+            var good = field(key).disabled || liveOk(key);
             var hint = document.getElementById(key + "_hint");
             hint.textContent = good ? "" : "allowed " + liveRanges[key][0] + "–" + liveRanges[key][1];
             hint.classList.toggle("warn", !good);

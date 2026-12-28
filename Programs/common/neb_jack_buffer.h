@@ -268,7 +268,9 @@ private:
                              "%s: -Z %d is not a multiple of JACK's period (%d) and -z (%d): no own buffer\n",
                              mName.c_str(), z, period, mArgs.block);
             } else {
-                int priority = jack_client_real_time_priority(mClient);
+                // Below the RT kernel's interrupt threads (50: the card's DMA), as
+                // Nebulae's other engines: above them a heavy program holds the card up.
+                int priority = std::min(jack_client_real_time_priority(mClient), 50);
                 ring = std::make_unique<Ring>();
                 auto compute = [this](const float *const *aIn, float *const *aOut, int aFrames) {
                     RunBlocks(aIn, aOut, aFrames);

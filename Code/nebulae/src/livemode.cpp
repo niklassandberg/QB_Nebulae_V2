@@ -8,8 +8,10 @@
 
 namespace neb::live {
 
-const std::vector<std::string> kKeys = {"live_mode",     "live_period",   "live_periods", "live_rate",
-                                        "live_priority", "live_softmode", "live_timeout", "live_kernel"};
+const std::vector<std::string> kKeys = {
+    "live_mode",     "live_period",  "live_periods", "live_rate",         "live_priority",
+    "live_softmode", "live_timeout", "live_kernel",  "live_keep_engines", "live_fade",
+    "live_fadein_timeout"};
 // The card's rates (the rpi-proto driver) that JACK is used at.
 const std::vector<int> kRates = {48000, 96000};
 const std::vector<std::string> kKernels = {"rt", "normal"};
@@ -20,7 +22,9 @@ bool NeedsKernelRestart(const Settings &aS) { return aS.on && gKernelMissing(aS.
 
 bool Settings::operator==(const Settings &aO) const {
     return on == aO.on && period == aO.period && periods == aO.periods && rate == aO.rate &&
-           priority == aO.priority && softMode == aO.softMode && timeout == aO.timeout && kernel == aO.kernel;
+           priority == aO.priority && softMode == aO.softMode && timeout == aO.timeout &&
+           kernel == aO.kernel && keepEngines == aO.keepEngines && fadeMs == aO.fadeMs &&
+           fadeInTimeoutMs == aO.fadeInTimeoutMs;
 }
 
 namespace {
@@ -74,6 +78,10 @@ std::map<std::string, std::string> Checked(const std::map<std::string, std::stri
     onOff("live_softmode");
     number("live_timeout", IntRange(Get(aValues, "live_timeout"), kTimeoutMin, kTimeoutMax));
     if (auto v = Get(aValues, "live_kernel"); v && In(kKernels, *v)) out["live_kernel"] = *v;
+    onOff("live_keep_engines");
+    number("live_fade", IntRange(Get(aValues, "live_fade"), kFadeMin, kFadeMax));
+    number("live_fadein_timeout",
+           IntRange(Get(aValues, "live_fadein_timeout"), kFadeInTimeoutMin, kFadeInTimeoutMax));
     return out;
 }
 
@@ -89,6 +97,9 @@ Settings Read(const std::map<std::string, std::string> &aValues, Settings aBase)
     if (has("live_softmode")) aBase.softMode = v["live_softmode"] == "on";
     if (has("live_timeout")) aBase.timeout = number("live_timeout");
     if (has("live_kernel")) aBase.kernel = v["live_kernel"];
+    if (has("live_keep_engines")) aBase.keepEngines = v["live_keep_engines"] == "on";
+    if (has("live_fade")) aBase.fadeMs = number("live_fade");
+    if (has("live_fadein_timeout")) aBase.fadeInTimeoutMs = number("live_fadein_timeout");
     return aBase;
 }
 
@@ -96,7 +107,10 @@ std::string Format(const Settings &aS) {
     return "live_mode=" + std::string(OnOffText(aS.on)) + "\nlive_period=" + std::to_string(aS.period) +
            "\nlive_periods=" + std::to_string(aS.periods) + "\nlive_rate=" + std::to_string(aS.rate) +
            "\nlive_priority=" + std::to_string(aS.priority) + "\nlive_softmode=" + OnOffText(aS.softMode) +
-           "\nlive_timeout=" + std::to_string(aS.timeout) + "\nlive_kernel=" + aS.kernel + "\n";
+           "\nlive_timeout=" + std::to_string(aS.timeout) + "\nlive_kernel=" + aS.kernel +
+           "\nlive_keep_engines=" + OnOffText(aS.keepEngines) +
+           "\nlive_fade=" + std::to_string(aS.fadeMs) +
+           "\nlive_fadein_timeout=" + std::to_string(aS.fadeInTimeoutMs) + "\n";
 }
 
 std::string JackEnvironment(const Settings &aS) {

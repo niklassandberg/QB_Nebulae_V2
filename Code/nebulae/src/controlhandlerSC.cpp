@@ -48,17 +48,38 @@ void SCControlHandler::CloseEngine() { nebio::ScClose(); }
 
 void SCControlHandler::SynthIsUpStatus() {
     int retries = 0;
-    NLOG(mLog, INFO, "Waiting for synth handshake...");
+    NLOG(mLog, INFO, "Waiting for sclang's /neb/sc/ready...");
+    if (mOnIdle) {
+        // Short waits, so /neb/sc/idle is taken within 20 ms; the pings stay
+        // every 0.5 s.
+        for (int i = 1; !nebio::ScWaitSynthUp(0.02); ++i) {
+            if (mOnIdle && nebio::ScIdle()) {
+                NLOG(mLog, INFO, "sclang is idle: the old patch is gone");
+                Idle();
+            }
+            if (i % 25 != 0) continue;
+            if (nebio::ScIsOpen()) nebio::ScSend("hasbeenloaded");
+            if (++retries > 50) {
+                NLOG(mLog, ERROR, "sclang not ready after 50 pings, giving up!");
+                Idle();
+                return;
+            }
+        }
+        NLOG(mLog, INFO, "sclang is ready");
+        // No /neb/sc/idle (nothing loaded before, or an older NebInterface).
+        Idle();
+        return;
+    }
     while (!nebio::ScWaitSynthUp(0.5)) {
-        NLOG(mLog, INFO, "synth is not up yet, pinging SC...");
+        NLOG(mLog, INFO, "sclang not ready yet, pinging SC...");
         if (nebio::ScIsOpen()) nebio::ScSend("hasbeenloaded");
         ++retries;
         if (retries > 50) {
-            NLOG(mLog, ERROR, "Synth did not respond after 50 pings, giving up!");
+            NLOG(mLog, ERROR, "sclang not ready after 50 pings, giving up!");
             return;
         }
     }
-    NLOG(mLog, INFO, "Synth is up!");
+    NLOG(mLog, INFO, "sclang is ready");
 }
 
 // A row's local address (second field) ends in the port; a row with fewer
@@ -99,10 +120,18 @@ void SCControlHandler::LoadScSynth(const std::string &aPatch) {
     WaitForSclangPort();
     if (!mRefused.empty()) {
         nebio::ScSend("free");
+        Idle();
         return;
     }
     nebio::ScLoad(aPatch, mScRoutes);
     SynthIsUpStatus();
+}
+
+void SCControlHandler::Idle() {
+    if (!mOnIdle) return;
+    std::function<void()> onIdle = std::move(mOnIdle);
+    mOnIdle = nullptr;
+    onIdle();
 }
 
 void SCControlHandler::CloseScSynthProcess() {

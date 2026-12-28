@@ -9,6 +9,8 @@
 
 #include "configsettings.h"
 #include "fastmath.h"
+#include "gainramp.h"
+#include "livemode.h"
 #include "ui.h"
 #include "value.h"
 
@@ -209,6 +211,65 @@ int main() {
         // Near the middle by the knob: a step out goes to the kept magnitude.
         CHECK_EQ(walk(0.01, 1, 1), 0.12125);
         CHECK_EQ(walk(0.01, -1, 1), -0.12125);
+    }
+
+    // The engines' mix: a gain in a straight line, then at once.
+    {
+        GainRamp ramp;
+        float in[4] = {1, 1, 1, 1}, outL[4] = {}, outR[4] = {};
+        ramp.Set(1.0f, 4);
+        ramp.Mix(in, in, outL, outR, 4);
+        CHECK_EQ(outL[0], 0.25f);
+        CHECK_EQ(outL[1], 0.5f);
+        CHECK_EQ(outR[3], 1.0f);
+        ramp.Set(0.0f, 0);
+        float silent[4] = {};
+        ramp.Mix(in, in, silent, silent, 4);
+        CHECK_EQ(silent[2], 0.0f);
+        CHECK_EQ(ramp.Gain(), 0.0f);
+    }
+
+    // SetAtSound: the ramp waits for the input's first sample over the threshold.
+    {
+        GainRamp ramp;
+        float quiet[4] = {0.0005f, 0, 0, 0}, loud[4] = {0, 0.5f, 0.5f, 0.5f};
+        float outL[4] = {}, outR[4] = {};
+        ramp.SetAtSound(1.0f, 4, 0.001f);
+        ramp.Mix(quiet, quiet, outL, outR, 4);
+        CHECK(!ramp.Sounded());
+        CHECK_EQ(ramp.Gain(), 0.0f);
+        CHECK_EQ(outL[0], 0.0f);
+        ramp.Mix(loud, loud, outL, outR, 4);
+        CHECK(ramp.Sounded());
+        CHECK_EQ(ramp.Gain(), 1.0f);
+        CHECK_EQ(outL[1], 0.25f);
+        // A Set while waiting (the timeout) ramps at once.
+        ramp.SetAtSound(0.0f, 0, 0.001f);
+        ramp.Mix(quiet, quiet, outL, outR, 4);
+        ramp.Set(1.0f, 0);
+        ramp.Mix(quiet, quiet, outL, outR, 4);
+        CHECK(!ramp.Sounded());
+        CHECK_EQ(ramp.Gain(), 1.0f);
+    }
+
+    // live_keep_engines and live_fade: off and 50 ms, a fade over 5 s is not valid.
+    {
+        live::Settings s = live::Read({{"live_keep_engines", "on"}, {"live_fade", "6000"}});
+        CHECK_EQ(s.keepEngines, true);
+        CHECK_EQ(s.fadeMs, 50);
+        s = live::Read({{"live_fade", "300"}});
+        CHECK_EQ(s.keepEngines, false);
+        CHECK_EQ(s.fadeMs, 300);
+        CHECK(live::Format(s).find("live_keep_engines=off\nlive_fade=300\n") != std::string::npos);
+    }
+
+    // live_fadein_timeout: 4000 ms, by hand only; over 30 s is not valid.
+    {
+        live::Settings s = live::Read({{"live_fadein_timeout", "40000"}});
+        CHECK_EQ(s.fadeInTimeoutMs, 4000);
+        s = live::Read({{"live_fadein_timeout", "6000"}});
+        CHECK_EQ(s.fadeInTimeoutMs, 6000);
+        CHECK(live::Format(s).find("\nlive_fadein_timeout=6000\n") != std::string::npos);
     }
 
     // The button combinations' defaults: the same in the web page.

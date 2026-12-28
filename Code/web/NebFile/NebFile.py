@@ -161,7 +161,8 @@ class Root():
             'live_choices': {'live_period': livemode.PERIODS, 'live_periods': livemode.NPERIODS,
                              'live_rate': livemode.RATES, 'live_kernel': livemode.KERNELS,
                              'live_priority': [livemode.PRIORITY_MIN, livemode.PRIORITY_MAX],
-                             'live_timeout': [livemode.TIMEOUT_MIN, livemode.TIMEOUT_MAX]},
+                             'live_timeout': [livemode.TIMEOUT_MIN, livemode.TIMEOUT_MAX],
+                             'live_fade': [livemode.FADE_MIN, livemode.FADE_MAX]},
             'live_kernel_missing': {k: livemode.kernelMissing(k) for k in livemode.KERNELS},
         }
         values.update(s.live)

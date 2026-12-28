@@ -23,8 +23,8 @@ L34 log INFO: Could not locate previous settings.
 L34 log INFO: speed: hybrid
 L34 log INFO: pitch: hybrid
 L34 log INFO: wait until sclang listens on port 3010
-L34 log INFO: Waiting for synth handshake...
-L34 log INFO: Synth is up!
+L34 log INFO: Waiting for sclang's /neb/sc/ready...
+L34 log INFO: sclang is ready
 L34 log INFO: Stopping loading LED animation
 L34 log INFO: LED dim 1.00
 L35 [s:supercollider,s:bad,s:plain,s:sc,n:1]
@@ -165,8 +165,8 @@ L40 log INFO: Found Previously saved settings
 L40 log INFO: speed: hybrid
 L40 log INFO: pitch: hybrid
 L40 log INFO: wait until sclang listens on port 3010
-L40 log INFO: Waiting for synth handshake...
-L40 log INFO: Synth is up!
+L40 log INFO: Waiting for sclang's /neb/sc/ready...
+L40 log INFO: sclang is ready
 L40 log INFO: Stopping loading LED animation
 L41 [s:supercollider,s:buffered,s:buffered,s:sc,n:1]
 L42 call led_progress(n:-1,n:0)
@@ -289,8 +289,8 @@ L45 log INFO: =============================
 L45 log INFO: speed: hybrid
 L45 log INFO: pitch: hybrid
 L45 log INFO: wait until sclang listens on port 3010
-L45 log INFO: Waiting for synth handshake...
-L45 log INFO: Synth is up!
+L45 log INFO: Waiting for sclang's /neb/sc/ready...
+L45 log INFO: sclang is ready
 L45 log INFO: Stopping loading LED animation
 L46 [s:supercollider,s:same,s:same,s:sc,n:1]
 L47 call led_progress(n:-1,n:0)
@@ -401,8 +401,8 @@ L50 log INFO: Found Previously saved settings
 L50 log INFO: speed: hybrid
 L50 log INFO: pitch: hybrid
 L50 log INFO: wait until sclang listens on port 3010
-L50 log INFO: Waiting for synth handshake...
-L50 log INFO: Synth is up!
+L50 log INFO: Waiting for sclang's /neb/sc/ready...
+L50 log INFO: sclang is ready
 L50 log INFO: Stopping loading LED animation
 L51 [s:supercollider,s:notmultiple,s:notmultiple,s:sc,n:1]
 L52 call led_progress(n:-1,n:0)
@@ -531,8 +531,8 @@ L54 log INFO: Found Previously saved settings
 L54 log INFO: speed: hybrid
 L54 log INFO: pitch: hybrid
 L54 log INFO: wait until sclang listens on port 3010
-L54 log INFO: Waiting for synth handshake...
-L54 log INFO: Synth is up!
+L54 log INFO: Waiting for sclang's /neb/sc/ready...
+L54 log INFO: sclang is ready
 L54 log INFO: Stopping loading LED animation
 L55 [s:supercollider,s:bigblock,s:bigblock,s:sc,n:1]
 L56 call led_progress(n:-1,n:0)
@@ -656,8 +656,8 @@ L58 log WARNING: bad: -Z '3000': one of (0, 64, 128, 256, 512, 1024, 2048, 4096,
 L58 log INFO: speed: hybrid
 L58 log INFO: pitch: hybrid
 L58 log INFO: wait until sclang listens on port 3010
-L58 log INFO: Waiting for synth handshake...
-L58 log INFO: Synth is up!
+L58 log INFO: Waiting for sclang's /neb/sc/ready...
+L58 log INFO: sclang is ready
 L58 log INFO: Stopping loading LED animation
 L59 [s:supercollider,s:bad,s:bad,s:sc,n:1]
 L60 call led_progress(n:-1,n:0)
