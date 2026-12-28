@@ -7,8 +7,8 @@
 #include <cstdlib>
 
 #include "config/configsettings.h"
-#include "controls/controlhandlerEncoders.h"
 #include "config/nebconfig.h"
+#include "controls/controlhandlerEncoders.h"
 
 namespace neb {
 

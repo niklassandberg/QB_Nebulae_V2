@@ -2,8 +2,8 @@
 #include <random>
 #include <thread>
 
-#include "util/nebassert.h"
 #include "host/nebio_api.h"
+#include "util/nebassert.h"
 
 namespace neb {
 

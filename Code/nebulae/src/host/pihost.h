@@ -8,13 +8,13 @@
 
 #include <memory>
 
-#include "util/classlogger.h"
+#include "enginemix/jackenginemix.h"
 #include "engines/computepriority.h"
 #include "engines/csoundlib.h"
 #include "host/fileloader.h"
-#include "enginemix/jackenginemix.h"
-#include "util/logger.h"
 #include "nebulae.h"
+#include "util/classlogger.h"
+#include "util/logger.h"
 #include "util/wavewriter.h"
 
 namespace neb {

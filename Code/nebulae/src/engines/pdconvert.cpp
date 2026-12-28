@@ -7,10 +7,10 @@
 #include <utility>
 #include <vector>
 
-#include "util/classlogger.h"
-#include "util/textnum.h"
 #include "config/settings.h"
+#include "util/classlogger.h"
 #include "util/textfile.h"
+#include "util/textnum.h"
 
 namespace neb::pdconvert {
 

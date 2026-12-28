@@ -10,9 +10,9 @@
 #include <fstream>
 #include <vector>
 
-#include "util/textnum.h"
 #include "config/settings.h"
 #include "util/textfile.h"
+#include "util/textnum.h"
 
 namespace neb {
 

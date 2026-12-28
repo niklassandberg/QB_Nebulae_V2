@@ -9,11 +9,11 @@
 #include <string>
 #include <vector>
 
-#include "util/classlogger.h"
+#include "config/nebconfig.h"
 #include "controls/controlhandlerEncoders.h"
 #include "engines/engineoptions.h"
-#include "config/nebconfig.h"
 #include "host/nebulaehost.h"
+#include "util/classlogger.h"
 
 namespace neb {
 

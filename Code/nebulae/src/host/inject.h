@@ -16,8 +16,8 @@
 #include <string>
 #include <utility>
 
-#include "util/classlogger.h"
 #include "host/nebio_api.h"
+#include "util/classlogger.h"
 
 namespace neb {
 

@@ -6,10 +6,10 @@
 #include <cmath>
 #include <fstream>
 
-#include "util/classlogger.h"
-#include "controls/digitaldata.h"
 #include "config/nconfig.h"
+#include "controls/digitaldata.h"
 #include "host/nebio.h"
+#include "util/classlogger.h"
 #include "util/textfile.h"
 
 namespace neb {

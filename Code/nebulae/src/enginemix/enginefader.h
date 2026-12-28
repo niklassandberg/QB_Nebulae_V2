@@ -3,9 +3,9 @@
 // nothing happens, and an open mix closes: the engines play to the card.
 #pragma once
 
-#include "util/classlogger.h"
 #include "enginemix/enginemix.h"
 #include "host/nebulaehost.h"
+#include "util/classlogger.h"
 
 namespace neb {
 

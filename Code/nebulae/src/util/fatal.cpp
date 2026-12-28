@@ -13,9 +13,9 @@
 #include <ctime>
 #include <fstream>
 
+#include "config/settings.h"
 #include "host/nebio_api.h"
 #include "util/textnum.h"
-#include "config/settings.h"
 
 namespace neb {
 namespace fatal {

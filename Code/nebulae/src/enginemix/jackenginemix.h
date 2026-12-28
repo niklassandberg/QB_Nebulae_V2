@@ -14,9 +14,9 @@
 #include <string>
 #include <thread>
 
-#include "util/classlogger.h"
 #include "enginemix/enginemix.h"
 #include "enginemix/gainramp.h"
+#include "util/classlogger.h"
 
 namespace neb {
 

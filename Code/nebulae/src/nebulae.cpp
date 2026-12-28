@@ -7,9 +7,9 @@
 #include <sstream>
 
 #include "config/configsettings.h"
+#include "config/livemode.h"
 #include "controls/controlhandlerSC.h"
 #include "controls/encoderpages.h"
-#include "config/livemode.h"
 #include "host/nebio.h"
 #include "host/nebmixer.h"
 #include "util/textfile.h"

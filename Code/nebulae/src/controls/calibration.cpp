@@ -5,12 +5,12 @@
 #include <fstream>
 #include <map>
 
-#include "util/classlogger.h"
+#include "config/settings.h"
 #include "controls/control.h"
 #include "controls/controlhandler.h"
 #include "controls/inputs.h"
 #include "host/nebio.h"
-#include "config/settings.h"
+#include "util/classlogger.h"
 #include "util/textfile.h"
 #include "util/textnum.h"
 

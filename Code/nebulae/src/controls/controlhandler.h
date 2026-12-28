@@ -11,12 +11,12 @@
 #include <thread>
 #include <vector>
 
+#include "config/settings.h"
 #include "controls/buttoncombos.h"
-#include "util/classlogger.h"
 #include "controls/control.h"
 #include "controls/inputs.h"
 #include "host/nebio_api.h"
-#include "config/settings.h"
+#include "util/classlogger.h"
 #include "util/wavewriter.h"
 
 namespace neb {

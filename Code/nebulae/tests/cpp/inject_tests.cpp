@@ -8,9 +8,9 @@
 #include <cstdio>
 #include <string>
 
+#include "controls/inputs.h"
 #include "fake_nebio.h"
 #include "host/inject.h"
-#include "controls/inputs.h"
 
 using namespace neb;
 

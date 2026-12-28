@@ -11,8 +11,8 @@
 #include <string>
 #include <vector>
 
-#include "util/classlogger.h"
 #include "host/filehandler.h"
+#include "util/classlogger.h"
 
 namespace neb::scripts {
 

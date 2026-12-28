@@ -11,13 +11,13 @@
 #include <string>
 #include <thread>
 
-#include "util/classlogger.h"
 #include "config/configsettings.h"
-#include "util/fatal.h"
 #include "host/nebio.h"
-#include "nebulae.h"
 #include "host/pihost.h"
 #include "host/real_backends.h"
+#include "nebulae.h"
+#include "util/classlogger.h"
+#include "util/fatal.h"
 #ifdef NEB_INJECT
 #include "host/inject.h"
 #endif

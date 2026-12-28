@@ -6,8 +6,8 @@
 #include <optional>
 #include <string>
 
-#include "host/filehandler.h"
 #include "config/nebconfig.h"
+#include "host/filehandler.h"
 
 namespace neb {
 

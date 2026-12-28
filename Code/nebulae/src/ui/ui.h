@@ -12,14 +12,14 @@
 #include <utility>
 #include <vector>
 
-#include "util/classlogger.h"
 #include "controls/controlhandler.h"
 #include "controls/encoder.h"
 #include "controls/encoderpages.h"
-#include "host/filehandler.h"
 #include "controls/inputs.h"
+#include "host/filehandler.h"
 #include "host/nebio.h"
 #include "ui/configpage.h"
+#include "util/classlogger.h"
 
 namespace neb {
 

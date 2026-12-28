@@ -8,8 +8,8 @@
 #include <optional>
 #include <string>
 
-#include "util/classlogger.h"
 #include "config/nebconfig.h"
+#include "util/classlogger.h"
 
 namespace neb {
 

@@ -14,8 +14,8 @@
 #include <thread>
 #include <vector>
 
-#include "util/classlogger.h"
 #include "config/configsettings.h"
+#include "util/classlogger.h"
 #include "web_request.h"
 
 using namespace neb;

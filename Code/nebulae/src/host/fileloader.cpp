@@ -12,10 +12,10 @@
 #include <sstream>
 
 #include "config/configsettings.h"
-#include "util/endtimer.h"
 #include "config/nebconfig.h"
-#include "host/nebio.h"
 #include "config/settings.h"
+#include "host/nebio.h"
+#include "util/endtimer.h"
 #include "util/textfile.h"
 #include "util/textnum.h"
 

@@ -2,8 +2,8 @@
 
 #include <algorithm>
 
-#include "util/classlogger.h"
 #include "config/configsettings.h"
+#include "util/classlogger.h"
 #include "util/textnum.h"
 
 namespace neb::live {

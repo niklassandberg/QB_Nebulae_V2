@@ -5,10 +5,10 @@
 #include <ctime>
 #include <fstream>
 
-#include "host/posix_compat.h"
-#include "util/textnum.h"
 #include "config/settings.h"
+#include "host/posix_compat.h"
 #include "util/textfile.h"
+#include "util/textnum.h"
 
 namespace neb {
 

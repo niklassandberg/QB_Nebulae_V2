@@ -8,10 +8,10 @@
 #include <string>
 
 #include "config/configsettings.h"
-#include "util/fastmath.h"
-#include "enginemix/gainramp.h"
 #include "config/livemode.h"
+#include "enginemix/gainramp.h"
 #include "ui/ui.h"
+#include "util/fastmath.h"
 #include "value.h"
 
 using namespace neb;

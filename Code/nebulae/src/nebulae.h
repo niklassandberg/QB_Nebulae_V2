@@ -11,17 +11,17 @@
 #include <utility>
 
 #include "config/bootinstr.h"
-#include "util/classlogger.h"
-#include "engines/conductor.h"
+#include "config/nebconfig.h"
 #include "controls/controlhandler.h"
-#include "engines/csoundengine.h"
 #include "enginemix/enginefader.h"
+#include "engines/conductor.h"
+#include "engines/csoundengine.h"
 #include "engines/engineoptions.h"
 #include "engines/engineset.h"
-#include "ui/loopprofile.h"
-#include "config/nebconfig.h"
 #include "host/nebulaehost.h"
+#include "ui/loopprofile.h"
 #include "ui/ui.h"
+#include "util/classlogger.h"
 
 namespace neb {
 

@@ -7,9 +7,9 @@
 #include <vector>
 
 #include "config/bootinstr.h"
-#include "util/classlogger.h"
 #include "engines/engineoptions.h"
 #include "host/nebulaehost.h"
+#include "util/classlogger.h"
 
 namespace neb {
 

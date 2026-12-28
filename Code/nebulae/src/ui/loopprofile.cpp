@@ -6,8 +6,8 @@
 #include <fstream>
 
 #include "host/nebio_api.h"
-#include "util/textnum.h"
 #include "util/textfile.h"
+#include "util/textnum.h"
 
 namespace neb {
 

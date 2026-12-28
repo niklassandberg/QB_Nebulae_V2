@@ -7,9 +7,9 @@
 #include <tuple>
 #include <vector>
 
+#include "config/nebconfig.h"
 #include "controls/controlhandler.h"
 #include "enginemix/enginemix.h"
-#include "config/nebconfig.h"
 
 namespace neb {
 
