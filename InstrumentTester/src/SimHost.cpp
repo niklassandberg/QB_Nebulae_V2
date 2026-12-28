@@ -3,7 +3,7 @@
 #include <juce_osc/juce_osc.h>
 
 #include "Platform.h"
-#include "controlhandlerSC.h"
+#include "controls/controlhandlerSC.h"
 #include "pdconvert.h"
 
 namespace sim {

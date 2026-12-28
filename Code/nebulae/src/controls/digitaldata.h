@@ -6,8 +6,8 @@
 #include <memory>
 #include <string>
 
-#include "control.h"
-#include "inputs.h"
+#include "controls/control.h"
+#include "controls/inputs.h"
 
 namespace neb {
 

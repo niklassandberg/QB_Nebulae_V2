@@ -11,10 +11,10 @@
 #include <thread>
 #include <vector>
 
-#include "buttoncombos.h"
+#include "controls/buttoncombos.h"
 #include "util/classlogger.h"
-#include "control.h"
-#include "inputs.h"
+#include "controls/control.h"
+#include "controls/inputs.h"
 #include "host/nebio_api.h"
 #include "config/settings.h"
 #include "util/wavewriter.h"

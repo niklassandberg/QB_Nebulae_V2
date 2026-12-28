@@ -7,7 +7,7 @@
 #include <tuple>
 #include <vector>
 
-#include "controlhandler.h"
+#include "controls/controlhandler.h"
 #include "enginemix.h"
 #include "config/nebconfig.h"
 

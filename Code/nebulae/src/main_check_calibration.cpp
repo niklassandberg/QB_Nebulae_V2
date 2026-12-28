@@ -1,7 +1,7 @@
 // check_calibration [force|only]
 #include <string>
 
-#include "calibration.h"
+#include "controls/calibration.h"
 #include "host/real_backends.h"
 
 int main(int argc, char **argv) {

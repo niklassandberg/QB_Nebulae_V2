@@ -1,6 +1,6 @@
 #include "scengine.h"
 
-#include "controlhandlerSC.h"
+#include "controls/controlhandlerSC.h"
 
 namespace neb {
 

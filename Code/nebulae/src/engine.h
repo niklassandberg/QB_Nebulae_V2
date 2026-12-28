@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "util/classlogger.h"
-#include "controlhandlerEncoders.h"
+#include "controls/controlhandlerEncoders.h"
 #include "engineoptions.h"
 #include "config/nebconfig.h"
 #include "host/nebulaehost.h"

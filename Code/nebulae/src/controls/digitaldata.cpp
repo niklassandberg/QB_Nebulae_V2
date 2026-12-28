@@ -1,4 +1,4 @@
-#include "digitaldata.h"
+#include "controls/digitaldata.h"
 #include "util/nebassert.h"
 
 #include <algorithm>

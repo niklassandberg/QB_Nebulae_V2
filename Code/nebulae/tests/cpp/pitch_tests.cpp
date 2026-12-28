@@ -10,8 +10,8 @@
 #include <cstdio>
 #include <string>
 
-#include "control.h"
-#include "encoderpages.h"
+#include "controls/control.h"
+#include "controls/encoderpages.h"
 #include "fake_nebio.h"
 #include "host/nebio.h"
 

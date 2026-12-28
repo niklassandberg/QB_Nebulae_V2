@@ -33,18 +33,18 @@ add_library(nebport_sim STATIC
     ${PORT}/config/configsettings.cpp
     ${PORT}/config/nconfig.cpp
     ${PORT}/host/nebio.cpp
-    ${PORT}/inputs.cpp
-    ${PORT}/control.cpp
-    ${PORT}/digitaldata.cpp
-    ${PORT}/encoderpages.cpp
+    ${PORT}/controls/inputs.cpp
+    ${PORT}/controls/control.cpp
+    ${PORT}/controls/digitaldata.cpp
+    ${PORT}/controls/encoderpages.cpp
     ${PORT}/config/settings.cpp
     ${PORT}/util/wavewriter.cpp
     ${PORT}/host/nebmixer.cpp
     ${PORT}/config/nebconfig.cpp
-    ${PORT}/buttoncombos.cpp
-    ${PORT}/controlhandler.cpp
-    ${PORT}/controlhandlerEncoders.cpp
-    ${PORT}/controlhandlerSC.cpp
+    ${PORT}/controls/buttoncombos.cpp
+    ${PORT}/controls/controlhandler.cpp
+    ${PORT}/controls/controlhandlerEncoders.cpp
+    ${PORT}/controls/controlhandlerSC.cpp
     ${PORT}/conductor.cpp
     ${PORT}/host/filehandler.cpp
     ${PORT}/scripts.cpp
@@ -62,7 +62,7 @@ add_library(nebport_sim STATIC
     ${PORT}/enginefader.cpp
     ${PORT}/nebulae.cpp
     ${PORT}/loopprofile.cpp
-    ${PORT}/calibration.cpp
+    ${PORT}/controls/calibration.cpp
     ${PORT}/pdconvert.cpp
     ${PORT}/csoundlib.cpp
     ${PORT}/host/posix_compat_win.cpp)

@@ -17,7 +17,7 @@
 #include <sstream>
 
 #include "config/configsettings.h"
-#include "controlhandlerSC.h"
+#include "controls/controlhandlerSC.h"
 #include "host/fileloader.h"
 #include "host/kernelswitch.h"
 #include "host/nebio.h"

@@ -13,7 +13,7 @@
 #include "config/bootinstr.h"
 #include "util/classlogger.h"
 #include "conductor.h"
-#include "controlhandler.h"
+#include "controls/controlhandler.h"
 #include "csoundengine.h"
 #include "enginefader.h"
 #include "engineoptions.h"

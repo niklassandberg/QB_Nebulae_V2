@@ -11,8 +11,8 @@
 #include <unordered_map>
 #include <vector>
 
-#include "controlhandler.h"
-#include "encoderpages.h"
+#include "controls/controlhandler.h"
+#include "controls/encoderpages.h"
 #include "config/nebconfig.h"
 
 namespace neb {

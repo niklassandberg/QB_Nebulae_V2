@@ -1,4 +1,4 @@
-#include "calibration.h"
+#include "controls/calibration.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -6,9 +6,9 @@
 #include <map>
 
 #include "util/classlogger.h"
-#include "control.h"
-#include "controlhandler.h"
-#include "inputs.h"
+#include "controls/control.h"
+#include "controls/controlhandler.h"
+#include "controls/inputs.h"
 #include "host/nebio.h"
 #include "config/settings.h"
 #include "util/textfile.h"

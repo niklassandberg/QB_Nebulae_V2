@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "controlhandlerEncoders.h"
+#include "controls/controlhandlerEncoders.h"
 
 namespace neb {
 

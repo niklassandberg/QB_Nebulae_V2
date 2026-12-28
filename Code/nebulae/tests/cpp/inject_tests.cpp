@@ -10,7 +10,7 @@
 
 #include "fake_nebio.h"
 #include "host/inject.h"
-#include "inputs.h"
+#include "controls/inputs.h"
 
 using namespace neb;
 

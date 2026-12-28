@@ -24,17 +24,17 @@ add_library(nebport STATIC
     src/config/configsettings.cpp
     src/config/nconfig.cpp
     src/host/nebio.cpp
-    src/inputs.cpp
-    src/control.cpp
-    src/digitaldata.cpp
-    src/encoderpages.cpp
+    src/controls/inputs.cpp
+    src/controls/control.cpp
+    src/controls/digitaldata.cpp
+    src/controls/encoderpages.cpp
     src/config/settings.cpp
     src/util/wavewriter.cpp
     src/host/nebmixer.cpp
     src/config/nebconfig.cpp
-    src/buttoncombos.cpp
-    src/controlhandler.cpp
-    src/controlhandlerEncoders.cpp
+    src/controls/buttoncombos.cpp
+    src/controls/controlhandler.cpp
+    src/controls/controlhandlerEncoders.cpp
     src/conductor.cpp
     src/host/filehandler.cpp
     src/scripts.cpp
@@ -52,11 +52,11 @@ add_library(nebport STATIC
     src/enginefader.cpp
     src/nebulae.cpp
     src/loopprofile.cpp
-    src/calibration.cpp
+    src/controls/calibration.cpp
     src/pdconvert.cpp
     src/csoundlib.cpp
     src/util/logger.cpp
-    src/controlhandlerSC.cpp)
+    src/controls/controlhandlerSC.cpp)
 target_include_directories(nebport PUBLIC src)
 find_package(Threads REQUIRED)
 target_link_libraries(nebport PUBLIC Threads::Threads ${CMAKE_DL_LIBS})

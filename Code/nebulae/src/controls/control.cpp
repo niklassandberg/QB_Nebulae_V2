@@ -1,4 +1,4 @@
-#include "control.h"
+#include "controls/control.h"
 #include "util/nebassert.h"
 
 #include "util/fastmath.h"
@@ -7,7 +7,7 @@
 #include <fstream>
 
 #include "util/classlogger.h"
-#include "digitaldata.h"
+#include "controls/digitaldata.h"
 #include "config/nconfig.h"
 #include "host/nebio.h"
 #include "util/textfile.h"

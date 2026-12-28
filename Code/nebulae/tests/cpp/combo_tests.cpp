@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <string>
 
-#include "buttoncombos.h"
+#include "controls/buttoncombos.h"
 
 using namespace neb::combos;
 

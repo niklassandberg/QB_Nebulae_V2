@@ -13,11 +13,11 @@
 #include <vector>
 
 #include "util/classlogger.h"
-#include "controlhandler.h"
-#include "encoder.h"
-#include "encoderpages.h"
+#include "controls/controlhandler.h"
+#include "controls/encoder.h"
+#include "controls/encoderpages.h"
 #include "host/filehandler.h"
-#include "inputs.h"
+#include "controls/inputs.h"
 #include "host/nebio.h"
 #include "scripts.h"
 

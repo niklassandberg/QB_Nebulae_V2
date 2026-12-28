@@ -1,9 +1,9 @@
-#include "controlhandlerEncoders.h"
+#include "controls/controlhandlerEncoders.h"
 #include "util/nebassert.h"
 
 #include <algorithm>
 
-#include "digitaldata.h"
+#include "controls/digitaldata.h"
 #include "host/nebio.h"
 
 namespace neb {

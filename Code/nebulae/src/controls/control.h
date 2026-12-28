@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "inputs.h"
+#include "controls/inputs.h"
 #include "host/nebio_api.h"
 #include "util/textnum.h"
 

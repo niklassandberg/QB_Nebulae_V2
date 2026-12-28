@@ -1,4 +1,4 @@
-#include "encoderpages.h"
+#include "controls/encoderpages.h"
 #include "util/nebassert.h"
 
 #include "util/fastmath.h"

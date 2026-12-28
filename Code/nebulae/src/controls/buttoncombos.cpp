@@ -1,4 +1,4 @@
-#include "buttoncombos.h"
+#include "controls/buttoncombos.h"
 
 #include <algorithm>
 

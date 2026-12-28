@@ -1,4 +1,4 @@
-#include "inputs.h"
+#include "controls/inputs.h"
 #include "util/nebassert.h"
 
 #include "host/nebio.h"

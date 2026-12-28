@@ -4,7 +4,7 @@
 
 #include <string>
 
-#include "controlhandler.h"
+#include "controls/controlhandler.h"
 
 namespace neb {
 

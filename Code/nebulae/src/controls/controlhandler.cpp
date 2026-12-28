@@ -1,10 +1,10 @@
-#include "controlhandler.h"
+#include "controls/controlhandler.h"
 #include "util/nebassert.h"
 
 #include <cmath>
 
 #include "config/configsettings.h"
-#include "digitaldata.h"
+#include "controls/digitaldata.h"
 #include "util/fastmath.h"
 #include "host/nebio.h"
 #include "host/nebmixer.h"

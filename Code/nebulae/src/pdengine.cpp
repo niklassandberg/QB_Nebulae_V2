@@ -1,6 +1,6 @@
 #include "pdengine.h"
 
-#include "controlhandlerPD.h"
+#include "controls/controlhandlerPD.h"
 
 namespace neb {
 

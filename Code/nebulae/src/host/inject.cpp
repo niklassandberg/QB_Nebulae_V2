@@ -11,7 +11,7 @@
 #include <sstream>
 #include <vector>
 
-#include "inputs.h"
+#include "controls/inputs.h"
 #include "host/nebio.h"
 #include "util/textnum.h"
 
