@@ -22,7 +22,13 @@ RESULT=/tmp/nebulae_build_result
 BUILDING_MODE=$BUILD/.building_mode
 
 stamp() {
-    cat "$SRC/CMakeLists.txt" "$SRC"/src/* "$NEBIO/CMakeLists.txt" "$NEBIO"/include/* "$NEBIO"/src/* | md5sum
+    # src has subdirectories: every file in it, and the list of their paths
+    # (a moved file changes the build too).
+    {
+        find "$SRC/src" -type f | LC_ALL=C sort
+        find "$SRC/src" -type f | LC_ALL=C sort | xargs cat
+        cat "$SRC/CMakeLists.txt" "$NEBIO/CMakeLists.txt" "$NEBIO"/include/* "$NEBIO"/src/*
+    } | md5sum
     pkg-config --modversion libgpiod liblo alsa 2>/dev/null
     echo "inject ${NEB_INJECT:-OFF}"
 }
