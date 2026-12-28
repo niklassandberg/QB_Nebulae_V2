@@ -1,4 +1,4 @@
-#include "csoundlib.h"
+#include "engines/csoundlib.h"
 
 #include "host/posix_compat.h"
 

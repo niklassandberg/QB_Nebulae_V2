@@ -27,7 +27,7 @@
 #include "controls/calibration.h"
 #include "util/fastmath.h"
 #include "util/classlogger.h"
-#include "conductor.h"
+#include "engines/conductor.h"
 #include "config/configsettings.h"
 #include "util/nebassert.h"
 #include "controls/control.h"

@@ -11,7 +11,7 @@
 
 #include "util/classlogger.h"
 #include "controls/controlhandlerEncoders.h"
-#include "engineoptions.h"
+#include "engines/engineoptions.h"
 #include "config/nebconfig.h"
 #include "host/nebulaehost.h"
 

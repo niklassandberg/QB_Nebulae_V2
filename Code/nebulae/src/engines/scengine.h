@@ -1,12 +1,13 @@
-// The programs bank's engine: the .prog's run entry, a process per
-// instrument, OSC on its port (default 3020), -z/-Z when the .prog has them.
+// The SuperCollider bank's engine: sclang (a service on the Pi) loads the
+// patch; its scsynth stays from one patch to the next (Nebulae::StartEngine
+// restarts it when JACK or -z/-Z change).
 #pragma once
 
-#include "engine.h"
+#include "engines/engine.h"
 
 namespace neb {
 
-class ProgramEngine : public Engine {
+class ScEngine : public Engine {
 public:
     using Engine::Engine;
 
@@ -17,7 +18,7 @@ public:
                                                        const NebConfig &aConfig) override;
     void Start(EncoderControlHandler &aHandler, const std::string &aName, const std::string &aPath,
                const NebConfig &aConfig, const JackSettings &aJack, const OnIdle &aOnIdle) override;
-    MixSlot Slot() const override { return MixSlot::kPrograms; }
+    MixSlot Slot() const override { return MixSlot::kSc; }
 };
 
 }  // namespace neb

@@ -1,8 +1,8 @@
-#include "engineset.h"
+#include "engines/engineset.h"
 
-#include "pdengine.h"
-#include "programengine.h"
-#include "scengine.h"
+#include "engines/pdengine.h"
+#include "engines/programengine.h"
+#include "engines/scengine.h"
 
 namespace neb {
 

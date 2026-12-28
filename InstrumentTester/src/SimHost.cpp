@@ -4,7 +4,7 @@
 
 #include "Platform.h"
 #include "controls/controlhandlerSC.h"
-#include "pdconvert.h"
+#include "engines/pdconvert.h"
 
 namespace sim {
 

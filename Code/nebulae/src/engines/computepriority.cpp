@@ -1,4 +1,4 @@
-#include "computepriority.h"
+#include "engines/computepriority.h"
 
 #include <sched.h>
 

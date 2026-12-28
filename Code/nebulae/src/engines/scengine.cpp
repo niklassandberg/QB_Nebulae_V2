@@ -1,4 +1,4 @@
-#include "scengine.h"
+#include "engines/scengine.h"
 
 #include "controls/controlhandlerSC.h"
 

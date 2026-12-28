@@ -35,26 +35,26 @@ add_library(nebport STATIC
     src/controls/buttoncombos.cpp
     src/controls/controlhandler.cpp
     src/controls/controlhandlerEncoders.cpp
-    src/conductor.cpp
+    src/engines/conductor.cpp
     src/host/filehandler.cpp
     src/scripts.cpp
     src/ui.cpp
     src/config/livemode.cpp
     src/host/nebulaehost.cpp
     src/config/bootinstr.cpp
-    src/engineoptions.cpp
-    src/engine.cpp
-    src/scengine.cpp
-    src/pdengine.cpp
-    src/programengine.cpp
-    src/csoundengine.cpp
-    src/engineset.cpp
+    src/engines/engineoptions.cpp
+    src/engines/engine.cpp
+    src/engines/scengine.cpp
+    src/engines/pdengine.cpp
+    src/engines/programengine.cpp
+    src/engines/csoundengine.cpp
+    src/engines/engineset.cpp
     src/enginefader.cpp
     src/nebulae.cpp
     src/loopprofile.cpp
     src/controls/calibration.cpp
-    src/pdconvert.cpp
-    src/csoundlib.cpp
+    src/engines/pdconvert.cpp
+    src/engines/csoundlib.cpp
     src/util/logger.cpp
     src/controls/controlhandlerSC.cpp)
 target_include_directories(nebport PUBLIC src)
@@ -128,7 +128,7 @@ endif()
 if(GPIOD_FOUND AND LIBLO_FOUND AND ALSA_FOUND AND JACK_FOUND)
     add_subdirectory(../nebio nebio)
     add_library(nebport_pi STATIC src/host/real_backends.cpp src/host/pihost.cpp src/host/fileloader.cpp
-                src/host/kernelswitch.cpp src/jackenginemix.cpp src/computepriority.cpp)
+                src/host/kernelswitch.cpp src/jackenginemix.cpp src/engines/computepriority.cpp)
     target_link_libraries(nebport_pi PUBLIC nebport nebio PkgConfig::ALSA PkgConfig::JACK)
     foreach(program nebulae bootleds check_calibration)
         add_executable(${program} src/main_${program}.cpp)

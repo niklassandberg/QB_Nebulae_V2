@@ -1,13 +1,12 @@
-// The SuperCollider bank's engine: sclang (a service on the Pi) loads the
-// patch; its scsynth stays from one patch to the next (Nebulae::StartEngine
-// restarts it when JACK or -z/-Z change).
+// The Pure Data bank's engine: a Pd process per patch, on JACK, OSC on its
+// port (default 3000).
 #pragma once
 
-#include "engine.h"
+#include "engines/engine.h"
 
 namespace neb {
 
-class ScEngine : public Engine {
+class PdEngine : public Engine {
 public:
     using Engine::Engine;
 
@@ -18,7 +17,8 @@ public:
                                                        const NebConfig &aConfig) override;
     void Start(EncoderControlHandler &aHandler, const std::string &aName, const std::string &aPath,
                const NebConfig &aConfig, const JackSettings &aJack, const OnIdle &aOnIdle) override;
-    MixSlot Slot() const override { return MixSlot::kSc; }
+    MixSlot Slot() const override { return MixSlot::kPd; }
+    void Stop() override { mHost.StopPd(); }
 };
 
 }  // namespace neb

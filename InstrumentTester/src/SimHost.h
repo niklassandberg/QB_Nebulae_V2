@@ -9,7 +9,7 @@
 #include <memory>
 #include <vector>
 
-#include "csoundlib.h"
+#include "engines/csoundlib.h"
 #include "nebulae.h"
 
 namespace sim {

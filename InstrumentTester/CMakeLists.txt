@@ -45,26 +45,26 @@ add_library(nebport_sim STATIC
     ${PORT}/controls/controlhandler.cpp
     ${PORT}/controls/controlhandlerEncoders.cpp
     ${PORT}/controls/controlhandlerSC.cpp
-    ${PORT}/conductor.cpp
+    ${PORT}/engines/conductor.cpp
     ${PORT}/host/filehandler.cpp
     ${PORT}/scripts.cpp
     ${PORT}/ui.cpp
     ${PORT}/config/livemode.cpp
     ${PORT}/host/nebulaehost.cpp
     ${PORT}/config/bootinstr.cpp
-    ${PORT}/engineoptions.cpp
-    ${PORT}/engine.cpp
-    ${PORT}/scengine.cpp
-    ${PORT}/pdengine.cpp
-    ${PORT}/programengine.cpp
-    ${PORT}/csoundengine.cpp
-    ${PORT}/engineset.cpp
+    ${PORT}/engines/engineoptions.cpp
+    ${PORT}/engines/engine.cpp
+    ${PORT}/engines/scengine.cpp
+    ${PORT}/engines/pdengine.cpp
+    ${PORT}/engines/programengine.cpp
+    ${PORT}/engines/csoundengine.cpp
+    ${PORT}/engines/engineset.cpp
     ${PORT}/enginefader.cpp
     ${PORT}/nebulae.cpp
     ${PORT}/loopprofile.cpp
     ${PORT}/controls/calibration.cpp
-    ${PORT}/pdconvert.cpp
-    ${PORT}/csoundlib.cpp
+    ${PORT}/engines/pdconvert.cpp
+    ${PORT}/engines/csoundlib.cpp
     ${PORT}/host/posix_compat_win.cpp)
 target_include_directories(nebport_sim PUBLIC ${PORT})
 

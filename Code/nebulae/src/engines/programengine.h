@@ -1,12 +1,12 @@
-// The Pure Data bank's engine: a Pd process per patch, on JACK, OSC on its
-// port (default 3000).
+// The programs bank's engine: the .prog's run entry, a process per
+// instrument, OSC on its port (default 3020), -z/-Z when the .prog has them.
 #pragma once
 
-#include "engine.h"
+#include "engines/engine.h"
 
 namespace neb {
 
-class PdEngine : public Engine {
+class ProgramEngine : public Engine {
 public:
     using Engine::Engine;
 
@@ -17,8 +17,7 @@ public:
                                                        const NebConfig &aConfig) override;
     void Start(EncoderControlHandler &aHandler, const std::string &aName, const std::string &aPath,
                const NebConfig &aConfig, const JackSettings &aJack, const OnIdle &aOnIdle) override;
-    MixSlot Slot() const override { return MixSlot::kPd; }
-    void Stop() override { mHost.StopPd(); }
+    MixSlot Slot() const override { return MixSlot::kPrograms; }
 };
 
 }  // namespace neb

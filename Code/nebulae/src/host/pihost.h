@@ -9,8 +9,8 @@
 #include <memory>
 
 #include "util/classlogger.h"
-#include "computepriority.h"
-#include "csoundlib.h"
+#include "engines/computepriority.h"
+#include "engines/csoundlib.h"
 #include "host/fileloader.h"
 #include "jackenginemix.h"
 #include "util/logger.h"
