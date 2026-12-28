@@ -59,7 +59,7 @@ add_library(nebport_sim STATIC
     ${PORT}/engines/programengine.cpp
     ${PORT}/engines/csoundengine.cpp
     ${PORT}/engines/engineset.cpp
-    ${PORT}/enginefader.cpp
+    ${PORT}/enginemix/enginefader.cpp
     ${PORT}/nebulae.cpp
     ${PORT}/loopprofile.cpp
     ${PORT}/controls/calibration.cpp

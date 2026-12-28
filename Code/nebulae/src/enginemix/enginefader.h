@@ -4,7 +4,7 @@
 #pragma once
 
 #include "util/classlogger.h"
-#include "enginemix.h"
+#include "enginemix/enginemix.h"
 #include "host/nebulaehost.h"
 
 namespace neb {

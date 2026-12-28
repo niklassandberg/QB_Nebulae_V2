@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "controls/controlhandler.h"
-#include "enginemix.h"
+#include "enginemix/enginemix.h"
 #include "config/nebconfig.h"
 
 namespace neb {

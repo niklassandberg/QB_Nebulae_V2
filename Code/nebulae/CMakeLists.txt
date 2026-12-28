@@ -49,7 +49,7 @@ add_library(nebport STATIC
     src/engines/programengine.cpp
     src/engines/csoundengine.cpp
     src/engines/engineset.cpp
-    src/enginefader.cpp
+    src/enginemix/enginefader.cpp
     src/nebulae.cpp
     src/loopprofile.cpp
     src/controls/calibration.cpp
@@ -128,7 +128,7 @@ endif()
 if(GPIOD_FOUND AND LIBLO_FOUND AND ALSA_FOUND AND JACK_FOUND)
     add_subdirectory(../nebio nebio)
     add_library(nebport_pi STATIC src/host/real_backends.cpp src/host/pihost.cpp src/host/fileloader.cpp
-                src/host/kernelswitch.cpp src/jackenginemix.cpp src/engines/computepriority.cpp)
+                src/host/kernelswitch.cpp src/enginemix/jackenginemix.cpp src/engines/computepriority.cpp)
     target_link_libraries(nebport_pi PUBLIC nebport nebio PkgConfig::ALSA PkgConfig::JACK)
     foreach(program nebulae bootleds check_calibration)
         add_executable(${program} src/main_${program}.cpp)

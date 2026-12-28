@@ -15,7 +15,7 @@
 #include "engines/conductor.h"
 #include "controls/controlhandler.h"
 #include "engines/csoundengine.h"
-#include "enginefader.h"
+#include "enginemix/enginefader.h"
 #include "engines/engineoptions.h"
 #include "engines/engineset.h"
 #include "loopprofile.h"

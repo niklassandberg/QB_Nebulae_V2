@@ -1,4 +1,4 @@
-#include "jackenginemix.h"
+#include "enginemix/jackenginemix.h"
 
 #include <cstring>
 #include <vector>

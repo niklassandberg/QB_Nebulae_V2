@@ -12,7 +12,7 @@
 #include "engines/computepriority.h"
 #include "engines/csoundlib.h"
 #include "host/fileloader.h"
-#include "jackenginemix.h"
+#include "enginemix/jackenginemix.h"
 #include "util/logger.h"
 #include "nebulae.h"
 #include "util/wavewriter.h"
