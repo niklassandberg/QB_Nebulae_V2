@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "bootinstr.h"
+#include "config/bootinstr.h"
 #include "util/classlogger.h"
 #include "engineoptions.h"
 #include "nebulaehost.h"

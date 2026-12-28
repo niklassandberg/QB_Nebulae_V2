@@ -1,9 +1,9 @@
-#include "livemode.h"
+#include "config/livemode.h"
 
 #include <algorithm>
 
 #include "util/classlogger.h"
-#include "configsettings.h"
+#include "config/configsettings.h"
 #include "util/textnum.h"
 
 namespace neb::live {

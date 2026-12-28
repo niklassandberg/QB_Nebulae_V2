@@ -1,4 +1,4 @@
-#include "nebconfig.h"
+#include "config/nebconfig.h"
 
 #include <algorithm>
 #include <cctype>

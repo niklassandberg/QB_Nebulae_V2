@@ -7,7 +7,7 @@
 #include <mutex>
 #include <vector>
 
-#include "configsettings.h"
+#include "config/configsettings.h"
 
 namespace neb {
 

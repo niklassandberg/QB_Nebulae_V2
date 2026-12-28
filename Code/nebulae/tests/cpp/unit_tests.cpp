@@ -7,10 +7,10 @@
 #include <sstream>
 #include <string>
 
-#include "configsettings.h"
+#include "config/configsettings.h"
 #include "util/fastmath.h"
 #include "gainramp.h"
-#include "livemode.h"
+#include "config/livemode.h"
 #include "ui.h"
 #include "value.h"
 

@@ -8,7 +8,7 @@
 
 #include "util/classlogger.h"
 #include "digitaldata.h"
-#include "nconfig.h"
+#include "config/nconfig.h"
 #include "nebio.h"
 #include "util/textfile.h"
 

@@ -1,4 +1,4 @@
-#include "configsettings.h"
+#include "config/configsettings.h"
 #include "util/nebassert.h"
 
 #include "util/fastmath.h"

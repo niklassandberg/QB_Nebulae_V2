@@ -3,7 +3,7 @@
 
 #include <cmath>
 
-#include "configsettings.h"
+#include "config/configsettings.h"
 #include "digitaldata.h"
 #include "util/fastmath.h"
 #include "nebio.h"

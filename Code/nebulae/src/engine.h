@@ -12,7 +12,7 @@
 #include "util/classlogger.h"
 #include "controlhandlerEncoders.h"
 #include "engineoptions.h"
-#include "nebconfig.h"
+#include "config/nebconfig.h"
 #include "nebulaehost.h"
 
 namespace neb {

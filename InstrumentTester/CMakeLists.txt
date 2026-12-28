@@ -30,17 +30,17 @@ add_library(nebport_sim STATIC
     ${PORT}/util/fatal.cpp
     ${PORT}/util/globals.cpp
     ${PORT}/util/classlogger.cpp
-    ${PORT}/configsettings.cpp
-    ${PORT}/nconfig.cpp
+    ${PORT}/config/configsettings.cpp
+    ${PORT}/config/nconfig.cpp
     ${PORT}/nebio.cpp
     ${PORT}/inputs.cpp
     ${PORT}/control.cpp
     ${PORT}/digitaldata.cpp
     ${PORT}/encoderpages.cpp
-    ${PORT}/settings.cpp
+    ${PORT}/config/settings.cpp
     ${PORT}/util/wavewriter.cpp
     ${PORT}/nebmixer.cpp
-    ${PORT}/nebconfig.cpp
+    ${PORT}/config/nebconfig.cpp
     ${PORT}/buttoncombos.cpp
     ${PORT}/controlhandler.cpp
     ${PORT}/controlhandlerEncoders.cpp
@@ -49,9 +49,9 @@ add_library(nebport_sim STATIC
     ${PORT}/filehandler.cpp
     ${PORT}/scripts.cpp
     ${PORT}/ui.cpp
-    ${PORT}/livemode.cpp
+    ${PORT}/config/livemode.cpp
     ${PORT}/nebulaehost.cpp
-    ${PORT}/bootinstr.cpp
+    ${PORT}/config/bootinstr.cpp
     ${PORT}/engineoptions.cpp
     ${PORT}/engine.cpp
     ${PORT}/scengine.cpp

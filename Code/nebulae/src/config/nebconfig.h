@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-#include "settings.h"
+#include "config/settings.h"
 
 namespace neb {
 

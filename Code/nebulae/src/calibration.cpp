@@ -10,7 +10,7 @@
 #include "controlhandler.h"
 #include "inputs.h"
 #include "nebio.h"
-#include "settings.h"
+#include "config/settings.h"
 #include "util/textfile.h"
 #include "util/textnum.h"
 

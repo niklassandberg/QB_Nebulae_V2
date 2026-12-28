@@ -15,7 +15,7 @@
 
 #include "nebio_api.h"
 #include "util/textnum.h"
-#include "settings.h"
+#include "config/settings.h"
 
 namespace neb {
 namespace fatal {

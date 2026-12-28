@@ -37,7 +37,7 @@
 #include <tuple>
 #include <vector>
 
-#include "livemode.h"
+#include "config/livemode.h"
 #include "util/textnum.h"
 
 namespace neb {

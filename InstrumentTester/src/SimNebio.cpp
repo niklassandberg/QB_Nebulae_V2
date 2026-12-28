@@ -4,7 +4,7 @@
 #include <cmath>
 #include <map>
 
-#include "nebconfig.h"
+#include "config/nebconfig.h"
 #include "../../Code/nebio/include/nebio_bar.h"
 
 namespace sim {

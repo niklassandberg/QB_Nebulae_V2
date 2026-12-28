@@ -21,17 +21,17 @@ add_library(nebport STATIC
     src/util/fatal.cpp
     src/util/globals.cpp
     src/util/classlogger.cpp
-    src/configsettings.cpp
-    src/nconfig.cpp
+    src/config/configsettings.cpp
+    src/config/nconfig.cpp
     src/nebio.cpp
     src/inputs.cpp
     src/control.cpp
     src/digitaldata.cpp
     src/encoderpages.cpp
-    src/settings.cpp
+    src/config/settings.cpp
     src/util/wavewriter.cpp
     src/nebmixer.cpp
-    src/nebconfig.cpp
+    src/config/nebconfig.cpp
     src/buttoncombos.cpp
     src/controlhandler.cpp
     src/controlhandlerEncoders.cpp
@@ -39,9 +39,9 @@ add_library(nebport STATIC
     src/filehandler.cpp
     src/scripts.cpp
     src/ui.cpp
-    src/livemode.cpp
+    src/config/livemode.cpp
     src/nebulaehost.cpp
-    src/bootinstr.cpp
+    src/config/bootinstr.cpp
     src/engineoptions.cpp
     src/engine.cpp
     src/scengine.cpp

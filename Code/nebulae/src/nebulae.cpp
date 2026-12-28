@@ -6,10 +6,10 @@
 #include <fstream>
 #include <sstream>
 
-#include "configsettings.h"
+#include "config/configsettings.h"
 #include "controlhandlerSC.h"
 #include "encoderpages.h"
-#include "livemode.h"
+#include "config/livemode.h"
 #include "nebio.h"
 #include "nebmixer.h"
 #include "util/textfile.h"

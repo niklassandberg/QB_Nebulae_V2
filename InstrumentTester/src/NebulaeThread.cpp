@@ -1,10 +1,10 @@
 #include "NebulaeThread.h"
 
 #include "calibration.h"
-#include "configsettings.h"
+#include "config/configsettings.h"
 #include "control.h"
 #include "controlhandlerEncoders.h"
-#include "nebconfig.h"
+#include "config/nebconfig.h"
 #include "nebmixer.h"
 #include "ui.h"
 

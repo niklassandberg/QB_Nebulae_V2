@@ -2,8 +2,8 @@
 
 #include <algorithm>
 
-#include "configsettings.h"
-#include "livemode.h"
+#include "config/configsettings.h"
+#include "config/livemode.h"
 
 namespace neb {
 

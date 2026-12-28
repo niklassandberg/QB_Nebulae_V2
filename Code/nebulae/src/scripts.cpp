@@ -15,7 +15,7 @@
 #include <sys/wait.h>
 #endif
 
-#include "configsettings.h"
+#include "config/configsettings.h"
 #include "util/textnum.h"
 
 namespace neb::scripts {

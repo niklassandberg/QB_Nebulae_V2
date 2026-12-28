@@ -16,13 +16,13 @@
 #include <filesystem>
 #include <sstream>
 
-#include "configsettings.h"
+#include "config/configsettings.h"
 #include "controlhandlerSC.h"
 #include "fileloader.h"
 #include "kernelswitch.h"
 #include "nebio.h"
 #include "pdconvert.h"
-#include "settings.h"
+#include "config/settings.h"
 #include "util/textfile.h"
 
 extern char **environ;

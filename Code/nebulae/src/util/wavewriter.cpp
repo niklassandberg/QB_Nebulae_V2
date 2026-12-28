@@ -12,7 +12,7 @@
 #include <cstdlib>
 #include <fstream>
 
-#include "settings.h"
+#include "config/settings.h"
 #include "util/textfile.h"
 
 namespace neb {

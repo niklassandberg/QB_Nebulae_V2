@@ -1,4 +1,4 @@
-#include "nconfig.h"
+#include "config/nconfig.h"
 
 #include <cctype>
 #include <sstream>

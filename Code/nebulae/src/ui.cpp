@@ -6,9 +6,9 @@
 #include <cmath>
 #include <cstdlib>
 
-#include "configsettings.h"
+#include "config/configsettings.h"
 #include "controlhandlerEncoders.h"
-#include "nebconfig.h"
+#include "config/nebconfig.h"
 
 namespace neb {
 

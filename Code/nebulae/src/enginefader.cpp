@@ -3,7 +3,7 @@
 #include <chrono>
 #include <thread>
 
-#include "configsettings.h"
+#include "config/configsettings.h"
 
 namespace neb {
 

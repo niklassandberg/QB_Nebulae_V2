@@ -12,7 +12,7 @@
 #include <thread>
 
 #include "util/classlogger.h"
-#include "configsettings.h"
+#include "config/configsettings.h"
 #include "util/fatal.h"
 #include "nebio.h"
 #include "nebulae.h"

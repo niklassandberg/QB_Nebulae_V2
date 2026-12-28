@@ -9,7 +9,7 @@
 #include <string>
 
 #include "util/classlogger.h"
-#include "nebconfig.h"
+#include "config/nebconfig.h"
 
 namespace neb {
 

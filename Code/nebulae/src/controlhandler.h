@@ -16,7 +16,7 @@
 #include "control.h"
 #include "inputs.h"
 #include "nebio_api.h"
-#include "settings.h"
+#include "config/settings.h"
 #include "util/wavewriter.h"
 
 namespace neb {

@@ -10,7 +10,7 @@
 #include <string>
 #include <utility>
 
-#include "bootinstr.h"
+#include "config/bootinstr.h"
 #include "util/classlogger.h"
 #include "conductor.h"
 #include "controlhandler.h"
@@ -19,7 +19,7 @@
 #include "engineoptions.h"
 #include "engineset.h"
 #include "loopprofile.h"
-#include "nebconfig.h"
+#include "config/nebconfig.h"
 #include "nebulaehost.h"
 #include "ui.h"
 

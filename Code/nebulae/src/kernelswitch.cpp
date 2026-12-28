@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "util/textnum.h"
-#include "settings.h"
+#include "config/settings.h"
 #include "util/textfile.h"
 
 namespace neb {
