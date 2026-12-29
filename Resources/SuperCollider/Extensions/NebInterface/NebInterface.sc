@@ -6,6 +6,7 @@ NebInterface {
 	// While startup.scd boots scsynth early, /sclang/loadScFile waits: a patch
 	// loaded before the first status reply rebooted the server.
 	classvar <>earlyBoot = false;
+	classvar alivePeriod;  // SC's own status poll period, while a boot polls faster
 
     classvar initialized = false;
 	
@@ -128,10 +129,12 @@ NebInterface {
 		};
 		var parts, buffer;
 		// sclang notices a booted server at its next status poll: every
-		// 50 ms during the boot instead of SC's 0.7 s (a switch ~0.9 s sooner),
-		// then back to 0.7 s.
+		// 50 ms during the boot instead of SC's own period (0.7 s: a switch
+		// ~0.9 s sooner), then SC's again. Kept once: a second call during the
+		// same boot would keep the 50 ms.
+		alivePeriod = alivePeriod ? server.statusWatcher.aliveThreadPeriod;
 		server.statusWatcher.aliveThreadPeriod = 0.05;
-		server.doWhenBooted({ server.statusWatcher.aliveThreadPeriod = 0.7 });
+		server.doWhenBooted({ server.statusWatcher.aliveThreadPeriod = alivePeriod });
 		if(line.isNil) { ^this };
 		parts = line.drop(3).split($-);
 		buffer = (parts[1] ? "0").asInteger;
