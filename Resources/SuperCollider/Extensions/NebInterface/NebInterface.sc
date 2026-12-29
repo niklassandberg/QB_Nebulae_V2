@@ -127,6 +127,11 @@ NebInterface {
 			File.readAllString(path).split($\n).detect { |l| l.beginsWith("sc,") }
 		};
 		var parts, buffer;
+		// sclang notices a booted server at its next status poll: every
+		// 50 ms during the boot instead of SC's 0.7 s (a switch ~0.9 s sooner),
+		// then back to 0.7 s.
+		server.statusWatcher.aliveThreadPeriod = 0.05;
+		server.doWhenBooted({ server.statusWatcher.aliveThreadPeriod = 0.7 });
 		if(line.isNil) { ^this };
 		parts = line.drop(3).split($-);
 		buffer = (parts[1] ? "0").asInteger;
