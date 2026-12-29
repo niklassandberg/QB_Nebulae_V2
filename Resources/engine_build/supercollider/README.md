@@ -15,8 +15,10 @@ The patch gives scsynth a buffer of its own, as Pd's "delay" and Csound's
 JACK driver ignored before.
 
 - `-Z` larger than JACK's period: JACK's callback only copies samples into and
-  out of rings. Every `-Z` frames a thread of scsynth's own (real-time, one
-  priority below JACK's) computes all `-Z` frames at once, in blocks of `-z`,
+  out of rings. Every `-Z` frames a thread of scsynth's own (real-time, at
+  most 49: below JACK's clients and below a real-time kernel's interrupt
+  threads at 50, which a heavy chunk above them would hold up) computes all
+  `-Z` frames at once, in blocks of `-z`,
   which may now be larger than JACK's period.
 - The thread has `-Z` frames of time per chunk, so a spike (all FFTs in one
   block) is absorbed as long as the average fits.
@@ -104,7 +106,7 @@ JACKD_OPTS="-R -P 70" SPIKE_SYNTHS="10 25" SPIKE_Z="2048 8192" bash test/run.sh`
 (the synth defs from `defs.scd` in `/tmp/scb/defs`, or sclang in `SC_INST`).
 
 Without real-time scheduling (WSL) the own thread is sometimes delayed by the
-system (a few late periods at `-Z 2048`); on the Nebulae it runs one priority
-below JACK. scsynth's real-time memory (`-m`) must hold every `LocalBuf`:
+system (a few late periods at `-Z 2048`); on the Nebulae it runs real time at
+49. scsynth's real-time memory (`-m`) must hold every `LocalBuf`:
 stock scsynth crashes in `FFT_Ctor` when it runs out (the tests use `-m
 524288`).

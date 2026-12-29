@@ -272,7 +272,7 @@ index 0000000..23aa678
 +    bool mStarted = false, mRealTime = false;
 +};
 diff --git a/server/scsynth/SC_Jack.cpp b/server/scsynth/SC_Jack.cpp
-index 02db8d8..133ffb6 100644
+index 02db8d8..2a4dd2c 100644
 --- a/server/scsynth/SC_Jack.cpp
 +++ b/server/scsynth/SC_Jack.cpp
 @@ -30,8 +30,12 @@
@@ -405,7 +405,7 @@ index 02db8d8..133ffb6 100644
  
      mDLL.Update(jackOscTimeSeconds());
  #if SC_JACK_DEBUG_DLL
-@@ -385,117 +432,211 @@ void SC_JackDriver::Run() {
+@@ -385,117 +432,213 @@ void SC_JackDriver::Run() {
      }
  #endif
  
@@ -664,7 +664,9 @@ index 02db8d8..133ffb6 100644
 +                 kJackDriverIdent, chunk, period, mWorld->mBufLength);
 +        return;
 +    }
-+    int priority = jack_is_realtime(mClient) ? jack_client_real_time_priority(mClient) - 1 : 0;
++    // Below JACK's clients and below a real-time kernel's interrupt threads
++    // (50: the card's DMA, SPI, I2C): a heavy chunk above them holds the card up.
++    int priority = jack_is_realtime(mClient) ? sc_min(jack_client_real_time_priority(mClient) - 1, 49) : 0;
 +    bool ok = mBuffer.Start(mInputList->mSize, mOutputList->mSize, period, chunk, sc_max(chunk, kMaxOwnBuffer), priority,
 +                            [this](float** in, float** out, int frames, const SC_AudioBuffer::ChunkTime& time) {
 +                                ComputeChunk(in, out, frames, time);
@@ -705,7 +707,7 @@ index 02db8d8..133ffb6 100644
  }
  
  void SC_JackDriver::Reset(double sampleRate, int bufferSize) {
-@@ -512,6 +653,8 @@ void SC_JackDriver::Reset(double sampleRate, int bufferSize) {
+@@ -512,6 +655,8 @@ void SC_JackDriver::Reset(double sampleRate, int bufferSize) {
  
  bool SC_JackDriver::BufferSizeChanged(int numSamples) {
      Reset(jack_get_sample_rate(mClient), numSamples);
@@ -714,7 +716,7 @@ index 02db8d8..133ffb6 100644
      return true;
  }
  
-@@ -542,6 +685,27 @@ bool SC_JackDriver::GraphOrderChanged() {
+@@ -542,6 +687,27 @@ bool SC_JackDriver::GraphOrderChanged() {
      return true;
  }
  
