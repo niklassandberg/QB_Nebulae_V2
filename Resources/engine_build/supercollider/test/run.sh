@@ -75,6 +75,25 @@ run "-Z 100 (not a multiple of 64): no /done expected" ownbuffer "$defs" 100
 run "-Z 64 (= JACK's period, needs a restart): no /done expected" ownbuffer "$defs" 64
 grep -E "needs a restart" /tmp/scb/scsynth.log | sed 's/^/    scsynth: /'
 run "after the refused ones: still 1024 expected" latency "$defs"
+
+echo "== -Z while running with a block larger than JACK's period (-z 256, JACK 64)"
+start 64 -z 256 -Z 1024
+run "-Z 512 while running" ownbuffer "$defs" 512
+run "-Z 512, -z 256: latency 1024 expected" latency "$defs"
+run "-Z 2048 while running" ownbuffer "$defs" 2048
+run "-Z 2048, -z 256: latency 4096 expected" latency "$defs"
+
+echo "== timed bundles after -Z changed while running (512 -> 256)"
+start 64 -z 64 -Z 512
+run "-Z 256 while running" ownbuffer "$defs" 256
+run "-Z 256 (changed): still on time" timing "$defs"
+
+echo "== JACK's period changed to 128 after -Z changed while running (512 -> 1024): latency 2048 expected"
+start 64 -z 64 -Z 512
+run "-Z 1024 while running" ownbuffer "$defs" 1024
+jack_bufsize 128 > /dev/null 2>&1; sleep 1
+grep -E "own buffer of" /tmp/scb/scsynth.log | tail -1 | sed 's/^/    scsynth: /'
+run "after the period change: latency 2048 expected" latency "$defs"
 fi
 
 for n in ${SPIKE_SYNTHS:-50 150 400}; do

@@ -80,6 +80,10 @@ Results in WSL (Arch, x86, no real-time scheduling), 2026-12-26:
 |---|---|---|
 | → 256, → 1024, → 512 while running | `/done`; 512, 2048, 1024 frames | `/done`; 512, 2048, 1024 |
 | → 100 (not a multiple), → 64 (= JACK's period) | no `/done`, "needs a restart", the -Z stays | so; still 1024 |
+| `-z 256 -Z 1024`, → 512, → 2048 | 1024, 4096 frames | 1024, 4096 |
+| timed bundles after → 256 | on time | −57..−70 frames (the test's clock offset, as without) |
+| → 1024, then JACK's period 64 → 128 | the buffer restarts with the new -Z: 2048 | 2048 |
+| on the Pi 4 (JACK 32, `jack_iodelay` through a test scsynth): start 128, → 64, → 256, → 128 | 288, 160, 544, 288 frames round trip (as after restarts) | 288, 160, 544, 288 |
 | all the cases above | unchanged | unchanged |
 
 On the Pi 4 (scsynth built from the patch, run as root beside Nebulae on its
