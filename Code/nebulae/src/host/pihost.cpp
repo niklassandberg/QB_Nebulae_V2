@@ -237,6 +237,11 @@ void PiHost::QuitScsynth() {
 }
 
 bool PiHost::SetScsynthBuffer(int aFrames) {
+    // The old patch goes first: a heavy one still running with a smaller -Z
+    // falls behind (late periods) until sclang's soft reset frees it.
+    nebio::ScSetSynthDown();
+    nebio::ScSend("free");
+    for (int i = 0; i < 100 && !nebio::ScIdle(); ++i) usleep(10000);
     // "/cmd" ",si" "nebOwnBuffer" <frames>, padded to 4 bytes each.
     auto pad = [](std::string aS) {
         aS.push_back('\0');
