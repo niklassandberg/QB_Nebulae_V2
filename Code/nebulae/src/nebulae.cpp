@@ -27,6 +27,16 @@ bool EndsWith(const std::string &aS, const std::string &aEnd) {
 // In the firmware: started when an instrument's Csound does not start.
 const char *const kFactoryInstr = "Code/instr/a_granularlooper.instr";
 
+// Only -Z changes, between two own buffers scsynth can switch while running:
+// the same -z, both above JACK's period aPeriod, multiples of it and of -z.
+bool OwnBufferOnly(const EngineBuffer &aOld, const EngineBuffer &aNew, int aPeriod) {
+    auto own = [aPeriod](const EngineBuffer &aB) {
+        return aPeriod > 0 && aB.buffer > aPeriod && aB.buffer % aPeriod == 0 && aB.blockSize > 0 &&
+               aB.buffer % aB.blockSize == 0 && aB.buffer <= kScsynthMaxOwnBuffer;
+    };
+    return aOld.blockSize == aNew.blockSize && own(aOld) && own(aNew);
+}
+
 }  // namespace
 
 Nebulae::Nebulae(NebulaeHost &aHost)
@@ -315,10 +325,17 @@ void Nebulae::StartEngine(const std::string &aBank, const std::string &aName) {
         CloseEngine();
         reuse = false;
     } else if (reuse && static_cast<SCControlHandler &>(*mCHandle).mServerOptions != *sc) {
-        NLOG(mLog, INFO, "%s wants -z %d -Z %d: restarting scsynth", aName.c_str(), sc->blockSize, sc->buffer);
-        CloseEngine();
-        mHost.QuitScsynth();
-        reuse = false;
+        const EngineBuffer &old = static_cast<SCControlHandler &>(*mCHandle).mServerOptions;
+        if (OwnBufferOnly(old, *sc, std::get<0>(jack)) && mHost.SetScsynthBuffer(sc->buffer)) {
+            NLOG(mLog, INFO, "%s wants -Z %d: scsynth's own buffer changed, no restart", aName.c_str(),
+                 sc->buffer);
+        } else {
+            NLOG(mLog, INFO, "%s wants -z %d -Z %d: restarting scsynth", aName.c_str(), sc->blockSize,
+                 sc->buffer);
+            CloseEngine();
+            mHost.QuitScsynth();
+            reuse = false;
+        }
     }
     // After close_engine(), which logs the instrument it stops.
     mCurrentInstr = aName;

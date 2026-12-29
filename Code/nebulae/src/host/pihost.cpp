@@ -245,6 +245,43 @@ void PiHost::QuitScsynth() {
     NLOG(mLog, WARNING, "scsynth did not quit within 5 s");
 }
 
+bool PiHost::SetScsynthBuffer(int aFrames) {
+    // "/cmd" ",si" "nebOwnBuffer" <frames>, padded to 4 bytes each.
+    auto pad = [](std::string aS) {
+        aS.push_back('\0');
+        aS.append((4 - aS.size() % 4) % 4, '\0');
+        return aS;
+    };
+    std::string msg = pad("/cmd") + pad(",si") + pad("nebOwnBuffer");
+    uint32_t be = htonl(static_cast<uint32_t>(aFrames));
+    msg.append(reinterpret_cast<const char *>(&be), 4);
+    int sock = ::socket(AF_INET, SOCK_DGRAM, 0);
+    if (sock < 0) return false;
+    sockaddr_in to{};
+    to.sin_family = AF_INET;
+    to.sin_port = htons(static_cast<uint16_t>(kScsynthPort));
+    to.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    bool done = false;
+    if (::sendto(sock, msg.data(), msg.size(), 0, reinterpret_cast<sockaddr *>(&to), sizeof to) > 0) {
+        // scsynth answers the sender: /done nebOwnBuffer once the new -Z is in
+        // use (at most ~2 s), /fail from an scsynth without the command.
+        timeval tv{0, 100000};
+        setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+        char buf[512];
+        for (int i = 0; i < 25 && !done; ++i) {
+            ssize_t n = ::recv(sock, buf, sizeof buf, 0);
+            if (n <= 0) continue;
+            std::string reply(buf, static_cast<size_t>(n));
+            if (reply.compare(0, 5, "/fail") == 0) break;
+            done = reply.compare(0, 5, "/done") == 0 && reply.find("nebOwnBuffer") != std::string::npos;
+        }
+    }
+    ::close(sock);
+    NLOG(mLog, done ? INFO : WARNING, "scsynth's own buffer -Z %d while running: %s", aFrames,
+         done ? "done" : "not done, restarting it");
+    return done;
+}
+
 std::vector<int> PiHost::CardRates() {
     if (Strip(textfile::Read(gProtoVersionFile).value_or("")) == "nebulae-rates-1") return kProtoRates;
     return {kDefaultSampleRate};

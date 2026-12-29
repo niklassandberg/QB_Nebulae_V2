@@ -50,6 +50,7 @@ public:
     bool UdpPortBusy(int aPort) override;
 
     void QuitScsynth() override;
+    bool SetScsynthBuffer(int aFrames) override;
 
     std::vector<int> CardRates() override;
     std::optional<JackSettings> RunningJack() override;

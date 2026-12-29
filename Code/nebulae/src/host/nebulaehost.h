@@ -52,6 +52,9 @@ public:
     virtual void StartSclang() {}
     // A scsynth on a jackd that goes would never come back.
     virtual void QuitScsynth() {}
+    // scsynth's own buffer (-Z) without a restart (/cmd nebOwnBuffer); false:
+    // not done (an scsynth without it, or it refused): restart it instead.
+    virtual bool SetScsynthBuffer(int) { return false; }
     // The new handler, before it starts its engine.
     virtual void HandlerCreated(ControlHandler &) {}
 

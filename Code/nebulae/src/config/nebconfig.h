@@ -53,6 +53,11 @@ constexpr int kProgPort = 3020;
 constexpr int kListenPort = 3011;
 // Pd's control patch beside the instrument (pihost.cpp): "exit;" ends Pd.
 constexpr int kPdControlPort = 3012;
+// scsynth itself (sclang's server).
+constexpr int kScsynthPort = 57110;
+// The largest own buffer (-Z) scsynth can switch to while running
+// (jack-own-buffer.patch, /cmd nebOwnBuffer).
+constexpr int kScsynthMaxOwnBuffer = 8192;
 
 extern const std::string kScsynthPrefix;  // "/scsynth/"
 extern const std::string kSclangPrefix;   // "/sclang/"
