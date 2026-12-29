@@ -7,7 +7,6 @@ NebInterface {
 	// loaded before the first status reply rebooted the server.
 	classvar <>earlyBoot = false;
 	classvar alivePeriod;  // SC's own status poll period, while a boot polls faster
-
     classvar initialized = false;
 	
 	classvar <>audioPath = nil;
@@ -445,6 +444,17 @@ NebInterface {
 		
 		synthDefs.do { |name|
 			s.sendMsg("/d_free", name);
+		};
+		// Every SynthDef a patch left in sclang's library (also { }.play's
+		// temp__N, a new one at every load): SC resends the library to every
+		// new scsynth, so it grew with each load and every boot got slower.
+		// A patch adds its own again when it loads.
+		// SC's own (\default and the system_* ones) stay.
+		SynthDescLib.global.synthDescs.keys.copy.do { |name|
+			if(name != \default and: { name.asString.beginsWith("system_").not }) {
+				SynthDescLib.global.removeAt(name);
+				s.sendMsg("/d_free", name);
+			}
 		};
 		
 		// Clocks
