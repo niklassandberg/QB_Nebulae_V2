@@ -167,6 +167,27 @@ void JackEngineMix::Gather() {
             NLOG(mLog, DEBUG, "%s -> %s", port.c_str(), kSlotNames[static_cast<int>(slot)]);
         }
     }
+    // A known engine whose outputs lead nowhere: the mix it played into went
+    // without closing (Nebulae killed or restarted while sclang kept scsynth).
+    static const struct {
+        const char *pattern;
+        MixSlot slot;
+    } kEngines[] = {{"^SuperCollider:", MixSlot::kSc},
+                    {"^csound:", MixSlot::kCsound},
+                    {"^(pure_data|Pure Data)[^:]*:", MixSlot::kPd}};
+    for (auto &engine : kEngines) {
+        const char **ports =
+            jack_get_ports(mClient, engine.pattern, JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput);
+        if (!ports) continue;
+        for (int ch = 0; ch < 2 && ports[ch]; ++ch) {
+            jack_port_t *port = jack_port_by_name(mClient, ports[ch]);
+            if (!port || jack_port_connected(port) > 0) continue;
+            int slot = static_cast<int>(engine.slot);
+            jack_connect(mClient, ports[ch], jack_port_name(mIn[slot][ch]));
+            NLOG(mLog, INFO, "%s had no connection -> %s", ports[ch], kSlotNames[slot]);
+        }
+        jack_free(ports);
+    }
 }
 
 }  // namespace neb
