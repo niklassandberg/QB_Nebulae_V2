@@ -17,7 +17,7 @@
 
 pkgname=supercollider-headless
 pkgver=3.14.1
-pkgrel=2
+pkgrel=3
 pkgdesc="SuperCollider audio synthesis server and language (headless, no IDE, RPi4)"
 arch=('aarch64' 'armv7h')
 url="https://supercollider.github.io"
@@ -50,7 +50,7 @@ source=(
 )
 # git source: integrity guaranteed by tag
 sha256sums=('SKIP'
-            '797409723f923e80f86bfbb0509311c5fafe9f0d177a3280ff1f210a29d3e674')
+            '897e990aa43f1511ae6a4ad782269d71ae682148cc1e7086b159cc5fc58b17d4')
 
 # ── Build options ─────────────────────────────────────────────────────────────
 # !strip  → keep debug symbols (helpful when building/debugging UGens)

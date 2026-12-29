@@ -31,6 +31,20 @@ JACK driver ignored before.
   `own buffer too small` (at most once a second). JACK's period may change
   while scsynth runs: the buffer starts again with the new period.
 
+### `-Z` while running: `/cmd nebOwnBuffer <frames>`
+
+A new `-Z` without restarting scsynth (Nebulae: an instrument that only
+wants another `-Z`). The rings are allocated for `-Z` 8192 (or the start's
+`-Z`, if larger), so nothing is allocated while running. At the next chunk
+boundary JACK's callback plays silence until the thread has computed all it
+was given, then starts again with the new `-Z`: the latency is then `2 × -Z`,
+exactly as after a start with it (measured, `test/run.sh`). JACK is told the
+new port latency. scsynth answers `/done nebOwnBuffer` when the new `-Z` is in
+use; nothing, and `-Z <n> needs a restart` in its log, when it cannot be done
+this way: no own buffer running, `-Z` at most JACK's period, not a multiple of
+JACK's period and the block size, or above the maximum. `-z` cannot change
+while running.
+
 Code: `server/scsynth/SC_AudioBuffer.h` (the buffer, no JACK in it: other
 drivers can use it later) and `server/scsynth/SC_Jack.cpp` (the JACK driver's
 block loop moved into `RunBlocks`, which both ways use).
@@ -59,6 +73,14 @@ Results in WSL (Arch, x86, no real-time scheduling), 2026-12-26:
 | 50 synchronized 16384-point FFTs, 6 s | no `-Z`: xruns | 66 xruns; `-Z 2048`: 0 xruns |
 | 150 of them | larger `-Z` needed | `-Z 2048`: 340 late periods; `-Z 8192`: clean |
 | `/quit` with and without `-Z` | clean exit | exit code 0 |
+
+`/cmd nebOwnBuffer` (WSL, 2026-12-29), started with `-Z 512`, JACK period 64:
+
+| Case | Expected | Result |
+|---|---|---|
+| → 256, → 1024, → 512 while running | `/done`; 512, 2048, 1024 frames | `/done`; 512, 2048, 1024 |
+| → 100 (not a multiple), → 64 (= JACK's period) | no `/done`, "needs a restart", the -Z stays | so; still 1024 |
+| all the cases above | unchanged | unchanged |
 
 On the Pi 4 (scsynth built from the patch, run as root beside Nebulae on its
 own JACK server, `JACKD_OPTS="-R -P 70"`: the own thread runs real time),

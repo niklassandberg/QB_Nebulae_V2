@@ -63,6 +63,18 @@ start 64 -z 64 -Z 512
 jack_bufsize 128 > /dev/null 2>&1; sleep 1
 grep -E "own buffer" /tmp/scb/scsynth.log | tail -1 | sed 's/^/    scsynth: /'
 "$test" latency "$defs" | sed 's/^/    /'
+
+echo "== -Z while running (/cmd nebOwnBuffer), JACK 64, block 64: latency 2 * -Z expected"
+start 64 -z 64 -Z 512
+for z in 256 1024 512; do
+    run "-Z $z while running" ownbuffer "$defs" "$z"
+    grep -E "own buffer now" /tmp/scb/scsynth.log | tail -1 | sed 's/^/    scsynth: /'
+    run "-Z $z: latency $((2 * z)) expected" latency "$defs"
+done
+run "-Z 100 (not a multiple of 64): no /done expected" ownbuffer "$defs" 100
+run "-Z 64 (= JACK's period, needs a restart): no /done expected" ownbuffer "$defs" 64
+grep -E "needs a restart" /tmp/scb/scsynth.log | sed 's/^/    scsynth: /'
+run "after the refused ones: still 1024 expected" latency "$defs"
 fi
 
 for n in ${SPIKE_SYNTHS:-50 150 400}; do

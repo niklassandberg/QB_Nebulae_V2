@@ -1,9 +1,9 @@
 diff --git a/server/scsynth/SC_AudioBuffer.h b/server/scsynth/SC_AudioBuffer.h
 new file mode 100644
-index 0000000..225a6c0
+index 0000000..23aa678
 --- /dev/null
 +++ b/server/scsynth/SC_AudioBuffer.h
-@@ -0,0 +1,207 @@
+@@ -0,0 +1,267 @@
 +/*
 +    SuperCollider real time audio synthesis system
 +    Copyright (c) 2002 James McCartney. All rights reserved.
@@ -33,6 +33,11 @@ index 0000000..225a6c0
 +// output is played from frame (n+2)*chunk on. So the thread has one chunk of
 +// time to compute, and the buffer adds 2*chunk frames from input to output.
 +// A chunk that is not ready in time plays as silence (Late()).
++//
++// The chunk can change while running (SetChunk), up to the maxChunk the rings
++// were allocated for: at the next chunk boundary the callback plays silence
++// until the thread has computed everything it was given, then starts again
++// with the new chunk. The latency is then 2 * the new chunk, as at a start.
 +
 +#pragma once
 +
@@ -61,29 +66,32 @@ index 0000000..225a6c0
 +
 +    ~SC_AudioBuffer() { Stop(); }
 +
-+    // chunk must be a multiple of period. priority: SCHED_FIFO priority of the
++    // chunk must be a multiple of period; maxChunk (at least chunk) is the
++    // largest SetChunk may ask for. priority: SCHED_FIFO priority of the
 +    // thread, or < 1 for a normal thread. Not real-time safe.
-+    bool Start(int numIn, int numOut, int period, int chunk, int priority, Compute compute) {
++    bool Start(int numIn, int numOut, int period, int chunk, int maxChunk, int priority, Compute compute) {
 +        Stop();
 +        if (period <= 0 || chunk <= period || chunk % period)
 +            return false;
++        if (maxChunk < chunk)
++            maxChunk = chunk;
 +        mNumIn = numIn;
 +        mNumOut = numOut;
 +        mPeriod = period;
-+        mChunk = chunk;
-+        mRing = kSlots * chunk;
++        mMaxChunk = maxChunk;
++        mCapacity = (size_t)kSlots * maxChunk;
 +        mCompute = std::move(compute);
-+        mIn.assign((size_t)numIn * mRing, 0.f);
-+        mOut.assign((size_t)numOut * mRing, 0.f);
++        mIn.assign((size_t)numIn * mCapacity, 0.f);
++        mOut.assign((size_t)numOut * mCapacity, 0.f);
 +        mInPtr.resize(numIn);
 +        mOutPtr.resize(numOut);
-+        for (auto& c : mOutChunk)
-+            c.store(-1);
-+        mFrames = 0;
-+        mPosted.store(0);
-+        mNext = 0;
++        Reset(chunk);
 +        mLate.store(0);
 +        mSkipped.store(0);
++        mRequested.store(0);
++        mSwitches.store(0);
++        mSwitching = false;
++        mBusy.store(false);
 +        mRun.store(true);
 +        sem_init(&mWake, 0, 0);
 +
@@ -123,18 +131,44 @@ index 0000000..225a6c0
 +        mStarted = false;
 +    }
 +
++    // A new chunk while running, from any thread (real-time safe: it only
++    // asks). False: not running, or chunk not a multiple of the period above
++    // it, or larger than maxChunk. Switches() counts the changes made.
++    bool SetChunk(int chunk) {
++        if (!mStarted || chunk <= mPeriod || chunk % mPeriod || chunk > mMaxChunk)
++            return false;
++        mRequested.store(chunk, std::memory_order_release);
++        return true;
++    }
++
 +    // In the audio callback, once per period: in[ch]/out[ch] hold Period()
 +    // samples. Real-time safe: copies and one sem_post per chunk.
 +    void Callback(const float* const* in, float* const* out, const ChunkTime& time) {
++        int chunkSize = mChunk.load(std::memory_order_relaxed);
++        if (!mSwitching && mFrames % chunkSize == 0 && mRequested.load(std::memory_order_acquire) > 0)
++            mSwitching = true;
++        if (mSwitching) {
++            // Nothing new for the thread; silence until it has done all it got.
++            for (int ch = 0; ch < mNumOut; ++ch)
++                memset(out[ch], 0, mPeriod * sizeof(float));
++            if (mBusy.load(std::memory_order_acquire)
++                || mDone.load(std::memory_order_acquire) != mPosted.load(std::memory_order_relaxed))
++                return;
++            Reset(mRequested.exchange(0, std::memory_order_acq_rel));
++            mSwitching = false;
++            mSwitches.fetch_add(1, std::memory_order_release);
++            return;
++        }
++
 +        size_t slot = mFrames % mRing;
 +        for (int ch = 0; ch < mNumIn; ++ch)
-+            memcpy(&mIn[(size_t)ch * mRing + slot], in[ch], mPeriod * sizeof(float));
++            memcpy(&mIn[(size_t)ch * mCapacity + slot], in[ch], mPeriod * sizeof(float));
 +
-+        int64_t chunk = (int64_t)(mFrames / mChunk) - 2;
++        int64_t chunk = (int64_t)(mFrames / chunkSize) - 2;
 +        bool ready = chunk >= 0 && mOutChunk[(chunk + 2) % kSlots].load(std::memory_order_acquire) == chunk;
 +        for (int ch = 0; ch < mNumOut; ++ch) {
 +            if (ready)
-+                memcpy(out[ch], &mOut[(size_t)ch * mRing + slot], mPeriod * sizeof(float));
++                memcpy(out[ch], &mOut[(size_t)ch * mCapacity + slot], mPeriod * sizeof(float));
 +            else
 +                memset(out[ch], 0, mPeriod * sizeof(float));
 +        }
@@ -142,8 +176,8 @@ index 0000000..225a6c0
 +            mLate.fetch_add(1, std::memory_order_relaxed);
 +
 +        mFrames += mPeriod;
-+        if (mFrames % mChunk == 0) {
-+            int64_t done = (int64_t)(mFrames / mChunk) - 1;
++        if (mFrames % chunkSize == 0) {
++            int64_t done = (int64_t)(mFrames / chunkSize) - 1;
 +            mTimes[done % kSlots] = time;
 +            mPosted.store(done + 1, std::memory_order_release);
 +            sem_post(&mWake);
@@ -151,10 +185,12 @@ index 0000000..225a6c0
 +    }
 +
 +    int Period() const { return mPeriod; }
-+    int Chunk() const { return mChunk; }
-+    int Latency() const { return 2 * mChunk; } // frames, input to output
++    int Chunk() const { return mChunk.load(std::memory_order_relaxed); }
++    int MaxChunk() const { return mMaxChunk; }
++    int Latency() const { return 2 * Chunk(); } // frames, input to output
 +    bool RealTime() const { return mRealTime; }
 +    bool Running() const { return mStarted; }
++    int64_t Switches() const { return mSwitches.load(std::memory_order_acquire); }
 +    // Periods played as silence because their chunk was not ready.
 +    int64_t Late() const { return mLate.load(std::memory_order_relaxed); }
 +    // Chunks not computed at all: the thread was more than a chunk behind.
@@ -168,12 +204,28 @@ index 0000000..225a6c0
 +        return nullptr;
 +    }
 +
++    // Counting from frame 0 with a new chunk. At a start, or in the callback
++    // while the thread waits with nothing posted (its next wake comes after a
++    // sem_post, which publishes this).
++    void Reset(int chunk) {
++        mChunk.store(chunk, std::memory_order_relaxed);
++        mRing = (size_t)kSlots * chunk;
++        for (auto& c : mOutChunk)
++            c.store(-1);
++        mFrames = 0;
++        mPosted.store(0);
++        mDone.store(0);
++        mNext = 0;
++    }
++
 +    void Loop() {
 +        while (true) {
 +            sem_wait(&mWake);
++            mBusy.store(true, std::memory_order_release);
 +            if (!mRun.load())
 +                return;
 +            int64_t posted = mPosted.load(std::memory_order_acquire);
++            int chunkSize = mChunk.load(std::memory_order_relaxed);
 +            // More than a chunk behind: the older ones could not be played in
 +            // time anyway, and their ring slots are being refilled.
 +            if (posted - mNext > 2) {
@@ -182,29 +234,37 @@ index 0000000..225a6c0
 +            }
 +            while (mNext < posted) {
 +                int64_t n = mNext++;
-+                size_t inPos = (size_t)(n % kSlots) * mChunk;
-+                size_t outPos = (size_t)((n + 2) % kSlots) * mChunk;
++                size_t inPos = (size_t)(n % kSlots) * chunkSize;
++                size_t outPos = (size_t)((n + 2) % kSlots) * chunkSize;
 +                for (int ch = 0; ch < mNumIn; ++ch)
-+                    mInPtr[ch] = &mIn[(size_t)ch * mRing + inPos];
++                    mInPtr[ch] = &mIn[(size_t)ch * mCapacity + inPos];
 +                for (int ch = 0; ch < mNumOut; ++ch)
-+                    mOutPtr[ch] = &mOut[(size_t)ch * mRing + outPos];
-+                mCompute(mInPtr.data(), mOutPtr.data(), mChunk, mTimes[n % kSlots]);
++                    mOutPtr[ch] = &mOut[(size_t)ch * mCapacity + outPos];
++                mCompute(mInPtr.data(), mOutPtr.data(), chunkSize, mTimes[n % kSlots]);
 +                mOutChunk[(n + 2) % kSlots].store(n, std::memory_order_release);
 +            }
++            mDone.store(mNext, std::memory_order_release);
++            mBusy.store(false, std::memory_order_release);
 +        }
 +    }
 +
-+    int mNumIn = 0, mNumOut = 0, mPeriod = 0, mChunk = 0;
-+    size_t mRing = 0;
-+    std::vector<float> mIn, mOut; // planar: channel ch at ch * mRing
++    int mNumIn = 0, mNumOut = 0, mPeriod = 0, mMaxChunk = 0;
++    std::atomic<int> mChunk { 0 };
++    size_t mRing = 0; // kSlots * chunk: the part of the rings in use
++    size_t mCapacity = 0; // kSlots * maxChunk: each channel's ring
++    std::vector<float> mIn, mOut; // planar: channel ch at ch * mCapacity
 +    std::vector<float*> mInPtr, mOutPtr;
 +    // The chunk whose output each slot holds: slot (n + 2) % kSlots holds chunk n.
 +    std::atomic<int64_t> mOutChunk[kSlots];
 +    ChunkTime mTimes[kSlots];
 +    uint64_t mFrames = 0; // callback thread only
 +    std::atomic<int64_t> mPosted { 0 }; // chunks whose input is complete
-+    int64_t mNext = 0; // compute thread only
-+    std::atomic<int64_t> mLate { 0 }, mSkipped { 0 };
++    std::atomic<int64_t> mDone { 0 }; // chunks the thread has computed
++    int64_t mNext = 0; // compute thread only, except in Reset
++    std::atomic<int64_t> mLate { 0 }, mSkipped { 0 }, mSwitches { 0 };
++    std::atomic<int> mRequested { 0 };
++    std::atomic<bool> mBusy { false };
++    bool mSwitching = false; // callback thread only
 +    std::atomic<bool> mRun { false };
 +    Compute mCompute;
 +    sem_t mWake;
@@ -212,21 +272,31 @@ index 0000000..225a6c0
 +    bool mStarted = false, mRealTime = false;
 +};
 diff --git a/server/scsynth/SC_Jack.cpp b/server/scsynth/SC_Jack.cpp
-index 02db8d8..3316421 100644
+index 02db8d8..133ffb6 100644
 --- a/server/scsynth/SC_Jack.cpp
 +++ b/server/scsynth/SC_Jack.cpp
-@@ -30,8 +30,10 @@
+@@ -30,8 +30,12 @@
  #include "SC_WorldOptions.h"
  #include "SC_TimeDLL.hpp"
  #include "SC_Time.hpp"
 +#include "SC_AudioBuffer.h"
++#include "SC_UnitDef.h"
++#include "sc_msg_iter.h"
  
  #include <jack/jack.h>
 +#include <jack/thread.h>
  #ifdef SC_JACK_USE_METADATA_API
  #    include <jack/metadata.h>
  #    include <jack/uuid.h>
-@@ -66,6 +68,7 @@ static int sc_jack_bufsize_cb(jack_nframes_t numSamples, void* arg);
+@@ -41,6 +45,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <sys/time.h>
++#include <unistd.h>
+ #include <sys/types.h>
+ #include <unistd.h>
+ 
+@@ -66,6 +71,7 @@ static int sc_jack_bufsize_cb(jack_nframes_t numSamples, void* arg);
  static int sc_jack_srate_cb(jack_nframes_t sampleRate, void* arg);
  static int sc_jack_graph_order_cb(void* arg);
  static void sc_jack_shutdown_cb(void* arg);
@@ -234,7 +304,7 @@ index 02db8d8..3316421 100644
  
  typedef jack_default_audio_sample_t sc_jack_sample_t;
  
-@@ -84,6 +87,11 @@ class SC_JackDriver : public SC_AudioDriver {
+@@ -84,6 +90,13 @@ class SC_JackDriver : public SC_AudioDriver {
      SC_JackPortList* mOutputList;
      double mMaxOutputLatency;
      SC_TimeDLL mDLL;
@@ -243,10 +313,12 @@ index 02db8d8..3316421 100644
 +    SC_AudioBuffer mBuffer;
 +    int64 mReportedLate = 0, mReportedSkipped = 0;
 +    int mReportCountdown = 0;
++    // /cmd nebOwnBuffer's frames, from the engine to its non real time stage.
++    std::atomic<int> mOwnBufferRequest { 0 };
  
  protected:
      // driver interface methods
-@@ -97,6 +105,11 @@ public:
+@@ -97,6 +110,14 @@ public:
  
      // process loop
      void Run();
@@ -255,10 +327,13 @@ index 02db8d8..3316421 100644
 +    void ComputeChunk(float** in, float** out, int frames, const SC_AudioBuffer::ChunkTime& time);
 +    void UpdateCPU(double cpuUsage);
 +    void ConfigureBuffer(int period);
++    // /cmd nebOwnBuffer: a new -Z while running. Non real time.
++    bool ChangeOwnBuffer();
++    void RequestOwnBuffer(int frames) { mOwnBufferRequest.store(frames); }
  
      // reset state
      void Reset(double sampleRate, int bufferSize);
-@@ -106,6 +119,7 @@ public:
+@@ -106,6 +127,7 @@ public:
      bool SampleRateChanged(double sampleRate);
      bool GraphOrderChanged();
      bool XRun();
@@ -266,7 +341,7 @@ index 02db8d8..3316421 100644
  
  private:
      void ConnectPorts(const char* src, const char* dst) {
-@@ -178,6 +192,10 @@ int sc_jack_graph_order_cb(void* arg) { return !((SC_JackDriver*)arg)->GraphOrde
+@@ -178,6 +200,28 @@ int sc_jack_graph_order_cb(void* arg) { return !((SC_JackDriver*)arg)->GraphOrde
  
  int sc_jack_xrun_cb(void* arg) { return !((SC_JackDriver*)arg)->XRun(); }
  
@@ -274,18 +349,37 @@ index 02db8d8..3316421 100644
 +    ((SC_JackDriver*)arg)->LatencyChanged(mode);
 +}
 +
++// The rings are allocated for at least this -Z: /cmd nebOwnBuffer can change
++// to any -Z up to it without allocating.
++static const int kMaxOwnBuffer = 8192;
++
++static bool sc_jack_own_buffer_stage2(World*, void* driver) { return ((SC_JackDriver*)driver)->ChangeOwnBuffer(); }
++static bool sc_jack_own_buffer_stage4(World*, void*) { return true; }
++static void sc_jack_own_buffer_cleanup(World*, void*) {}
++
++// "/cmd nebOwnBuffer <frames>": the own buffer's -Z while scsynth runs, no
++// restart, the same latency as a start with that -Z. "/done nebOwnBuffer"
++// once it is in use; nothing when it cannot be (no own buffer now, or not a
++// valid -Z for it): then scsynth must restart with the new -Z.
++static void sc_jack_own_buffer_cmd(World* world, void* driver, sc_msg_iter* args, void* reply) {
++    ((SC_JackDriver*)driver)->RequestOwnBuffer(args->geti(0));
++    PerformAsynchronousCommand(world, reply, "nebOwnBuffer", driver, sc_jack_own_buffer_stage2, nullptr,
++                               sc_jack_own_buffer_stage4, sc_jack_own_buffer_cleanup, 0, nullptr);
++}
++
  void sc_jack_shutdown_cb(void* arg) {
      scprintf("%s: killed by jack\n", kJackDriverIdent);
      World* world = (World*)arg;
-@@ -255,6 +273,7 @@ bool SC_JackDriver::DriverSetup(int* outNumSamples, double* outSampleRate) {
+@@ -255,6 +299,8 @@ bool SC_JackDriver::DriverSetup(int* outNumSamples, double* outSampleRate) {
      jack_set_graph_order_callback(mClient, sc_jack_graph_order_cb, this);
      jack_set_xrun_callback(mClient, sc_jack_xrun_cb, this);
      jack_on_shutdown(mClient, sc_jack_shutdown_cb, mWorld);
 +    jack_set_latency_callback(mClient, sc_jack_latency_cb, this);
++    PlugIn_DefineCmd("nebOwnBuffer", sc_jack_own_buffer_cmd, this);
  
      *outNumSamples = (int)jack_get_buffer_size(mClient);
      *outSampleRate = (double)jack_get_sample_rate(mClient);
-@@ -316,6 +335,8 @@ bool SC_JackDriver::DriverStart() {
+@@ -316,6 +362,8 @@ bool SC_JackDriver::DriverStart() {
      jack_port_t** ports;
      int numPorts;
  
@@ -294,7 +388,7 @@ index 02db8d8..3316421 100644
      // activate client
      err = jack_activate(mClient);
      if (err) {
-@@ -365,6 +386,7 @@ bool SC_JackDriver::DriverStop() {
+@@ -365,6 +413,7 @@ bool SC_JackDriver::DriverStop() {
      int err = 0;
      if (mClient)
          err = jack_deactivate(mClient);
@@ -302,7 +396,7 @@ index 02db8d8..3316421 100644
      return err == 0;
  }
  
-@@ -372,8 +394,6 @@ bool SC_JackDriver::DriverStop() {
+@@ -372,8 +421,6 @@ bool SC_JackDriver::DriverStop() {
  void sc_SetDenormalFlags();
  void SC_JackDriver::Run() {
      sc_SetDenormalFlags();
@@ -311,7 +405,7 @@ index 02db8d8..3316421 100644
  
      mDLL.Update(jackOscTimeSeconds());
  #if SC_JACK_DEBUG_DLL
-@@ -385,117 +405,187 @@ void SC_JackDriver::Run() {
+@@ -385,117 +432,211 @@ void SC_JackDriver::Run() {
      }
  #endif
  
@@ -366,13 +460,13 @@ index 02db8d8..3316421 100644
 +    } catch (std::exception& exc) {
 +        scprintf("%s: exception in real time: %s\n", kJackDriverIdent, exc.what());
 +    } catch (...) { scprintf("%s: unknown exception in real time\n", kJackDriverIdent); }
- 
--        for (int i = 0; i < minOutputs; ++i) {
--            outBuffers[i] = (sc_jack_sample_t*)jack_port_get_buffer(outPorts[i], numSamples);
++
 +    UpdateCPU((double)jack_cpu_load(mClient));
 +    mAudioSync.Signal();
 +}
-+
+ 
+-        for (int i = 0; i < minOutputs; ++i) {
+-            outBuffers[i] = (sc_jack_sample_t*)jack_port_get_buffer(outPorts[i], numSamples);
 +// The own buffer's thread: a chunk of several JACK periods. It is played from
 +// the period after the next chunk on (SC_AudioBuffer.h), hence the OSC time.
 +void SC_JackDriver::ComputeChunk(float** in, float** out, int frames, const SC_AudioBuffer::ChunkTime& time) {
@@ -433,39 +527,39 @@ index 02db8d8..3316421 100644
 -            }
 +    int bufFrames = mWorld->mBufLength;
 +    int numBufs = numFrames / bufFrames;
- 
--            // run engine
--            int64 schedTime;
--            int64 nextTime = oscTime + oscInc;
++
 +    float* inBuses = mWorld->mAudioBus + mWorld->mNumOutputs * bufFrames;
 +    float* outBuses = mWorld->mAudioBus;
 +    int32* inTouched = mWorld->mAudioBusTouched + mWorld->mNumOutputs;
 +    int32* outTouched = mWorld->mAudioBusTouched;
++
++    int minInputs = sc_min(mInputList->mSize, (int)mWorld->mNumInputs);
++    int minOutputs = sc_min(mOutputList->mSize, (int)mWorld->mNumOutputs);
+ 
+-            // run engine
+-            int64 schedTime;
+-            int64 nextTime = oscTime + oscInc;
++    int bufFramePos = 0;
  
 -            while ((schedTime = mScheduler.NextTime()) <= nextTime) {
 -                float diffTime = (float)(schedTime - oscTime) * oscToSamples + 0.5;
 -                float diffTimeFloor = floor(diffTime);
 -                world->mSampleOffset = (int)diffTimeFloor;
 -                world->mSubsampleOffset = diffTime - diffTimeFloor;
-+    int minInputs = sc_min(mInputList->mSize, (int)mWorld->mNumInputs);
-+    int minOutputs = sc_min(mOutputList->mSize, (int)mWorld->mNumOutputs);
++    mOSCbuftime = oscTime;
++    mOSCincrement = oscInc;
++    double oscToSamples = mOSCtoSamples = mSmoothSampleRate * kOSCtoSecs /* 1/pow(2,32) */;
  
 -                if (world->mSampleOffset < 0)
 -                    world->mSampleOffset = 0;
 -                else if (world->mSampleOffset >= world->mBufLength)
 -                    world->mSampleOffset = world->mBufLength - 1;
-+    int bufFramePos = 0;
- 
--                SC_ScheduledEvent event = mScheduler.Remove();
--                event.Perform();
-+    mOSCbuftime = oscTime;
-+    mOSCincrement = oscInc;
-+    double oscToSamples = mOSCtoSamples = mSmoothSampleRate * kOSCtoSecs /* 1/pow(2,32) */;
-+
 +    for (int i = 0; i < numBufs; ++i, mWorld->mBufCounter++, bufFramePos += bufFrames) {
 +        int32 bufCounter = mWorld->mBufCounter;
 +        int32* tch;
-+
+ 
+-                SC_ScheduledEvent event = mScheduler.Remove();
+-                event.Perform();
 +        // copy+touch inputs
 +        tch = inTouched;
 +        for (int k = 0; k < minInputs; ++k) {
@@ -486,15 +580,6 @@ index 02db8d8..3316421 100644
 +            float diffTimeFloor = floor(diffTime);
 +            world->mSampleOffset = (int)diffTimeFloor;
 +            world->mSubsampleOffset = diffTime - diffTimeFloor;
-+
-+            if (world->mSampleOffset < 0)
-+                world->mSampleOffset = 0;
-+            else if (world->mSampleOffset >= world->mBufLength)
-+                world->mSampleOffset = world->mBufLength - 1;
-+
-+            SC_ScheduledEvent event = mScheduler.Remove();
-+            event.Perform();
-+        }
  
 -            world->mSampleOffset = 0;
 -            world->mSubsampleOffset = 0.f;
@@ -513,6 +598,15 @@ index 02db8d8..3316421 100644
 -                    for (int n = 0; n < bufFrames; ++n) {
 -                        *dst++ = 0.0f;
 -                    }
++            if (world->mSampleOffset < 0)
++                world->mSampleOffset = 0;
++            else if (world->mSampleOffset >= world->mBufLength)
++                world->mSampleOffset = world->mBufLength - 1;
++
++            SC_ScheduledEvent event = mScheduler.Remove();
++            event.Perform();
++        }
++
 +        world->mSampleOffset = 0;
 +        world->mSubsampleOffset = 0.f;
 +        World_Run(world);
@@ -571,7 +665,7 @@ index 02db8d8..3316421 100644
 +        return;
 +    }
 +    int priority = jack_is_realtime(mClient) ? jack_client_real_time_priority(mClient) - 1 : 0;
-+    bool ok = mBuffer.Start(mInputList->mSize, mOutputList->mSize, period, chunk, priority,
++    bool ok = mBuffer.Start(mInputList->mSize, mOutputList->mSize, period, chunk, sc_max(chunk, kMaxOwnBuffer), priority,
 +                            [this](float** in, float** out, int frames, const SC_AudioBuffer::ChunkTime& time) {
 +                                ComputeChunk(in, out, frames, time);
 +                            });
@@ -584,10 +678,34 @@ index 02db8d8..3316421 100644
 +    scprintf("%s: own buffer of %d frames (%d JACK periods), %.1f ms more latency, %s thread\n", kJackDriverIdent,
 +             chunk, chunk / period, 1e3 * mBuffer.Latency() / mSampleRate,
 +             mBuffer.RealTime() ? "real time" : "normal");
++}
++
++bool SC_JackDriver::ChangeOwnBuffer() {
++    int chunk = mOwnBufferRequest.load();
++    int64 before = mBuffer.Switches();
++    if (chunk % mWorld->mBufLength || !mBuffer.SetChunk(chunk)) {
++        scprintf("%s: -Z %d needs a restart (own buffer %s, period %d, block size %d, at most %d)\n", kJackDriverIdent,
++                 chunk, mBuffer.Running() ? "running" : "off", mBuffer.Period(), mWorld->mBufLength,
++                 mBuffer.MaxChunk());
++        return false;
++    }
++    // The callback switches at the next chunk boundary, once the thread is idle.
++    for (int i = 0; i < 2000 && mBuffer.Switches() == before; ++i)
++        usleep(1000);
++    if (mBuffer.Switches() == before) {
++        scprintf("%s: -Z %d: the own buffer did not switch in time\n", kJackDriverIdent, chunk);
++        return false;
++    }
++    // A later JACK period change starts the buffer again with this -Z.
++    mPreferredHardwareBufferFrameSize = chunk;
++    jack_recompute_total_latencies(mClient);
++    scprintf("%s: own buffer now %d frames (%d JACK periods), %.1f ms more latency\n", kJackDriverIdent, chunk,
++             chunk / mBuffer.Period(), 1e3 * mBuffer.Latency() / mSampleRate);
++    return true;
  }
  
  void SC_JackDriver::Reset(double sampleRate, int bufferSize) {
-@@ -512,6 +602,8 @@ void SC_JackDriver::Reset(double sampleRate, int bufferSize) {
+@@ -512,6 +653,8 @@ void SC_JackDriver::Reset(double sampleRate, int bufferSize) {
  
  bool SC_JackDriver::BufferSizeChanged(int numSamples) {
      Reset(jack_get_sample_rate(mClient), numSamples);
@@ -596,7 +714,7 @@ index 02db8d8..3316421 100644
      return true;
  }
  
-@@ -542,6 +634,27 @@ bool SC_JackDriver::GraphOrderChanged() {
+@@ -542,6 +685,27 @@ bool SC_JackDriver::GraphOrderChanged() {
      return true;
  }
  

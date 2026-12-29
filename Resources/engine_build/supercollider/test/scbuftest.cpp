@@ -4,6 +4,8 @@
 //   scbuftest timing <defdir>           timed bundles of \click: when they sound
 //   scbuftest spike <defdir> <synths> <seconds>
 //                                       synchronized \fftspike synths: JACK xruns
+//   scbuftest ownbuffer <defdir> <frames>
+//                                       -Z while running (/cmd nebOwnBuffer), waits for /done
 //
 // Two JACK clients, so the graph has no cycle: "scb_send" -> SuperCollider ->
 // "scb_recv", all in one JACK cycle. scsynth listens on UDP $SCB_PORT (57110).
@@ -106,6 +108,24 @@ bool Sync() {
             return true;
     }
     return false;
+}
+
+// "/cmd nebOwnBuffer <frames>": -Z while scsynth runs; waits for its /done.
+int OwnBuffer(int aFrames) {
+    Send(Message("/cmd", "si", { "nebOwnBuffer" }, { aFrames }));
+    char buf[1024];
+    for (int i = 0; i < 30; ++i) {
+        timeval tv { 0, 100000 };
+        setsockopt(gSock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+        ssize_t n = recv(gSock, buf, sizeof buf, 0);
+        // "/done\0\0\0,s\0\0nebOwnBuffer\0": the command's name after the type tags.
+        if (n > 16 && strncmp(buf, "/done", 5) == 0 && memmem(buf, n, "nebOwnBuffer", 12)) {
+            printf("own buffer %d: done\n", aFrames);
+            return 0;
+        }
+    }
+    printf("own buffer %d: no /done within 3 s\n", aFrames);
+    return 1;
 }
 
 // ---- JACK ---------------------------------------------------------------
@@ -251,7 +271,7 @@ int Spike(const std::string& aDefs, int aSynths, double aSeconds) {
 
 int main(int argc, char** argv) {
     if (argc < 3) {
-        fprintf(stderr, "usage: scbuftest latency|timing|spike <defdir> [synths seconds]\n");
+        fprintf(stderr, "usage: scbuftest latency|timing|spike|ownbuffer <defdir> [synths seconds | frames]\n");
         return 2;
     }
     std::string test = argv[1], defs = argv[2];
@@ -275,6 +295,8 @@ int main(int argc, char** argv) {
         bad = Timing(defs);
     else if (test == "spike")
         bad = Spike(defs, argc > 3 ? atoi(argv[3]) : 20, argc > 4 ? atof(argv[4]) : 5);
+    else if (test == "ownbuffer")
+        bad = OwnBuffer(argc > 3 ? atoi(argv[3]) : 0);
     jack_client_close(gSendClient);
     jack_client_close(gRecvClient);
     return bad ? 1 : 0;
