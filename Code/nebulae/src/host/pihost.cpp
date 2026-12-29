@@ -118,22 +118,13 @@ int JackClientPriority() {
     return (live.on ? live.priority : live::Settings().priority) - 5;
 }
 
-pid_t ScsynthPid() {
-    std::error_code ec;
-    for (auto &entry : fs::directory_iterator("/proc", ec)) {
-        std::string name = entry.path().filename().string();
-        if (name.find_first_not_of("0123456789") != std::string::npos) continue;
-        auto comm = textfile::Read(entry.path().string() + "/comm");
-        if (comm && *comm == "scsynth\n") return static_cast<pid_t>(std::atoi(name.c_str()));
-    }
-    return -1;
-}
-
 }  // namespace
 
+// Stock Pd computes in its main thread at -rt's priority 6, which it sets
+// itself at its start: set once, now that it is up. The other engines set
+// their own (computepriority.h).
 void PiHost::EngineStarted(const std::string &aBank) {
-    pid_t pid = aBank == "supercollider" ? ScsynthPid() : mEngine;
-    if (pid > 0) mCompute.Watch(pid, aBank == "puredata", JackClientPriority());
+    if (aBank == "puredata" && mEngine > 0) SetComputePriority(mEngine, mLog);
 }
 
 // At normal priority even SCHED_IDLE threads interrupt the performance

@@ -205,7 +205,6 @@ void Nebulae::Start(const std::string &aInstr, const std::string &aInstrBank, co
 bool Nebulae::Step() {
     if (!mCHandle || !mUi) return true;
     if (mProfile) mProfile->Tick();
-    mHost.Poll();
     return mCsoundRunning ? Run() : RunEngine();
 }
 

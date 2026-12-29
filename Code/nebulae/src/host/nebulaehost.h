@@ -78,10 +78,9 @@ public:
     virtual void ReloadKeeping(const std::string &, const std::string &) {}
     virtual void SwitchKernel(const std::string &, const NebConfig &) {}
     virtual void KillBootLedProgram() {}
-    // After an engine of aBank started (its threads' priorities), and each
-    // pass of the main loop.
+    // After an engine of aBank started (an engine that cannot set its own
+    // threads' priority gets it here, once).
     virtual void EngineStarted(const std::string &) {}
-    virtual void Poll() {}
 
     virtual std::string BootInstrPath() = 0;
     // The repository: Code/instr/a_granularlooper.instr when there is no instrument.

@@ -66,7 +66,6 @@ public:
     void SwitchKernel(const std::string &aInstr, const NebConfig &aConfig) override;
     void KillBootLedProgram() override;
     void EngineStarted(const std::string &aBank) override;
-    void Poll() override { mCompute.Poll(); }
 
     std::string BootInstrPath() override { return "/home/alarm/QB_Nebulae_V2/Code/config/bootinstr.txt"; }
     bool WriteSystemFile(const std::string &aPath, const std::string &aText, std::string &aError) override;
@@ -85,7 +84,6 @@ private:
     NebLogger mLogger;
     pid_t mEngine = -1;
     bool mCsoundOnJack = false;
-    ComputePriority mCompute;
     // SetJackOptions wrote other options than the running jackd has.
     bool mJackOptionsChanged = false;
     Logger mLog{"Nebulae"};
