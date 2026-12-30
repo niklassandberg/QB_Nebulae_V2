@@ -121,6 +121,8 @@ public:
     // encoders[name][source]: a paged encoder keeps its hybrid channel for the CV.
     std::map<std::string, std::map<std::string, ControlChannel *>> mEncoders;
     bool mRawReady = false;
+    // The button combination has the encoders (UpdateAll).
+    bool mComboEncoders = false;
     EncoderMap mPages;                                    // encoder -> its pages, in block order
     EncoderMap mAllPages;  // pages, then every hold layer's, built by SetPages()
     std::vector<std::pair<std::string, EncoderMap>> mHolds;  // layer -> {encoder: pages}

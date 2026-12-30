@@ -111,6 +111,13 @@ void EncoderControlHandler::UpdateAll() {
     mFileResetCvAssign = !mPages.empty();
     UpdateButtonCombo();
     UpdateSecondary();
+    // Under the button combination the encoders are Nebulae's (input level,
+    // alt values back), as in the secondary controls.
+    bool combo = mRawReady && mControlMode == EngineMode() && ComboHeld();
+    if (combo != mComboEncoders) {
+        mComboEncoders = combo;
+        if (mRawReady && mControlMode == EngineMode()) SetRawActive(!combo);
+    }
     ApplyInputLevel();
 
     if (mControlMode == ControlMode::Secondary) {

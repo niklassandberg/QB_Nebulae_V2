@@ -13350,6 +13350,9 @@ L16999 call sc_send_path_float(s:/r/x,n:0)
 L16999 call sc_send_path_float(s:/r/y,n:-1)
 L16999 call sc_send_path_float(s:/filestate,n:1)
 L16999 call scsynth_set(n:16013,n:1)
+L16999 call encoder_set_raw(n:1,n:0)
+L16999 call encoder_set_click(n:1,n:0)
+L16999 call encoder_set_click(n:0,n:0)
 L16999 call sc_send_path_float(s:/filestate,n:0)
 L16999 call scsynth_set(n:16013,n:0)
 L17000 [[s:speed,s:rawencoder,n:0],[s:pitch,s:hybrid,n:0.3412],[s:start,s:analog,n:1],[s:size,s:analog,n:0.0099],[s:blend,s:analog,n:0],[s:density,s:analog,n:1],[s:overlap,s:analog,n:0],[s:window,s:analog,n:1],[s:reset,s:digital,n:0],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:1],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
@@ -13363,10 +13366,19 @@ L17012 None
 L17013 [None,n:1,n:0,[[s:/r/x,n:0],[s:/r/y,n:-1]],n:1]
 L17016 None
 L17017 [None,n:-1,n:0,[[s:/r/x,n:0],[s:/r/y,n:-1]],n:1]
+L17018 call encoder_set_raw(n:1,n:1)
+L17018 call encoder_set_click(n:1,n:1)
+L17018 call encoder_set_click(n:0,n:1)
 L17018 call sc_send_path_float(s:/filestate,n:1)
 L17018 call scsynth_set(n:16013,n:1)
+L17018 call encoder_set_raw(n:1,n:0)
+L17018 call encoder_set_click(n:1,n:0)
+L17018 call encoder_set_click(n:0,n:0)
 L17018 call sc_send_path_float(s:/filestate,n:0)
 L17018 call scsynth_set(n:16013,n:0)
+L17018 call encoder_set_raw(n:1,n:1)
+L17018 call encoder_set_click(n:1,n:1)
+L17018 call encoder_set_click(n:0,n:1)
 L17018 call sc_send_path_float(s:/filestate,n:1)
 L17018 call scsynth_set(n:16013,n:1)
 L17020 None
