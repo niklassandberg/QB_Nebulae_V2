@@ -1,11 +1,11 @@
 /*
 nebconfigbegin
-page:pitch:note,/scsynth/note,24,84,lin,0.5
-page:pitch:note,/sclang/note,24,84,lin,0.5
-page:pitch:cutoff,/scsynth/cutoff,100,12000,exp,0.6
-page:speed:detune,/scsynth/detune,0,24
-osc:density,/scsynth/level,0,1
-osc:reset,/sclang/pluck,0,1
+page:pitch:note,scsynth:note,24,84,lin,0.5
+page:pitch:note,sclang:note,24,84,lin,0.5
+page:pitch:cutoff,scsynth:cutoff,100,12000,exp,0.6
+page:speed:detune,scsynth:detune,0,24
+send:density,scsynth:level,0,1
+send:reset,sclang:pluck,0,1
 cv:pitch,note
 cv:speed,none
 nebconfigend
@@ -13,9 +13,9 @@ nebconfigend
 
 /* Where Nebulae sends a value: a template for the three routes.
 
-   /scsynth/<name>  straight onto a control bus of scsynth (no sclang on
+   scsynth:<name>   straight onto a control bus of scsynth (no sclang on
                     the way): note, cutoff, detune, level
-   /sclang/<name>   to sclang, for code: NebInterface.onBusChange(\pluck, ...)
+   sclang:<name>    to sclang, for code: NebInterface.onBusChange(\pluck, ...)
    both             note: the bus comes from scsynth, sclang only runs its
                     function (here it posts the note)
 

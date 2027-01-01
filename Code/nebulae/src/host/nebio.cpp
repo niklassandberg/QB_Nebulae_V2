@@ -98,20 +98,10 @@ void EncoderSetClick(const std::string &aName, bool aOn) {
     l.EncoderSetClick(EncoderIndex(aName), aOn ? 1 : 0);
 }
 
-namespace {
-int EngineTarget(const std::string &aTarget) {
-    if (aTarget == "sclang") return 1;
-    NEB_ASSERT(aTarget == "osc", "no engine target %s", aTarget.c_str());
-    return 2;
-}
-}  // namespace
-
-void EngineSet(const std::string &aTarget, const std::string &aPrefix) {
-    TheNebioC().EngineSet(EngineTarget(aTarget), aPrefix);
-}
+void EngineSet(const std::string &aPrefix) { TheNebioC().EngineSet(aPrefix); }
 
 void EngineStartListener() {
-    if (TheNebioC().ScStartListener() != 0) NLOG(gLog, ERROR, "nebio: %s", LastError().c_str());
+    if (TheNebioC().ListenerStart() != 0) NLOG(gLog, ERROR, "nebio: %s", LastError().c_str());
 }
 
 void SetEol(bool aHigh) { Inputs().SetEol(aHigh ? 1 : 0); }
@@ -152,7 +142,7 @@ bool SetGateInterrupts(bool aOn, double aHoldoffMs) {
 }
 
 std::string Stats() { return TheNebioC().Stats(); }
-void LedClearSc() { TheNebioC().LedClearSc(); }
+void LedClearEngine() { TheNebioC().LedClearEngine(); }
 
 NebioC &Leds() {
     if (!gLedsReady && TheClock().Time() >= gNextLedTry) {
@@ -215,37 +205,18 @@ void LedDriver::SetRgb(std::string_view aName, double aR, double aG, double aB, 
     mStaged = true;
     mLib->LedSetRgb(it->second, aR, aG, aB, aBright);
 }
-bool ScOpen() {
-    if (TheNebioC().ScSenderOpen()) return true;
-    if (TheNebioC().ScOpenSender() != 0) {
-        NLOG(gLog, ERROR, "nebio: %s", LastError().c_str());
-        return false;
-    }
-    return true;
-}
+void ReadyWatch(const std::string &aEngine) { TheNebioC().ReadyWatch(aEngine); }
+bool Ready(const std::string &aEngine) { return TheNebioC().Ready(aEngine) != 0; }
+bool Idle(const std::string &aEngine) { return TheNebioC().Idle(aEngine) != 0; }
 
-void ScClose() { TheNebioC().ScCloseSender(); }
-
-bool ScIsOpen() { return TheNebioC().ScSenderOpen() != 0; }
-
-void ScSend(const std::string &aName, int aValue) { TheNebioC().ScSendPathInt("/sclang/" + aName, aValue); }
-
-void ScSetSynthDown() { TheNebioC().ScSetSynthDown(); }
-
-bool ScWaitSynthUp(double aTimeout) {
-    if (auto up = TheNebioC().ScWaitSynthUp(aTimeout)) return *up;
+bool WaitReady(const std::string &aEngine, double aTimeout) {
     double end = TheClock().Time() + aTimeout;
-    while (!TheNebioC().ScSynthIsUp()) {
+    while (!Ready(aEngine)) {
         if (TheClock().Time() >= end) return false;
         TheClock().Sleep(0.01);
     }
     return true;
 }
-
-bool ScIdle() { return TheNebioC().ScIdle() != 0; }
-
-void ScLoad(const std::string &aFile, const std::string &aRoutes) { TheNebioC().ScLoad(aFile, aRoutes); }
-void ScSendPathFloat(const std::string &aPath, double aValue) { TheNebioC().ScSendPathFloat(aPath, aValue); }
 
 bool OscOpen(int aPort) {
     if (TheNebioC().OscOpen(aPort) != 0) {
@@ -256,8 +227,15 @@ bool OscOpen(int aPort) {
 }
 
 void OscClose() { TheNebioC().OscClose(); }
+bool OscIsOpen() { return TheNebioC().OscIsOpen() != 0; }
 void OscSend(const std::string &aPath, double aValue) { TheNebioC().OscSendFloat(aPath, aValue); }
-void ScsynthSet(int aBus, double aValue) { TheNebioC().ScsynthSet(aBus, aValue); }
+void OscSendInt(const std::string &aPath, int aValue) { TheNebioC().OscSendInt(aPath, aValue); }
+void OscSendIntFloat(int aPort, const std::string &aPath, int aI, double aF) {
+    TheNebioC().OscSendIntFloat(aPort, aPath, aI, aF);
+}
+void OscSendStrings(int aPort, const std::string &aPath, const std::vector<std::string> &aArgs) {
+    TheNebioC().OscSendStrings(aPort, aPath, aArgs);
+}
 int CardClipCount() { return TheNebioC().CardClipCount(); }
 
 std::string LastError() { return TheNebioC().LastError(); }

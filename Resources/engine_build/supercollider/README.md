@@ -55,6 +55,36 @@ To change the patch: clone the tag, `patch -Np1 -i jack-own-buffer.patch`, edit,
 then `git add server/scsynth && git diff --cached > jack-own-buffer.patch`, and
 put its sha256 into `PKGBUILD`.
 
+## Straight on the card, without JACK (`sc-alsa-driver.patch`)
+
+`-H alsa:<device>` (e.g. `-H alsa:hw:0,0`) runs scsynth on the card itself
+(`SC_Alsa.cpp`); any other `-H`, or none, keeps JACK. Both drivers are in the
+same build: `SC_Jack.cpp`'s `SC_NewAudioDriver` chooses. The ALSA driver has
+its own thread at real-time priority 49 (below an RT kernel's interrupt
+threads), reads a period from the card, computes it and writes it back. Its
+period is `-Z`, else `-z` (rounded to whole blocks); `SC_ALSA_PERIODS` (default
+3; 2 is too tight under load) sets the card's buffer in periods. Capture and
+playback are linked, so they start together; OSC time comes from a DLL on the
+system clock, as in the JACK driver. `/cmd nebOwnBuffer` is JACK's only: a new
+`-Z` on the card restarts scsynth. Nebulae chooses it outside live mode
+(sclang gets the card from `bootinstr.txt`, `NebInterface.setServerOptions`).
+The patch applies after `jack-own-buffer.patch`.
+
+Measured on the Pi 4 (2026-12-31), the same scsynth on JACK 32×3 with `-z 64
+-Z 128` (Nebulae's live settings) and on ALSA, 20 synths of 40 `SinOsc`:
+
+| Case | CPU (10 min) | xruns | round trip (frames, cable out → in) |
+|---|---|---|---|
+| JACK 32×3, `-Z 128` | scsynth 53.3 % + jackd 7.3 % = 60.6 % | 0 | 424 at every start |
+| ALSA 128×3 | 48.6 % | 0 | 425–427 (1–3 between starts, none within one) |
+| ALSA 64×3 | 53.6 % | 1 | 232–233 |
+
+The round trip is the expected one: a capture period, the queued playback
+periods (periods − 1) and about 40 frames of card and codec. Timed OSC bundles
+0.25 s apart arrive 12000 ± 1 frames apart (one start: ±6 once). Scripts: the
+session's `scalsa.sh`, `scrtt.sh`, `sctiming.sh`, `sclong2.sh` (not in the
+repository).
+
 ## Tests (`test/`)
 
 `test/run.sh` builds `scbuftest` (a JACK client measuring scsynth from

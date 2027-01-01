@@ -4,7 +4,7 @@ read; this text is not.
 
 Start with density low: Audrey can get loud suddenly.
 
-Knobs and buttons (change the osc: lines to move them, no compile needed):
+Knobs and buttons (change the send: lines to move them, no compile needed):
   density  feedback gain, the main control (S30): wakes the loop
   blend    reverb dry/wet (S32)          size     reverb size (S33)
   window   low pass in the loop (S34)    overlap  high pass in the loop (S35)
@@ -46,7 +46,7 @@ While record is down, also hold file (the dark LED pulses orange):
   stays dark); the file gate still taps.
 
 Example how pageEncoder has for settings in nebsettings:
-Field by field, page:speed:input,/audrey/input,0,1,lin,0.3,0.005 means:
+Field by field, page:speed:input,audrey:input,0,1,lin,0.3,0.005 means:
 
 ┌────────────────┬─────────┬───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │      Part      │  Value  │                                                                  Meaning                                                                  │
@@ -57,7 +57,7 @@ Field by field, page:speed:input,/audrey/input,0,1,lin,0.3,0.005 means:
 ├────────────────┼─────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
 │ input          │         │ The page's name. Used in .pages (saved values), in cv:speed,input, and as NebCtl.kr(\input) in a .scd.                                    │
 ├────────────────┼─────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ /audrey/input  │ path    │ The OSC address the value is sent to. The program (audrey/source/main.cc) listens for exactly this path.                                  │
+│ audrey:input   │ address │ <target>:<name>, the target the program's file name: audrey gets it as /input on its port (source/main.cc).                               │
 ├────────────────┼─────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
 │ 0              │ min     │ What is sent when the page is at its lowest.                                                                                              │
 ├────────────────┼─────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
@@ -76,35 +76,36 @@ Where the pitch and speed CV go: hold file + reset, click pitch or speed to
 show a page, turn clockwise = CV on that page (LEDs white), counter-clockwise
 = off (dark), release both. Saved for this program.
 
-The OSC paths audrey knows are listed in source/main.cc.
+The names audrey knows (/<name>) are listed in source/main.cc.
 
 nebconfigbegin
 run,audrey
 oscport,3021
+alsa,on
 kernel,rt
 blocksize,32
 reset,momentary,rising
 freeze,latching,rising
 file,momentary,rising
-osc:density,/audrey/feedback,0,1
-osc:blend,/audrey/reverb_mix,0,1
-osc:size,/audrey/reverb_size,0,1
-osc:window,/audrey/lpf,0,1
-osc:overlap,/audrey/hpf,0,1
-osc:start,/audrey/body,0,1
-osc:reset,/audrey/gate,0,1
-osc:freeze,/audrey/drone,0,1
-osc:source,/audrey/source,0,1
-osc:record,/audrey/echo,0,1
-osc:file,/audrey/echo_tap,0,1
-page:pitch:note,/audrey/note,16,76,lin,0.4
-page:pitch:shape,/audrey/shape,0,1,lin,0
-page:speed:input,/audrey/input,0,1,lin,0.3
-page:speed:lfo,/audrey/lfo,0,2,int,0
-hold:record:speed:echo_cutoff,/audrey/echo_cutoff,100,8000,exp,0.4745
-hold:record:pitch:echo_feedback,/audrey/echo_feedback,0,1.5,lin,0.5
-hold:record+file:pitch:echo_volume,/audrey/echo_volume,0,1,lin,0.5
-hold:record+file:speed:echo_wownflutter,/audrey/echo_wownflutter,0,1,lin,0.5
+send:density,audrey:feedback,0,1
+send:blend,audrey:reverb_mix,0,1
+send:size,audrey:reverb_size,0,1
+send:window,audrey:lpf,0,1
+send:overlap,audrey:hpf,0,1
+send:start,audrey:body,0,1
+send:reset,audrey:gate,0,1
+send:freeze,audrey:drone,0,1
+send:source,audrey:source,0,1
+send:record,audrey:echo,0,1
+send:file,audrey:echo_tap,0,1
+page:pitch:note,audrey:note,16,76,lin,0.4
+page:pitch:shape,audrey:shape,0,1,lin,0
+page:speed:input,audrey:input,0,1,lin,0.3
+page:speed:lfo,audrey:lfo,0,2,int,0
+hold:record:speed:echo_cutoff,audrey:echo_cutoff,100,8000,exp,0.4745
+hold:record:pitch:echo_feedback,audrey:echo_feedback,0,1.5,lin,0.5
+hold:record+file:pitch:echo_volume,audrey:echo_volume,0,1,lin,0.5
+hold:record+file:speed:echo_wownflutter,audrey:echo_wownflutter,0,1,lin,0.5
 #default CV connections
 cv:pitch,note
 cv:speed,none

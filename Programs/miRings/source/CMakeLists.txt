@@ -9,6 +9,7 @@ endif()
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(JACK REQUIRED IMPORTED_TARGET jack)
+pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
 pkg_check_modules(LIBLO REQUIRED IMPORTED_TARGET liblo)
 
 add_executable(miRings
@@ -26,4 +27,4 @@ target_include_directories(miRings PRIVATE src ../../common)
 target_compile_definitions(miRings PRIVATE TEST)
 # The vendored code is not ours to clean up: no warnings from it
 target_compile_options(miRings PRIVATE -O2 -w)
-target_link_libraries(miRings PRIVATE PkgConfig::JACK PkgConfig::LIBLO pthread)
+target_link_libraries(miRings PRIVATE PkgConfig::JACK PkgConfig::ALSA PkgConfig::LIBLO pthread)

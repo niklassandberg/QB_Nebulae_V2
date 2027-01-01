@@ -18,27 +18,49 @@ class Conductor;
 // (period, periods, rate) of jackd.
 using JackSettings = std::tuple<int, int, int>;
 
+// How an instrument's engine plays: straight on the card, or through JACK.
+enum class AudioApi { Alsa, Jack };
+
+// The machine's audio as the engines need it: each writes it in its own
+// flags (Csound -iadc/-odac/-+rtaudio, Pd -alsa/-jack, scsynth -H).
+struct AudioDevice {
+    // "alsa", "jack", or a host's own audio (the tester's "winmm"; empty: the
+    // system's default).
+    std::string api;
+    // ALSA: the card ("hw:0,0"); empty: the default.
+    std::string card;
+    // JACK: the card's ports, without their number ("system:capture_").
+    std::string capture, playback;
+    // Frames added to an engine's buffer, for a card slower than the Pi's.
+    int extraFrames = 0;
+};
+
 class NebulaeHost {
 public:
     virtual ~NebulaeHost() = default;
 
-    // Csound in this process: its options without the audio
-    // device, CsoundAudioOptions() adds those.
-    virtual std::vector<std::string> CsoundAudioOptions() = 0;
-    // The same through JACK (config csound_jack); a host without JACK keeps its own.
-    virtual std::vector<std::string> CsoundJackOptions() { return CsoundAudioOptions(); }
-    // Frames added to the instrument's -b and -B, for a sound card slower than the Pi's.
-    virtual int ExtraBufferFrames() { return 0; }
+    // The audio of this machine for aApi (a host without JACK gives its own).
+    virtual AudioDevice Audio(AudioApi aApi) = 0;
+    // Csound in this process, with its options (the engine's).
     virtual bool StartCsound(const std::vector<std::string> &aOptions, const std::string &aOrc,
                              const std::string &aSco) = 0;
     virtual Csound *GetCsound() = 0;
     // The performance thread runs (pt.status() == 0).
     virtual bool CsoundPlaying() = 0;
     virtual void StopCsound() = 0;
+    // Live mode: the instance stays for the next instrument, silent and empty
+    // (CsoundLib::SoftReset); the next one compiles into it. False: not
+    // possible here, StopCsound() and StartCsound() instead.
+    virtual bool SoftResetCsound(const std::vector<std::string> &, int, int) { return false; }
+    virtual bool CompileCsound(const std::string &, const std::string &) { return false; }
+    // The started instrument's init is done (CsoundLib::Ready); true where
+    // nothing reports it.
+    virtual bool CsoundReady() { return true; }
 
     // Pd or a program in a process of its own.
-    // aAudioBufMs: Pd's own buffer (-audiobuf); 0: Pd computes in JACK's callback.
-    virtual std::vector<std::string> PdCommand(const std::string &aPatch, int aAudioBufMs) = 0;
+    // aAudioFlags: the engine's (-jack -audiobuf 3, -alsa ...).
+    virtual std::vector<std::string> PdCommand(const std::string &aPatch,
+                                               const std::vector<std::string> &aAudioFlags) = 0;
     virtual bool StartProcess(const std::vector<std::string> &aCommand) = 0;
     virtual bool ProcessRunning() = 0;
     // terminate(), after 4 s kill().
@@ -66,7 +88,7 @@ public:
     // the unit's own); a change restarts a running jackd at the next StartJack.
     virtual void SetJackOptions(const std::string &) {}
     virtual void WaitForJackToStart() {}
-    // JACK stops: Csound opens the card itself (csound_jack off).
+    // JACK stops: the engine opens the card itself (AudioApi::Alsa).
     virtual void LeaveJack() {}
     // The engines' mix on JACK (enginemix.h); nullptr: none.
     virtual EngineMix *Mix() { return nullptr; }

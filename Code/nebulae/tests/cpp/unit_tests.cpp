@@ -9,6 +9,7 @@
 
 #include "config/configsettings.h"
 #include "config/livemode.h"
+#include "engines/conductor.h"
 #include "enginemix/gainramp.h"
 #include "ui/ui.h"
 #include "util/fastmath.h"
@@ -37,6 +38,16 @@ static int failures = 0;
     } while (0)
 
 int main() {
+    // The shared Csound: instr blocks at an instrument's own ksmps, its instruments' ids
+    {
+        std::string body = "giT ftgen 0, 0, 16, 7, 0\ninstr 1, 2 ; voices\na1 oscili 1, 440\nendin\n"
+                           "  instr Rec\nendin\nopcode Op, a, a\nxout a1\nendop\n";
+        CHECK_EQ(WithLocalKsmps(body, 4),
+                 std::string("giT ftgen 0, 0, 16, 7, 0\ninstr 1, 2 ; voices\nsetksmps 4\na1 oscili 1, 440\n"
+                             "endin\n  instr Rec\nsetksmps 4\nendin\nopcode Op, a, a\nxout a1\nendop\n"));
+        CHECK_EQ(InstrIds(body), (std::vector<std::string>{"1", "2", "Rec"}));
+        CHECK_EQ(InstrIds("instrument = 3\n"), std::vector<std::string>{});
+    }
     // live mode's settings: only valid values pass, the rest keep theirs
     {
         std::map<std::string, std::string> in = {{"live_mode", "on"},      {"live_period", "48"},
@@ -285,6 +296,22 @@ int main() {
         found = std::regex_search(s, m, std::regex("SELECTOR_COMBO_DEFAULT = \"([^\"]*)\""));
         CHECK(found);
         CHECK_EQ(found ? m[1].str() : std::string(), config::gSelectorComboDefault);
+        // SETTING_EFFECTS: every entry as config::EffectOf, and every key EffectOf
+        // knows of is there.
+        const std::map<std::string, config::Effect> names = {
+            {"next_instrument", config::Effect::NextInstrument},
+            {"restart_nebulae", config::Effect::RestartNebulae},
+            {"reboot_pi", config::Effect::RebootPi}};
+        std::regex entry("\"([a-z_0-9]+)\": \"(next_instrument|restart_nebulae|reboot_pi)\"");
+        int entries = 0;
+        for (auto it = std::sregex_iterator(s.begin(), s.end(), entry); it != std::sregex_iterator(); ++it) {
+            ++entries;
+            CHECK_EQ(static_cast<int>(config::EffectOf((*it)[1].str())), static_cast<int>(names.at((*it)[2].str())));
+        }
+        int known = 0;
+        for (auto &key : live::kKeys) known += config::EffectOf(key) != config::Effect::Now;
+        for (const char *key : {"run_as_jack", "power_regulator"}) known += config::EffectOf(key) != config::Effect::Now;
+        CHECK_EQ(entries, known);
     }
 
     std::printf("%s (%d failures)\n", failures ? "FAILED" : "all unit tests passed", failures);

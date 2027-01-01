@@ -13,7 +13,8 @@
 
 namespace neb {
 
-// A further line of the same page: the same value to one more path.
+// A further line of the same page: the same value to one more address. path
+// is "<target>:<name>" as written; the handler makes it its engine's path.
 struct PageRoute {
     std::string path;
     double lo, hi;
@@ -32,8 +33,9 @@ struct PageSpec {
 
 using PageList = std::vector<PageSpec>;
 
-// One osc: line: the control's value scaled to min..max, sent to path.
-struct OscBinding {
+// One send: line: the control's value scaled to min..max, sent to path
+// ("<target>:<name>" as written).
+struct SendBinding {
     std::string control, path;
     double lo, hi;
     std::string curve;
@@ -49,7 +51,9 @@ std::string InstrumentPath(const std::string &aBank, const std::string &aInstr);
 constexpr int kSclangPort = 3010;
 constexpr int kPdPort = 3000;
 constexpr int kProgPort = 3020;
-// nebio's listener for every engine: /neb/led/..., /neb/sc/ready.
+// SC's name in "/neb/<engine>/ready" and "/neb/<engine>/idle" (NebInterface).
+constexpr const char *kScEngine = "sc";
+// nebio's listener for every engine: /neb/led/..., /neb/<engine>/ready and /idle.
 constexpr int kListenPort = 3011;
 // Pd's control patch beside the instrument (pihost.cpp): "exit;" ends Pd.
 constexpr int kPdControlPort = 3012;
@@ -67,6 +71,8 @@ extern const std::vector<std::string> kNebMessages;
 // And to sclang, which loads the patches.
 extern const std::vector<std::string> kSclangReserved;
 extern const std::set<std::string> kSclangReservedPaths;
+// "scsynth:freq" -> scsynth, freq; false: no target or name, a space, a second ":".
+bool SplitAddress(const std::string &aAddress, std::string &aTarget, std::string &aName);
 // "/<prefix>/save", ...: an engine's own messages.
 std::set<std::string> ReservedPaths(const std::string &aPrefix);
 // The OSC prefix of a program: "/" + its name, what an OSC
@@ -93,7 +99,11 @@ extern const std::vector<int> kOwnBuffers;
 struct EngineBuffer {
     int blockSize = kDefaultEngineBlockSize;
     int buffer = 0;
-    bool operator==(const EngineBuffer &aO) const { return blockSize == aO.blockSize && buffer == aO.buffer; }
+    // On the card the engine's own sample rate; 0: JACK's.
+    int rate = 0;
+    bool operator==(const EngineBuffer &aO) const {
+        return blockSize == aO.blockSize && buffer == aO.buffer && rate == aO.rate;
+    }
     bool operator!=(const EngineBuffer &aO) const { return !(*this == aO); }
 };
 
@@ -105,7 +115,7 @@ using HoldPageSpecs = std::vector<std::pair<std::string, EncoderPageSpecs>>;
 class NebConfig {
 public:
     // A key given twice keeps its first place and the last values, except
-    // osc:, page: and hold: lines, which all count.
+    // send:, page: and hold: lines, which all count.
     explicit NebConfig(const std::vector<std::string> &aEntries, std::string aBody = "");
     // nullopt and aError when the file cannot be read.
     static std::optional<NebConfig> ReadFile(const std::string &aPath, std::string *aError = nullptr);
@@ -134,23 +144,22 @@ public:
     // The program a programs instrument runs, in the programs folder unless
     // absolute; nullopt: no run line.
     std::optional<std::string> Run() const;
-    // "playback": speed's osc: value is a playback speed, shown on the speed LEDs.
+    // "playback": speed's send: value is a playback speed, shown on the speed LEDs.
     std::optional<std::string> SpeedLeds() const;
     std::optional<int> OscPort(int aDef = kProgPort, std::string *aError = nullptr) const;  // 1024..65535
-    std::pair<std::vector<OscBinding>, std::vector<std::string>> OscBindings() const;
+    // An osc: line (the old key) is an error.
+    std::pair<std::vector<SendBinding>, std::vector<std::string>> SendBindings() const;
     std::pair<EncoderPageSpecs, std::vector<std::string>> PageSpecs() const;
     std::pair<HoldPageSpecs, std::vector<std::string>> HoldPages() const;
-    // The names of the paths with this prefix in the osc:, page: and hold:
+    // The names of this target's addresses in the send:, page: and hold:
     // lines, in the order they first appear.
-    std::vector<std::string> RouteNames(const std::string &aPrefix) const;
-    // name -> scsynth control bus of the "/scsynth/<name>" paths, in block order,
-    // then of extra (the controls without an osc: line).
-    std::vector<std::pair<std::string, int>> ScsynthBuses(const std::vector<std::string> &aExtra = {}) const;
-    // The paths of reserved (a bank's own messages) this block routes to, in
-    // the order they first appear: an instrument with any is not loaded.
-    std::vector<std::string> ReservedRoutes(const std::set<std::string> &aReserved) const;
+    std::vector<std::string> RouteNames(const std::string &aTarget) const;
+    // Every valid address of those lines once, in block order.
+    std::vector<std::string> Addresses() const;
+    // name -> scsynth control bus of the "scsynth:<name>" addresses, in block order.
+    std::vector<std::pair<std::string, int>> ScsynthBuses() const;
     // What sclang needs to know, sent with /sclang/loadScFile.
-    std::string ScRoutes(const std::vector<std::string> &aExtra = {}) const;
+    std::string ScRoutes() const;
     // Encoder -> its CV page; nullopt inside: "none". Only the encoders with a cv: line.
     std::vector<std::pair<std::string, std::optional<std::string>>> CvTargets() const;
 

@@ -13,8 +13,8 @@ std::unique_ptr<EncoderControlHandler> ScEngine::MakeHandler(int aFiles, ConfigB
                                               mHost.MakeHandlerEnv());
 }
 
-void ScEngine::Start(EncoderControlHandler &aHandler, const std::string &, const std::string &aPath,
-                     const NebConfig &, const JackSettings &, const OnIdle &aOnIdle) {
+bool ScEngine::Start(EncoderControlHandler &aHandler, const std::string &, const std::string &aPath,
+                     const NebConfig &, const JackSettings &, const AudioDevice &, const OnIdle &aOnIdle) {
     mHost.StartSclang();
     // sclang keeps the old patch until its soft reset: the handler calls
     // aOnIdle at /neb/sc/idle.
@@ -22,6 +22,7 @@ void ScEngine::Start(EncoderControlHandler &aHandler, const std::string &, const
     sc.mOnIdle = aOnIdle;
     sc.LoadScSynth(aPath);
     sc.mOnIdle = nullptr;
+    return true;
 }
 
 }  // namespace neb

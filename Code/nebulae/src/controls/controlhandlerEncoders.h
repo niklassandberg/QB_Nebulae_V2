@@ -14,6 +14,7 @@
 #include "config/nebconfig.h"
 #include "controls/controlhandler.h"
 #include "controls/encoderpages.h"
+#include "host/nebio.h"
 
 namespace neb {
 
@@ -28,6 +29,8 @@ public:
                           int aOscPort = 0, HandlerEnv aEnv = HandlerEnv());
 
     virtual void SetConfig(const NebConfig &aConfig, const std::string &aPagesPath);
+    // The encoders' kinds, the send: lines, the pages and what is refused.
+    void SetRoutes(const NebConfig &aConfig, const std::string &aPagesPath);
     void SetButtonConfig(const NebConfig &aConfig);
     void SetPages(const NebConfig &aConfig, const std::string &aPagesPath);
     // Saved and sent: the encoder pages, and the hold layers as "<layer>:<encoder>".
@@ -60,9 +63,16 @@ public:
     // program's name (OscPrefix); SC and Pd have their own.
     virtual std::string EnginePrefix() const { return OscPrefix(mCurrentInstr); }
     virtual std::set<std::string> ReservedPaths() const { return neb::ReservedPaths(EnginePrefix()); }
+    // The engine's path of an address of the block ("<target>:<name>"), once
+    // at load; nullopt: not this engine's (the instrument is refused).
+    virtual std::optional<std::string> EnginePath(const std::string &aAddress) const;
+    // The target of this bank's addresses: a program's name, "pd".
+    virtual std::string EngineTarget() const { return mCurrentInstr; }
+    // Nebulae's own "<prefix>/<name> <value>" to the engine's port.
+    void SendEngine(const std::string &aName, int aValue = 0) {
+        nebio::OscSendInt(EnginePrefix() + "/" + aName, aValue);
+    }
     virtual ControlMode EngineMode() const = 0;
-    // A nebio::ENGINE_TARGETS key.
-    virtual std::string EngineTarget() const { return "osc"; }
     // Every value of a route goes through here: never to a reserved path.
     void RoutePath(const std::string &aPath, double aValue);
     // The bound controls of these channels (a raw encoder is the engine's
@@ -70,7 +80,7 @@ public:
     void SendControls(const std::vector<ControlChannel *> &aChans);
     // All channels and alt channels, updated and sent: secondary controls,
     // and once when the engine is ready.
-    void SendAll();
+    virtual void SendAll();
     // Nebulae starts the handler once the engine listens: everything goes
     // on the first pass, then only changes.
     void UpdateAll() override;
@@ -84,15 +94,16 @@ public:
     // Also routes the clicks of both encoders (raw or hybrid) to the engine.
     void SetRawActive(bool aState);
     // Once the engine listens. Its LED colours come on nebio's port 3011.
-    void StartRawEncoders();
-    // A control without an osc: line goes to "/<name>" as it is. Encoder
-    // pages and raw encoders are never sent as a control (sendsControl,
-    // SendControls).
-    void SetBindings(const std::vector<OscBinding> &aBindings);
+    virtual void StartRawEncoders();
+    // A control without a send: line goes to "/<name>" as it is, only where
+    // DefaultSends() (Pd, for older patches). Encoder pages and raw encoders
+    // are never sent as a control (sendsControl, SendControls).
+    void SetBindings(const std::vector<SendBinding> &aBindings);
+    virtual bool DefaultSends() const { return true; }
     void SetSpeedLeds(const NebConfig &aConfig);
     // What the speed LEDs show as a playback speed (speedleds), none: dark.
     std::optional<double> PlaybackSpeed();
-    // A bound control: each of its osc: paths, scaled; only what changed unless full.
+    // A bound control: each of its send: paths, scaled; only what changed unless full.
     void SendBound(const std::string &aName, double aValue, bool aFull = false);
 
     struct Target {
@@ -101,11 +112,9 @@ public:
         std::string curve;
     };
     int mOscPort;
-    std::map<std::string, std::vector<Target>> mBindings;  // control -> its osc: lines
-    // The controls without an osc: line, sent to "/<name>".
-    std::vector<std::string> mDefaultNames;
+    std::map<std::string, std::vector<Target>> mBindings;  // control -> its send: lines, engine paths
     std::map<std::string, double> mOscSent;
-    // Each control's value when its osc: lines were last sent: an unchanged
+    // Each control's value when its send: lines were last sent: an unchanged
     // control skips the lookups, the scaling and osc_sent. Cleared with
     // oscSent and whenever what a control sends can change (ForgetSent()).
     std::unordered_map<const ControlChannel *, double> mSentValues;
@@ -115,7 +124,7 @@ public:
     }
     std::optional<std::string> mSpeedLeds;
     std::set<std::string> mReserved;
-    // The reserved paths the instrument routes to: not loaded.
+    // The addresses that are not this engine's or reach a reserved path: not loaded.
     std::vector<std::string> mRefused;
 
     // encoders[name][source]: a paged encoder keeps its hybrid channel for the CV.

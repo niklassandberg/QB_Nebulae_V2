@@ -6,3 +6,4 @@ Code/nebio/build/
 InstrumentTester/build/
 # Claude Code settings and hooks: local to this machine
 .claude/
+/temp/

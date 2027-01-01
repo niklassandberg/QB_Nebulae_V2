@@ -33,6 +33,7 @@
 #include "controls/controlhandler.h"
 #include "controls/controlhandlerPD.h"
 #include "controls/controlhandlerProg.h"
+#include "controls/controlhandlerCsound.h"
 #include "controls/controlhandlerSC.h"
 #include "controls/digitaldata.h"
 #include "controls/encoderpages.h"
@@ -259,8 +260,11 @@ public:
         return out;
     }
 
-    std::vector<std::string> CsoundAudioOptions() override { return {"-odac"}; }
-    std::vector<std::string> CsoundJackOptions() override { return {"-+rtaudio=jack"}; }
+    // As the Pi's.
+    AudioDevice Audio(AudioApi aApi) override {
+        if (aApi == AudioApi::Jack) return {"jack", "", "system:capture_", "system:playback_", 0};
+        return {"alsa", "hw:0,0", "", "", 0};
+    }
     bool StartCsound(const std::vector<std::string> &aOptions, const std::string &aOrc,
                      const std::string &) override {
         bool ok = mCsoundFails == 0;
@@ -273,9 +277,11 @@ public:
     Csound *GetCsound() override { return &mCs; }
     bool CsoundPlaying() override { return mPlaying; }
     void StopCsound() override { mEmit("host stopCsound"); }
-    std::vector<std::string> PdCommand(const std::string &aPatch, int aAudioBufMs) override {
-        if (aAudioBufMs > 0) return {"pd", "-nogui", "-audiobuf", std::to_string(aAudioBufMs), aPatch};
-        return {"pd", "-nogui", "-callback", aPatch};
+    std::vector<std::string> PdCommand(const std::string &aPatch, const std::vector<std::string> &aAudioFlags) override {
+        std::vector<std::string> cmd = {"pd"};
+        cmd.insert(cmd.end(), aAudioFlags.begin(), aAudioFlags.end());
+        cmd.insert(cmd.end(), {"-nogui", aPatch});
+        return cmd;
     }
     bool StartProcess(const std::vector<std::string> &aCommand) override {
         mEmit("host startProcess(" + Words(aCommand) + ")");
@@ -590,7 +596,7 @@ private:
             }
             total += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
             if (aSend)
-                for (auto *c : aChans) nebio::ScSendPathFloat("/sclang/" + c->mName, c->GetValue());
+                for (auto *c : aChans) nebio::OscSend("/sclang/" + c->mName, c->GetValue());
         }
         return total;
     }
@@ -622,9 +628,10 @@ private:
         std::string line;
         for (size_t k = 0; k < aCmd.size(); ++k) line += (k ? " " : "") + aCmd[k];
         Emit("fatal run " + line);
-        if (aCmd[0] == "mount" && mStickMountable)
+        bool stick = aCmd.size() > 2 && aCmd[1].find("stick.sh") != std::string::npos;
+        if (stick && aCmd[2] == "mount" && mStickMountable)
             mStickMounted = true;
-        else if (aCmd[0] == "umount")
+        else if (stick && aCmd[2] == "umount")
             mStickMounted = false;
         else if (aCmd[0] == "journalctl")
             return "journal line 1\njournal line 2\n";
@@ -983,7 +990,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
     // --- nebconfig.cpp ports, nebio.cpp sclang -----------------------------------
     else if (aOp == "sc.const") { Put(L({I(kSclangPort), I(kListenPort), I(kPdPort)})); }
     else if (aOp == "sc.wait") {
-        Put(B(nebio::ScWaitSynthUp(Val(aA.at(0)).Number())));
+        Put(B(nebio::WaitReady(kScEngine, Val(aA.at(0)).Number())));
         Put(F(gFakeClock.mT));
     }
     // --- configsettings.cpp ------------------------------------------------------
@@ -1030,7 +1037,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
     }
     else if (aOp == "config.combo") { Put(B(TheConfigSettings().SetButtonCombo(aA.at(0)))); }
     else if (aOp == "config.selectorCombo") { Put(B(TheConfigSettings().SetSelectorCombo(aA.at(0)))); }
-    else if (aOp == "config.csoundJack") { TheConfigSettings().SetCsoundJack(Val(aA.at(0)).Truthy()); }
+    else if (aOp == "config.runAsJack") { TheConfigSettings().SetRunAsJack(Val(aA.at(0)).Truthy()); }
     // live.kernelMissing 1: the Pi would not run the live kernel (PiHost's check).
     else if (aOp == "live.kernelMissing") {
         bool missing = Val(aA.at(0)).Truthy();
@@ -1153,8 +1160,8 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
                            : dynamic_cast<SCControlHandler *>(h)      ? "sc"
                            : dynamic_cast<PDControlHandler *>(h)      ? "pd"
                            : dynamic_cast<ProgControlHandler *>(h)    ? "prog"
-                           : dynamic_cast<EncoderControlHandler *>(h) ? "encoders"
-                                                                      : "csound";
+                           : dynamic_cast<CsoundControlHandler *>(h)  ? "csound"
+                                                                      : "other";
         Put(L({S(mNeb->mNewBank), S(mNeb->mNewInstr), S(mNeb->mCurrentInstr), S(kind),
                B(mNeb->GetUserInterface() != nullptr)}));
     }
@@ -1205,7 +1212,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
                     bad.push_back(rel + ": " + error);
                     continue;
                 }
-                for (auto &m : c.OscBindings().second) errors.push_back(m);
+                for (auto &m : c.SendBindings().second) errors.push_back(m);
                 for (auto &m : c.PageSpecs().second) errors.push_back(m);
                 for (auto &m : c.HoldPages().second) errors.push_back(m);
                 c.CvTargets();
@@ -1240,7 +1247,10 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
         c->mLogPath = Path(aA.at(2));
         mObjs[aA.at(0)].cd = std::move(c);
     }
-    else if (aOp == "cd.gen") { O(aA.at(0)).cd->GenerateOrc(aA.at(1), aA.at(2), *O(aA.at(3)).nc); }
+    else if (aOp == "cd.gen") {
+        O(aA.at(0)).cd->RefreshFileHandler();
+        O(aA.at(0)).cd->GenerateOrc(aA.at(1), aA.at(2), *O(aA.at(3)).nc);
+    }
     else if (aOp == "cd.q") {
         Conductor &c = *O(aA.at(0)).cd;
         auto hide = [this](std::string aS) {
@@ -1271,15 +1281,14 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
         Put(L(l));
         Put(Strs(errors));
     }
-    else if (aOp == "nc.reservedSC") { Put(Strs(O(aA.at(0)).nc->ReservedRoutes(kSclangReservedPaths))); }
-    else if (aOp == "nc.reservedProg") { Put(Strs(O(aA.at(0)).nc->ReservedRoutes(ReservedPaths(aA.at(1))))); }
+    else if (aOp == "nc.addresses") { Put(Strs(O(aA.at(0)).nc->Addresses())); }
     else if (aOp == "nc.cv") {
         std::vector<Value> l;
         for (auto &[e, t] : O(aA.at(0)).nc->CvTargets()) l.push_back(L({S(e), t ? S(*t) : Value()}));
         Put(L(l));
     }
-    else if (aOp == "nc.osc") {
-        auto [bindings, errors] = O(aA.at(0)).nc->OscBindings();
+    else if (aOp == "nc.send") {
+        auto [bindings, errors] = O(aA.at(0)).nc->SendBindings();
         std::vector<Value> l;
         for (auto &b : bindings) l.push_back(L({S(b.control), S(b.path), F(b.lo), F(b.hi), S(b.curve)}));
         Put(L(l));
@@ -1320,7 +1329,7 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
                     ob.h = std::make_unique<ProgControlHandler>(cs, Ival(aA.at(2)), ob.ncBlock.get(), aA.at(3), aA.at(4), port, env);
             }
             else if (aA.at(1) == "base")
-                ob.h = std::make_unique<ControlHandler>(cs, Ival(aA.at(2)), ob.ncBlock.get(), aA.at(3), aA.at(4), env);
+                ob.h = std::make_unique<CsoundControlHandler>(cs, Ival(aA.at(2)), ob.ncBlock.get(), aA.at(3), aA.at(4), env);
             else if (aA.at(1) == "sc") {
                 auto h = std::make_unique<SCControlHandler>(cs, Ival(aA.at(2)), ob.ncBlock.get(), aA.at(3), aA.at(4), env);
                 h->mUdpTables = {Path("proc_udp"), Path("proc_udp6")};
@@ -1428,7 +1437,7 @@ void Runner::NebioOp(const std::string &aName, const std::vector<std::string> &a
     else if (aName == "encoder_set_raw") { nebio::EncoderSetRaw(str(0), arg(1).Truthy()); Put(Value()); }
     else if (aName == "encoder_raw") Put(B(nebio::EncoderRaw(str(0))));
     else if (aName == "encoder_set_click") { nebio::EncoderSetClick(str(0), arg(1).Truthy()); Put(Value()); }
-    else if (aName == "engine_set") { nebio::EngineSet(str(0), str(1)); Put(Value()); }
+    else if (aName == "engine_set") { nebio::EngineSet(str(0)); Put(Value()); }
     else if (aName == "engine_start_listener") { nebio::EngineStartListener(); Put(Value()); }
     else if (aName == "set_eol") { nebio::SetEol(arg(0).Truthy()); Put(Value()); }
     else if (aName == "set_input_rates") Put(tuple3(nebio::SetInputRates(static_cast<int>(ToInt(arg(0))), static_cast<int>(ToInt(arg(1))),
@@ -1441,15 +1450,16 @@ void Runner::NebioOp(const std::string &aName, const std::vector<std::string> &a
     else if (aName == "fast_gpio") Put(B(nebio::FastGpio()));
     else if (aName == "set_gate_interrupts") Put(B(nebio::SetGateInterrupts(arg(0).Truthy(), arg(1).Number())));
     else if (aName == "stats") Put(S(nebio::Stats()));
-    else if (aName == "led_clear_sc") { nebio::LedClearSc(); Put(Value()); }
-    else if (aName == "sc_open") Put(B(nebio::ScOpen()));
-    else if (aName == "sc_close") { nebio::ScClose(); Put(Value()); }
-    else if (aName == "sc_is_open") Put(B(nebio::ScIsOpen()));
-    else if (aName == "sc_send") { nebio::ScSend(str(0), v.size() > 1 ? static_cast<int>(ToInt(arg(1))) : 0); Put(Value()); }
-    else if (aName == "sc_set_synth_down") { nebio::ScSetSynthDown(); Put(Value()); }
-    else if (aName == "sc_send_path_float") { nebio::ScSendPathFloat(str(0), ToFloat(arg(1))); Put(Value()); }
+    else if (aName == "led_clear_engine") { nebio::LedClearEngine(); Put(Value()); }
+    else if (aName == "ready_watch") { nebio::ReadyWatch(str(0)); Put(Value()); }
     else if (aName == "osc_open") Put(B(nebio::OscOpen(static_cast<int>(ToInt(arg(0))))));
     else if (aName == "osc_close") { nebio::OscClose(); Put(Value()); }
+    else if (aName == "osc_is_open") Put(B(nebio::OscIsOpen()));
+    else if (aName == "osc_send_int") { nebio::OscSendInt(str(0), static_cast<int>(ToInt(arg(1)))); Put(Value()); }
+    else if (aName == "osc_send_int_float") {
+        nebio::OscSendIntFloat(static_cast<int>(ToInt(arg(0))), str(1), static_cast<int>(ToInt(arg(2))), ToFloat(arg(3)));
+        Put(Value());
+    }
     else if (aName == "osc_send") { nebio::OscSend(str(0), ToFloat(arg(1))); Put(Value()); }
     else if (aName == "card_clip_count") Put(I(nebio::CardClipCount()));
     else if (aName == "last_error") Put(S(nebio::LastError()));

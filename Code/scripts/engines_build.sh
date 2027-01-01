@@ -22,9 +22,7 @@ USB=/home/alarm/QB_Nebulae_V2/Code/scripts/usb_power.sh
 stick_mounted=""; usb_was_off=""
 if ! grep -qs " $STICK " /proc/mounts; then
     bash $USB status || { usb_was_off=1; bash $USB on; }  # Quiet mode: USB may be off
-    if [ -b /dev/sda1 ]; then
-        mkdir -p $STICK && mount /dev/sda1 $STICK && stick_mounted=1
-    fi
+    bash /home/alarm/QB_Nebulae_V2/Code/scripts/stick.sh mount $STICK && stick_mounted=1
 fi
 REPORT=/tmp/neb_engines_report.txt
 WPA=/tmp/neb_build_wifi.conf

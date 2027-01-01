@@ -12,7 +12,7 @@
 #   csound_rt_priority=70  SCHED_FIFO 1-99, 0 = normal (by hand)
 #   gate_interrupts=off    off: gates polled with a Schmitt trigger hold-off; on: interrupts
 #   gate_holdoff_ms=5.0    0-100, only with gate_interrupts=off
-#   csound_jack=off        on: Csound plays through JACK (from its next start), off: on the card (ALSA)
+#   run_as_jack=off        on: every engine through JACK (from the next start), off: on the card (ALSA)
 #   buffer_16bit=off       the record buffer's WAV: off 32-bit float (as Csound has it), on 16-bit
 #   button_combo=file,record  1-3 buttons pressed in this order and held: the input level,
 #                          the alt reset and the instr selector (record, file, source, reset, freeze)
@@ -45,7 +45,7 @@ REQUEST_FILE = "/tmp/nebulae_config_request"
 
 POWER_REGULATOR = ("off", "yield", "shell", "nohlt")
 ON_OFF = ("no_pwm", "led_stagger", "services_quiet", "wifi", "gate_interrupts", "nebio_fast_gpio",
-          "buffer_16bit", "web_server", "csound_jack")
+          "buffer_16bit", "web_server", "run_as_jack")
 BUTTONS = ("record", "file", "source", "reset", "freeze")
 BUTTON_COMBO_DEFAULT = "file,record"
 SELECTOR_COMBO_DEFAULT = "file,record,source"
@@ -57,6 +57,26 @@ NEBIO_RATES = ("nebio_scan_hz", "nebio_digital_hz", "nebio_adc_hz")
 
 # As often as the original firmware read the hardware.
 NEBIO_DEFAULTS = {"nebio_scan_hz": 1200, "nebio_digital_hz": 400, "nebio_adc_hz": 400}
+
+# When a changed setting takes effect, as Nebulae's config::EffectOf (a key
+# not here: now). Live mode on/off and Run as JACK move every engine between
+# JACK and the card, the running one too: Nebulae restarts. power_regulator
+# restarts the Pi only to or from nohlt.
+SETTING_EFFECTS = {
+    "live_mode": "restart_nebulae",
+    "run_as_jack": "restart_nebulae",
+    "power_regulator": "reboot_pi",
+    "live_period": "next_instrument",
+    "live_periods": "next_instrument",
+    "live_rate": "next_instrument",
+    "live_priority": "next_instrument",
+    "live_softmode": "next_instrument",
+    "live_timeout": "next_instrument",
+    "live_kernel": "next_instrument",
+    "live_keep_engines": "next_instrument",
+    "live_fade": "next_instrument",
+    "live_fadein_timeout": "next_instrument",
+}
 
 
 def checkedRequest(values):
@@ -188,7 +208,7 @@ class ConfigSettings(object):
         self._csoundRtPriority = 70  # below jackd's 75
         self._gateInterrupts = False
         self._buffer16Bit = False
-        self._csoundJack = False
+        self._runAsJack = False
         self._live = livemode.read({})
         self._buttonCombo = BUTTON_COMBO_DEFAULT
         self._selectorCombo = SELECTOR_COMBO_DEFAULT
@@ -246,8 +266,8 @@ class ConfigSettings(object):
                 self._gateInterrupts = gate == "on"
             if values.get("buffer_16bit") in ("on", "off"):
                 self._buffer16Bit = values["buffer_16bit"] == "on"
-            if values.get("csound_jack") in ("on", "off"):
-                self._csoundJack = values["csound_jack"] == "on"
+            if values.get("run_as_jack") in ("on", "off"):
+                self._runAsJack = values["run_as_jack"] == "on"
             self._live = livemode.read(values)
             combo = parseButtonCombo(values.get("button_combo"))
             if combo is not None:
@@ -330,8 +350,8 @@ class ConfigSettings(object):
         return self._buffer16Bit
 
     @property
-    def csoundJack(self):
-        return self._csoundJack
+    def runAsJack(self):
+        return self._runAsJack
 
     @property
     def live(self):
@@ -504,7 +524,7 @@ class ConfigSettings(object):
                 + "gate_interrupts=%s\n" % ("on" if self._gateInterrupts else "off")
                 + "gate_holdoff_ms=%.1f\n" % self._gateHoldoffMs
                 + "buffer_16bit=%s\n" % ("on" if self._buffer16Bit else "off")
-                + "csound_jack=%s\n" % ("on" if self._csoundJack else "off")
+                + "run_as_jack=%s\n" % ("on" if self._runAsJack else "off")
                 + "button_combo=%s\n" % self._buttonCombo
                 + "selector_combo=%s\n" % self._selectorCombo
                 + livemode.format(self._live))

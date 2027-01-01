@@ -44,8 +44,34 @@ const std::vector<std::string> kPowerRegulator = {"off", "yield", "shell", "nohl
 const std::vector<std::string> kButtons = {"record", "file", "source", "reset", "freeze"};
 
 const std::vector<std::string> kOnOff = {"no_pwm", "led_stagger", "services_quiet", "wifi", "gate_interrupts",
-                                         "nebio_fast_gpio", "buffer_16bit", "web_server", "csound_jack"};
+                                         "nebio_fast_gpio", "buffer_16bit", "web_server", "run_as_jack"};
 const std::vector<std::string> kNebioRates = {"nebio_scan_hz", "nebio_digital_hz", "nebio_adc_hz"};
+
+namespace {
+// Live mode on/off and Run as JACK move every engine between JACK and the card:
+// the running one too, so Nebulae restarts. The other live settings come with
+// the next instrument.
+const std::map<std::string, Effect, std::less<>> kEffects = {
+    {"live_mode", Effect::RestartNebulae},
+    {"run_as_jack", Effect::RestartNebulae},
+    {"power_regulator", Effect::RebootPi},
+    {"live_period", Effect::NextInstrument},
+    {"live_periods", Effect::NextInstrument},
+    {"live_rate", Effect::NextInstrument},
+    {"live_priority", Effect::NextInstrument},
+    {"live_softmode", Effect::NextInstrument},
+    {"live_timeout", Effect::NextInstrument},
+    {"live_kernel", Effect::NextInstrument},
+    {"live_keep_engines", Effect::NextInstrument},
+    {"live_fade", Effect::NextInstrument},
+    {"live_fadein_timeout", Effect::NextInstrument},
+};
+}  // namespace
+
+Effect EffectOf(const std::string &aKey) {
+    auto it = kEffects.find(aKey);
+    return it == kEffects.end() ? Effect::Now : it->second;
+}
 const std::vector<std::string> kLogLevels = {"DEBUG", "STATS", "INFO", "WARNING", "ERROR", "CRITICAL"};
 
 namespace {
@@ -202,7 +228,7 @@ void ConfigSettings::Load() {
     onOff("nebio_fast_gpio", mNebioFastGpio);
     onOff("gate_interrupts", mGateInterrupts);
     onOff("buffer_16bit", mBuffer16Bit);
-    onOff("csound_jack", mCsoundJack);
+    onOff("run_as_jack", mRunAsJack);
     mLive = live::Read(values);
     if (auto v = get("button_combo"))
         if (auto combo = config::ParseButtonCombo(*v)) mButtonCombo = *combo;
@@ -268,7 +294,7 @@ ConfigJob ConfigSettings::WifiJob(bool aOn) const {
 NEB_ON_OFF_SETTER(SetNebioFastGpio, mNebioFastGpio, "nebio fast GPIO: %s", (void)0)
 NEB_ON_OFF_SETTER(SetGateInterrupts, mGateInterrupts, "Gate interrupts: %s", (void)0)
 NEB_ON_OFF_SETTER(SetBuffer16Bit, mBuffer16Bit, "Record buffer WAV 16 bit: %s", (void)0)
-NEB_ON_OFF_SETTER(SetCsoundJack, mCsoundJack, "Csound through JACK: %s (from its next start)", (void)0)
+NEB_ON_OFF_SETTER(SetRunAsJack, mRunAsJack, "Run as JACK: %s (from the next start)", (void)0)
 
 // From the next instrument on: a new JACK setting restarts JACK once then.
 void ConfigSettings::SetLive(const live::Settings &aLive) {
@@ -358,23 +384,67 @@ std::tuple<long long, long long, long long> ConfigSettings::SetNebioRates(std::o
 // Synced with its folder: else the rename reaches the SD card only after up
 // to 5 s, and a case switched off sooner keeps the old values.
 void ConfigSettings::Save() {
+    std::string text = FileText();
+    ++mGeneration;
+    std::string err;
+    if (!textfile::WriteAtomic(gConfigFile, text, err))
+        NLOG(CfgLog(), ERROR, "Could not save %s: %s", gConfigFile.c_str(), err.c_str());
+}
+
+config::Request ConfigSettings::Values() const {
+    std::string text;
+    {
+        std::lock_guard<std::mutex> lock(mMutex);
+        text = FileText();
+    }
+    config::Request values;
+    std::istringstream lines(text);
+    for (std::string line; std::getline(lines, line);) {
+        size_t eq = line.find('=');
+        if (eq != std::string::npos) values[line.substr(0, eq)] = line.substr(eq + 1);
+    }
+    return values;
+}
+
+std::pair<config::Effect, std::string> ConfigSettings::ActionSince(const config::Request &aBefore) const {
+    config::Effect effect = config::Effect::Now;
+    std::string why;
+    auto need = [&](config::Effect aEffect, const std::string &aWhy) {
+        if (aEffect < effect) return;
+        if (aEffect > effect) why.clear();
+        effect = aEffect;
+        why += (why.empty() ? "" : ", ") + aWhy;
+    };
+    config::Request now = Values();
+    auto changed = [&](const std::string &aKey) {
+        auto it = aBefore.find(aKey);
+        return it == aBefore.end() || it->second != now[aKey];
+    };
+    for (auto &[key, value] : now) {
+        if (!changed(key)) continue;
+        config::Effect e = config::EffectOf(key);
+        if (e == config::Effect::RebootPi && !PowerNeedsRestart()) e = config::Effect::Now;
+        if (e != config::Effect::Now) need(e, key + " " + value);
+    }
+    if ((changed("live_mode") || changed("live_kernel")) && live::NeedsKernelRestart(Live()))
+        need(config::Effect::RestartNebulae, "live mode's kernel " + Live().kernel);
+    return {effect, why};
+}
+
+std::string ConfigSettings::FileText() const {
     char buf[1536];
     std::snprintf(buf, sizeof buf,
                   "power_regulator=%s\nno_pwm=%s\nled_stagger=%s\nservices_quiet=%s\nwifi=%s\nweb_server=%s\n"
                   "led_dim=%.2f\n"
                   "log_level=%s\nnebio_scan_hz=%lld\nnebio_digital_hz=%lld\nnebio_adc_hz=%lld\n"
                   "nebio_fast_gpio=%s\ncsound_rt_priority=%lld\ngate_interrupts=%s\ngate_holdoff_ms=%.1f\n"
-                  "buffer_16bit=%s\ncsound_jack=%s\nbutton_combo=%s\nselector_combo=%s\n",
+                  "buffer_16bit=%s\nrun_as_jack=%s\nbutton_combo=%s\nselector_combo=%s\n",
                   mPowerRegulator.c_str(), mNoPwm ? "on" : "off", mLedStagger ? "on" : "off",
                   mServicesQuiet ? "on" : "off", mWifiOn ? "on" : "off", mWebServer ? "on" : "off", mLedDim, mLogLevel.c_str(), mNebioScanHz,
                   mNebioDigitalHz, mNebioAdcHz, mNebioFastGpio ? "on" : "off", mCsoundRtPriority,
-                  mGateInterrupts ? "on" : "off", mGateHoldoffMs, mBuffer16Bit ? "on" : "off", mCsoundJack ? "on" : "off",
+                  mGateInterrupts ? "on" : "off", mGateHoldoffMs, mBuffer16Bit ? "on" : "off", mRunAsJack ? "on" : "off",
                   mButtonCombo.c_str(), mSelectorCombo.c_str());
-    std::string text = std::string(buf) + live::Format(mLive);
-    ++mGeneration;
-    std::string err;
-    if (!textfile::WriteAtomic(gConfigFile, text, err))
-        NLOG(CfgLog(), ERROR, "Could not save %s: %s", gConfigFile.c_str(), err.c_str());
+    return std::string(buf) + live::Format(mLive);
 }
 
 // One thread: the scripts run in the order the settings were changed.

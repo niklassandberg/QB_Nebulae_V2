@@ -1,6 +1,6 @@
 # controlhandlerPD.h: the Pure Data bank: OSC "/name value" on port 3000 for
-# a control without an osc: line, everything on the first pass, then only
-# changes; modes; the programs bank's nebconfig block (osc:, page:, button
+# a control without a send: line, everything on the first pass, then only
+# changes; modes; the programs bank's nebconfig block (send:, page:, button
 # modes). nebconfig.cpp's .pd comment boxes.
 cs.none
 mx.reset lib
@@ -123,8 +123,8 @@ file.write p.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_obj\_10\_10\_netreceive\_30
 nc.new c p.pd
 nc.entries c
 nc.encoderType c s:speed
-# a patch with its own lines: osc: replaces /<name>, a page, a button mode, a reserved path (refused)
-file.write q.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_text\_20\_40\_nebconfig\_osc:density\,\_/fb\,\_0\,\_2;|#X\_text\_20\_60\_nebconfig\_page:pitch:note\,\_/note\,\_16\,\_76\,\_lin\,\_0.5;|#X\_text\_20\_80\_nebconfig\_freeze\,\_momentary\,\_rising;|#X\_text\_20\_100\_nebconfig\_osc:x\,\_/pd/save\,\_0\,\_1;
+# a patch with its own lines: send: replaces /<name>, a page, a button mode, a reserved path (refused)
+file.write q.pd #N\_canvas\_0\_50\_450\_300\_12;|#X\_text\_20\_40\_nebconfig\_send:density\,\_pd:fb\,\_0\,\_2;|#X\_text\_20\_60\_nebconfig\_page:pitch:note\,\_pd:note\,\_16\,\_76\,\_lin\,\_0.5;|#X\_text\_20\_80\_nebconfig\_freeze\,\_momentary\,\_rising;|#X\_text\_20\_100\_nebconfig\_send:x\,\_pd:pd/save\,\_0\,\_1;
 nc.new cq q.pd
 h.new g pd 4 q puredata None
 h.setConfig g cq q.pages

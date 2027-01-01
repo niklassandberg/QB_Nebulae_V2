@@ -125,8 +125,8 @@ the sclang handshakes and its UDP port, an instrument switch) and
 `fuzz_handler.txt` (6000 random main-loop passes over three instruments:
 button edges, knobs, CV, encoder steps, page turns, mode changes, switches),
 `handler_prog.txt` and `fuzz_prog.txt` (the programs bank with audrey's and
-miRings' blocks: osc: bindings, changes only, the echo hold layers,
-playback speed, bad osc: lines and ports), `handler_pd.txt` and
+miRings' blocks: send: bindings, changes only, the echo hold layers,
+playback speed, bad send: lines and ports), `handler_pd.txt` and
 `fuzz_pd.txt` (OSC to Pd on port 3000, everything once, then changes only, a
 .pd patch's comment boxes),
 `nebconfig.txt` the block's parsing and its error messages. The Python runs
@@ -166,7 +166,7 @@ device behaves today:
 - **A bad page: line still makes the encoder paged.** `encoderPages()` makes
   the encoder's list before it reads the fields (`setdefault()` first), so an
   encoder whose only page: line is wrong gets an `EncoderPages` without
-  pages: it sends nothing (not even its osc:speed line), turning it raises
+  pages: it sends nothing (not even its send:speed line), turning it raises
   `IndexError`, `nextPage` `ZeroDivisionError`.
 
 Places where the originals raise (the port raises the same error):

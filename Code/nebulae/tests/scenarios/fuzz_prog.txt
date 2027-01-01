@@ -2,9 +2,9 @@
 cs.none
 mx.reset lib
 file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23
-file.write a.prog nebconfigbegin|oscport,3021|reset,momentary,rising|freeze,latching,rising|file,momentary,rising|osc:density,/audrey/feedback,0,1|osc:blend,/audrey/reverb_mix,0,1|osc:size,/audrey/reverb_size,0,1|osc:window,/audrey/lpf,0,1|osc:overlap,/audrey/hpf,0,1|osc:start,/audrey/body,0,1|osc:reset,/audrey/gate,0,1|osc:freeze,/audrey/drone,0,1|osc:source,/audrey/source,0,1|osc:record,/audrey/echo,0,1|osc:file,/audrey/echo_tap,0,1|page:pitch:note,/audrey/note,16,76,lin,0.4|page:pitch:shape,/audrey/shape,0,1,lin,0|page:speed:input,/audrey/input,0,1,lin,0.3|page:speed:lfo,/audrey/lfo,0,2,int,0|hold:record:speed:echo_cutoff,/audrey/echo_cutoff,100,8000,exp,0.4745|hold:record:pitch:echo_feedback,/audrey/echo_feedback,0,1.5,lin,0.5|hold:record+file:pitch:echo_volume,/audrey/echo_volume,0,1,lin,0.5|hold:record+file:speed:echo_wownflutter,/audrey/echo_wownflutter,0,1,lin,0.5|cv:pitch,note|cv:speed,none|nebconfigend
+file.write a.prog nebconfigbegin|oscport,3021|reset,momentary,rising|freeze,latching,rising|file,momentary,rising|send:density,a:feedback,0,1|send:blend,a:reverb_mix,0,1|send:size,a:reverb_size,0,1|send:window,a:lpf,0,1|send:overlap,a:hpf,0,1|send:start,a:body,0,1|send:reset,a:gate,0,1|send:freeze,a:drone,0,1|send:source,a:source,0,1|send:record,a:echo,0,1|send:file,a:echo_tap,0,1|page:pitch:note,a:note,16,76,lin,0.4|page:pitch:shape,a:shape,0,1,lin,0|page:speed:input,a:input,0,1,lin,0.3|page:speed:lfo,a:lfo,0,2,int,0|hold:record:speed:echo_cutoff,a:echo_cutoff,100,8000,exp,0.4745|hold:record:pitch:echo_feedback,a:echo_feedback,0,1.5,lin,0.5|hold:record+file:pitch:echo_volume,a:echo_volume,0,1,lin,0.5|hold:record+file:speed:echo_wownflutter,a:echo_wownflutter,0,1,lin,0.5|cv:pitch,note|cv:speed,none|nebconfigend
 nc.new ca a.prog
-file.write m.prog nebconfigbegin|oscport,3020|osc:pitch,/rings/note,24,84|osc:speed,/rings/fm,-12,12|osc:blend,/rings/structure,0,1|osc:window,/rings/brightness,0,1|osc:density,/rings/damping,0,1|osc:start,/rings/position,0,1|osc:overlap,/rings/model,0,11,int|osc:size,/rings/polyphony,1,4,int|osc:reset,/rings/strum,0,1|osc:freeze,/rings/internal_exciter,1,0|osc:blend_alt,/rings/fm_in,0,48|osc:record_alt,/rings/mono,0,1|nebconfigend
+file.write m.prog nebconfigbegin|oscport,3020|send:pitch,m:note,24,84|send:speed,m:fm,-12,12|send:blend,m:structure,0,1|send:window,m:brightness,0,1|send:density,m:damping,0,1|send:start,m:position,0,1|send:overlap,m:model,0,11,int|send:size,m:polyphony,1,4,int|send:reset,m:strum,0,1|send:freeze,m:internal_exciter,1,0|send:blend_alt,m:fm_in,0,48|send:record_alt,m:mono,0,1|nebconfigend
 nc.new cm m.prog
 h.new h prog 5 a programs ca
 h.setConfig h ca a.pages
@@ -2241,6 +2241,7 @@ sr 48
 advance 0.6
 h.updateAll h
 h.enc h
+h.setCurrentInstr h s:m
 h.setConfig h cm m.pages
 advance 0.0025
 h.updateAll h
@@ -2458,6 +2459,7 @@ h.enc h
 h.pageJump h s:speed i:-1
 advance 0.18
 h.updateAll h
+h.setCurrentInstr h s:a
 h.setConfig h ca a.pages
 sr 8
 advance 0.6
@@ -2700,6 +2702,7 @@ h.enc h
 adc 0 6 1702
 advance 0.0025
 h.updateAll h
+h.setCurrentInstr h s:m
 h.setConfig h cm m.pages
 adc 0 4 2095
 adc 1 0 4095
@@ -3049,6 +3052,7 @@ sr 137
 advance 1.2
 h.updateAll h
 h.enc h
+h.setCurrentInstr h s:a
 h.setConfig h ca a.pages
 ret encoder_steps -3
 advance 0.6
@@ -3569,6 +3573,7 @@ advance 0.6
 h.updateAll h
 advance 0.01
 h.updateAll h
+h.setCurrentInstr h s:m
 h.setConfig h cm m.pages
 adc 1 2 3790
 advance 0.001
@@ -4372,6 +4377,7 @@ h.updateAll h
 ret encoder_steps 2
 advance 1.2
 h.updateAll h
+h.setCurrentInstr h s:a
 h.setConfig h ca a.pages
 adc 0 2 4095
 adc 0 4 314
@@ -5017,6 +5023,7 @@ sr 153
 advance 0.6
 h.updateAll h
 h.enc h
+h.setCurrentInstr h s:m
 h.setConfig h cm m.pages
 calls
 advance 0.0025
@@ -7036,6 +7043,7 @@ h.enc h
 ret encoder_steps 2
 advance 0.18
 h.updateAll h
+h.setCurrentInstr h s:a
 h.setConfig h ca a.pages
 h.chans h
 ret encoder_steps 1
@@ -10994,6 +11002,7 @@ h.updateAll h
 ret encoder_steps 0
 advance 0.01
 h.updateAll h
+h.setCurrentInstr h s:m
 h.setConfig h cm m.pages
 advance 1.2
 h.updateAll h
@@ -12331,6 +12340,7 @@ h.prog h
 ret encoder_steps 1
 advance 0.18
 h.updateAll h
+h.setCurrentInstr h s:a
 h.setConfig h ca a.pages
 calls
 adc 1 7 1255
@@ -12373,6 +12383,7 @@ sr 169
 advance 0.001
 h.updateAll h
 h.enc h
+h.setCurrentInstr h s:m
 h.setConfig h cm m.pages
 sr 41
 advance 0.05
@@ -14267,6 +14278,7 @@ sr 8
 advance 0.18
 h.updateAll h
 h.enc h
+h.setCurrentInstr h s:a
 h.setConfig h ca a.pages
 advance 0.05
 h.updateAll h
@@ -14883,6 +14895,7 @@ sr 24
 advance 1.2
 h.updateAll h
 h.enc h
+h.setCurrentInstr h s:m
 h.setConfig h cm m.pages
 adc 0 7 2218
 advance 0.01
@@ -15530,6 +15543,7 @@ h.updateAll h
 h.enc h
 advance 0.6
 h.updateAll h
+h.setCurrentInstr h s:a
 h.setConfig h ca a.pages
 ret encoder_steps -3
 advance 0.18
@@ -19308,6 +19322,7 @@ sr 144
 advance 0.18
 h.updateAll h
 h.enc h
+h.setCurrentInstr h s:m
 h.setConfig h cm m.pages
 calls
 sr 128

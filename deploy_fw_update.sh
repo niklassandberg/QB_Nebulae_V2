@@ -6,7 +6,7 @@
 #
 # 1. create_fw_update.sh builds neb_update.zip
 # 2. it is copied to the Nebulae (scp)
-# 3. there it is put on the USB stick (/dev/sda1), as you would by hand
+# 3. there it is put on the USB stick (Code/scripts/stick.sh), as you would by hand
 # 4. the Nebulae reboots, and update.sh installs it at boot
 #    (it reboots once more by itself to install the SC extensions)
 # 5. this script waits until the Nebulae is back and shows the version
@@ -64,35 +64,31 @@ neb true || { echo "can't log in to $NEB_HOST"; exit 1; }
 scp $SSH_OPTS neb_update.zip "$NEB_HOST:/tmp/neb_update.zip" < /dev/null || { echo "copy failed"; exit 1; }
 
 echo "=== 3/4 Putting it on the USB stick"
-# TODO (possible): the stick can drop off the USB bus (seen during this copy
-# and at idle) and come back as /dev/sdb1 while the dead sda is still mounted,
-# so everything looking for /dev/sda1 fails until a reboot. Find the stick as
-# "the USB disk" (lsblk TRAN=usb) in one shared lookup, and clear a dead
-# /mnt/memory mount (umount -l) before mounting. /dev/sda1 is hard-coded here,
-# in Code/scripts (update.sh, startup.sh, start_wifi.sh, usb_power.sh,
-# usb_detection.sh, engines_build.sh, eeprom_update.sh), in Code/nebulae/src
-# (fileloader.cpp, logger.cpp) and Code/web/NebFile/file_operations.py.
+# This tree's stick scripts, also when the Nebulae's firmware is older: they
+# find the stick whatever its name (sdb1 after it dropped off the bus), clear
+# a dead mount, and reset USB once when no stick is found.
+scp $SSH_OPTS Code/scripts/stick.sh Code/scripts/usb_power.sh "$NEB_HOST:/tmp/" < /dev/null \
+    || { echo "copy failed"; exit 1; }
 neb "echo '$NEB_ROOT_PW' | sudo -S -p '' bash -c '
     set -e
-    # Quiet mode unbinds the USB controller: no /dev/sda1 until it is on again.
-    usb=/home/alarm/QB_Nebulae_V2/Code/scripts/usb_power.sh
+    # Quiet mode unbinds the USB controller: no stick until it is on again.
+    usb=/tmp/usb_power.sh
+    stick=/tmp/stick.sh
     usb_was_on=1
-    if [ -f \$usb ]; then
-        bash \$usb status || usb_was_on=0
-        bash \$usb on
-    fi
+    bash \$usb status || usb_was_on=0
+    bash \$usb on
     restore_usb() { [ \$usb_was_on = 1 ] || bash \$usb off; }
     trap restore_usb EXIT
-    [ -b /dev/sda1 ] || { echo \"no USB stick (/dev/sda1) in the Nebulae\"; exit 1; }
-    mkdir -p /mnt/memory
     mounted=0
-    if ! mountpoint -q /mnt/memory; then mount /dev/sda1 /mnt/memory; mounted=1; fi
+    if ! mountpoint -q /mnt/memory; then mounted=1; fi
+    bash \$stick mount --reset || { echo \"no USB stick in the Nebulae\"; exit 1; }
+    echo \"stick: \$(bash \$stick device)\"
     cp /tmp/neb_update.zip /mnt/memory/neb_update.zip
     sync
     got=\$(wc -c < /mnt/memory/neb_update.zip)
     [ \"\$got\" = \"$size\" ] || { echo \"size on the stick is \$got, expected $size\"; exit 1; }
-    [ \$mounted = 1 ] && umount /mnt/memory
-    rm -f /tmp/neb_update.zip
+    [ \$mounted = 1 ] && bash \$stick umount
+    rm -f /tmp/neb_update.zip /tmp/stick.sh /tmp/usb_power.sh
     trap - EXIT
     echo \"on the stick, rebooting\"
     (sleep 1; reboot) > /dev/null 2>&1 &

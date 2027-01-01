@@ -1,0 +1,435 @@
+--- a/server/scsynth/CMakeLists.txt	2026-11-20 10:29:11.275755255 +0000
++++ b/server/scsynth/CMakeLists.txt	2026-11-20 10:29:11.291520144 +0000
+@@ -136,7 +136,9 @@
+ )
+ 
+ if (AUDIOAPI STREQUAL jack)
+-	list(APPEND scsynth_sources SC_Jack.cpp)
++	list(APPEND scsynth_sources SC_Jack.cpp SC_Alsa.cpp)
++	find_package(ALSA REQUIRED)
++	include_directories(${ALSA_INCLUDE_DIRS})
+ 	add_definitions("-DSC_AUDIO_API=SC_AUDIO_API_JACK")
+ 	include_directories(${JACK_INCLUDE_DIRS})
+ elseif (AUDIOAPI STREQUAL portaudio)
+@@ -220,7 +222,7 @@
+ 
+ 
+ if (AUDIOAPI STREQUAL jack)
+-	target_link_libraries(libscsynth ${JACK_LINK_LIBRARIES})
++	target_link_libraries(libscsynth ${JACK_LINK_LIBRARIES} ${ALSA_LIBRARIES})
+ elseif(AUDIOAPI STREQUAL portaudio)
+ 	target_link_libraries(libscsynth ${PORTAUDIO_LIBRARIES})
+ elseif(AUDIOAPI STREQUAL bela)
+--- a/server/scsynth/SC_Jack.cpp	2026-11-20 10:29:11.286361070 +0000
++++ b/server/scsynth/SC_Jack.cpp	2026-11-20 10:29:11.291260811 +0000
+@@ -139,7 +139,15 @@
+     void ConnectClientOutputs(const char* pattern);
+ };
+ 
+-SC_AudioDriver* SC_NewAudioDriver(struct World* inWorld) { return new SC_JackDriver(inWorld); }
++SC_AudioDriver* SC_NewAlsaDriver(struct World* inWorld);
++
++// -H alsa:<device>: straight on the card (SC_Alsa.cpp); else JACK.
++SC_AudioDriver* SC_NewAudioDriver(struct World* inWorld) {
++    const char* device = inWorld->hw->mInDeviceName;
++    if (device && strncmp(device, "alsa:", 5) == 0)
++        return SC_NewAlsaDriver(inWorld);
++    return new SC_JackDriver(inWorld);
++}
+ 
+ // =====================================================================
+ // SC_JackPortList
+--- a/server/scsynth/SC_Alsa.cpp	1970-01-01 00:00:00.000000000 +0000
++++ b/server/scsynth/SC_Alsa.cpp	1970-01-01 00:00:00.000000000 +0000
+@@ -0,0 +1,391 @@
++/*
++    ALSA audio driver: scsynth straight on a card, without JACK.
++    -H alsa:<device> (e.g. -H alsa:hw:0,0) chooses it (SC_NewAudioDriver in
++    SC_Jack.cpp); the period is -Z, else -z; SC_ALSA_PERIODS (default 3) sets
++    the card's buffer in periods.
++
++    This program is free software; you can redistribute it and/or modify
++    it under the terms of the GNU General Public License as published by
++    the Free Software Foundation; either version 2 of the License, or
++    (at your option) any later version.
++*/
++
++#include "SC_CoreAudio.h"
++#include "SC_HiddenWorld.h"
++#include "SC_Prototypes.h"
++#include "SC_WorldOptions.h"
++#include "SC_TimeDLL.hpp"
++#include "SC_Time.hpp"
++
++#include <alsa/asoundlib.h>
++#include <pthread.h>
++#include <sched.h>
++
++#include <atomic>
++#include <cmath>
++#include <cstdlib>
++#include <cstring>
++#include <string>
++#include <thread>
++#include <vector>
++
++namespace {
++
++const char* kAlsaDriverIdent = "AlsaDriver";
++// Below a real-time kernel's interrupt threads (50: the card's DMA, SPI, I2C).
++const int kAlsaPriority = 49;
++
++double alsaOscTimeSeconds() { return OSCTime(getTime()) * kOSCtoSecs; }
++
++} // namespace
++
++void sc_SetDenormalFlags();
++
++class SC_AlsaDriver : public SC_AudioDriver {
++    std::string mDevice;
++    snd_pcm_t* mPlayback = nullptr;
++    snd_pcm_t* mCapture = nullptr;
++    snd_pcm_format_t mFormat = SND_PCM_FORMAT_S32_LE;
++    int mSampleBytes = 4;
++    unsigned int mInChannels = 0, mOutChannels = 0;
++    unsigned int mPeriods = 3;
++    snd_pcm_uframes_t mPeriod = 0;
++    std::vector<char> mInRaw, mOutRaw;
++    std::vector<float> mInData, mOutData;
++    std::vector<float*> mIn, mOut;
++    SC_TimeDLL mDLL;
++    double mOutputLatency = 0.;
++    std::thread mAudioThread;
++    std::atomic<bool> mRun { false };
++    int64 mXruns = 0;
++
++    bool Open(snd_pcm_t** pcm, snd_pcm_stream_t stream, unsigned int wantChannels, unsigned int* channels,
++              unsigned int* rate);
++    void Prefill();
++    bool Recover();
++    void Loop();
++    void ToFloat(const char* raw, unsigned int channels, std::vector<float*>& out, int frames);
++    void FromFloat(const std::vector<float*>& in, unsigned int channels, char* raw, int frames);
++    void RunBlocks(float** inBuffers, float** outBuffers, int numFrames, int64 oscTime, int64 oscInc);
++    void UpdateCPU(double cpuUsage);
++
++protected:
++    bool DriverSetup(int* outNumSamplesPerCallback, double* outSampleRate) override;
++    bool DriverStart() override;
++    bool DriverStop() override;
++
++public:
++    SC_AlsaDriver(struct World* inWorld): SC_AudioDriver(inWorld) {}
++    ~SC_AlsaDriver() override;
++};
++
++SC_AudioDriver* SC_NewAlsaDriver(struct World* inWorld) { return new SC_AlsaDriver(inWorld); }
++
++SC_AlsaDriver::~SC_AlsaDriver() {
++    DriverStop();
++    if (mCapture)
++        snd_pcm_close(mCapture);
++    if (mPlayback)
++        snd_pcm_close(mPlayback);
++}
++
++bool SC_AlsaDriver::Open(snd_pcm_t** pcm, snd_pcm_stream_t stream, unsigned int wantChannels,
++                         unsigned int* channels, unsigned int* rate) {
++    const char* what = stream == SND_PCM_STREAM_PLAYBACK ? "playback" : "capture";
++    int err = snd_pcm_open(pcm, mDevice.c_str(), stream, 0);
++    if (err < 0) {
++        scprintf("%s: cannot open %s for %s: %s\n", kAlsaDriverIdent, mDevice.c_str(), what, snd_strerror(err));
++        return false;
++    }
++    snd_pcm_hw_params_t* hw;
++    snd_pcm_hw_params_alloca(&hw);
++    snd_pcm_hw_params_any(*pcm, hw);
++    snd_pcm_hw_params_set_access(*pcm, hw, SND_PCM_ACCESS_RW_INTERLEAVED);
++    // The card's own format: no conversion in alsa-lib.
++    const snd_pcm_format_t formats[] = { SND_PCM_FORMAT_S32_LE, SND_PCM_FORMAT_S16_LE, SND_PCM_FORMAT_FLOAT_LE };
++    bool formatSet = false;
++    for (snd_pcm_format_t f : formats) {
++        if (snd_pcm_hw_params_set_format(*pcm, hw, f) == 0) {
++            mFormat = f;
++            mSampleBytes = snd_pcm_format_physical_width(f) / 8;
++            formatSet = true;
++            break;
++        }
++    }
++    if (!formatSet) {
++        scprintf("%s: %s: no S32, S16 or float format\n", kAlsaDriverIdent, what);
++        return false;
++    }
++    *channels = wantChannels;
++    snd_pcm_hw_params_set_channels_near(*pcm, hw, channels);
++    snd_pcm_hw_params_set_rate_near(*pcm, hw, rate, nullptr);
++    snd_pcm_uframes_t period = mPeriod;
++    snd_pcm_hw_params_set_period_size_near(*pcm, hw, &period, nullptr);
++    unsigned int periods = mPeriods;
++    snd_pcm_hw_params_set_periods_near(*pcm, hw, &periods, nullptr);
++    err = snd_pcm_hw_params(*pcm, hw);
++    if (err < 0) {
++        scprintf("%s: %s parameters refused: %s\n", kAlsaDriverIdent, what, snd_strerror(err));
++        return false;
++    }
++    if (period != mPeriod || periods != mPeriods) {
++        scprintf("%s: %s: the card wants period %lu x %u, not %lu x %u\n", kAlsaDriverIdent, what,
++                 (unsigned long)period, periods, (unsigned long)mPeriod, mPeriods);
++        return false;
++    }
++    snd_pcm_sw_params_t* sw;
++    snd_pcm_sw_params_alloca(&sw);
++    snd_pcm_sw_params_current(*pcm, sw);
++    snd_pcm_sw_params_set_avail_min(*pcm, sw, mPeriod);
++    // Playback starts when its buffer is full (Prefill()), capture with it (linked).
++    snd_pcm_sw_params_set_start_threshold(*pcm, sw, stream == SND_PCM_STREAM_PLAYBACK ? mPeriod * mPeriods : 0x7fffffff);
++    snd_pcm_sw_params(*pcm, sw);
++    return true;
++}
++
++bool SC_AlsaDriver::DriverSetup(int* outNumSamples, double* outSampleRate) {
++    const char* name = mWorld->hw->mInDeviceName;
++    mDevice = name && strncmp(name, "alsa:", 5) == 0 ? name + 5 : "hw:0,0";
++    if (const char* p = getenv("SC_ALSA_PERIODS"))
++        mPeriods = sc_max(2, atoi(p));
++    int block = mWorld->mBufLength;
++    int period = mPreferredHardwareBufferFrameSize > 0 ? (int)mPreferredHardwareBufferFrameSize : block;
++    // A whole number of SC's blocks per period.
++    period = (period + block - 1) / block * block;
++    mPeriod = period;
++    unsigned int rate = mPreferredSampleRate > 0 ? mPreferredSampleRate : 48000;
++    unsigned int captureRate = rate;
++    if (!Open(&mPlayback, SND_PCM_STREAM_PLAYBACK, mWorld->mNumOutputs, &mOutChannels, &rate))
++        return false;
++    if (mWorld->mNumInputs > 0
++        && !Open(&mCapture, SND_PCM_STREAM_CAPTURE, mWorld->mNumInputs, &mInChannels, &captureRate))
++        return false;
++    if (mCapture && captureRate != rate) {
++        scprintf("%s: capture at %u Hz, playback at %u Hz\n", kAlsaDriverIdent, captureRate, rate);
++        return false;
++    }
++    if (mCapture && snd_pcm_link(mCapture, mPlayback) < 0)
++        scprintf("%s: capture and playback not linked: they may drift apart\n", kAlsaDriverIdent);
++
++    mInRaw.assign(mPeriod * mInChannels * mSampleBytes, 0);
++    mOutRaw.assign(mPeriod * mOutChannels * mSampleBytes, 0);
++    mInData.assign(mPeriod * mInChannels, 0.f);
++    mOutData.assign(mPeriod * mOutChannels, 0.f);
++    mIn.resize(mInChannels);
++    mOut.resize(mOutChannels);
++    for (unsigned int c = 0; c < mInChannels; ++c)
++        mIn[c] = mInData.data() + c * mPeriod;
++    for (unsigned int c = 0; c < mOutChannels; ++c)
++        mOut[c] = mOutData.data() + c * mPeriod;
++
++    mOutputLatency = (double)(mPeriod * mPeriods) / rate;
++    scprintf("%s: %s, %s, %u in %u out, %u Hz, period %lu x %u (%.1f ms out)\n", kAlsaDriverIdent, mDevice.c_str(),
++             snd_pcm_format_name(mFormat), mInChannels, mOutChannels, rate, (unsigned long)mPeriod, mPeriods,
++             1e3 * mOutputLatency);
++    *outNumSamples = (int)mPeriod;
++    *outSampleRate = rate;
++    return true;
++}
++
++void SC_AlsaDriver::Prefill() {
++    std::fill(mOutRaw.begin(), mOutRaw.end(), 0);
++    for (unsigned int i = 0; i < mPeriods; ++i)
++        snd_pcm_writei(mPlayback, mOutRaw.data(), mPeriod);
++}
++
++bool SC_AlsaDriver::Recover() {
++    ++mXruns;
++    scprintf("%s: xrun (%lld in total)\n", kAlsaDriverIdent, (long long)mXruns);
++    snd_pcm_drop(mPlayback);
++    if (mCapture)
++        snd_pcm_drop(mCapture);
++    if (snd_pcm_prepare(mPlayback) < 0 || (mCapture && snd_pcm_prepare(mCapture) < 0))
++        return false;
++    Prefill();
++    mDLL.Reset(mSampleRate, mNumSamplesPerCallback, SC_TIME_DLL_BW, alsaOscTimeSeconds());
++    return true;
++}
++
++bool SC_AlsaDriver::DriverStart() {
++    if (!mPlayback)
++        return false;
++    snd_pcm_prepare(mPlayback);
++    if (mCapture)
++        snd_pcm_prepare(mCapture);
++    mDLL.Reset(mSampleRate, mNumSamplesPerCallback, SC_TIME_DLL_BW, alsaOscTimeSeconds());
++    mRun = true;
++    mAudioThread = std::thread([this] { Loop(); });
++    return true;
++}
++
++bool SC_AlsaDriver::DriverStop() {
++    if (!mRun.exchange(false))
++        return true;
++    if (mAudioThread.joinable())
++        mAudioThread.join();
++    if (mPlayback)
++        snd_pcm_drop(mPlayback);
++    if (mCapture)
++        snd_pcm_drop(mCapture);
++    return true;
++}
++
++void SC_AlsaDriver::ToFloat(const char* raw, unsigned int channels, std::vector<float*>& out, int frames) {
++    if (mFormat == SND_PCM_FORMAT_S32_LE) {
++        const int32_t* s = (const int32_t*)raw;
++        for (int n = 0; n < frames; ++n)
++            for (unsigned int c = 0; c < channels; ++c)
++                out[c][n] = (float)(*s++ * (1.0 / 2147483648.0));
++    } else if (mFormat == SND_PCM_FORMAT_S16_LE) {
++        const int16_t* s = (const int16_t*)raw;
++        for (int n = 0; n < frames; ++n)
++            for (unsigned int c = 0; c < channels; ++c)
++                out[c][n] = (float)(*s++ * (1.0 / 32768.0));
++    } else {
++        const float* s = (const float*)raw;
++        for (int n = 0; n < frames; ++n)
++            for (unsigned int c = 0; c < channels; ++c)
++                out[c][n] = *s++;
++    }
++}
++
++void SC_AlsaDriver::FromFloat(const std::vector<float*>& in, unsigned int channels, char* raw, int frames) {
++    if (mFormat == SND_PCM_FORMAT_S32_LE) {
++        int32_t* d = (int32_t*)raw;
++        for (int n = 0; n < frames; ++n)
++            for (unsigned int c = 0; c < channels; ++c) {
++                double v = sc_clip((double)in[c][n], -1.0, 1.0) * 2147483647.0;
++                *d++ = (int32_t)v;
++            }
++    } else if (mFormat == SND_PCM_FORMAT_S16_LE) {
++        int16_t* d = (int16_t*)raw;
++        for (int n = 0; n < frames; ++n)
++            for (unsigned int c = 0; c < channels; ++c)
++                *d++ = (int16_t)(sc_clip(in[c][n], -1.f, 1.f) * 32767.f);
++    } else {
++        float* d = (float*)raw;
++        for (int n = 0; n < frames; ++n)
++            for (unsigned int c = 0; c < channels; ++c)
++                *d++ = in[c][n];
++    }
++}
++
++void SC_AlsaDriver::Loop() {
++    sched_param param {};
++    param.sched_priority = kAlsaPriority;
++    int err = pthread_setschedparam(pthread_self(), SCHED_FIFO, &param);
++    scprintf("%s: audio thread %s\n", kAlsaDriverIdent,
++             err ? "at normal priority (no real-time rights)" : "real time, priority 49");
++    sc_SetDenormalFlags();
++    Prefill();
++    int frames = (int)mPeriod;
++    int numBufs = frames / mWorld->mBufLength;
++    while (mRun) {
++        if (mCapture) {
++            snd_pcm_sframes_t got = snd_pcm_readi(mCapture, mInRaw.data(), mPeriod);
++            if (got != (snd_pcm_sframes_t)mPeriod) {
++                if (!Recover())
++                    break;
++                continue;
++            }
++            ToFloat(mInRaw.data(), mInChannels, mIn, frames);
++        }
++        double start = alsaOscTimeSeconds();
++        mDLL.Update(start);
++        try {
++            int64 oscTime = (mDLL.PeriodTime() + mOutputLatency) * kSecondsToOSCunits + .5;
++            int64 oscInc = (mDLL.Period() / numBufs) * kSecondsToOSCunits + .5;
++            mSmoothSampleRate = mDLL.SampleRate();
++            RunBlocks(mIn.data(), mOut.data(), frames, oscTime, oscInc);
++        } catch (std::exception& exc) {
++            scprintf("%s: exception in real time: %s\n", kAlsaDriverIdent, exc.what());
++        } catch (...) { scprintf("%s: unknown exception in real time\n", kAlsaDriverIdent); }
++        UpdateCPU(100. * (alsaOscTimeSeconds() - start) * mSampleRate / frames);
++        FromFloat(mOut, mOutChannels, mOutRaw.data(), frames);
++        // Without capture, writei blocks until a period is free: it is the clock.
++        snd_pcm_sframes_t put = snd_pcm_writei(mPlayback, mOutRaw.data(), mPeriod);
++        if (put != (snd_pcm_sframes_t)mPeriod && !Recover())
++            break;
++        mAudioSync.Signal();
++    }
++}
++
++void SC_AlsaDriver::RunBlocks(float** inBuffers, float** outBuffers, int numFrames, int64 oscTime, int64 oscInc) {
++    World* world = mWorld;
++
++    mFromEngine.Free();
++    mToEngine.Perform();
++    mOscPacketsToEngine.Perform();
++
++    int bufFrames = mWorld->mBufLength;
++    int numBufs = numFrames / bufFrames;
++
++    float* inBuses = mWorld->mAudioBus + mWorld->mNumOutputs * bufFrames;
++    float* outBuses = mWorld->mAudioBus;
++    int32* inTouched = mWorld->mAudioBusTouched + mWorld->mNumOutputs;
++    int32* outTouched = mWorld->mAudioBusTouched;
++
++    int minInputs = sc_min((int)mInChannels, (int)mWorld->mNumInputs);
++    int minOutputs = sc_min((int)mOutChannels, (int)mWorld->mNumOutputs);
++
++    int bufFramePos = 0;
++
++    mOSCbuftime = oscTime;
++    mOSCincrement = oscInc;
++    double oscToSamples = mOSCtoSamples = mSmoothSampleRate * kOSCtoSecs;
++
++    for (int i = 0; i < numBufs; ++i, mWorld->mBufCounter++, bufFramePos += bufFrames) {
++        int32 bufCounter = mWorld->mBufCounter;
++        int32* tch;
++
++        tch = inTouched;
++        for (int k = 0; k < minInputs; ++k) {
++            const float* src = inBuffers[k] + bufFramePos;
++            float* dst = inBuses + k * bufFrames;
++            for (int n = 0; n < bufFrames; ++n)
++                *dst++ = *src++;
++            *tch++ = bufCounter;
++        }
++
++        int64 schedTime;
++        int64 nextTime = oscTime + oscInc;
++        while ((schedTime = mScheduler.NextTime()) <= nextTime) {
++            float diffTime = (float)(schedTime - oscTime) * oscToSamples + 0.5;
++            float diffTimeFloor = floor(diffTime);
++            world->mSampleOffset = (int)diffTimeFloor;
++            world->mSubsampleOffset = diffTime - diffTimeFloor;
++            if (world->mSampleOffset < 0)
++                world->mSampleOffset = 0;
++            else if (world->mSampleOffset >= world->mBufLength)
++                world->mSampleOffset = world->mBufLength - 1;
++            SC_ScheduledEvent event = mScheduler.Remove();
++            event.Perform();
++        }
++
++        world->mSampleOffset = 0;
++        world->mSubsampleOffset = 0.f;
++        World_Run(world);
++
++        tch = outTouched;
++        for (int k = 0; k < minOutputs; ++k) {
++            float* dst = outBuffers[k] + bufFramePos;
++            if (*tch++ == bufCounter) {
++                const float* src = outBuses + k * bufFrames;
++                for (int n = 0; n < bufFrames; ++n)
++                    *dst++ = *src++;
++            } else {
++                for (int n = 0; n < bufFrames; ++n)
++                    *dst++ = 0.0f;
++            }
++        }
++        mOSCbuftime = oscTime = nextTime;
++    }
++}
++
++void SC_AlsaDriver::UpdateCPU(double cpuUsage) {
++    mAvgCPU = mAvgCPU + 0.1 * (cpuUsage - mAvgCPU);
++    if (cpuUsage > mPeakCPU || --mPeakCounter <= 0) {
++        mPeakCPU = cpuUsage;
++        mPeakCounter = mMaxPeakCounter;
++    }
++}

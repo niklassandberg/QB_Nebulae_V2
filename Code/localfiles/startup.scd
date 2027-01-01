@@ -31,13 +31,15 @@ fork {
 	var lines = if(File.exists(cfg)) { File.readAllString(cfg).split($\n) } { [] };
 	var sc = lines.any { |l| l == "bank,supercollider" };
 	var jack = lines.any { |l| l.beginsWith("jack,") };
-	var ready = { File.exists("/dev/shm/jack_sem.0_default_system")
-		and: { "pgrep -x jackd > /dev/null".systemCmd == 0 } };
+	// On the card itself (a card line): no jackd to wait for.
+	var card = lines.any { |l| l.beginsWith("card,") };
+	var ready = { card or: { File.exists("/dev/shm/jack_sem.0_default_system")
+		and: { "pgrep -x jackd > /dev/null".systemCmd == 0 } } };
 	var tries = 0;
-	if(sc and: jack) {
+	if(sc and: { jack or: card }) {
 		while { ready.value.not and: { tries < 150 } } { 0.1.wait; tries = tries + 1 };
 		if(ready.value and: { s.serverRunning.not and: { s.serverBooting.not } }) {
-			"Nebulae: jackd is up, booting scsynth early".postln;
+			("Nebulae: booting scsynth early" ++ if(card) { ", on the card" } { ", jackd is up" }).postln;
 			NebInterface.setServerOptions(s);
 			NebInterface.earlyBoot = true;
 			s.waitForBoot({ NebInterface.earlyBoot = false }, onFailure: { NebInterface.earlyBoot = false });

@@ -34,15 +34,22 @@ class PiHost : public NebulaeHost {
 public:
     PiHost();
 
-    std::vector<std::string> CsoundAudioOptions() override;
-    std::vector<std::string> CsoundJackOptions() override;
+    AudioDevice Audio(AudioApi aApi) override;
     bool StartCsound(const std::vector<std::string> &aOptions, const std::string &aOrc,
                      const std::string &aSco) override;
     Csound *GetCsound() override { return &mCsound; }
     bool CsoundPlaying() override { return mCsound.Performing(); }
     void StopCsound() override { mCsound.Stop(); }
+    bool SoftResetCsound(const std::vector<std::string> &aInstruments, int aFirstKept, int aKept) override {
+        return mCsound.SoftReset(aInstruments, aFirstKept, aKept);
+    }
+    bool CompileCsound(const std::string &aOrc, const std::string &aSco) override {
+        return mCsound.Compile(aOrc, aSco);
+    }
+    bool CsoundReady() override { return mCsound.Ready(); }
 
-    std::vector<std::string> PdCommand(const std::string &aPatch, int aAudioBufMs) override;
+    std::vector<std::string> PdCommand(const std::string &aPatch,
+                                       const std::vector<std::string> &aAudioFlags) override;
     bool StartProcess(const std::vector<std::string> &aCommand) override;
     bool ProcessRunning() override;
     void StopProcess() override;

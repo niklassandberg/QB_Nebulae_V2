@@ -42,7 +42,7 @@ public:
     void EncoderSetRaw(int aId, int aOn) override { mReal.EncoderSetRaw(aId, aOn); }
     int EncoderRaw(int aId) override { return mReal.EncoderRaw(aId); }
     void EncoderSetClick(int aId, int aOn) override { mReal.EncoderSetClick(aId, aOn); }
-    void EngineSet(int aTarget, const std::string &aPrefix) override { mReal.EngineSet(aTarget, aPrefix); }
+    void EngineSet(const std::string &aPrefix) override { mReal.EngineSet(aPrefix); }
     void SetEol(int aHigh) override { mReal.SetEol(aHigh); }
     int SetInputRates(int aScan, int aDigital, int aAdc) override {
         return mReal.SetInputRates(aScan, aDigital, aAdc);
@@ -59,7 +59,7 @@ public:
     int GateInterrupts() override { return mReal.GateInterrupts(); }
     void SetGateHoldoffUs(int aUs) override { mReal.SetGateHoldoffUs(aUs); }
     std::string Stats() override { return mReal.Stats(); }
-    void LedClearSc() override { mReal.LedClearSc(); }
+    void LedClearEngine() override { mReal.LedClearEngine(); }
     int LedsInit() override { return mReal.LedsInit(); }
     void LedAnimationStop() override { mReal.LedAnimationStop(); }
     void LedSetButton(int aId, double aBrightness) override { mReal.LedSetButton(aId, aBrightness); }
@@ -79,26 +79,24 @@ public:
     }
     void LedProgressShown(int aOn) override { mReal.LedProgressShown(aOn); }
     void Shutdown() override { mReal.Shutdown(); }
-    int ScOpenSender() override { return mReal.ScOpenSender(); }
-    void ScCloseSender() override { mReal.ScCloseSender(); }
-    int ScSenderOpen() override { return mReal.ScSenderOpen(); }
-    int ScStartListener() override { return mReal.ScStartListener(); }
-    void ScStopListener() override { mReal.ScStopListener(); }
-    int ScListenerRunning() override { return mReal.ScListenerRunning(); }
-    void ScSendPathInt(const std::string &aPath, int aValue) override { mReal.ScSendPathInt(aPath, aValue); }
-    void ScSendPathFloat(const std::string &aPath, double aValue) override {
-        mReal.ScSendPathFloat(aPath, aValue);
-    }
-    void ScLoad(const std::string &aFile, const std::string &aRoutes) override { mReal.ScLoad(aFile, aRoutes); }
-    int ScSynthIsUp() override { return mReal.ScSynthIsUp(); }
-    void ScSetSynthDown() override { mReal.ScSetSynthDown(); }
-    std::optional<bool> ScWaitSynthUp(double aTimeout) override { return mReal.ScWaitSynthUp(aTimeout); }
-    int ScIdle() override { return mReal.ScIdle(); }
+    int ListenerStart() override { return mReal.ListenerStart(); }
+    void ListenerStop() override { mReal.ListenerStop(); }
+    int ListenerRunning() override { return mReal.ListenerRunning(); }
+    int Idle(const std::string &aEngine) override { return mReal.Idle(aEngine); }
+    void ReadyWatch(const std::string &aEngine) override { mReal.ReadyWatch(aEngine); }
+    int Ready(const std::string &aEngine) override { return mReal.Ready(aEngine); }
     int CardClipCount() override { return mReal.CardClipCount(); }
     int OscOpen(int aPort) override { return mReal.OscOpen(aPort); }
     void OscClose() override { mReal.OscClose(); }
+    int OscIsOpen() override { return mReal.OscIsOpen(); }
+    void OscSendInt(const std::string &aPath, int aValue) override { mReal.OscSendInt(aPath, aValue); }
     void OscSendFloat(const std::string &aPath, double aValue) override { mReal.OscSendFloat(aPath, aValue); }
-    void ScsynthSet(int aBus, double aValue) override { mReal.ScsynthSet(aBus, aValue); }
+    void OscSendStrings(int aPort, const std::string &aPath, const std::vector<std::string> &aArgs) override {
+        mReal.OscSendStrings(aPort, aPath, aArgs);
+    }
+    void OscSendIntFloat(int aPort, const std::string &aPath, int aI, double aF) override {
+        mReal.OscSendIntFloat(aPort, aPath, aI, aF);
+    }
 
 private:
     static constexpr int kAdcs = 16;

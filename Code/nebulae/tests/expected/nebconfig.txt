@@ -1,8 +1,8 @@
-L4 [[s:cv:pitch,[s:none]],[s:cv:speed,[s: res]],[s:empty,[]],[s:freeze,[s:latching,s:falling]],[s:hold:file+reset+freeze:speed:x,[s:/e/x,s:0,s:1]],[s:hold:play:speed:x,[s:/e/x,s:0,s:1]],[s:hold:record+file:pitch:vol,[s:/e/vol,s:0,s:1,s:,s:-1]],[s:hold:record+record:pitch:x,[s:/e/x,s:0,s:1]],[s:hold:record:pitch:bad,[s:/e/b,s:0,s:1,s:lin,s:0,s:1e-9]],[s:hold:record:speed:echo,[s:/e/v,s:0,s:1,s:lin,s:0.3]],[s:hold:reset:pitch:,[s:/e/x,s:0,s:1]],[s:ksmps,[s:64]],[s:page:pitch:bad,[s:/x/b,s:a,s:1]],[s:page:pitch:c,[s:/x/c,s:0,s:1,s:cubic]],[s:page:pitch:e,[s:/x/e,s:0,s:1,s:exp]],[s:page:pitch:e2,[s:/x/e,s:1,s:10,s:exp,s:nan]],[s:page:pitch:p,[s:x/nopath,s:0,s:1]],[s:page:speed,[]],[s:page:speed:a:b,[s:/x,s:0,s:1]],[s:page:speed:cut,[s:/x/cut,s:100,s:8000,s:exp,s:0.5,s:0.02]],[s:page:speed:dup,[s:/x/d2,s:0,s:2,s:INT,s:2.5,s:1]],[s:page:speed:res,[s: /x/res ,s:0,s:1]],[s:page:speed:st,[s:/x/st,s:0,s:1,s:lin,s:0,s:0]],[s:page:speed:st2,[s:/x/st,s:0,s:1,s:lin,s:0,s:1.5]],[s:page:volume:x,[s:/x,s:0,s:1]],[s:pitch,[s: RawEncoder]],[s:speed,[s:pages]],[s:sr,[s:48000]]]
-L5 [[s:speed,[[s:cut,s:/x/cut,n:100,n:8000,s:exp,n:0.5,n:0.02,[]],[s:res,s:/x/res,n:0,n:1,s:lin,n:0,n:0.01,[]],[s:dup,s:/x/d,n:0,n:1,s:lin,n:0,n:0.01,[[s:/x/d2,n:0,n:2,s:int]]]]],[s:pitch,[[s:e2,s:/x/e,n:1,n:10,s:exp,n:0,n:0.01,[]]]]]
-L5 [s:page:pitch:bad,/x/b,a,1: could not convert string to float: 'a',s:page:speed:st,/x/st,0,1,lin,0,0: step: a part of the range per click, 0 < step <= 1,s:page:speed:st2,/x/st,0,1,lin,0,1.5: step: a part of the range per click, 0 < step <= 1,s:page:pitch:c,/x/c,0,1,cubic: curve one of ('lin', 'exp', 'int', 'raw'),s:page:pitch:e,/x/e,0,1,exp: exp needs min and max > 0,s:page:pitch:p,x/nopath,0,1: page:<speed|pitch>:<name>,<path>,<min>,<max>[,curve[,default[,step]]],s:page:speed,: page:<speed|pitch>:<name>,<path>,<min>,<max>[,curve[,default[,step]]],s:page:volume:x,/x,0,1: page:<speed|pitch>:<name>,<path>,<min>,<max>[,curve[,default[,step]]],s:page:speed:a:b,/x,0,1: page:<speed|pitch>:<name>,<path>,<min>,<max>[,curve[,default[,step]]]]
-L6 [[s:record,[[s:speed,[[s:echo,s:/e/v,n:0,n:1,s:lin,n:0.3,n:0.01,[]]]],[s:pitch,[[s:bad,s:/e/b,n:0,n:1,s:lin,n:0,n:1e-09,[]]]]]],[s:record+file,[[s:pitch,[[s:vol,s:/e/vol,n:0,n:1,s:lin,n:0,n:0.01,[]]]]]]]
-L6 [s:hold:record+record:pitch:x,/e/x,0,1: hold:<record|file|reset|freeze|source>[+<button>]:<speed|pitch>:<name>,<path>,<min>,<max>[,curve[,default[,step]]],s:hold:play:speed:x,/e/x,0,1: hold:<record|file|reset|freeze|source>[+<button>]:<speed|pitch>:<name>,<path>,<min>,<max>[,curve[,default[,step]]],s:hold:file+reset+freeze:speed:x,/e/x,0,1: hold:<record|file|reset|freeze|source>[+<button>]:<speed|pitch>:<name>,<path>,<min>,<max>[,curve[,default[,step]]],s:hold:reset:pitch:,/e/x,0,1: hold:<record|file|reset|freeze|source>[+<button>]:<speed|pitch>:<name>,<path>,<min>,<max>[,curve[,default[,step]]]]
+L4 [[s:cv:pitch,[s:none]],[s:cv:speed,[s: res]],[s:empty,[]],[s:freeze,[s:latching,s:falling]],[s:hold:file+reset+freeze:speed:x,[s:sclang:x,s:0,s:1]],[s:hold:play:speed:x,[s:sclang:x,s:0,s:1]],[s:hold:record+file:pitch:vol,[s:sclang:vol,s:0,s:1,s:,s:-1]],[s:hold:record+record:pitch:x,[s:sclang:x,s:0,s:1]],[s:hold:record:pitch:bad,[s:sclang:b,s:0,s:1,s:lin,s:0,s:1e-9]],[s:hold:record:speed:echo,[s:sclang:v,s:0,s:1,s:lin,s:0.3]],[s:hold:reset:pitch:,[s:sclang:x,s:0,s:1]],[s:ksmps,[s:64]],[s:page:pitch:bad,[s:sclang:b,s:a,s:1]],[s:page:pitch:c,[s:sclang:c,s:0,s:1,s:cubic]],[s:page:pitch:e,[s:sclang:e,s:0,s:1,s:exp]],[s:page:pitch:e2,[s:sclang:e,s:1,s:10,s:exp,s:nan]],[s:page:pitch:p,[s:x/nopath,s:0,s:1]],[s:page:speed,[]],[s:page:speed:a:b,[s:sclang:x,s:0,s:1]],[s:page:speed:cut,[s:sclang:cut,s:100,s:8000,s:exp,s:0.5,s:0.02]],[s:page:speed:dup,[s:sclang:d2,s:0,s:2,s:INT,s:2.5,s:1]],[s:page:speed:res,[s: sclang:res ,s:0,s:1]],[s:page:speed:st,[s:sclang:st,s:0,s:1,s:lin,s:0,s:0]],[s:page:speed:st2,[s:sclang:st,s:0,s:1,s:lin,s:0,s:1.5]],[s:page:volume:x,[s:sclang:x,s:0,s:1]],[s:pitch,[s: RawEncoder]],[s:speed,[s:pages]],[s:sr,[s:48000]]]
+L5 [[s:speed,[[s:cut,s:sclang:cut,n:100,n:8000,s:exp,n:0.5,n:0.02,[]],[s:res,s:sclang:res,n:0,n:1,s:lin,n:0,n:0.01,[]],[s:dup,s:sclang:d,n:0,n:1,s:lin,n:0,n:0.01,[[s:sclang:d2,n:0,n:2,s:int]]]]],[s:pitch,[[s:e2,s:sclang:e,n:1,n:10,s:exp,n:0,n:0.01,[]]]]]
+L5 [s:page:pitch:bad,sclang:b,a,1: could not convert string to float: 'a',s:page:speed:st,sclang:st,0,1,lin,0,0: step: a part of the range per click, 0 < step <= 1,s:page:speed:st2,sclang:st,0,1,lin,0,1.5: step: a part of the range per click, 0 < step <= 1,s:page:pitch:c,sclang:c,0,1,cubic: curve one of ('lin', 'exp', 'int', 'raw'),s:page:pitch:e,sclang:e,0,1,exp: exp needs min and max > 0,s:page:pitch:p,x/nopath,0,1: page:<speed|pitch>:<name>,<target>:<name>,<min>,<max>[,curve[,default[,step]]],s:page:speed,: page:<speed|pitch>:<name>,<target>:<name>,<min>,<max>[,curve[,default[,step]]],s:page:volume:x,sclang:x,0,1: page:<speed|pitch>:<name>,<target>:<name>,<min>,<max>[,curve[,default[,step]]],s:page:speed:a:b,sclang:x,0,1: page:<speed|pitch>:<name>,<target>:<name>,<min>,<max>[,curve[,default[,step]]]]
+L6 [[s:record,[[s:speed,[[s:echo,s:sclang:v,n:0,n:1,s:lin,n:0.3,n:0.01,[]]]],[s:pitch,[[s:bad,s:sclang:b,n:0,n:1,s:lin,n:0,n:1e-09,[]]]]]],[s:record+file,[[s:pitch,[[s:vol,s:sclang:vol,n:0,n:1,s:lin,n:0,n:0.01,[]]]]]]]
+L6 [s:hold:record+record:pitch:x,sclang:x,0,1: hold:<record|file|reset|freeze|source>[+<button>]:<speed|pitch>:<name>,<target>:<name>,<min>,<max>[,curve[,default[,step]]],s:hold:play:speed:x,sclang:x,0,1: hold:<record|file|reset|freeze|source>[+<button>]:<speed|pitch>:<name>,<target>:<name>,<min>,<max>[,curve[,default[,step]]],s:hold:file+reset+freeze:speed:x,sclang:x,0,1: hold:<record|file|reset|freeze|source>[+<button>]:<speed|pitch>:<name>,<target>:<name>,<min>,<max>[,curve[,default[,step]]],s:hold:reset:pitch:,sclang:x,0,1: hold:<record|file|reset|freeze|source>[+<button>]:<speed|pitch>:<name>,<target>:<name>,<min>,<max>[,curve[,default[,step]]]]
 L7 [[s:speed,s:res],[s:pitch,None]]
 L8 [s:latching,s:falling]
 L9 []
@@ -13,10 +13,10 @@ L13 s:64
 L14 None
 L15 n:100
 L20 []
-L20 [s:page:speed:x,/x,abc,1: could not convert string to float: 'abc',s:page:pitch:y,/y,0: page:<speed|pitch>:<name>,<path>,<min>,<max>[,curve[,default[,step]]]]
+L20 [s:page:speed:x,sclang:x,abc,1: could not convert string to float: 'abc',s:page:pitch:y,sclang:y,0: page:<speed|pitch>:<name>,<target>:<name>,<min>,<max>[,curve[,default[,step]]]]
 L21 s:hybrid
 L22 s:hybrid
-L26 [[s:cv:pitch,[s:]],[s:cv:speed,[]],[s:ksmps,[s:256]],[s:page:pitch:x,[s:/x,s:0,s:1]],[s:sr,[s:44100]]]
+L26 [[s:cv:pitch,[s:]],[s:cv:speed,[]],[s:ksmps,[s:256]],[s:page:pitch:x,[s:sclang:x,s:0,s:1]],[s:sr,[s:44100]]]
 L27 s:hybrid
 L28 s:pages
 L29 [[s:pitch,None]]
@@ -25,17 +25,15 @@ L33 E
 L36 E
 L39 n:100
 L40 E
-L44 [[s:file,s:/sclang/file,n:0,n:1,s:raw],[s:density,s:/scsynth/level,n:0,n:1,s:lin],[s:density,s:/sclang/lvl,n:0,n:2,s:lin],[s:blend,s:/scsynth/blend,n:0,n:1,s:lin],[s:reset,s:/sclang/quit,n:0,n:1,s:lin],[s:file,s:/sclang/save,n:0,n:1,s:lin],[s:freeze,s:/sclang/free2,n:0,n:1,s:lin],[s:x,s:/scsynth/,n:0,n:1,s:lin],[s:y,s:/scsynth/level,n:0,n:3,s:lin],[s:z,s:/sclang/enc/speed/click,n:0,n:1,s:lin],[s:w,s:/sclang/enc/other,n:0,n:1,s:lin],[s:v,s:/rt/save,n:0,n:1,s:lin]]
-L44 []
-L45 [[s:speed,[[s:note,s:/scsynth/note,n:24,n:84,s:lin,n:0.5,n:0.01,[[s:/sclang/note,n:0,n:1,s:lin]]]]],[s:pitch,[[s:v,s:/x/v2,n:0,n:1,s:lin,n:0,n:0.01,[[s:/scsynth/v,n:0,n:4,s:int]]]]]]
-L45 [s:page:speed:note,/x/bad: page:<speed|pitch>:<name>,<path>,<min>,<max>[,curve[,default[,step]]],s:page:pitch:v,/x/v,a,1: could not convert string to float: 'a']
-L46 [[s:record,[[s:pitch,[[s:fb,s:/sclang/fb,n:0,n:1,s:lin,n:0,n:0.01,[[s:/scsynth/fb,n:0,n:2,s:int]]]]]]]]
+L44 [[s:file,s:sclang:file,n:0,n:1,s:raw],[s:density,s:scsynth:level,n:0,n:1,s:lin],[s:density,s:sclang:lvl,n:0,n:2,s:lin],[s:blend,s:scsynth:blend,n:0,n:1,s:lin],[s:reset,s:sclang:quit,n:0,n:1,s:lin],[s:file,s:sclang:save,n:0,n:1,s:lin],[s:freeze,s:sclang:free2,n:0,n:1,s:lin],[s:y,s:scsynth:level,n:0,n:3,s:lin],[s:z,s:sclang:enc/speed/click,n:0,n:1,s:lin],[s:w,s:sclang:enc/other,n:0,n:1,s:lin],[s:v,s:sclang:save,n:0,n:1,s:lin]]
+L44 [s:send:x,scsynth:,0,1: send:<control>,<target>:<name>,<min>,<max>[,curve]]
+L45 [[s:speed,[[s:note,s:scsynth:note,n:24,n:84,s:lin,n:0.5,n:0.01,[[s:sclang:note,n:0,n:1,s:lin]]]]],[s:pitch,[[s:v,s:sclang:v2,n:0,n:1,s:lin,n:0,n:0.01,[[s:scsynth:v,n:0,n:4,s:int]]]]]]
+L45 [s:page:speed:note,sclang:bad: page:<speed|pitch>:<name>,<target>:<name>,<min>,<max>[,curve[,default[,step]]],s:page:pitch:v,sclang:v,a,1: could not convert string to float: 'a']
+L46 [[s:record,[[s:pitch,[[s:fb,s:sclang:fb,n:0,n:1,s:lin,n:0,n:0.01,[[s:scsynth:fb,n:0,n:2,s:int]]]]]]]]
 L46 []
 L47 [s:level,s:blend,s:note,s:v,s:fb]
-L48 [s:file,s:lvl,s:note,s:fb,s:quit,s:save,s:free2,s:enc/speed/click,s:enc/other]
-L49 [s:/sclang/quit,s:/sclang/save,s:/sclang/enc/speed/click]
-L50 [s:/rt/save]
-L51 s:scsynth:level=16000 scsynth:blend=16001 scsynth:note=16002 scsynth:v=16003 scsynth:fb=16004 sclang:file sclang:lvl sclang:note sclang:fb sclang:quit sclang:save sclang:free2 sclang:enc/speed/click sclang:enc/other
-L52 []
-L53 []
-L54 s:
+L48 [s:file,s:lvl,s:note,s:bad,s:v,s:v2,s:fb,s:quit,s:save,s:free2,s:enc/speed/click,s:enc/other]
+L49 [s:sclang:file,s:scsynth:level,s:sclang:lvl,s:scsynth:blend,s:scsynth:note,s:sclang:note,s:sclang:bad,s:sclang:v,s:sclang:v2,s:scsynth:v,s:sclang:fb,s:scsynth:fb,s:sclang:quit,s:sclang:save,s:sclang:free2,s:sclang:enc/speed/click,s:sclang:enc/other]
+L50 s:scsynth:level=16000 scsynth:blend=16001 scsynth:note=16002 scsynth:v=16003 scsynth:fb=16004 sclang:file sclang:lvl sclang:note sclang:bad sclang:v sclang:v2 sclang:fb sclang:quit sclang:save sclang:free2 sclang:enc/speed/click sclang:enc/other
+L51 [s:sclang:cut,s:sclang:res,s:sclang:b,s:sclang:d,s:sclang:d2,s:sclang:v,s:sclang:vol,s:sclang:x,s:sclang:st,s:sclang:c,s:sclang:e]
+L52 s:sclang:cut sclang:res sclang:b sclang:d sclang:d2 sclang:v sclang:vol sclang:x sclang:st sclang:c sclang:e

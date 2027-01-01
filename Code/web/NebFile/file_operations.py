@@ -82,6 +82,7 @@ def delete(src):
 
 # usb_power.sh: quiet mode keeps USB off except while the stick is in use.
 USB_POWER = "bash /home/alarm/QB_Nebulae_V2/Code/scripts/usb_power.sh"
+STICK = "bash /home/alarm/QB_Nebulae_V2/Code/scripts/stick.sh"
 # NebFile only borrows the stick: USB is put back as it was found (off in
 # quiet mode, else on), without knowing the mode.
 usb_was_off = False
@@ -93,13 +94,13 @@ def mountUSB():
     if os.system("mountpoint -q /mnt/memory") != 0:
         usb_was_off = os.system(USB_POWER + " status") != 0
     os.system(USB_POWER + " on")
-    os.system("mount /dev/sda1 /mnt/memory")
+    os.system(STICK + " mount")
     return '{"ok":"ok"}'
 
 
 def unmountUSB():
     print("unmount usb")
-    os.system("umount /dev/sda1")
+    os.system(STICK + " umount")
     if usb_was_off:
         os.system(USB_POWER + " off")
     return '{"ok":"ok"}'

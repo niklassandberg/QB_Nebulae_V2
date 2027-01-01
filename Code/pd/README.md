@@ -25,19 +25,21 @@ A patch takes the same nebconfig entries as a program's `.prog`
 (`Programs/README.md`), one comment box each, starting with `nebconfig`:
 
 ```
-nebconfig osc:density, /feedback, 0, 2
-nebconfig page:pitch:note, /note, 16, 76, lin, 0.5
+nebconfig send:density, pd:feedback, 0, 2
+nebconfig page:pitch:note, pd:note, 16, 76, lin, 0.5
 nebconfig freeze, momentary, rising
 ```
 
-Every entry works as in SuperCollider and the programs bank: `osc:`, `page:`,
+Every entry works as in SuperCollider and the programs bank: `send:`, `page:`,
 `hold:` and `cv:` lines, button modes, `speed,rawencoder` (`/pd/enc/speed`
 steps and clicks, the patch owns the LEDs), `speedleds`, `oscport` (another
-port than 3000 for `[netreceive]`), the JACK and kernel entries. A control
-without an `osc:` line (or a page) goes to `/<name>` with its value as it is,
-so a patch without a block works unchanged. A control with one goes only to
-its paths. `/pd/save 1` comes at a mode change and before a restart; it
-and `/pd/enc/...` cannot be a route (the patch is not started).
+port than 3000 for `[netreceive]`), the JACK and kernel entries. The address
+`pd:<name>` reaches the patch as `/<name>`. A control without a `send:` line
+(or a page) goes to `/<name>` with its value as it is, so a patch without a
+block works unchanged. A control with one goes only to its addresses.
+`/pd/save 1` comes at a mode change and before a restart; it and
+`/pd/enc/...` cannot be reached by a line, and an address of another engine
+(`scsynth:...`) is not allowed either (the patch is not started).
 
 ## Pd's own buffer (-audiobuf)
 

@@ -1,0 +1,47 @@
+# controlhandlerCsound.cpp: the Csound bank on the shared encoder code:
+# send: and page: lines to Csound channels (csound:<name>), the controls'
+# own channels as before, refused addresses (another engine's, Nebulae's own)
+cs.new
+mx.reset lib
+mkdir memory
+file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0.5|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23
+file.write r.instr nebconfigbegin|send:density,csound:fb,0,2|send:density,csound:fb2,1,0|page:speed:cut,csound:cut,100,8000,exp,0.5|page:speed:res,csound:res,0,1,lin,0.2|cv:speed,cut|nebconfigend
+nc.new cr r.instr
+adc 1 2 3000
+h.new h base 3 r instr cr
+h.setConfig h cr r.pages
+calls
+time 2000
+h.updateAll h
+cs.calls
+cs.read fb
+cs.read fb2
+cs.read cut
+cs.read res
+cs.read density
+h.prog h
+h.enc h
+h.pages h
+# a page turned: only its channel; an unchanged density sends nothing
+h.pageStep h s:speed i:2
+advance 0.01
+h.updateAll h
+cs.calls
+cs.read cut
+# the controls' own channels as before; a block without lines adds nothing
+file.write p.instr nebconfigbegin|ksmps,64|nebconfigend
+nc.new cp p.instr
+h.new p base 3 p instr cp
+h.setConfig p cp p.pages
+h.updateAll p
+cs.calls
+h.prog p
+# Nebulae's own channels and another engine's address are refused, never sent
+file.write bad.instr nebconfigbegin|send:density,csound:pitch,0,1|send:blend,scsynth:x,0,1|send:size,csound:ok,0,1|page:pitch:e,csound:eol,0,1|nebconfigend
+nc.new cb bad.instr
+h.new b base 3 bad instr cb
+h.setConfig b cb bad.pages
+h.prog b
+h.updateAll b
+cs.calls
+cs.read ok

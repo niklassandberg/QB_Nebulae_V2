@@ -44,6 +44,7 @@ add_library(nebport_sim STATIC
     ${PORT}/controls/buttoncombos.cpp
     ${PORT}/controls/controlhandler.cpp
     ${PORT}/controls/controlhandlerEncoders.cpp
+    ${PORT}/controls/controlhandlerCsound.cpp
     ${PORT}/controls/controlhandlerSC.cpp
     ${PORT}/engines/conductor.cpp
     ${PORT}/host/filehandler.cpp

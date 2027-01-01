@@ -15,6 +15,7 @@
 #include "config/nebconfig.h"
 #include "config/settings.h"
 #include "host/nebio.h"
+#include "host/stick.h"
 #include "util/endtimer.h"
 #include "util/textfile.h"
 #include "util/textnum.h"
@@ -225,44 +226,46 @@ std::string FileLoader::CopyFileInternaly(const std::string &aFilepath, const st
 }
 
 void FileLoader::Reload() {
-    MountFs("rw");
+    // Without a stick nothing runs: no remount of the SD, no process.
+    stick::PowerOn();
+    if (!stick::Device()) return;
     EndTimer t;
     Mount();
-    if (mUsbMounted) {
-        std::vector<std::string> changed;
-        for (const char *ft : {"audio", "instr", "pd", "sc", "scripts", "prog"})
-            if (!TypeFiles(ft).empty() && !TypeIsCurrent(ft)) changed.push_back(ft);
-        if (!changed.empty()) {
-            LaunchBootled(1);
-            std::string list;
-            for (auto &ft : changed) {
-                CopyType(ft);
-                list += (list.empty() ? "" : ", ") + ft;
-            }
-            NLOG(mLog, INFO, "Modified content: %s", list.c_str());
-        } else {
-            NLOG(mLog, INFO, "No modified content.");
+    if (!mUsbMounted) return;
+    std::vector<std::string> changed;
+    for (const char *ft : {"audio", "instr", "pd", "sc", "scripts", "prog"})
+        if (!TypeFiles(ft).empty() && !TypeIsCurrent(ft)) changed.push_back(ft);
+    if (!changed.empty()) {
+        // The SD is writable only for the copy: the comparison only reads.
+        MountFs("rw");
+        LaunchBootled(1);
+        std::string list;
+        for (auto &ft : changed) {
+            CopyType(ft);
+            list += (list.empty() ? "" : ", ") + ft;
         }
-        Umount(false);
-        NLOG(mLog, INFO, "Time it took: %lld", t.End());
+        NLOG(mLog, INFO, "Modified content: %s", list.c_str());
+        if (mLedProcess) {
+            nebio::LedAnimationStop();
+            mLedProcess = false;
+        }
+        MountFs("ro");
+    } else {
+        NLOG(mLog, INFO, "No modified content.");
     }
-    if (mLedProcess) {
-        nebio::LedAnimationStop();
-        mLedProcess = false;
-    }
-    MountFs("ro");
+    Umount(false);
+    NLOG(mLog, INFO, "Time it took: %lld", t.End());
 }
 
 void FileLoader::Mount() {
     NLOG(mLog, INFO, "Mounting USB Device");
-    std::system((kUsbPower + " on").c_str());
-    std::system("mount /dev/sda1 /mnt/memory");
-    mUsbMounted = IsUsbMounted();
+    stick::PowerOn();
+    mUsbMounted = stick::Mount(gUsbDir);
 }
 
 void FileLoader::Umount(bool aSync) {
     NLOG(mLog, INFO, "Unmounting USB Device");
-    std::system("umount /dev/sda1");
+    stick::Umount(gUsbDir);
     if (aSync) {
         NLOG(mLog, INFO, "Sync filebuffers to disk.");
         std::system("sync");

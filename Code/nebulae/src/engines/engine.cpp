@@ -10,6 +10,14 @@ std::string Joined(const std::vector<std::string> &aWords) {
     return out;
 }
 
+bool Engine::Prepare(const std::string &, const NebConfig &aConfig, ConfigBlock &aBlock, std::string &aError) {
+    aBlock = aConfig.AsConfigBlock();
+    auto period = aConfig.OutputPeriod(&aError);
+    if (!period) return false;
+    aBlock["output_period"] = {NumText(*period)};
+    return true;
+}
+
 int Engine::OscPort(const std::string &aName, const NebConfig &aConfig, int aDefault) const {
     std::string error;
     auto port = aConfig.OscPort(aDefault, &error);
@@ -26,6 +34,23 @@ void Engine::StartProcess(const std::vector<std::string> &aCommand, int aPort,
         return;
     }
     WaitForPort(aPort, aName);
+}
+
+void Engine::WaitForReady(const std::string &aInstr, double aTimeout, bool aRequired) {
+    double start = TheClock().Time();
+    while (!Ready()) {
+        if (!Alive()) return;
+        if (TheClock().Time() - start > aTimeout) {
+            if (aRequired)
+                NLOG(mLog, WARNING, "%s: %s not ready within %.0f s", aInstr.c_str(), Name().c_str(), aTimeout);
+            else
+                NLOG(mLog, INFO, "%s: no /neb/%s/ready within %.0f s: ready at its port", aInstr.c_str(),
+                     Name().c_str(), aTimeout);
+            return;
+        }
+        TheClock().Sleep(0.01);
+    }
+    NLOG(mLog, INFO, "%s ready after %.2f s", aInstr.c_str(), TheClock().Time() - start);
 }
 
 // Until Pd or the program listens on its OSC port: what is sent before is

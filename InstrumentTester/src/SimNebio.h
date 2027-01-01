@@ -7,6 +7,8 @@
 
 #include <array>
 #include <atomic>
+#include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 
@@ -39,7 +41,7 @@ public:
     std::array<float, 3> rgbLed(int id) const;
     float buttonLed(int id);
     bool encoderRaw(int id) const { return mRaw[id]; }
-    bool synthUp() const { return mSynthIsUp; }
+    bool synthUp() { return Ready("sc") != 0; }
 
     // ---- neb::NebioC ----------------------------------------------------
     int InputsInit() override { return 0; }
@@ -53,7 +55,7 @@ public:
     void EncoderSetRaw(int id, int on) override;
     int EncoderRaw(int id) override { return id >= 0 && id < 2 && mRaw[id] ? 1 : 0; }
     void EncoderSetClick(int id, int on) override;
-    void EngineSet(int target, const std::string &prefix) override;
+    void EngineSet(const std::string &prefix) override;
     void SetEol(int) override {}
     int SetInputRates(int, int, int) override { return 0; }
     int InputScanHz() override { return 1000; }
@@ -68,7 +70,7 @@ public:
     int GateInterrupts() override { return 0; }
     void SetGateHoldoffUs(int) override {}
     std::string Stats() override { return "simulator"; }
-    void LedClearSc() override;
+    void LedClearEngine() override;
     int LedsInit() override { return 0; }
     void LedAnimationStop() override;
     void LedSetButton(int id, double brightness) override;
@@ -85,22 +87,20 @@ public:
         mProgressShown = on != 0;
     }
     void Shutdown() override {}
-    int ScOpenSender() override;
-    void ScCloseSender() override;
-    int ScSenderOpen() override { return mSclangOpen ? 1 : 0; }
-    int ScStartListener() override;
-    void ScStopListener() override;
-    int ScListenerRunning() override { return mListening ? 1 : 0; }
-    void ScSendPathInt(const std::string &path, int value) override;
-    void ScSendPathFloat(const std::string &path, double value) override;
-    void ScLoad(const std::string &file, const std::string &routes) override;
-    int ScSynthIsUp() override { return mSynthIsUp ? 1 : 0; }
-    void ScSetSynthDown() override { mSynthIsUp = false; }
+    int ListenerStart() override;
+    void ListenerStop() override;
+    int ListenerRunning() override { return mListening ? 1 : 0; }
+    void ReadyWatch(const std::string &engine) override;
+    int Ready(const std::string &engine) override;
+    int Idle(const std::string &engine) override;
     int CardClipCount() override { return -1; }
     int OscOpen(int port) override;
     void OscClose() override;
+    int OscIsOpen() override { return mEngineOpen ? 1 : 0; }
+    void OscSendInt(const std::string &path, int value) override;
     void OscSendFloat(const std::string &path, double value) override;
-    void ScsynthSet(int bus, double value) override;
+    void OscSendStrings(int port, const std::string &path, const std::vector<std::string> &args) override;
+    void OscSendIntFloat(int port, const std::string &path, int i, double f) override;
 
 private:
     void oscMessageReceived(const juce::OSCMessage &message) override;
@@ -113,14 +113,17 @@ private:
     std::array<std::atomic<bool>, 2> mRaw{};
     std::array<std::atomic<bool>, 2> mClick{};
     std::atomic<long long> mSnapshots{0};
-    std::atomic<bool> mSynthIsUp{false};
+    // Engine name -> "/neb/<name>/ready" and ".../idle" came since its ReadyWatch.
+    std::mutex mStateMutex;
+    std::map<std::string, bool> mReady, mIdle;
     std::string mLastError;
 
     std::mutex mOscMutex;
-    juce::OSCSender mSclang, mEngine, mScsynth;
-    bool mSclangOpen = false, mEngineOpen = false, mScsynthOpen = false, mListening = false;
-    int mEngineTarget = 1;  // NEBIO_ENGINE_*
-    std::string mPrefix = "/sclang";
+    juce::OSCSender mEngine;
+    bool mEngineOpen = false, mListening = false;
+    std::string mPrefix;
+    // OscSendIntFloat's targets by port, kept open.
+    std::map<int, std::unique_ptr<juce::OSCSender>> mPortSenders;
 
     mutable std::mutex mLedMutex;
     std::array<std::array<float, 3>, 4> mEngineRgb{}, mStagedRgb{}, mRgb{};

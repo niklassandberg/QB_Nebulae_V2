@@ -1,131 +1,129 @@
 L3 [n:3010,n:3011,n:3000]
 L7 n:0
-L8 n:0
-L8 n:50.05999999999999
-L10 n:1
-L10 n:50.05999999999999
+L9 n:0
+L9 n:50.05999999999999
 L11 n:1
 L11 n:50.05999999999999
-L12 call sc_sender_open()
-L12 call sc_synth_is_up()
-L12 call sc_synth_is_up()
-L12 call sc_synth_is_up()
-L12 call sc_synth_is_up()
-L12 call sc_synth_is_up()
-L12 call sc_synth_is_up()
-L12 call sc_synth_is_up()
-L12 call sc_synth_is_up()
-L12 call sc_synth_is_up()
-L13 None
+L12 n:1
+L12 n:50.05999999999999
+L13 call osc_is_open()
+L13 call ready(s:sc)
+L13 call ready(s:sc)
+L13 call ready(s:sc)
+L13 call ready(s:sc)
+L13 call ready(s:sc)
+L13 call ready(s:sc)
+L13 call ready(s:sc)
+L13 call ready(s:sc)
+L13 call ready(s:sc)
+L14 None
 L15 n:1
-L16 n:1
-L18 n:1
-L20 n:1
+L17 n:1
+L18 None
+L19 call ready_watch(s:sc)
+L19 call osc_open(n:3010)
+L19 call osc_is_open()
+L19 call osc_close()
 L21 None
-L22 call sc_set_synth_down()
-L22 call sc_sender_open()
-L22 call sc_sender_open()
-L22 call sc_sender_open()
-L22 call sc_sender_open()
-L22 call sc_close_sender()
+L22 None
+L23 None
 L24 None
 L25 None
-L26 None
-L27 None
-L28 call sc_send_path_int(s:/sclang/save,n:1)
-L28 call sc_send_path_int(s:/sclang/save,n:1)
-L28 call sc_send_path_int(s:/sclang/quit,n:0)
-L28 call sc_send_path_int(s:/sclang/free,n:2)
-L30 None
-L31 None
-L32 n:1
-L34 n:0
+L26 call osc_send_int(s:/sclang/save,n:1)
+L26 call osc_send_int(s:/sclang/save,n:1)
+L26 call osc_send_int(s:/sclang/quit,n:0)
+L26 call osc_send_int(s:/sclang/free,n:2)
+L26 call osc_send_int_float(n:57110,s:/c_set,n:3,n:0.5)
+L28 None
+L29 None
+L30 n:1
+L32 n:0
+L33 None
+L34 None
 L35 None
-L36 None
-L37 None
-L38 n:0
-L40 n:-1
-L41 s:fake stats
-L42 s:fake error
+L36 n:0
+L38 n:-1
+L39 s:fake stats
+L40 s:fake error
+L41 None
+L42 call osc_send_float(s:/sclang/x,n:0.5)
+L42 call osc_send_float(s:/sclang/x,n:1)
+L42 call osc_open(n:3023)
+L42 call osc_open(n:3023)
+L42 call osc_send_float(s:/lab/speed,n:1)
+L42 call osc_send_float(s:/lab/speed,n:-0.5)
+L42 call osc_close()
+L42 call card_clip_count()
+L42 call card_clip_count()
+L42 call led_clear_engine()
 L43 None
-L44 call sc_send_path_float(s:/sclang/x,n:0.5)
-L44 call sc_send_path_float(s:/sclang/x,n:1)
-L44 call osc_open(n:3023)
-L44 call osc_open(n:3023)
-L44 call osc_send_float(s:/lab/speed,n:1)
-L44 call osc_send_float(s:/lab/speed,n:-0.5)
-L44 call osc_close()
-L44 call card_clip_count()
-L44 call card_clip_count()
-L44 call led_clear_sc()
-L45 None
-L46 None
-L47 E
-L48 n:0
-L50 n:1
-L51 None
-L52 n:0
-L53 n:0
-L54 None
-L55 None
-L56 call inputs_init()
-L56 call encoder_set_raw(n:1,n:1)
-L56 call encoder_set_raw(n:0,n:0)
-L56 call encoder_raw(n:0)
-L56 call encoder_raw(n:1)
-L56 call encoder_set_click(n:1,n:1)
-L56 call encoder_id(n:5,n:6)
-L56 call encoder_steps(n:0)
-L56 call set_eol(n:1)
-L56 call set_eol(n:0)
-L57 [n:0,n:0,n:0]
+L44 None
+L45 E
+L46 n:0
+L48 n:1
+L49 None
+L50 n:0
+L51 n:0
+L52 None
+L53 None
+L54 call inputs_init()
+L54 call encoder_set_raw(n:1,n:1)
+L54 call encoder_set_raw(n:0,n:0)
+L54 call encoder_raw(n:0)
+L54 call encoder_raw(n:1)
+L54 call encoder_set_click(n:1,n:1)
+L54 call encoder_id(n:5,n:6)
+L54 call encoder_steps(n:0)
+L54 call set_eol(n:1)
+L54 call set_eol(n:0)
+L55 [n:0,n:0,n:0]
+L59 [n:1200,n:400,n:400]
 L61 [n:1200,n:400,n:400]
-L63 [n:1200,n:400,n:400]
-L64 E
+L62 E
+L63 None
+L64 None
 L65 None
 L66 None
-L67 None
-L68 None
-L69 n:0
+L67 n:0
+L69 n:1
 L71 n:1
-L73 n:1
+L72 n:0
+L73 n:0
 L74 n:0
 L75 n:0
-L76 n:0
-L77 n:0
-L80 n:1
-L81 call set_input_rates(n:1200,n:400,n:400)
-L81 call input_scan_hz()
-L81 call input_digital_hz()
-L81 call input_adc_hz()
-L81 call input_scan_hz()
-L81 call input_digital_hz()
-L81 call input_adc_hz()
-L81 call set_input_rates(n:1000,n:500,n:250)
-L81 call input_scan_hz()
-L81 call input_digital_hz()
-L81 call input_adc_hz()
-L81 call set_scan_jitter(n:0.1)
-L81 call set_scan_jitter(n:0)
-L81 call set_scan_trigger(n:1)
-L81 call scan_trigger()
-L81 call set_fast_gpio(n:1)
-L81 call fast_gpio()
-L81 call fast_gpio()
-L81 call set_fast_gpio(n:0)
-L81 call fast_gpio()
-L81 call set_gate_holdoff_us(n:5000)
-L81 call set_gate_interrupts(n:0)
-L81 call gate_interrupts()
-L81 call set_gate_holdoff_us(n:1)
-L81 call set_gate_interrupts(n:1)
-L81 call gate_interrupts()
-L81 call set_gate_holdoff_us(n:3)
-L81 call set_gate_interrupts(n:1)
-L81 call gate_interrupts()
-L81 call set_gate_holdoff_us(n:2)
-L81 call set_gate_interrupts(n:1)
-L81 call gate_interrupts()
-L81 call set_gate_holdoff_us(n:12000)
-L81 call set_gate_interrupts(n:1)
-L81 call gate_interrupts()
+L78 n:1
+L79 call set_input_rates(n:1200,n:400,n:400)
+L79 call input_scan_hz()
+L79 call input_digital_hz()
+L79 call input_adc_hz()
+L79 call input_scan_hz()
+L79 call input_digital_hz()
+L79 call input_adc_hz()
+L79 call set_input_rates(n:1000,n:500,n:250)
+L79 call input_scan_hz()
+L79 call input_digital_hz()
+L79 call input_adc_hz()
+L79 call set_scan_jitter(n:0.1)
+L79 call set_scan_jitter(n:0)
+L79 call set_scan_trigger(n:1)
+L79 call scan_trigger()
+L79 call set_fast_gpio(n:1)
+L79 call fast_gpio()
+L79 call fast_gpio()
+L79 call set_fast_gpio(n:0)
+L79 call fast_gpio()
+L79 call set_gate_holdoff_us(n:5000)
+L79 call set_gate_interrupts(n:0)
+L79 call gate_interrupts()
+L79 call set_gate_holdoff_us(n:1)
+L79 call set_gate_interrupts(n:1)
+L79 call gate_interrupts()
+L79 call set_gate_holdoff_us(n:3)
+L79 call set_gate_interrupts(n:1)
+L79 call gate_interrupts()
+L79 call set_gate_holdoff_us(n:2)
+L79 call set_gate_interrupts(n:1)
+L79 call gate_interrupts()
+L79 call set_gate_holdoff_us(n:12000)
+L79 call set_gate_interrupts(n:1)
+L79 call gate_interrupts()

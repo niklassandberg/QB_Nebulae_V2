@@ -162,6 +162,15 @@ ControlHandler::ControlHandler(Csound *aCsound, int aNumberFiles, const ConfigBl
     mInTicks = ClampTo(mSettings.Load("input_level").value_or(kInputLevel0Db), 0.0, kInputLevelMax);
 }
 
+void ControlHandler::AttachCsound(Csound *aCsound) {
+    mCsound = aCsound;
+    for (auto &chn : mOwned) chn->Attach(mCsound);
+    mSourceState = mCsound ? mCsound->ChannelPtr("source_state", kCsoundControlChannel | kCsoundInputChannel)
+                           : nullptr;
+    for (auto *comm : {mEolComm.get(), mSizeStatusComm.get(), mRecordStatusComm.get(), mBufferSizeComm.get()})
+        comm->Attach(mCsound);
+}
+
 ControlHandler::~ControlHandler() {
     if (mWriteThread.joinable()) mWriteThread.join();
 }

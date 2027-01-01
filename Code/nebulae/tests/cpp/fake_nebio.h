@@ -23,7 +23,7 @@ inline std::string Esc(const std::string &aS) {
 
 // A number as "n:<value>", whatever its C++ or Python type: the trace checks
 // values, not types (what goes out is typed by the nebio call, e.g.
-// sc_send_path_int or sc_send_path_float). Whole numbers without ".0", no -0.
+// osc_send_int or osc_send_float). Whole numbers without ".0", no -0.
 inline std::string Num(double aX) {
     if (aX == 0.0) return "n:0";
     if (std::isfinite(aX) && aX == std::trunc(aX) && std::fabs(aX) < 1e15)
@@ -121,7 +121,7 @@ public:
     void EncoderSetRaw(int aId, int aOn) override { Call("encoder_set_raw", {I(aId), I(aOn)}); }
     int EncoderRaw(int aId) override { return Call("encoder_raw", {I(aId)}); }
     void EncoderSetClick(int aId, int aOn) override { Call("encoder_set_click", {I(aId), I(aOn)}); }
-    void EngineSet(int aTarget, const std::string &aPrefix) override { Call("engine_set", {I(aTarget), S(aPrefix)}); }
+    void EngineSet(const std::string &aPrefix) override { Call("engine_set", {S(aPrefix)}); }
     void SetEol(int aH) override { Call("set_eol", {I(aH)}); }
     int SetInputRates(int aS, int aD, int aA) override { return Call("set_input_rates", {I(aS), I(aD), I(aA)}); }
     int InputScanHz() override { return Call("input_scan_hz"); }
@@ -136,7 +136,7 @@ public:
     int GateInterrupts() override { return Call("gate_interrupts"); }
     void SetGateHoldoffUs(int aUs) override { Call("set_gate_holdoff_us", {I(aUs)}); }
     std::string Stats() override { return "fake stats"; }
-    void LedClearSc() override { Call("led_clear_sc"); }
+    void LedClearEngine() override { Call("led_clear_engine"); }
     int LedsInit() override { return Call("leds_init"); }
     void LedAnimationStop() override { Call("led_animation_stop"); }
     void LedSetButton(int aId, double aB) override { Call("led_set_button", {I(aId), F(aB)}); }
@@ -158,22 +158,32 @@ public:
     // change calls it.
     void LedProgressShown(int) override {}
     void Shutdown() override { Call("shutdown"); }
-    int ScOpenSender() override { return Call("sc_open_sender"); }
-    void ScCloseSender() override { Call("sc_close_sender"); }
-    int ScSenderOpen() override { return Call("sc_sender_open"); }
-    int ScStartListener() override { return Call("sc_start_listener"); }
-    void ScStopListener() override { Call("sc_stop_listener"); }
-    int ScListenerRunning() override { return Call("sc_listener_running"); }
-    void ScSendPathInt(const std::string &aP, int aV) override { Call("sc_send_path_int", {S(aP), I(aV)}); }
-    void ScSendPathFloat(const std::string &aP, double aV) override { Call("sc_send_path_float", {S(aP), F(aV)}); }
-    void ScLoad(const std::string &aF, const std::string &aR) override { Call("sc_load", {S(aF), S(aR)}); }
-    int ScSynthIsUp() override { return Call("sc_synth_is_up"); }
-    void ScSetSynthDown() override { Call("sc_set_synth_down"); }
+    int ListenerStart() override { return Call("listener_start"); }
+    void ListenerStop() override { Call("listener_stop"); }
+    int ListenerRunning() override { return Call("listener_running"); }
+    void ReadyWatch(const std::string &aE) override { Call("ready_watch", {S(aE)}); }
+    // "ret ready_<engine> 1": that engine's answer, logged; without it the
+    // engine is ready at once (not logged).
+    int Ready(const std::string &aE) override {
+        std::string key = "ready_" + aE;
+        if (!mRet.count(key)) return 1;
+        Log("ready", {S(aE)});
+        return R(key);
+    }
     int CardClipCount() override { return Call("card_clip_count"); }
     int OscOpen(int aPort) override { return Call("osc_open", {I(aPort)}); }
     void OscClose() override { Call("osc_close"); }
+    int OscIsOpen() override { return Call("osc_is_open"); }
+    void OscSendInt(const std::string &aP, int aV) override { Call("osc_send_int", {S(aP), I(aV)}); }
     void OscSendFloat(const std::string &aP, double aV) override { Call("osc_send_float", {S(aP), F(aV)}); }
-    void ScsynthSet(int aBus, double aV) override { Call("scsynth_set", {I(aBus), F(aV)}); }
+    void OscSendStrings(int aPort, const std::string &aP, const std::vector<std::string> &aArgs) override {
+        std::vector<Value> args = {I(aPort), S(aP)};
+        for (auto &a : aArgs) args.push_back(S(a));
+        Call("osc_send_strings", args);
+    }
+    void OscSendIntFloat(int aPort, const std::string &aP, int aI, double aF) override {
+        Call("osc_send_int_float", {I(aPort), S(aP), I(aI), F(aF)});
+    }
 };
 
 }  // namespace neb::fakes

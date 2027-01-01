@@ -228,8 +228,11 @@ void RawEncoderData::SetActive(bool aState) { nebio::EncoderSetRaw(mName, aState
 
 // ---- CommChannel -----------------------------------------------------------
 
-CommChannel::CommChannel(Csound *aCsound, std::string aName) : mCsound(aCsound), mName(std::move(aName)) {
-    if (mCsound) mChannel = mCsound->ChannelPtr(mName, kCsoundControlChannel | kCsoundOutputChannel);
+CommChannel::CommChannel(Csound *aCsound, std::string aName) : mName(std::move(aName)) { Attach(aCsound); }
+
+void CommChannel::Attach(Csound *aCsound) {
+    mCsound = aCsound;
+    mChannel = mCsound ? mCsound->ChannelPtr(mName, kCsoundControlChannel | kCsoundOutputChannel) : nullptr;
 }
 
 void CommChannel::Update() {
@@ -256,11 +259,10 @@ static ControlChannel::Kind KindOf(const std::string &aSource) {
 }
 
 ControlChannel::ControlChannel(Csound *aCsound, std::string aName, double aInit, std::string aSource, Options aOpt)
-    : mName(std::move(aName)), mSource(std::move(aSource)), mKind(KindOf(mSource)), mCsound(aCsound) {
+    : mName(std::move(aName)), mSource(std::move(aSource)), mKind(KindOf(mSource)) {
     nebio::Inputs();
-    if (mCsound) mChannel = mCsound->ChannelPtr(mName, kCsoundControlChannel | kCsoundInputChannel);
     mCurVal = mPrevVal = aInit;
-    WriteChannel();
+    Attach(aCsound);
     std::string mode = "latching", edge = "falling";
     if (aOpt.config) {
         mode = aOpt.config->at(0);
@@ -290,6 +292,12 @@ DigitalData *ControlChannel::Digital() const { return dynamic_cast<DigitalData *
 InputData &ControlChannel::Input() {
     NEB_ASSERT(mInput, "channel %s has no input", mName.c_str());
     return *mInput;
+}
+
+void ControlChannel::Attach(Csound *aCsound) {
+    mCsound = aCsound;
+    mChannel = mCsound ? mCsound->ChannelPtr(mName, kCsoundControlChannel | kCsoundInputChannel) : nullptr;
+    WriteChannel();
 }
 
 void ControlChannel::WriteChannel() {

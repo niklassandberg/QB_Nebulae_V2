@@ -4,16 +4,16 @@ speed,rawencoder
 record,momentary,rising
 reset,triggered,rising
 freeze,latching,rising
-osc:record,/scsynth/record,0,1
-osc:reset,/scsynth/play,0,1
-osc:freeze,/scsynth/loop,0,1
-osc:pitch,/scsynth/semis,-36,24
-osc:start,/scsynth/start,0,1
-osc:size,/scsynth/end,0,1
-osc:density,/scsynth/attack,0.002,2,exp
-osc:overlap,/scsynth/release,0.01,4,exp
-osc:window,/scsynth/filter,0,1
-osc:blend,/scsynth/blend,0,1
+send:record,scsynth:record,0,1
+send:reset,scsynth:play,0,1
+send:freeze,scsynth:loop,0,1
+send:pitch,scsynth:semis,-36,24
+send:start,scsynth:start,0,1
+send:size,scsynth:end,0,1
+send:density,scsynth:attack,0.002,2,exp
+send:overlap,scsynth:release,0.01,4,exp
+send:window,scsynth:filter,0,1
+send:blend,scsynth:blend,0,1
 nebconfigend
 */
 

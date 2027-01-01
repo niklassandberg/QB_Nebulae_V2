@@ -53,10 +53,20 @@ void EncoderControlHandler::SetConfig(const NebConfig &aConfig, const std::strin
     SetRawActive(false);
     mRawReady = false;
     // The old instrument's LED colours.
-    nebio::LedClearSc();
-    nebio::EngineSet(EngineTarget(), EnginePrefix());
+    nebio::LedClearEngine();
+    nebio::EngineSet(EnginePrefix());
+    SetRoutes(aConfig, aPagesPath);
+    SetButtonConfig(aConfig);
+    SetSpeedLeds(aConfig);
+}
+
+void EncoderControlHandler::SetRoutes(const NebConfig &aConfig, const std::string &aPagesPath) {
     mReserved = ReservedPaths();
-    mRefused = aConfig.ReservedRoutes(mReserved);
+    mRefused.clear();
+    for (auto &address : aConfig.Addresses()) {
+        auto path = EnginePath(address);
+        if (!path || mReserved.count(*path)) mRefused.push_back(address);
+    }
     for (auto &name : kEncoders) {
         std::string source = aConfig.EncoderType(name);
         if (!mEncoders[name].count(source) && source != "pages") {
@@ -72,16 +82,20 @@ void EncoderControlHandler::SetConfig(const NebConfig &aConfig, const std::strin
         }
         NLOG(mLog, INFO, "%s: %s", name.c_str(), source.c_str());
     }
-    auto [oscBindings, errors] = aConfig.OscBindings();
+    auto [bindings, errors] = aConfig.SendBindings();
     for (auto &error : errors) NLOG(mLog, ERROR, "nebconfig: %s", error.c_str());
-    SetBindings(oscBindings);
+    SetBindings(bindings);
     SetPages(aConfig, aPagesPath);
-    SetButtonConfig(aConfig);
-    SetSpeedLeds(aConfig);
+}
+
+std::optional<std::string> EncoderControlHandler::EnginePath(const std::string &aAddress) const {
+    std::string target, name;
+    if (!SplitAddress(aAddress, target, name) || target != EngineTarget()) return std::nullopt;
+    return "/" + name;
 }
 
 void EncoderControlHandler::RoutePath(const std::string &aPath, double aValue) {
-    if (!mReserved.count(aPath)) SendPath(aPath, aValue);
+    if (!aPath.empty() && !mReserved.count(aPath)) SendPath(aPath, aValue);
 }
 
 void EncoderControlHandler::SendControls(const std::vector<ControlChannel *> &aChans) {
@@ -161,16 +175,15 @@ void EncoderControlHandler::SetButtonConfig(const NebConfig &aNebConfig) {
     }
 }
 
-void EncoderControlHandler::SetBindings(const std::vector<OscBinding> &aOscBindings) {
+void EncoderControlHandler::SetBindings(const std::vector<SendBinding> &aBindings) {
     mBindings.clear();
-    for (auto &b : aOscBindings) mBindings[b.control].push_back(Target{b.path, b.lo, b.hi, b.curve});
-    std::vector<ControlChannel *> all(mChannels);
-    all.insert(all.end(), mAltchannels.begin(), mAltchannels.end());
-    mDefaultNames.clear();
-    for (auto *chn : all) {
-        if (mBindings.count(chn->mName)) continue;
-        mDefaultNames.push_back(chn->mName);
-        mBindings[chn->mName] = {Target{"/" + chn->mName, 0.0, 1.0, "raw"}};
+    for (auto &b : aBindings)
+        mBindings[b.control].push_back(Target{EnginePath(b.path).value_or(""), b.lo, b.hi, b.curve});
+    if (DefaultSends()) {
+        std::vector<ControlChannel *> all(mChannels);
+        all.insert(all.end(), mAltchannels.begin(), mAltchannels.end());
+        for (auto *chn : all)
+            if (!mBindings.count(chn->mName)) mBindings[chn->mName] = {Target{"/" + chn->mName, 0.0, 1.0, "raw"}};
     }
     ForgetSent();
 }
@@ -184,8 +197,9 @@ std::optional<double> EncoderControlHandler::PlaybackSpeed() {
     if (mSpeedLeds == "off") return std::nullopt;
     for (auto &kv : mPages)
         if (kv.first == "speed") return std::nullopt;
-    if (mSpeedLeds == "playback") {
-        const Target &t = mBindings.at("speed").front();
+    auto bound = mBindings.find("speed");
+    if (mSpeedLeds == "playback" && bound != mBindings.end()) {
+        const Target &t = bound->second.front();
         return Scale(speed, t.lo, t.hi, t.curve);
     }
     return speed * 8.0 - 4.0;
@@ -211,9 +225,9 @@ EncoderPages *EncoderControlHandler::MakePages(const std::string &aEncoder, cons
     std::vector<Page *> list;
     for (auto &p : aSpecs) {
         std::vector<PageTarget> more;
-        for (auto &r : p.more) more.push_back(PageTarget{r.path, r.lo, r.hi, r.curve});
-        mOwnedPages.push_back(
-            std::make_unique<Page>(p.name, p.path, p.lo, p.hi, p.curve, p.value, p.step, more));
+        for (auto &r : p.more) more.push_back(PageTarget{EnginePath(r.path).value_or(""), r.lo, r.hi, r.curve});
+        mOwnedPages.push_back(std::make_unique<Page>(p.name, EnginePath(p.path).value_or(""), p.lo, p.hi, p.curve,
+                                                     p.value, p.step, more));
         list.push_back(mOwnedPages.back().get());
     }
     mOwnedEncoderPages.push_back(std::make_unique<EncoderPages>(aEncoder, list, std::move(aCvTarget), aHold));

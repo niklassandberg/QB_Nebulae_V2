@@ -63,6 +63,6 @@ sh $MOUNTFS rw
 cp $KIT/pieeprom.upd $KIT/pieeprom.sig $KIT/recovery.bin /boot/ || { sh $MOUNTFS ro; exit 0; }
 echo "$kit" > $MARK
 sync
-umount /dev/sda1 2>/dev/null
+bash /home/alarm/QB_Nebulae_V2/Code/scripts/stick.sh umount
 reboot
 sleep 30

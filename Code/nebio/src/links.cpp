@@ -1,8 +1,7 @@
 #include "links.h"
 
-#include <chrono>
-#include <condition_variable>
 #include <cstdint>
+#include <map>
 #include <mutex>
 #include <string>
 
@@ -14,15 +13,12 @@ namespace nebio {
 
 namespace {
 constexpr const char *kHost = "127.0.0.1";
-constexpr int kSclangPort = 3010;
 constexpr const char *kListenPort = "3011";
-constexpr int kScsynthPort = 57110;
 
 // Index = NEBIO_RGB_* id
 constexpr const char *kLedPath[4] = {"/neb/led/pitch_pos", "/neb/led/pitch_neg",
                                      "/neb/led/speed_pos", "/neb/led/speed_neg"};
 
-std::atomic<int> gEngineTarget{NEBIO_ENGINE_SCLANG};
 std::mutex gListenerMutex;
 lo_server_thread gServer = nullptr;
 
@@ -30,20 +26,22 @@ void OnError(int aNum, const char *aMsg, const char *aWhere) {
     LogError("OSC server error %d in %s: %s", aNum, aWhere ? aWhere : "?", aMsg ? aMsg : "?");
 }
 
-std::mutex gSynthMutex;
-std::condition_variable gSynthCv;
+std::mutex gStateMutex;
+// Engine name -> its "/neb/<name>/ready" and "/neb/<name>/idle" came since
+// its ReadyWatch.
+std::map<std::string, bool> gReady, gIdle;
 
-int OnSynthUp(const char *, const char *, lo_arg **, int, lo_message, void *) {
-    {
-        std::lock_guard<std::mutex> lock(gSynthMutex);
-        gSynthIsUp = true;
-    }
-    gSynthCv.notify_all();
-    return 0;
-}
-
-int OnScIdle(const char *, const char *, lo_arg **, int, lo_message, void *) {
-    gScIdle = true;
+// "/neb/<engine>/ready" and "/neb/<engine>/idle" from any engine: nebio knows
+// no engine by name. Anything else goes on to the next method.
+int OnEngineState(const char *aPath, const char *, lo_arg **, int, lo_message, void *) {
+    const std::string path = aPath ? aPath : "", head = "/neb/";
+    size_t slash = path.rfind('/');
+    if (path.compare(0, head.size(), head) != 0 || slash == std::string::npos || slash <= head.size())
+        return 1;
+    std::string name = path.substr(head.size(), slash - head.size()), event = path.substr(slash + 1);
+    if (name.find('/') != std::string::npos || (event != "ready" && event != "idle")) return 1;
+    std::lock_guard<std::mutex> lock(gStateMutex);
+    (event == "ready" ? gReady : gIdle)[name] = true;
     return 0;
 }
 
@@ -56,7 +54,7 @@ int OnLed(const char *aPath, const char *aTypes, lo_arg **aArgv, int aArgc, lo_m
             return 0;
         }
     }
-    Leds::Instance().SetScRgb(id, rgb[0], rgb[1], rgb[2]);
+    Leds::Instance().SetEngineRgb(id, rgb[0], rgb[1], rgb[2]);
     return 0;
 }
 
@@ -93,18 +91,25 @@ int OnOther(const char *aPath, const char *, lo_arg **, int, lo_message, void *)
 }
 }  // namespace
 
-std::atomic<bool> gSynthIsUp{false};
-std::atomic<bool> gScIdle{false};
-
-bool WaitSynthUp(double aSeconds) {
-    std::unique_lock<std::mutex> lock(gSynthMutex);
-    return gSynthCv.wait_for(lock, std::chrono::duration<double>(aSeconds), [] { return gSynthIsUp.load(); });
+bool ReadyWatch(const std::string &aEngine) {
+    {
+        std::lock_guard<std::mutex> lock(gStateMutex);
+        gReady[aEngine] = false;
+        gIdle[aEngine] = false;
+    }
+    return StartListener();
 }
 
-void SetSynthDown() {
-    std::lock_guard<std::mutex> lock(gSynthMutex);
-    gSynthIsUp = false;
-    gScIdle = false;
+bool Ready(const std::string &aEngine) {
+    std::lock_guard<std::mutex> lock(gStateMutex);
+    auto it = gReady.find(aEngine);
+    return it != gReady.end() && it->second;
+}
+
+bool Idle(const std::string &aEngine) {
+    std::lock_guard<std::mutex> lock(gStateMutex);
+    auto it = gIdle.find(aEngine);
+    return it != gIdle.end() && it->second;
 }
 
 bool OscNumber(const char *aTypes, lo_arg **aArgv, int aArgc, int aI, double &aOut) {
@@ -155,36 +160,32 @@ void OscTarget::SendFloat(const char *aPath, double aValue) {
 }
 
 // Never destroyed, see GpioChip.
-OscTarget &Sclang() {
+OscTarget &Engine() {
     static OscTarget *sTarget = new OscTarget();
     return *sTarget;
 }
 
-OscTarget &OscEngine() {
-    static OscTarget *sTarget = new OscTarget();
-    return *sTarget;
+OscTarget &PortTarget(int aPort) {
+    static std::mutex sMutex;
+    static auto *sTargets = new std::map<int, OscTarget *>();
+    std::lock_guard<std::mutex> lock(sMutex);
+    OscTarget *&target = (*sTargets)[aPort];
+    if (!target) {
+        target = new OscTarget();
+        target->Open(aPort);
+    }
+    return *target;
 }
 
-OscTarget &Scsynth() {
-    static OscTarget *sTarget = [] {
-        auto *target = new OscTarget();
-        target->Open(kScsynthPort);
-        return target;
-    }();
-    return *sTarget;
-}
-
-void SetEngine(int aTarget) { gEngineTarget = aTarget; }
-
-OscTarget &Engine() { return gEngineTarget == NEBIO_ENGINE_OSC ? OscEngine() : Sclang(); }
-
-bool OpenSclang() { return Sclang().Open(kSclangPort); }
-
-void LoadPatch(const char *aFile, const char *aRoutes) {
+void SendStrings(int aPort, const char *aPath, const char *const *aArgs, int aCount) {
+    lo_address address = lo_address_new("127.0.0.1", std::to_string(aPort).c_str());
+    if (!address) return;
     lo_message m = lo_message_new();
-    lo_message_add_string(m, aFile ? aFile : "");
-    lo_message_add_string(m, aRoutes ? aRoutes : "");
-    Sclang().Send("/sclang/loadScFile", m);
+    for (int i = 0; i < aCount; ++i) lo_message_add_string(m, aArgs[i] ? aArgs[i] : "");
+    if (lo_send_message(address, aPath, m) < 0)
+        LogError("could not send %s: %s", aPath, lo_address_errstr(address));
+    lo_message_free(m);
+    lo_address_free(address);
 }
 
 bool StartListener() {
@@ -195,12 +196,11 @@ bool StartListener() {
         LogError("could not listen for OSC on port %s", kListenPort);
         return false;
     }
-    lo_server_thread_add_method(gServer, "/neb/sc/ready", nullptr, &OnSynthUp, nullptr);
-    lo_server_thread_add_method(gServer, "/neb/sc/idle", nullptr, &OnScIdle, nullptr);
     lo_server_thread_add_method(gServer, "/neb/led/progress", nullptr, &OnProgress, nullptr);
     lo_server_thread_add_method(gServer, "/neb/led/point", nullptr, &OnPoint, nullptr);
     for (intptr_t id = 0; id < 4; ++id)
         lo_server_thread_add_method(gServer, kLedPath[id], nullptr, &OnLed, reinterpret_cast<void *>(id));
+    lo_server_thread_add_method(gServer, nullptr, nullptr, &OnEngineState, nullptr);
     lo_server_thread_add_method(gServer, nullptr, nullptr, &OnOther, nullptr);
     if (lo_server_thread_start(gServer) != 0) {
         LogError("could not start OSC listener thread");

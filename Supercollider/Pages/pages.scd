@@ -1,10 +1,10 @@
 /*
 nebconfigbegin
-page:speed:detune,/scsynth/detune,0,24
-page:speed:drive,/scsynth/drive,1,20,exp
-page:pitch:note,/scsynth/note,24,84,lin,0.5
-page:pitch:cutoff,/scsynth/cutoff,100,12000,exp,0.6
-osc:blend,/scsynth/volume,0,1
+page:speed:detune,scsynth:detune,0,24
+page:speed:drive,scsynth:drive,1,20,exp
+page:pitch:note,scsynth:note,24,84,lin,0.5
+page:pitch:cutoff,scsynth:cutoff,100,12000,exp,0.6
+send:blend,scsynth:volume,0,1
 cv:pitch,note
 cv:speed,none
 nebconfigend

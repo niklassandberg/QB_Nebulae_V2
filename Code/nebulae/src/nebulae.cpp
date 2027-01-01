@@ -24,7 +24,7 @@ bool EndsWith(const std::string &aS, const std::string &aEnd) {
     return aS.size() >= aEnd.size() && aS.compare(aS.size() - aEnd.size(), aEnd.size(), aEnd) == 0;
 }
 
-// In the firmware: started when an instrument's Csound does not start.
+// In the firmware: the instrument when there is none at all.
 const char *const kFactoryInstr = "Code/instr/a_granularlooper.instr";
 
 // Only -Z changes, between two own buffers scsynth can switch while running:
@@ -40,8 +40,8 @@ bool OwnBufferOnly(const EngineBuffer &aOld, const EngineBuffer &aNew, int aPeri
 }  // namespace
 
 Nebulae::Nebulae(NebulaeHost &aHost)
-    : mHost(aHost), mBootInstr(aHost, mLog), mOptions(aHost, mLog), mCsound(aHost, mLog, mOptions, mBootInstr),
-      mEngines(aHost, mLog, mOptions), mFader(aHost, mLog) {
+    : mHost(aHost), mBootInstr(aHost, mLog), mOptions(aHost, mLog),
+      mEngines(aHost, mLog, mOptions, mOrcHandle), mFader(aHost, mLog) {
     NLOG(mLog, INFO, "Nebulae Initializing");
     const std::string &bootInstr = mBootInstr.Path();
     std::error_code ec;
@@ -94,36 +94,20 @@ std::pair<std::string, std::string> Nebulae::FirstInstrument() {
     return {"instr", "a_granularlooper"};
 }
 
-bool Nebulae::IsEngineBank(const std::string &aBank) const {
-    return aBank == "supercollider" || aBank == "puredata" || aBank == "programs";
-}
-
 bool Nebulae::ScHandler() const { return dynamic_cast<SCControlHandler *>(mCHandle.get()) != nullptr; }
 
 void Nebulae::StartBank(const std::string &aBank, const std::string &aInstr) {
     mProfile = std::make_unique<LoopProfile>(mLog);
-    if (IsEngineBank(aBank)) {
-        StartEngine(aBank, aInstr);
-        return;
-    }
-    Start(aInstr, aBank, InstrumentPath("instr", aInstr));
-    // run(): the secondary settings of the instrument chosen in the selector.
-    if (!mFirstRun && mCHandle) mCHandle->RestoreAltToDefault();
+    StartEngine(aBank, aInstr);
 }
 
 void Nebulae::Load(const std::string &aBank, const std::string &aInstr) {
     if (!mFader.Active()) nebmixer::Disable();
     // An engine's progress bar (/neb/led/progress): the LEDs back to the UI.
     nebio::LedProgress(-1);
-    if (mCHandle) {
-        mFirstRun = false;
-        mFader.FadeOut(RunningSlot());
-    }
-    if (mCsoundRunning) {
-        Cleanup();
-    } else if (mCHandle && !(aBank == "supercollider" && ScHandler())) {
-        CloseEngine();
-    }
+    if (mCHandle) mFader.FadeOut(RunningSlot());
+    // sclang stays from one SC patch to the next.
+    if (mCHandle && !(aBank == "supercollider" && ScHandler())) CloseEngine();
     mNewBank = aBank;
     mNewInstr = aInstr;
     NLOG(mLog, INFO, "Reloading %s from %s", mNewInstr.c_str(), mNewBank.c_str());
@@ -131,87 +115,12 @@ void Nebulae::Load(const std::string &aBank, const std::string &aInstr) {
     StartBank(mNewBank, mNewInstr);
 }
 
-void Nebulae::Start(const std::string &aInstr, const std::string &aInstrBank, const std::string &aPath) {
-    // On the card it is Csound's: jackd goes first, as before. Live mode: JACK.
-    mCsoundOnJack = TheConfigSettings().CsoundJack() || TheConfigSettings().Live().on;
-    if (!mCsoundOnJack) mCsound.LeaveJack();
-    NLOG(mLog, INFO, "Nebulae Starting");
-    bool resetSettings = mCurrentInstr != mNewInstr;
-    mCurrentInstr = aInstr;
-    mHost.SpillBasicInfo();
-    mHost.ReloadFiles();
-    mHost.SetupConductor(mOrcHandle);
-    std::string error;
-    auto read = NebConfig::ReadFile(aPath, &error);
-    if (!read) {
-        NLOG(mLog, ERROR, "Could not start the Csound instrument: %s", error.c_str());
-        return;
-    }
-    NebConfig config = *read;
-    if (!live::Apply("instr", aInstr, config, mLog)) {
-        nebio::LedAnimation("error", "pulse");
-        return;
-    }
-    mHost.SwitchKernel(aInstr, config);
-    mOrcHandle.GenerateOrc(aInstr, aInstrBank, config);
-    mConfigData = mOrcHandle.GetConfigBlock();
-
-    std::vector<std::string> options = mCsoundOnJack ? mCsound.JackOptions(mNewBank, mNewInstr, config, mConfigData)
-                                                     : mCsound.CardOptions(mConfigData);
-    options.push_back("--realtime");
-    options.push_back("-m0");
-    options.push_back("-d");
-    mFader.BeforeStart(MixSlot::kCsound);
-    // A new Csound is silent until it runs: the mix listens from here.
-    WaitForSound(MixSlot::kCsound, "Csound");
-    bool started = mHost.StartCsound(options, mOrcHandle.mCurOrc, mOrcHandle.mCurSco);
-    if (!started && !mCsoundOnJack) {
-        // A jackd that came up after LeaveJack() (startup.sh starts one
-        // early) can hold the card.
-        NLOG(mLog, WARNING, "Csound did not start %s: leaving JACK, once more", aInstr.c_str());
-        mCsound.LeaveJack();
-        started = mHost.StartCsound(options, mOrcHandle.mCurOrc, mOrcHandle.mCurSco);
-    }
-    if (!started) {
-        mSoundStartPending = false;
-        NLOG(mLog, ERROR, "Csound did not start %s", aInstr.c_str());
-        // The old handler's channels point into the Csound that went.
-        if (mUi) mUi->mControlhandler = nullptr;
-        mCHandle.reset();
-        std::string factory = mHost.FirmwareDir() + kFactoryInstr;
-        if (aPath != factory) {
-            NLOG(mLog, WARNING, "Starting the factory granular looper instead");
-            mNewBank = "instr";
-            mNewInstr = "a_granularlooper";
-            Start(mNewInstr, mNewBank, factory);
-        } else {
-            nebio::LedAnimation("error", "pulse");
-        }
-        return;
-    }
-    mCsoundRunning = true;
-    mCHandle = std::make_unique<ControlHandler>(mHost.GetCsound(), mOrcHandle.NumFiles(), &mConfigData,
-                                                mNewInstr, mNewBank, mHost.MakeHandlerEnv());
-    LoadUi();
-    nebmixer::Init();
-    nebmixer::Enable();
-    mCHandle->UpdateAll();
-    if (resetSettings) {
-        NLOG(mLog, INFO, "Changing Instr File -- Resetting Secondary Settings");
-        mCHandle->RestoreAltToDefault();
-    }
-}
-
 bool Nebulae::Step() {
     if (!mCHandle || !mUi) return true;
     if (mProfile) mProfile->Tick();
-    return mCsoundRunning ? Run() : RunEngine();
-}
-
-bool Nebulae::Run() {
-    if (!mHost.CsoundPlaying()) {
+    if (mEngine && mEngine->Ended()) {
         NLOG(mLog, INFO, "Run Loop Ending.");
-        Cleanup();
+        mEngine->Stop();
         NLOG(mLog, INFO, "Goodbye!");
         return false;
     }
@@ -262,46 +171,39 @@ void Nebulae::TakeReloadRequest() {
         NLOG(mLog, ERROR, "no instrument chosen in the %s bank", bank.c_str());
 }
 
-bool Nebulae::RunEngine() {
-    mCHandle->UpdateAll();
-    mUi->Update();
-    TakeSoundStart();
-    TakeReloadRequest();
-    return true;
-}
-
-void Nebulae::Cleanup() {
-    NLOG(mLog, INFO, "Cleaning Up");
-    mHost.StopCsound();
-    mCsoundRunning = false;
-    mSoundStartPending = false;
-}
-
 void Nebulae::Stop() {
     if (!mFader.Active()) nebmixer::Disable();
-    if (mCHandle) mFader.FadeOut(RunningSlot());
-    if (mCsoundRunning)
-        Cleanup();
-    else if (mCHandle)
-        CloseEngine();
+    if (mCHandle) {
+        mFader.FadeOut(RunningSlot());
+        CloseEngine(true);
+    }
+    mEngines.Shutdown();
     if (mUi) mUi->mControlhandler = nullptr;
     mCHandle.reset();
+    mEngine = nullptr;
 }
 
-// The same steps for SC, Pd and programs; only the Engine's MakeHandler and
-// Start are the bank's own.
-void Nebulae::StartEngine(const std::string &aBank, const std::string &aName) {
-    Engine &engine = *mEngines.For(aBank);
+// The same steps for every bank; the Engine's Prepare, MakeHandler and Start
+// are the bank's own.
+void Nebulae::StartEngine(const std::string &aBank, const std::string &aName, const std::string &aPath) {
+    Engine *found = mEngines.For(aBank);
+    if (!found) {
+        NLOG(mLog, ERROR, "No engine for the bank %s", aBank.c_str());
+        return;
+    }
+    Engine &engine = *found;
+    std::string path = aPath.empty() ? InstrumentPath(aBank, aName) : aPath;
     mHost.SpillBasicInfo();
     LaunchBootled();
-    // Csound's instance is used up: start() makes a new one.
-    if (mCsoundRunning) Cleanup();
-    mHost.ReloadKeeping(aBank, aName);
+    if (aPath.empty())
+        mHost.ReloadKeeping(aBank, aName);
+    else
+        mHost.ReloadFiles();
     mHost.SetupConductor(mOrcHandle);
     mOrcHandle.RefreshFileHandler();
     NebConfig config({});
     std::string error;
-    if (auto read = NebConfig::ReadFile(InstrumentPath(aBank, aName), &error))
+    if (auto read = NebConfig::ReadFile(path, &error))
         config = *read;
     else
         NLOG(mLog, WARNING, "No nebconfig from %s: %s", aName.c_str(), error.c_str());
@@ -311,15 +213,33 @@ void Nebulae::StartEngine(const std::string &aBank, const std::string &aName) {
         return;
     }
 
+    // JACK in live mode, by the setting, and for an engine without ALSA; else
+    // on the card, which JACK must leave first.
+    auto &cs = TheConfigSettings();
+    AudioApi api = cs.RunAsJack() || cs.Live().on || !engine.HasAlsa(config) ? AudioApi::Jack : AudioApi::Alsa;
+    AudioDevice audio = mHost.Audio(api);
+
     // sclang and its scsynth stay from one patch to the next, unless the
-    // JACK settings or the server's (-z, -Z) change.
+    // audio (card or JACK), the JACK settings or the server's (-z, -Z) change.
     bool reuse = aBank == "supercollider" && ScHandler();
     mHost.SwitchKernel(aName, config);
     JackSettings jack = mOptions.Jack(aName, config);
     std::optional<EngineBuffer> sc;
     if (aBank == "supercollider") sc = mOptions.Buffer(aName, config, std::get<0>(jack));
+    // On the card scsynth's period is -Z, else as long as the instrument's JACK
+    // period, at its rate.
+    if (sc && api == AudioApi::Alsa) {
+        if (sc->buffer == 0) sc->buffer = std::get<0>(jack);
+        sc->rate = std::get<2>(jack);
+    }
     auto running = mHost.RunningJack();
-    if (reuse && running && *running != jack) {
+    if (reuse && api != mApi) {
+        NLOG(mLog, INFO, "%s plays %s: restarting scsynth", aName.c_str(),
+             api == AudioApi::Jack ? "through JACK" : "on the card");
+        CloseEngine();
+        mHost.QuitScsynth();
+        reuse = false;
+    } else if (reuse && running && *running != jack) {
         NLOG(mLog, INFO, "%s wants %s: restarting scsynth", aName.c_str(), JackUnit(jack).c_str());
         CloseEngine();
         reuse = false;
@@ -329,8 +249,9 @@ void Nebulae::StartEngine(const std::string &aBank, const std::string &aName) {
             NLOG(mLog, INFO, "%s wants -Z %d: scsynth's own buffer changed, no restart", aName.c_str(),
                  sc->buffer);
         } else {
-            NLOG(mLog, INFO, "%s wants -z %d -Z %d: restarting scsynth", aName.c_str(), sc->blockSize,
-                 sc->buffer);
+            std::string rate = sc->rate ? " at " + std::to_string(sc->rate) + " Hz" : "";
+            NLOG(mLog, INFO, "%s wants -z %d -Z %d%s: restarting scsynth", aName.c_str(), sc->blockSize,
+                 sc->buffer, rate.c_str());
             CloseEngine();
             mHost.QuitScsynth();
             reuse = false;
@@ -338,38 +259,68 @@ void Nebulae::StartEngine(const std::string &aBank, const std::string &aName) {
     }
     // After close_engine(), which logs the instrument it stops.
     mCurrentInstr = aName;
-    mBootInstr.Write(mNewBank, mNewInstr, jack, sc);
-    if (aBank != "supercollider") mHost.QuitScsynth();
-    mHost.SetJackOptions(live::JackEnvironment(TheConfigSettings().Live()));
-    mHost.StartJack(jack);
-    mHost.WaitForJackToStart();
 
     if (!reuse) {
         if (mUi) mUi->mControlhandler = nullptr;
         mCHandle.reset();
-        mConfigData = config.AsConfigBlock();
-        auto period = config.OutputPeriod(&error);
-        if (!period) {
+        mEngine = nullptr;
+        if (!engine.Prepare(aName, config, mConfigData, error)) {
             NLOG(mLog, ERROR, "Could not start the %s instrument: %s", aBank.c_str(), error.c_str());
+            KillBootled();
+            nebio::LedAnimation("error", "pulse");
             return;
         }
-        mConfigData["output_period"] = {NumText(*period)};
+    }
+    // A fallback (aPath) leaves the boot instrument as it was chosen.
+    bool boot = aPath.empty();
+    if (api == AudioApi::Jack) {
+        if (boot) mBootInstr.Write(mNewBank, mNewInstr, jack, sc);
+        if (aBank != "supercollider") mHost.QuitScsynth();
+        mHost.SetJackOptions(live::JackEnvironment(cs.Live()));
+        mHost.StartJack(jack);
+        mHost.WaitForJackToStart();
+    } else {
+        // No early jackd at the next boot either.
+        if (boot) mBootInstr.Write(mNewBank, mNewInstr, std::nullopt, sc, audio.card);
+        if (aBank != "supercollider") mHost.QuitScsynth();
+        mHost.LeaveJack();
+    }
+    if (!reuse) {
         mCHandle = engine.MakeHandler(mOrcHandle.NumFiles(), &mConfigData, mNewInstr, aBank, aName, config);
         mHost.HandlerCreated(*mCHandle);
     }
+    mEngine = &engine;
+    mApi = api;
     auto &enc = static_cast<EncoderControlHandler &>(*mCHandle);
     if (sc) static_cast<SCControlHandler &>(enc).mServerOptions = *sc;
+    // A reused handler: its addresses' target is the new instrument's.
+    enc.SetCurrentInstr(mNewInstr);
     enc.SetConfig(config, PagesPath(aBank, aName));
     enc.EnterNormalMode();
     if (!enc.mRefused.empty())
-        NLOG(mLog, ERROR, "%s not started: its nebconfig block uses %s, reserved for Nebulae",
-             InstrumentPath(aBank, aName).c_str(), Joined(enc.mRefused).c_str());
+        NLOG(mLog, ERROR, "%s not started: its nebconfig block sends to %s (another engine's or reserved)",
+             path.c_str(), Joined(enc.mRefused).c_str());
     mFader.BeforeStart(engine.Slot());
     // The mix listens for the first sound from the moment the engine says it
     // is silent (Engine::Start's aOnIdle); without the fade nothing waits.
     OnIdle onIdle;
     if (mFader.Active()) onIdle = [this, &engine, &aBank] { WaitForSound(engine.Slot(), aBank); };
-    engine.Start(enc, aName, InstrumentPath(aBank, aName), config, jack, onIdle);
+    if (!engine.Start(enc, aName, path, config, jack, audio, onIdle)) {
+        mSoundStartPending = false;
+        if (mUi) mUi->mControlhandler = nullptr;
+        mCHandle.reset();
+        mEngine = nullptr;
+        std::string fallback = engine.FallbackPath();
+        if (!fallback.empty() && path != fallback) {
+            NLOG(mLog, WARNING, "Starting %s instead", fallback.c_str());
+            mNewBank = aBank;
+            mNewInstr = fs::path(fallback).stem().string();
+            StartEngine(mNewBank, mNewInstr, fallback);
+        } else {
+            nebio::LedAnimation("error", "pulse");
+        }
+        return;
+    }
     mHost.EngineStarted(aBank);
     enc.StartRawEncoders();
 
@@ -382,21 +333,17 @@ void Nebulae::StartEngine(const std::string &aBank, const std::string &aName) {
     nebmixer::Enable();
 }
 
-MixSlot Nebulae::RunningSlot() const {
-    Engine *engine = mCsoundRunning ? nullptr : mEngines.For(mNewBank);
-    return engine ? engine->Slot() : MixSlot::kCsound;
-}
+MixSlot Nebulae::RunningSlot() const { return mEngine ? mEngine->Slot() : MixSlot::kCsound; }
 
-void Nebulae::CloseEngine() {
+void Nebulae::CloseEngine(bool aStop) {
     mSoundStartPending = false;
     mCHandle->CloseSockets();
-    if (mHost.ProcessRunning()) {
-        NLOG(mLog, INFO, "Stopping %s", mCurrentInstr.c_str());
-        if (Engine *engine = mEngines.For(mNewBank))
-            engine->Stop();
-        else
-            mHost.StopProcess();
-    }
+    if (!mEngine || !mEngine->Alive()) return;
+    NLOG(mLog, INFO, "Stopping %s", mCurrentInstr.c_str());
+    if (aStop)
+        mEngine->Stop();
+    else
+        mEngine->Release();
 }
 
 std::string Nebulae::PagesPath(const std::string &aBank, const std::string &aName) {

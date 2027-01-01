@@ -31,10 +31,10 @@ int EncoderSteps(int aId);
 void EncoderSetRaw(const std::string &aName, bool aOn);  // NEB_ASSERT: unknown name
 bool EncoderRaw(const std::string &aName);
 void EncoderSetClick(const std::string &aName, bool aOn);
-// The bank's engine, "sclang" or "osc" (ENGINE_TARGETS): where the raw
-// encoders go, as "<prefix>/enc/<name>".
-void EngineSet(const std::string &aTarget, const std::string &aPrefix);  // NEB_ASSERT: unknown target
-// The engine's LED colours (/neb/led/...) and sclang's /neb/sc/ready, on 3011.
+// The bank's engine: the raw encoders go to its port (OscOpen) as
+// "<prefix>/enc/<name>".
+void EngineSet(const std::string &aPrefix);
+// The engines' LED colours (/neb/led/...), ready and idle, on 3011.
 void EngineStartListener();
 void SetEol(bool aHigh);
 std::tuple<int, int, int> SetInputRates(int aScan, int aDigital, int aAdc);
@@ -46,7 +46,7 @@ bool SetFastGpio(bool aOn);
 bool FastGpio();
 bool SetGateInterrupts(bool aOn, double aHoldoffMs);
 std::string Stats();
-void LedClearSc();
+void LedClearEngine();
 void LedAnimation(const std::string &aColor, const std::string &aBehavior = "cycle");
 void LedAnimationStop();
 void LedSetDim(double aDim);
@@ -83,23 +83,23 @@ private:
     NebioC *mLib;
     bool mStaged = true;
 };
-bool ScOpen();
-void ScClose();
-bool ScIsOpen();
-// Nebulae's own "/sclang/<name> <value>" (kSclangReserved).
-void ScSend(const std::string &aName, int aValue = 0);
-void ScSetSynthDown();
-// True as soon as sclang sent /neb/sc/ready, false after timeout seconds.
-bool ScWaitSynthUp(double aTimeout);
-// True when sclang sent /neb/sc/idle since the last ScSetSynthDown.
-bool ScIdle();
-void ScLoad(const std::string &aFile, const std::string &aRoutes);
-void ScSendPathFloat(const std::string &aPath, double aValue);
+// From now on "/neb/<aEngine>/ready" and ".../idle" count; Ready, Idle: it
+// came since.
+void ReadyWatch(const std::string &aEngine);
+bool Ready(const std::string &aEngine);
+bool Idle(const std::string &aEngine);
+// True as soon as "/neb/<aEngine>/ready" came, false after aTimeout seconds.
+bool WaitReady(const std::string &aEngine, double aTimeout);
 bool OscOpen(int aPort);
 void OscClose();
+bool OscIsOpen();
+// To the engine's port (OscOpen).
 void OscSend(const std::string &aPath, double aValue);
-// /c_set on scsynth's control bus (the "/scsynth/<name>" lines of an .scd).
-void ScsynthSet(int aBus, double aValue);
+void OscSendInt(const std::string &aPath, int aValue);
+// Any engine, to 127.0.0.1:aPort (its target kept open: never blocks).
+void OscSendIntFloat(int aPort, const std::string &aPath, int aI, double aF);
+// Any engine: strings to 127.0.0.1:aPort.
+void OscSendStrings(int aPort, const std::string &aPath, const std::vector<std::string> &aArgs);
 int CardClipCount();
 std::string LastError();
 

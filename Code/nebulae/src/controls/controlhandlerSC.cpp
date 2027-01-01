@@ -10,7 +10,7 @@ namespace neb {
 
 SCControlHandler::SCControlHandler(Csound *aCsound, int aNumberFiles, const ConfigBlock *aConfigData,
                                    std::string aInstr, std::string aBank, HandlerEnv aEnv)
-    : EncoderControlHandler(aCsound, aNumberFiles, aConfigData, std::move(aInstr), std::move(aBank), 0, std::move(aEnv)) {}
+    : EncoderControlHandler(aCsound, aNumberFiles, aConfigData, std::move(aInstr), std::move(aBank), kSclangPort, std::move(aEnv)) {}
 
 void SCControlHandler::CloseSockets() {
     CloseScSynthProcess();
@@ -22,29 +22,29 @@ void SCControlHandler::SendPath(const std::string &aPath, double aValue) {
         std::string_view name = std::string_view(aPath).substr(kScsynthPrefix.size());
         for (auto &[busName, bus] : mScsynthBuses)
             if (busName == name) {
-                nebio::ScsynthSet(bus, aValue);
+                nebio::OscSendIntFloat(kScsynthPort, "/c_set", bus, aValue);
                 return;
             }
     } else {
-        nebio::ScSendPathFloat(aPath, aValue);
-        auto it = mDefaultBuses.find(std::string_view(aPath).substr(1));
-        if (it != mDefaultBuses.end()) nebio::ScsynthSet(it->second, aValue);
+        nebio::OscSend(aPath, aValue);
     }
+}
+
+std::optional<std::string> SCControlHandler::EnginePath(const std::string &aAddress) const {
+    std::string target, name;
+    if (!SplitAddress(aAddress, target, name)) return std::nullopt;
+    if (target == "scsynth") return kScsynthPrefix + name;
+    if (target == "sclang") return kSclangPrefix + name;
+    return std::nullopt;
 }
 
 void SCControlHandler::SetConfig(const NebConfig &aConfig, const std::string &aPagesPath) {
     EncoderControlHandler::SetConfig(aConfig, aPagesPath);
-    mScsynthBuses = aConfig.ScsynthBuses(mDefaultNames);
-    mScRoutes = aConfig.ScRoutes(mDefaultNames);
-    mDefaultBuses.clear();
-    for (auto &name : mDefaultNames)
-        for (auto &[busName, bus] : mScsynthBuses)
-            if (busName == name) mDefaultBuses[name] = bus;
+    mScsynthBuses = aConfig.ScsynthBuses();
+    mScRoutes = aConfig.ScRoutes();
 }
 
-void SCControlHandler::OpenEngine() { nebio::ScOpen(); }
 
-void SCControlHandler::CloseEngine() { nebio::ScClose(); }
 
 void SCControlHandler::SynthIsUpStatus() {
     int retries = 0;
@@ -52,13 +52,13 @@ void SCControlHandler::SynthIsUpStatus() {
     if (mOnIdle) {
         // Short waits, so /neb/sc/idle is taken within 20 ms; the pings stay
         // every 0.5 s.
-        for (int i = 1; !nebio::ScWaitSynthUp(0.02); ++i) {
-            if (mOnIdle && nebio::ScIdle()) {
+        for (int i = 1; !nebio::WaitReady(kScEngine, 0.02); ++i) {
+            if (mOnIdle && nebio::Idle(kScEngine)) {
                 NLOG(mLog, INFO, "sclang is idle: the old patch is gone");
                 Idle();
             }
             if (i % 25 != 0) continue;
-            if (nebio::ScIsOpen()) nebio::ScSend("hasbeenloaded");
+            if (nebio::OscIsOpen()) SendEngine("hasbeenloaded");
             if (++retries > 50) {
                 NLOG(mLog, ERROR, "sclang not ready after 50 pings, giving up!");
                 Idle();
@@ -70,9 +70,9 @@ void SCControlHandler::SynthIsUpStatus() {
         Idle();
         return;
     }
-    while (!nebio::ScWaitSynthUp(0.5)) {
+    while (!nebio::WaitReady(kScEngine, 0.5)) {
         NLOG(mLog, INFO, "sclang not ready yet, pinging SC...");
-        if (nebio::ScIsOpen()) nebio::ScSend("hasbeenloaded");
+        if (nebio::OscIsOpen()) SendEngine("hasbeenloaded");
         ++retries;
         if (retries > 50) {
             NLOG(mLog, ERROR, "sclang not ready after 50 pings, giving up!");
@@ -114,16 +114,18 @@ bool SCControlHandler::WaitForSclangPort(double aTimeout) {
 }
 
 void SCControlHandler::LoadScSynth(const std::string &aPatch) {
-    nebio::ScOpen();
+    OpenEngine();
     nebio::EngineStartListener();
-    nebio::ScSetSynthDown();
+    nebio::ReadyWatch(kScEngine);
     WaitForSclangPort();
     if (!mRefused.empty()) {
-        nebio::ScSend("free");
+        SendEngine("free");
         Idle();
         return;
     }
-    nebio::ScLoad(aPatch, mScRoutes);
+    // The routes ride along with the load ("scsynth:<name>=<bus> ...
+    // sclang:<name> ..."), so sclang has them before the patch runs.
+    nebio::OscSendStrings(kSclangPort, "/sclang/loadScFile", {aPatch, mScRoutes});
     SynthIsUpStatus();
 }
 
@@ -135,7 +137,7 @@ void SCControlHandler::Idle() {
 }
 
 void SCControlHandler::CloseScSynthProcess() {
-    nebio::ScSend("quit");
+    SendEngine("quit");
 }
 
 

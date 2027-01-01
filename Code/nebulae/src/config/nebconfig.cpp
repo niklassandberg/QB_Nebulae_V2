@@ -49,6 +49,16 @@ std::set<std::string> ReservedPaths(const std::string &aPrefix) {
     return paths;
 }
 
+bool SplitAddress(const std::string &aAddress, std::string &aTarget, std::string &aName) {
+    size_t colon = aAddress.find(':');
+    if (colon == std::string::npos || colon == 0 || colon + 1 >= aAddress.size()) return false;
+    if (aAddress.find(':', colon + 1) != std::string::npos) return false;
+    if (std::any_of(aAddress.begin(), aAddress.end(), [](unsigned char aC) { return std::isspace(aC); })) return false;
+    aTarget = aAddress.substr(0, colon);
+    aName = aAddress.substr(colon + 1);
+    return true;
+}
+
 std::string OscPrefix(const std::string &aName) {
     std::string out = "/";
     for (unsigned char c : aName) {
@@ -62,7 +72,7 @@ std::string OscPrefix(const std::string &aName) {
 namespace {
 
 const double kPageStep = 0.01;
-const char *gPageFields = "<path>,<min>,<max>[,curve[,default[,step]]]";
+const char *gPageFields = "<target>:<name>,<min>,<max>[,curve[,default[,step]]]";
 const std::vector<std::string> kEncoders = {"speed", "pitch"};
 const std::vector<std::string> kHoldButtons = {"record", "file", "reset", "freeze", "source"};
 const std::vector<std::string> kOscCurves = {"lin", "exp", "int", "raw"};
@@ -73,6 +83,10 @@ bool Contains(const std::vector<std::string> &aList, const std::string &aX) {
 }
 
 bool StartsWith(const std::string &aS, const std::string &aPrefix) { return aS.compare(0, aPrefix.size(), aPrefix) == 0; }
+
+bool IsRouteKey(const std::string &aKey) {
+    return StartsWith(aKey, "send:") || StartsWith(aKey, "page:") || StartsWith(aKey, "hold:");
+}
 
 std::string Lower(std::string aS) {
     for (auto &c : aS) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -118,10 +132,11 @@ std::optional<double> NumberAt(const std::vector<std::string> &aValues, size_t a
     return f;
 }
 
-// path,min,max[,curve], how osc: and page: lines start; false and the error if bad.
+// address,min,max[,curve], how send: and page: lines start; false and the error if bad.
 bool ReadRoute(const std::vector<std::string> &aValues, const std::string &aUsage, PageRoute &aRoute,
                std::string &aError) {
-    if (aValues.size() < 3 || !StartsWith(aValues[0], "/")) {
+    std::string target, name;
+    if (aValues.size() < 3 || !SplitAddress(aValues[0], target, name)) {
         aError = aUsage;
         return false;
     }
@@ -468,18 +483,22 @@ std::optional<std::string> NebConfig::Run() const {
     return InstrumentDir("programs") + program;
 }
 
-std::pair<std::vector<OscBinding>, std::vector<std::string>> NebConfig::OscBindings() const {
-    std::vector<OscBinding> bindings;
+std::pair<std::vector<SendBinding>, std::vector<std::string>> NebConfig::SendBindings() const {
+    std::vector<SendBinding> bindings;
     std::vector<std::string> errors;
+    const std::string usage = "send:<control>,<target>:<name>,<min>,<max>[,curve]";
     for (auto &kv : mLines) {
-        if (!StartsWith(kv.first, "osc:")) continue;
-        std::string control = Strip(kv.first.substr(4));
+        if (StartsWith(kv.first, "osc:")) {
+            errors.push_back(kv.first + "," + Join(Stripped(kv.second), ",") + ": osc: is now " + usage);
+            continue;
+        }
+        if (!StartsWith(kv.first, "send:")) continue;
+        std::string control = Strip(kv.first.substr(5));
         auto values = Stripped(kv.second);
-        const std::string usage = "osc:<control>,<path>,<min>,<max>[,curve]";
         PageRoute route;
         std::string error = usage;
         if (!control.empty() && ReadRoute(values, usage, route, error))
-            bindings.push_back(OscBinding{control, route.path, route.lo, route.hi, route.curve});
+            bindings.push_back(SendBinding{control, route.path, route.lo, route.hi, route.curve});
         else
             errors.push_back(kv.first + "," + Join(values, ",") + ": " + error);
     }
@@ -537,50 +556,38 @@ std::pair<HoldPageSpecs, std::vector<std::string>> NebConfig::HoldPages() const 
     return {holds, errors};
 }
 
-std::vector<std::string> NebConfig::RouteNames(const std::string &aPrefix) const {
+std::vector<std::string> NebConfig::RouteNames(const std::string &aTarget) const {
     std::vector<std::string> names;
-    for (auto &kv : mLines) {
-        bool routed = StartsWith(kv.first, "osc:") || StartsWith(kv.first, "page:") || StartsWith(kv.first, "hold:");
-        if (!routed || kv.second.empty()) continue;
-        std::string path = Strip(kv.second.front());
-        if (!StartsWith(path, aPrefix)) continue;
-        std::string name = path.substr(aPrefix.size());
-        if (!name.empty() && !Contains(names, name)) names.push_back(name);
+    for (auto &address : Addresses()) {
+        std::string target, name;
+        if (SplitAddress(address, target, name) && target == aTarget && !Contains(names, name)) names.push_back(name);
     }
     return names;
 }
 
-namespace {
-std::vector<std::string> WithExtra(std::vector<std::string> aNames, const std::vector<std::string> &aExtra) {
-    for (auto &name : aExtra)
-        if (!Contains(aNames, name)) aNames.push_back(name);
-    return aNames;
+std::vector<std::string> NebConfig::Addresses() const {
+    std::vector<std::string> addresses;
+    for (auto &kv : mLines) {
+        if (!IsRouteKey(kv.first) || kv.second.empty()) continue;
+        std::string address = Strip(kv.second.front());
+        std::string target, name;
+        if (SplitAddress(address, target, name) && !Contains(addresses, address)) addresses.push_back(address);
+    }
+    return addresses;
 }
-}  // namespace
 
-std::vector<std::pair<std::string, int>> NebConfig::ScsynthBuses(const std::vector<std::string> &aExtra) const {
+std::vector<std::pair<std::string, int>> NebConfig::ScsynthBuses() const {
     std::vector<std::pair<std::string, int>> buses;
-    auto names = WithExtra(RouteNames(kScsynthPrefix), aExtra);
+    auto names = RouteNames("scsynth");
     for (size_t i = 0; i < names.size() && i < static_cast<size_t>(kScsynthBuses); ++i)
         buses.emplace_back(names[i], kScsynthBusBase + static_cast<int>(i));
     return buses;
 }
 
-std::vector<std::string> NebConfig::ReservedRoutes(const std::set<std::string> &aReserved) const {
-    std::vector<std::string> paths;
-    for (auto &kv : mLines) {
-        bool routed = StartsWith(kv.first, "osc:") || StartsWith(kv.first, "page:") || StartsWith(kv.first, "hold:");
-        if (!routed || kv.second.empty()) continue;
-        std::string path = Strip(kv.second.front());
-        if (aReserved.count(path) && !Contains(paths, path)) paths.push_back(path);
-    }
-    return paths;
-}
-
-std::string NebConfig::ScRoutes(const std::vector<std::string> &aExtra) const {
+std::string NebConfig::ScRoutes() const {
     std::vector<std::string> routes;
-    for (auto &[name, bus] : ScsynthBuses(aExtra)) routes.push_back("scsynth:" + name + "=" + std::to_string(bus));
-    for (auto &name : RouteNames(kSclangPrefix)) routes.push_back("sclang:" + name);
+    for (auto &[name, bus] : ScsynthBuses()) routes.push_back("scsynth:" + name + "=" + std::to_string(bus));
+    for (auto &name : RouteNames("sclang")) routes.push_back("sclang:" + name);
     return Join(routes, " ");
 }
 

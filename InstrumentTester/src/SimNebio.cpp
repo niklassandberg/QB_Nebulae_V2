@@ -11,8 +11,6 @@ namespace sim {
 
 namespace {
 constexpr int kClickPin[2] = {22, 26};  // ui.py: pitch, speed
-constexpr int kScsynthPort = 57110;
-constexpr int kEngineSclang = 1;          // NEBIO_ENGINE_SCLANG
 const char *const kLedPath[4] = {"/neb/led/pitch_pos", "/neb/led/pitch_neg", "/neb/led/speed_pos",
                                  "/neb/led/speed_neg"};
 }  // namespace
@@ -27,9 +25,8 @@ SimNebio::SimNebio() {
 
 SimNebio::~SimNebio() {
     disconnect();
-    mSclang.disconnect();
     mEngine.disconnect();
-    mScsynth.disconnect();
+    for (auto &[port, sender] : mPortSenders) sender->disconnect();
 }
 
 void SimNebio::setPot(int channel, double value) {
@@ -198,55 +195,25 @@ void SimNebio::EncoderSetClick(int id, int on) {
     if (id >= 0 && id < 2) mClick[id] = on != 0;
 }
 
-void SimNebio::EngineSet(int target, const std::string &prefix) {
+void SimNebio::EngineSet(const std::string &prefix) {
     std::lock_guard<std::mutex> lock(mOscMutex);
-    mEngineTarget = target;
     mPrefix = prefix;
 }
 
-void SimNebio::LedClearSc() {
+void SimNebio::LedClearEngine() {
     std::lock_guard<std::mutex> lock(mLedMutex);
     mEngineRgb = {};
 }
 
-int SimNebio::ScOpenSender() {
-    std::lock_guard<std::mutex> lock(mOscMutex);
-    if (!mSclangOpen) mSclangOpen = mSclang.connect("127.0.0.1", neb::kSclangPort);
-    if (!mSclangOpen) mLastError = "could not open the sclang sender";
-    return mSclangOpen ? 0 : -1;
-}
-
-void SimNebio::ScCloseSender() {
-    std::lock_guard<std::mutex> lock(mOscMutex);
-    mSclang.disconnect();
-    mSclangOpen = false;
-}
-
-int SimNebio::ScStartListener() {
+int SimNebio::ListenerStart() {
     if (!mListening) mListening = connect(neb::kListenPort);
     if (!mListening) mLastError = "could not listen on the engine port";
     return mListening ? 0 : -1;
 }
 
-void SimNebio::ScStopListener() {
+void SimNebio::ListenerStop() {
     disconnect();
     mListening = false;
-}
-
-void SimNebio::ScSendPathInt(const std::string &path, int value) {
-    std::lock_guard<std::mutex> lock(mOscMutex);
-    if (mSclangOpen) mSclang.send(juce::OSCAddressPattern(path), (juce::int32) value);
-}
-
-void SimNebio::ScSendPathFloat(const std::string &path, double value) {
-    std::lock_guard<std::mutex> lock(mOscMutex);
-    if (mSclangOpen) mSclang.send(juce::OSCAddressPattern(path), (float) value);
-}
-
-void SimNebio::ScLoad(const std::string &file, const std::string &routes) {
-    std::lock_guard<std::mutex> lock(mOscMutex);
-    if (mSclangOpen)
-        mSclang.send(juce::OSCAddressPattern("/sclang/loadScFile"), juce::String(file), juce::String(routes));
 }
 
 int SimNebio::OscOpen(int port) {
@@ -263,31 +230,66 @@ void SimNebio::OscClose() {
     mEngineOpen = false;
 }
 
+void SimNebio::OscSendInt(const std::string &path, int value) {
+    std::lock_guard<std::mutex> lock(mOscMutex);
+    if (mEngineOpen) mEngine.send(juce::OSCAddressPattern(path), (juce::int32) value);
+}
+
 void SimNebio::OscSendFloat(const std::string &path, double value) {
     std::lock_guard<std::mutex> lock(mOscMutex);
     if (mEngineOpen) mEngine.send(juce::OSCAddressPattern(path), (float) value);
 }
 
-void SimNebio::ScsynthSet(int bus, double value) {
+void SimNebio::OscSendStrings(int port, const std::string &path, const std::vector<std::string> &args) {
+    juce::OSCMessage message{juce::OSCAddressPattern(path)};
+    for (auto &a : args) message.addString(juce::String(a));
+    juce::OSCSender sender;
+    if (sender.connect("127.0.0.1", port)) sender.send(message);
+}
+
+void SimNebio::OscSendIntFloat(int port, const std::string &path, int i, double f) {
     std::lock_guard<std::mutex> lock(mOscMutex);
-    if (!mScsynthOpen) mScsynthOpen = mScsynth.connect("127.0.0.1", kScsynthPort);
-    if (mScsynthOpen) mScsynth.send(juce::OSCAddressPattern("/c_set"), (juce::int32) bus, (float) value);
+    auto &sender = mPortSenders[port];
+    if (!sender) {
+        sender = std::make_unique<juce::OSCSender>();
+        sender->connect("127.0.0.1", port);
+    }
+    sender->send(juce::OSCAddressPattern(path), (juce::int32) i, (float) f);
 }
 
 void SimNebio::sendToEngine(const std::string &path, int value) {
     std::lock_guard<std::mutex> lock(mOscMutex);
-    if (mEngineTarget == kEngineSclang) {
-        if (mSclangOpen) mSclang.send(juce::OSCAddressPattern(path), (juce::int32) value);
-    } else if (mEngineOpen) {
-        mEngine.send(juce::OSCAddressPattern(path), (juce::int32) value);
-    }
+    if (mEngineOpen) mEngine.send(juce::OSCAddressPattern(path), (juce::int32) value);
+}
+
+void SimNebio::ReadyWatch(const std::string &engine) {
+    std::lock_guard<std::mutex> lock(mStateMutex);
+    mReady[engine] = false;
+    mIdle[engine] = false;
+}
+
+int SimNebio::Ready(const std::string &engine) {
+    std::lock_guard<std::mutex> lock(mStateMutex);
+    auto it = mReady.find(engine);
+    return it != mReady.end() && it->second ? 1 : 0;
+}
+
+int SimNebio::Idle(const std::string &engine) {
+    std::lock_guard<std::mutex> lock(mStateMutex);
+    auto it = mIdle.find(engine);
+    return it != mIdle.end() && it->second ? 1 : 0;
 }
 
 void SimNebio::oscMessageReceived(const juce::OSCMessage &message) {
     auto path = message.getAddressPattern().toString();
-    if (path == "/neb/sc/ready") {
-        mSynthIsUp = true;
-        return;
+    // nebio's links.cpp: "/neb/<engine>/ready" and "/neb/<engine>/idle" from any engine.
+    if (path.startsWith("/neb/") && (path.endsWith("/ready") || path.endsWith("/idle"))) {
+        auto name = path.fromFirstOccurrenceOf("/neb/", false, false).upToLastOccurrenceOf("/", false, false);
+        if (!name.containsChar('/')) {
+            std::lock_guard<std::mutex> lock(mStateMutex);
+            (path.endsWith("/ready") ? mReady : mIdle)[name.toStdString()] = true;
+            return;
+        }
     }
     if (path == "/neb/led/point" && message.size() >= 1) {
         auto number = [&](int i) {

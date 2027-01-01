@@ -3,32 +3,30 @@ time 50
 sc.const
 calls
 calls
-# nebio.cpp sclang: open, ready handshake, Nebulae's own messages
-n.sc_is_open
+# nebio.cpp: the engine's port, the ready handshake, the engine's messages
+n.osc_is_open
+ret ready_sc i:0
 sc.wait f:0.05
-ret sc_synth_is_up i:1
+ret ready_sc i:1
 sc.wait f:0.05
 sc.wait i:0
 calls
-n.sc_set_synth_down
-ret sc_sender_open i:1
-n.sc_open
-n.sc_open
-ret sc_open_sender i:-1
-n.sc_open
-ret sc_sender_open i:1
-n.sc_is_open
-n.sc_close
+n.ready_watch s:sc
+n.osc_open i:3010
+ret osc_is_open i:1
+n.osc_is_open
+n.osc_close
 calls
-# sc_send: always sent (no change check)
-n.sc_send s:save i:1
-n.sc_send s:save i:1
-n.sc_send s:quit
-n.sc_send s:free f:2.0
+# osc_send_int: always sent (no change check)
+n.osc_send_int s:/sclang/save i:1
+n.osc_send_int s:/sclang/save i:1
+n.osc_send_int s:/sclang/quit i:0
+n.osc_send_int s:/sclang/free f:2.0
+n.osc_send_int_float i:57110 s:/c_set i:3 f:0.5
 calls
 # nebio.cpp functions the handlers call
-n.sc_send_path_float s:/sclang/x f:0.5
-n.sc_send_path_float s:/sclang/x i:1
+n.osc_send s:/sclang/x f:0.5
+n.osc_send s:/sclang/x i:1
 n.osc_open i:3023
 ret osc_open i:-1
 n.osc_open f:3023.9
@@ -40,7 +38,7 @@ ret card_clip_count i:-1
 n.card_clip_count
 n.stats
 n.last_error
-n.led_clear_sc
+n.led_clear_engine
 calls
 n.encoder_set_raw s:speed b:True
 n.encoder_set_raw s:pitch i:0

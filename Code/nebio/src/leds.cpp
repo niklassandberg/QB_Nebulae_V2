@@ -179,51 +179,51 @@ void Leds::SetButton(int aId, double aBrightness) {
 void Leds::SetRgb(int aId, double aR, double aG, double aB, double aBrightness) {
     if (aId < 0 || aId > 3) return;
     std::lock_guard<std::mutex> lock(mMutex);
-    if (mScOwned[aId]) return;  // the engine drives this LED (raw encoder)
+    if (mEngineOwned[aId]) return;  // the engine drives this LED (raw encoder)
     mStaged[kRgbChannel[aId][0]] = RgbOff(aR, aBrightness);
     mStaged[kRgbChannel[aId][1]] = RgbOff(aG, aBrightness);
     mStaged[kRgbChannel[aId][2]] = RgbOff(aB, aBrightness);
 }
 
-// Staged and committed at once: sclang's colours do not wait for Nebulae's
+// Staged and committed at once: the engine's colours do not wait for Nebulae's
 // next commit.
 void Leds::ShowRgb(int aId, const int aOff[3]) {
     for (int k = 0; k < 3; ++k) mStaged[kRgbChannel[aId][k]] = mCommitted[kRgbChannel[aId][k]] = aOff[k];
     mDirty = true;
 }
 
-void Leds::SetScRgb(int aId, double aR, double aG, double aB) {
+void Leds::SetEngineRgb(int aId, double aR, double aG, double aB) {
     if (aId < 0 || aId > 3) return;
     {
         std::lock_guard<std::mutex> lock(mMutex);
         const double rgb[3] = {aR, aG, aB};
         for (int k = 0; k < 3; ++k) {
-            double c = !(rgb[k] > 0) ? 0 : (rgb[k] > 4095 ? 4095 : rgb[k]);  // from sclang: clamp, NaN -> 0
-            mScRgb[aId][k] = RgbOff(c, 1.0);
+            double c = !(rgb[k] > 0) ? 0 : (rgb[k] > 4095 ? 4095 : rgb[k]);  // from the engine: clamp, NaN -> 0
+            mEngineRgb[aId][k] = RgbOff(c, 1.0);
         }
-        mScValid[aId] = true;
-        if (!mScOwned[aId]) return;
-        ShowRgb(aId, mScRgb[aId]);
+        mEngineValid[aId] = true;
+        if (!mEngineOwned[aId]) return;
+        ShowRgb(aId, mEngineRgb[aId]);
     }
     mCv.notify_all();
 }
 
-void Leds::SetScOwned(int aId, bool aOwned) {
+void Leds::SetEngineOwned(int aId, bool aOwned) {
     if (aId < 0 || aId > 3) return;
     {
         std::lock_guard<std::mutex> lock(mMutex);
-        if (mScOwned[aId] == aOwned) return;
-        mScOwned[aId] = aOwned;
+        if (mEngineOwned[aId] == aOwned) return;
+        mEngineOwned[aId] = aOwned;
         if (!aOwned) return;  // Nebulae sets the LED on its next update
         const int off[3] = {kLedOff, kLedOff, kLedOff};
-        ShowRgb(aId, mScValid[aId] ? mScRgb[aId] : off);
+        ShowRgb(aId, mEngineValid[aId] ? mEngineRgb[aId] : off);
     }
     mCv.notify_all();
 }
 
-void Leds::ClearSc() {
+void Leds::ClearEngine() {
     std::lock_guard<std::mutex> lock(mMutex);
-    for (bool &v : mScValid) v = false;
+    for (bool &v : mEngineValid) v = false;
 }
 
 void Leds::Commit() {

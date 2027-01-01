@@ -35,8 +35,6 @@ ADC_CV = 0
 ADC_POT = 1
 
 ENCODERS = {"pitch": 0, "speed": 1}
-# NEBIO_ENGINE_*: sclang, or the OSC port of nebio_osc_open.
-ENGINE_TARGETS = {"sclang": 1, "osc": 2}
 
 
 def lib():
@@ -61,7 +59,7 @@ def lib():
         "nebio_encoder_set_raw": (None, [c_int, c_int]),
         "nebio_encoder_raw": (c_int, [c_int]),
         "nebio_encoder_set_click": (None, [c_int, c_int]),
-        "nebio_engine_set": (None, [c_int, c_char_p]),
+        "nebio_engine_set": (None, [c_char_p]),
         "nebio_set_eol": (None, [c_int]),
         "nebio_set_input_rates": (c_int, [c_int, c_int, c_int]),
         "nebio_input_scan_hz": (c_int, []),
@@ -81,27 +79,24 @@ def lib():
         "nebio_led_commit": (None, []),
         "nebio_led_animation": (None, [c_char_p, c_char_p]),
         "nebio_led_animation_stop": (None, []),
-        "nebio_led_clear_sc": (None, []),
+        "nebio_led_clear_engine": (None, []),
         "nebio_led_set_dim": (None, [c_double]),
         "nebio_led_set_no_pwm": (None, [c_int]),
         "nebio_led_set_stagger": (None, [c_int]),
-        "nebio_sc_open_sender": (c_int, []),
-        "nebio_sc_close_sender": (None, []),
-        "nebio_sc_sender_open": (c_int, []),
-        "nebio_sc_start_listener": (c_int, []),
-        "nebio_sc_stop_listener": (None, []),
-        "nebio_sc_listener_running": (c_int, []),
-        "nebio_sc_load": (None, [c_char_p, c_char_p]),
-        "nebio_sc_send_path_int": (None, [c_char_p, c_int]),
-        "nebio_sc_send_path_float": (None, [c_char_p, c_double]),
-        "nebio_sc_synth_is_up": (c_int, []),
-        "nebio_sc_set_synth_down": (None, []),
-        "nebio_sc_idle": (c_int, []),
+        "nebio_listener_start": (c_int, []),
+        "nebio_listener_stop": (None, []),
+        "nebio_listener_running": (c_int, []),
+        "nebio_osc_send_strings": (None, [c_int, c_char_p, ctypes.POINTER(c_char_p), c_int]),
+        "nebio_idle": (c_int, [c_char_p]),
+        "nebio_ready_watch": (c_int, [c_char_p]),
+        "nebio_ready": (c_int, [c_char_p]),
         "nebio_card_clip_count": (c_int, []),
         "nebio_osc_open": (c_int, [c_int]),
+        "nebio_osc_is_open": (c_int, []),
+        "nebio_osc_send_int": (None, [c_char_p, c_int]),
+        "nebio_osc_send_int_float": (None, [c_int, c_char_p, c_int, c_double]),
         "nebio_osc_close": (None, []),
         "nebio_osc_send_float": (None, [c_char_p, c_double]),
-        "nebio_scsynth_set": (None, [c_int, c_double]),
         "nebio_stats": (c_char_p, []),
     }
     for name, (restype, argtypes) in sigs.items():
@@ -198,15 +193,15 @@ def encoder_set_click(name, on):
     inputs().nebio_encoder_set_click(ENCODERS[name], 1 if on else 0)
 
 
-# The bank's engine (ENGINE_TARGETS): where the raw encoders go, as
+# The bank's engine: the raw encoders go to its port (osc_open) as
 # "<prefix>/enc/<name>".
-def engine_set(target, prefix):
-    lib().nebio_engine_set(ENGINE_TARGETS[target], _b(prefix))
+def engine_set(prefix):
+    lib().nebio_engine_set(_b(prefix))
 
 
 # The engine's LED colours (/neb/led/...) and sclang's /neb/sc/ready, on 3011.
 def engine_start_listener():
-    if lib().nebio_sc_start_listener() != 0:
+    if lib().nebio_listener_start() != 0:
         _log.error("nebio: %s", last_error())
 
 
@@ -285,8 +280,8 @@ def led_animation_stop():
     leds().nebio_led_animation_stop()
 
 
-def led_clear_sc():
-    lib().nebio_led_clear_sc()
+def led_clear_engine():
+    lib().nebio_led_clear_engine()
 
 
 def led_set_dim(dim):
@@ -354,56 +349,35 @@ class LedDriver(object):
 _osc_paths = {}
 
 
-def sc_open():
-    if lib().nebio_sc_sender_open():
-        return True
-    if lib().nebio_sc_open_sender() != 0:
-        _log.error("nebio: %s", last_error())
-        return False
-    return True
+def ready_watch(engine):
+    """From now on "/neb/<engine>/ready" and ".../idle" count (both cleared)."""
+    return lib().nebio_ready_watch(_b(engine))
 
 
-def sc_close():
-    lib().nebio_sc_close_sender()
+def ready(engine):
+    """"/neb/<engine>/ready" came since ready_watch(engine)."""
+    return bool(lib().nebio_ready(_b(engine)))
 
 
-def sc_is_open():
-    return bool(lib().nebio_sc_sender_open())
+def idle(engine):
+    """"/neb/<engine>/idle" came since ready_watch(engine)."""
+    return bool(lib().nebio_idle(_b(engine)))
 
 
-# Nebulae's own "/sclang/<name> <value>" (nebconfig.SCLANG_RESERVED).
-def sc_send(name, value=0):
-    lib().nebio_sc_send_path_int(_b("/sclang/" + name), int(value))
-
-
-def sc_idle():
-    """sclang sent /neb/sc/idle: the old patch gone, scsynth silent."""
-    return bool(lib().nebio_sc_idle())
-
-
-def sc_set_synth_down():
-    lib().nebio_sc_set_synth_down()
-
-
-# True as soon as sclang sent /neb/sc/ready, False after timeout seconds.
-def sc_wait_synth_up(timeout):
+# True as soon as "/neb/<engine>/ready" came, False after timeout seconds.
+def wait_ready(engine, timeout):
     end = time.time() + timeout
-    while not lib().nebio_sc_synth_is_up():
+    while not ready(engine):
         if time.time() >= end:
             return False
         time.sleep(0.01)
     return True
 
 
-def sc_load(file, routes):
-    lib().nebio_sc_load(_b(file), _b(routes))
-
-
-def sc_send_path_float(path, value):
-    bpath = _osc_paths.get(path)
-    if bpath is None:
-        bpath = _osc_paths[path] = _b(path)
-    lib().nebio_sc_send_path_float(bpath, float(value))
+def osc_send_strings(port, path, args):
+    """Any engine: an OSC message of strings to 127.0.0.1:port."""
+    arr = (c_char_p * len(args))(*[_b(a) for a in args])
+    lib().nebio_osc_send_strings(int(port), _b(path), arr, len(args))
 
 
 def osc_open(port):
@@ -417,6 +391,14 @@ def osc_close():
     lib().nebio_osc_close()
 
 
+def osc_is_open():
+    return bool(lib().nebio_osc_is_open())
+
+
+def osc_send_int(path, value):
+    lib().nebio_osc_send_int(_b(path), int(value))
+
+
 def osc_send(path, value):
     bpath = _osc_paths.get(path)
     if bpath is None:
@@ -424,10 +406,9 @@ def osc_send(path, value):
     lib().nebio_osc_send_float(bpath, float(value))
 
 
-# /c_set on scsynth's control bus (the "/scsynth/<name>" lines of an .scd).
-def scsynth_set(bus, value):
-    lib().nebio_scsynth_set(int(bus), float(value))
-
+# Any engine, to 127.0.0.1:port (its target kept open: never blocks).
+def osc_send_int_float(port, path, i, f):
+    lib().nebio_osc_send_int_float(int(port), _b(path), int(i), float(f))
 
 
 # -1: the card driver has no counter.

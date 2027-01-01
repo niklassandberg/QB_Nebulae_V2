@@ -1,43 +1,42 @@
 // audrey - AudreyTouch's sound engine (Infrasonic Audio / Synthux Academy,
-// MIT; DaisySP MIT and LGPL) as a JACK program, without touch and MIDI.
+// MIT; DaisySP MIT and LGPL) as a Nebulae program, without touch and MIDI.
 //
 //   audrey --port 3021 [--name audrey] [--no-connect] [-z <frames>] [-Z <frames>]
-//          [file.prog]
+//          [--alsa <device> -r <rate>] [file.prog]
 //
-// -z/-Z: its own buffer on JACK (Programs/common/neb_jack_buffer.h).
+// Its audio through JACK or on the card (Programs/common/neb_audio.h).
 //
 // One input, two outputs, 48 kHz only.
 //
 // OSC on 127.0.0.1:<port>, one float per message, 0..1 through the knob curves:
-//   /audrey/feedback     feedback gain, the main control (S30)
-//   /audrey/input        input level (S31)
-//   /audrey/reverb_mix   dry/wet (S32)
-//   /audrey/reverb_size  reverb decay (S33)
-//   /audrey/lpf          low pass in the loop (S34)
-//   /audrey/hpf          high pass in the loop (S35)
-//   /audrey/body         body (S37; 1 = top of the fader = shortest delay);
+//   /feedback            feedback gain, the main control (S30)
+//   /input               input level (S31)
+//   /reverb_mix          dry/wet (S32)
+//   /reverb_size         reverb decay (S33)
+//   /lpf                 low pass in the loop (S34)
+//   /hpf                 high pass in the loop (S35)
+//   /body                body (S37; 1 = top of the fader = shortest delay);
 //                        with the LFO on: its rate and spread
-//   /audrey/shape        envelope shape (P11 + S37)
-//   /audrey/lfo          body LFO: 0 off, 1 fast (1-8 Hz), 2 slow (0.01-0.5 Hz)
+//   /shape               envelope shape (P11 + S37)
+//   /lfo                 body LFO: 0 off, 1 fast (1-8 Hz), 2 slow (0.01-0.5 Hz)
 //                        (the right switch)
-//   /audrey/note         string pitch, MIDI note 16..88 (pads + S36 + octave)
-//   /audrey/gate         >= 0.5: note on (as touching a pad), < 0.5: note off
-//   /audrey/drone        1: the loop keeps ringing without a gate (P11 + P02)
-//   /audrey/source       >= 0.5: the input is the left output (a feedback
+//   /note                string pitch, MIDI note 16..88 (pads + S36 + octave)
+//   /gate                >= 0.5: note on (as touching a pad), < 0.5: note off
+//   /drone               1: the loop keeps ringing without a gate (P11 + P02)
+//   /source              >= 0.5: the input is the left output (a feedback
 //                        cable), < 0.5: the input jack (default)
-//   /audrey/echo         >= 0.5: the echo on (not on the hardware)
-//   /audrey/echo_tap     tap tempo: rising edges (>= 0.5); the time between
+//   /echo                >= 0.5: the echo on (not on the hardware)
+//   /echo_tap            tap tempo: rising edges (>= 0.5); the time between
 //                        two taps is the echo time (0.03..4.9 s)
-//   /audrey/echo_feedback  echo feedback 0..kEchoMaxFeedback; above about 1 the
+//   /echo_feedback         echo feedback 0..kEchoMaxFeedback; above about 1 the
 //                        repeats never die (soft-clipped, dub style)
-//   /audrey/echo_cutoff  centre of the band-pass in the echo loop, Hz
+//   /echo_cutoff         centre of the band-pass in the echo loop, Hz
 //                        (kEchoMinCutoff..kEchoMaxCutoff, 800 at start)
-//   /audrey/echo_volume  how much goes into the echo while it is on, 0..1
+//   /echo_volume         how much goes into the echo while it is on, 0..1
 //                        (1 at start); the repeats follow it
-//   /audrey/echo_wownflutter  wow and flutter on the echo, 0..1 (0 at start):
+//   /echo_wownflutter         wow and flutter on the echo, 0..1 (0 at start):
 //                        higher is more unstable
 
-#include <jack/jack.h>
 #include <lo/lo.h>
 
 #include <atomic>
@@ -50,7 +49,7 @@
 #include <unistd.h>
 
 #include "FeedbackSynthEngine.h"
-#include "neb_jack_buffer.h"
+#include "neb_audio.h"
 #include "ParameterRegistry.h"
 #include "DSPUtils.h"
 
@@ -70,7 +69,7 @@ const float kEchoMinCutoff = 50.0f;
 const float kEchoMaxCutoff = 12000.0f;
 
 // Wow and flutter on the echo time, as on a worn tape machine: a slow wow, a
-// fast flutter and a random drift. amount 0..1 (/audrey/echo_wownflutter):
+// fast flutter and a random drift. amount 0..1 (/echo_wownflutter):
 // the depths grow with amount, the speeds wander more with amount.
 const float kWowHz = 0.6f;
 const float kFlutterHz = 7.0f;
@@ -182,10 +181,6 @@ WowFlutter wow_flutter;
 uint64_t samples_done = 0;
 uint64_t last_tap = 0;  // in samples_done, 0 = none
 
-jack_client_t* client = nullptr;
-jack_port_t* port_in = nullptr;
-jack_port_t* port_out_l = nullptr;
-jack_port_t* port_out_r = nullptr;
 volatile sig_atomic_t quit = 0;
 
 void registerParams() {
@@ -327,12 +322,7 @@ void onProcess(const float* const* ins, float* const* outs, int nframes) {
   }
 }
 
-neb::JackBuffer buffer;
-
-void onShutdown(void*) {
-  std::fprintf(stderr, "audrey: jackd went away\n");
-  quit = 1;
-}
+neb::Audio audio;
 
 int onFloat(const char*, const char*, lo_arg** argv, int, lo_message, void* data) {
   Control* c = static_cast<Control*>(data);
@@ -347,16 +337,9 @@ void onOscError(int num, const char* msg, const char* where) {
 
 void onSignal(int) { quit = 1; }
 
-void connect(const char* from, const char* to) {
-  if (jack_connect(client, from, to) != 0) {
-    std::fprintf(stderr, "audrey: could not connect %s -> %s\n", from, to);
-  }
-}
-
 }  // namespace
 
 int main(int argc, char** argv) {
-  neb::BufferArgs buffer_args = neb::TakeBufferArgs(argc, argv);
   std::string port = "3021";
   std::string name = "audrey";
   bool autoconnect = true;
@@ -390,72 +373,41 @@ int main(int argc, char** argv) {
     return 1;
   }
   struct { const char* path; Control* c; } addresses[] = {
-      {"/audrey/feedback", &c_feedback}, {"/audrey/input", &c_input},
-      {"/audrey/reverb_mix", &c_reverb_mix},
-      {"/audrey/reverb_size", &c_reverb_size}, {"/audrey/lpf", &c_lpf},
-      {"/audrey/hpf", &c_hpf}, {"/audrey/body", &c_body}, {"/audrey/shape", &c_shape},
-      {"/audrey/lfo", &c_lfo}, {"/audrey/note", &c_note}, {"/audrey/gate", &c_gate},
-      {"/audrey/drone", &c_drone}, {"/audrey/source", &c_source},
-      {"/audrey/echo", &c_echo}, {"/audrey/echo_tap", &c_echo_tap},
-      {"/audrey/echo_feedback", &c_echo_feedback}, {"/audrey/echo_cutoff", &c_echo_cutoff},
-      {"/audrey/echo_volume", &c_echo_volume},
-      {"/audrey/echo_wownflutter", &c_echo_wownflutter}};
+      {"/feedback", &c_feedback}, {"/input", &c_input},
+      {"/reverb_mix", &c_reverb_mix},
+      {"/reverb_size", &c_reverb_size}, {"/lpf", &c_lpf},
+      {"/hpf", &c_hpf}, {"/body", &c_body}, {"/shape", &c_shape},
+      {"/lfo", &c_lfo}, {"/note", &c_note}, {"/gate", &c_gate},
+      {"/drone", &c_drone}, {"/source", &c_source},
+      {"/echo", &c_echo}, {"/echo_tap", &c_echo_tap},
+      {"/echo_feedback", &c_echo_feedback}, {"/echo_cutoff", &c_echo_cutoff},
+      {"/echo_volume", &c_echo_volume},
+      {"/echo_wownflutter", &c_echo_wownflutter}};
   for (auto& a : addresses) {
     lo_server_thread_add_method(osc, a.path, "f", onFloat, a.c);
   }
 
-  // jackd may not take clients yet when the program starts.
-  jack_status_t status;
-  for (int i = 0; i < 100 && !quit; ++i) {
-    client = jack_client_open(name.c_str(), JackNoStartServer, &status);
-    if (client) break;
-    usleep(100000);
-  }
-  if (!client) {
-    std::fprintf(stderr, "audrey: cannot connect to jackd (status 0x%x)\n", status);
-    lo_server_thread_free(osc);
-    return 1;
-  }
-  jack_nframes_t rate = jack_get_sample_rate(client);
-  if (rate != static_cast<jack_nframes_t>(kSampleRate)) {
-    std::fprintf(stderr, "audrey: jackd runs at %u Hz, audrey needs 48000 (set -r,48000 in the .prog)\n", rate);
-    jack_client_close(client);
-    lo_server_thread_free(osc);
-    return 1;
-  }
-  port_in = jack_port_register(client, "in", JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput, 0);
-  port_out_l = jack_port_register(client, "out_l", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput, 0);
-  port_out_r = jack_port_register(client, "out_r", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput, 0);
-  if (!port_in || !port_out_l || !port_out_r) {
-    std::fprintf(stderr, "audrey: cannot register JACK ports\n");
-    jack_client_close(client);
-    lo_server_thread_free(osc);
-    return 1;
-  }
-  buffer.Attach(client, {port_in}, {port_out_l, port_out_r}, buffer_args, onProcess, "audrey");
-  jack_on_shutdown(client, onShutdown, nullptr);
-
   lo_server_thread_start(osc);
-  if (jack_activate(client) != 0) {
-    std::fprintf(stderr, "audrey: cannot activate the JACK client\n");
-    jack_client_close(client);
+  audio.SetConnect(autoconnect);
+  if (!audio.Open(argc, argv, name.c_str(), 1, 2, onProcess)) {
     lo_server_thread_free(osc);
     return 1;
   }
-  if (autoconnect) {
-    std::string self = jack_get_client_name(client);
-    connect("system:capture_1", (self + ":in").c_str());
-    connect((self + ":out_l").c_str(), "system:playback_1");
-    connect((self + ":out_r").c_str(), "system:playback_2");
+  if (audio.SampleRate() != kSampleRate) {
+    std::fprintf(stderr, "audrey: the audio runs at %d Hz, audrey needs 48000 (set -r,48000 in the .prog)\n",
+                 audio.SampleRate());
+    audio.Close();
+    lo_server_thread_free(osc);
+    return 1;
   }
-  std::fprintf(stderr, "audrey: running (JACK %u Hz, period %u, OSC port %s)\n",
-               rate, jack_get_buffer_size(client), port.c_str());
+  std::fprintf(stderr, "audrey: running (%d Hz, period %d, OSC port %s)\n", audio.SampleRate(), audio.Period(),
+               port.c_str());
 
-  while (!quit) {
+  while (!quit && audio.Running()) {
     usleep(100000);
-    buffer.Poll();
+    audio.Poll();
   }
-  jack_client_close(client);
+  audio.Close();
   lo_server_thread_stop(osc);
   lo_server_thread_free(osc);
   std::fprintf(stderr, "audrey: stopped\n");

@@ -38,7 +38,7 @@ int nebio_leds_init(void) { return Leds::Instance().Init(); }
 
 void nebio_shutdown(void) {
     nebio::StopListener();
-    nebio::Sclang().Close();
+    nebio::Engine().Close();
     Leds::Instance().Shutdown();
     Inputs::Instance().Shutdown();
 }
@@ -59,13 +59,12 @@ void nebio_encoder_set_raw(int aId, int aOn) {
     if (aId < 0 || aId > 1) return;
     Inputs::Instance().SetEncoderRaw(aId, aOn != 0);
     // pitch (0) -> NEBIO_RGB_PITCH_POS/NEG, speed (1) -> NEBIO_RGB_SPEED_POS/NEG
-    Leds::Instance().SetScOwned(aId * 2, aOn != 0);
-    Leds::Instance().SetScOwned(aId * 2 + 1, aOn != 0);
+    Leds::Instance().SetEngineOwned(aId * 2, aOn != 0);
+    Leds::Instance().SetEngineOwned(aId * 2 + 1, aOn != 0);
 }
 int nebio_encoder_raw(int aId) { return Inputs::Instance().EncoderRaw(aId) ? 1 : 0; }
 void nebio_encoder_set_click(int aId, int aOn) { Inputs::Instance().SetEncoderClick(aId, aOn != 0); }
-void nebio_engine_set(int aTarget, const char *aPrefix) {
-    nebio::SetEngine(aTarget);
+void nebio_engine_set(const char *aPrefix) {
     Inputs::Instance().SetEnginePrefix(aPrefix ? aPrefix : "");
 }
 void nebio_set_eol(int aHigh) { Inputs::Instance().SetEol(aHigh); }
@@ -96,7 +95,7 @@ void nebio_led_animation(const char *aColor, const char *aBehavior) {
     Leds::Instance().Animation(aColor ? aColor : "", aBehavior ? aBehavior : "");
 }
 void nebio_led_animation_stop(void) { Leds::Instance().AnimationStop(); }
-void nebio_led_clear_sc(void) { Leds::Instance().ClearSc(); }
+void nebio_led_clear_engine(void) { Leds::Instance().ClearEngine(); }
 void nebio_led_set_dim(double aDim) { Leds::Instance().SetDim(aDim); }
 void nebio_led_set_no_pwm(int aOn) { Leds::Instance().SetNoPwm(aOn != 0); }
 void nebio_led_set_stagger(int aOn) { Leds::Instance().SetStagger(aOn != 0); }
@@ -108,35 +107,29 @@ void nebio_led_point(double aPosition, double aSpread, double aSeconds) {
 }
 void nebio_led_progress_shown(int aOn) { Leds::Instance().SetProgressShown(aOn != 0); }
 
-// ---- SuperCollider ---------------------------------------------------------
+// ---- Engines (OSC) ---------------------------------------------------------
 
-int nebio_sc_open_sender(void) { return nebio::OpenSclang() ? 0 : -1; }
-void nebio_sc_close_sender(void) { nebio::Sclang().Close(); }
-int nebio_sc_sender_open(void) { return nebio::Sclang().IsOpen(); }
-int nebio_sc_start_listener(void) { return nebio::StartListener() ? 0 : -1; }
-void nebio_sc_stop_listener(void) { nebio::StopListener(); }
-int nebio_sc_listener_running(void) { return nebio::ListenerRunning(); }
+int nebio_listener_start(void) { return nebio::StartListener() ? 0 : -1; }
+void nebio_listener_stop(void) { nebio::StopListener(); }
+int nebio_listener_running(void) { return nebio::ListenerRunning(); }
 
-void nebio_sc_send_path_int(const char *aPath, int aValue) { nebio::Sclang().SendInt(aPath, aValue); }
-void nebio_sc_send_path_float(const char *aPath, double aValue) { nebio::Sclang().SendFloat(aPath, aValue); }
-void nebio_sc_load(const char *aFile, const char *aRoutes) { nebio::LoadPatch(aFile, aRoutes); }
+int nebio_ready_watch(const char *aEngine) { return nebio::ReadyWatch(aEngine ? aEngine : "") ? 0 : -1; }
+int nebio_ready(const char *aEngine) { return nebio::Ready(aEngine ? aEngine : ""); }
+int nebio_idle(const char *aEngine) { return nebio::Idle(aEngine ? aEngine : ""); }
 
-int nebio_sc_synth_is_up(void) { return nebio::gSynthIsUp; }
-void nebio_sc_set_synth_down(void) { nebio::SetSynthDown(); }
-int nebio_sc_wait_synth_up(double aSeconds) { return nebio::WaitSynthUp(aSeconds); }
-int nebio_sc_idle(void) { return nebio::gScIdle; }
-
-// ---- Programs bank ---------------------------------------------------------
-
-int nebio_osc_open(int aPort) { return nebio::OscEngine().Open(aPort) ? 0 : -1; }
-void nebio_osc_close(void) { nebio::OscEngine().Close(); }
-void nebio_osc_send_float(const char *aPath, double aValue) { nebio::OscEngine().SendFloat(aPath, aValue); }
-
-void nebio_scsynth_set(int aBus, double aValue) {
+int nebio_osc_open(int aPort) { return nebio::Engine().Open(aPort) ? 0 : -1; }
+void nebio_osc_close(void) { nebio::Engine().Close(); }
+int nebio_osc_is_open(void) { return nebio::Engine().IsOpen() ? 1 : 0; }
+void nebio_osc_send_int(const char *aPath, int aValue) { nebio::Engine().SendInt(aPath, aValue); }
+void nebio_osc_send_float(const char *aPath, double aValue) { nebio::Engine().SendFloat(aPath, aValue); }
+void nebio_osc_send_int_float(int aPort, const char *aPath, int aI, double aF) {
     lo_message m = lo_message_new();
-    lo_message_add_int32(m, aBus);
-    lo_message_add_float(m, static_cast<float>(aValue));
-    nebio::Scsynth().Send("/c_set", m);
+    lo_message_add_int32(m, aI);
+    lo_message_add_float(m, static_cast<float>(aF));
+    nebio::PortTarget(aPort).Send(aPath, m);
+}
+void nebio_osc_send_strings(int aPort, const char *aPath, const char *const *aArgs, int aCount) {
+    nebio::SendStrings(aPort, aPath, aArgs, aCount);
 }
 
 // ---- Codec card ------------------------------------------------------------

@@ -9,6 +9,7 @@ endif()
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(JACK REQUIRED IMPORTED_TARGET jack)
+pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
 pkg_check_modules(LIBLO REQUIRED IMPORTED_TARGET liblo)
 
 add_executable(audrey
@@ -27,6 +28,6 @@ add_executable(audrey
 target_include_directories(audrey PRIVATE shim src/audrey src/daisysp src/daisysp/Utility src/daisysp-lgpl)
 # The vendored code is not ours to clean up: no warnings from it
 target_compile_options(audrey PRIVATE -O2 -w)
-target_link_libraries(audrey PRIVATE PkgConfig::JACK PkgConfig::LIBLO pthread)
-# -z/-Z: the own buffer (Programs/common).
+target_link_libraries(audrey PRIVATE PkgConfig::JACK PkgConfig::ALSA PkgConfig::LIBLO pthread)
+# The audio, JACK or the card, and the own buffer (Programs/common).
 target_include_directories(audrey PRIVATE ../../common)

@@ -120,13 +120,17 @@ NebInterface {
 
 	// The instrument's -z and -Z for the next boot: Nebulae writes them to
 	// bootinstr.txt ("sc,<-z>-<-Z>") before it loads the patch. -Z 0: nil, the
-	// JACK driver without its own buffer. No line: the options stay.
+	// JACK driver without its own buffer. No line: the options stay. A card
+	// line ("card,hw:0,0"): scsynth on the card itself, its ALSA driver
+	// (-H alsa:<card>, its period -Z), at the sc line's rate ("sc,64-128-48000");
+	// none: JACK.
 	*setServerOptions { |server|
 		var path = "/home/alarm/QB_Nebulae_V2/Code/config/bootinstr.txt";
-		var line = if(File.exists(path)) {
-			File.readAllString(path).split($\n).detect { |l| l.beginsWith("sc,") }
-		};
+		var lines = if(File.exists(path)) { File.readAllString(path).split($\n) } { [] };
+		var line = lines.detect { |l| l.beginsWith("sc,") };
+		var card = lines.detect { |l| l.beginsWith("card,") };
 		var parts, buffer;
+		server.options.device = card !? { |c| "alsa:" ++ c.drop(5) };
 		// sclang notices a booted server at its next status poll: every
 		// 50 ms during the boot instead of SC's own period (0.7 s: a switch
 		// ~0.9 s sooner), then SC's again. Kept once: a second call during the
@@ -139,6 +143,7 @@ NebInterface {
 		buffer = (parts[1] ? "0").asInteger;
 		server.options.blockSize = parts[0].asInteger;
 		server.options.hardwareBufferSize = if(buffer > 0) { buffer } { nil };
+		server.options.sampleRate = parts[2] !? { |r| r.asInteger };
 	}
 
 	*onBusChange { |name, action|
@@ -215,11 +220,11 @@ NebInterface {
 		^value
 	}
 
-	/* Where Nebulae sends a value, set by the path in the .scd's nebconfig block:
+	/* Where Nebulae sends a value, set by the address in the .scd's nebconfig block:
 
-	       osc:density,/scsynth/feedback,0,1           straight onto a control bus
-	       page:pitch:note,/scsynth/note,16,76,lin,0.4  (no sclang on the way)
-	       osc:reset,/sclang/strum,0,1                  to sclang: onBusChange(\strum, ...)
+	       send:density,scsynth:feedback,0,1           straight onto a control bus
+	       page:pitch:note,scsynth:note,16,76,lin,0.4   (no sclang on the way)
+	       send:reset,sclang:strum,0,1                  to sclang as /sclang/strum: onBusChange(\strum, ...)
 
 	   Nebulae reads the block and sends the result with
 	   /sclang/loadScFile: "scsynth:<name>=<bus> ... sclang:<name> ...". A SynthDef
@@ -229,7 +234,7 @@ NebInterface {
 
 	   Encoder pages (page: lines) are owned by Nebulae (click =
 	   next page, turn = value, LEDs, CV target, saved as <patch>.pages); each
-	   page goes to its path like an osc: line. (Pages and rawencoder are two
+	   page goes to its address like a send: line. (Pages and rawencoder are two
 	   ways to give an encoder more values: with pages Nebulae does the encoder,
 	   with rawencoder sclang.)
 	*/
@@ -261,13 +266,13 @@ NebInterface {
 		};
 	}
 
-	// The bus of a name in the nebconfig block (/scsynth/ or /sclang/). A name
+	// The bus of a name in the nebconfig block (scsynth: or sclang:). A name
 	// not there gets a bus of its own that stays 0, and a warning.
 	*ctlBus { |name|
 		name = name.asSymbol;
 		^scsynthBuses[name] ?? { sclangBuses[name] } ?? {
 			missingBuses[name] ?? {
-				"NebCtl: % is not a /scsynth/ or /sclang/ path in the nebconfig block: it stays 0".format(name).warn;
+				"NebCtl: % is not a scsynth: or sclang: address in the nebconfig block: it stays 0".format(name).warn;
 				missingBuses[name] = Bus.control(server, 1);
 			}
 		}
@@ -731,8 +736,8 @@ NebSetting {
 	*kr { |name| ^In.kr(NebInterface.settingBus(name)) }
 }
 
-// A value of the .scd's nebconfig block (osc:, page:, hold:): NebCtl.kr(\reverb),
-// wherever it is sent (/scsynth/ or /sclang/).
+// A value of the .scd's nebconfig block (send:, page:, hold:): NebCtl.kr(\reverb),
+// wherever it is sent (scsynth: or sclang:).
 NebCtl {
 	*kr { |name| ^In.kr(NebInterface.ctlBus(name)) }
 }

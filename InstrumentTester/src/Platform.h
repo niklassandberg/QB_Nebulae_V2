@@ -21,8 +21,8 @@ juce::File scUserExtensions();
 // cmd, which must find it on the PATH.
 void prepareSclang(const juce::File &sclang);
 
-// Csound's audio options: its default devices.
-std::vector<std::string> CsoundAudioOptions();
+// The engines' audio API here (Csound's -+rtaudio); empty: the default.
+std::string AudioApi();
 
 }  // namespace sim::platform
 

@@ -1,6 +1,8 @@
 # An SC instrument's -z (its block size) and -Z (its own buffer): sent to
 # sclang before each patch, in bootinstr.txt (early boot), checked against
 # JACK's period; other values restart scsynth on the same JACK.
+# Run as JACK: the JACK logic below (the card at the end).
+config.runAsJack b:True
 file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23
 mkdir instr
 mkdir sc
@@ -26,7 +28,7 @@ gpio 4 1
 gpio 24 1
 gpio 23 1
 file.write proc_udp \_sl\_local_address\_rem_address|\_0:\_0100007F:0BC2\_00000000:0000
-ret sc_synth_is_up 1
+ret ready_sc 1
 logs 1
 neb.new
 neb.q
@@ -58,3 +60,13 @@ calls
 neb.load supercollider bad
 neb.q
 calls
+# On the card (Run as JACK off): scsynth's ALSA driver, its period -Z, else the JACK period; no JACK
+config.runAsJack b:False
+neb.load supercollider buffered
+neb.q
+calls
+file.read bootinstr.txt
+neb.load supercollider bad
+neb.q
+calls
+file.read bootinstr.txt

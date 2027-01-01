@@ -10,25 +10,25 @@
 #   live,off                                 not loaded in live mode (livemode.py)
 #   run,miRings                              .prog: binary or .sh/.py script
 #   oscport,3020                             .prog (default 3020), .pd (default 3000)
-#   osc:blend,/rings/structure,0,1[,lin|exp|int|raw]   raw: the value as it is (a counter), min/max unused
-#                                            a control without one goes to /<name>, raw
-#                                            (.scd: also onto its scsynth bus)
-#   speedleds,playback                       osc:speed is a playback speed, shown on the LEDs
+#   send:blend,miRings:structure,0,1[,lin|exp|int|raw]   raw: the value as it is (a counter),
+#                                            min/max unused; a .pd control without one goes
+#                                            to /<name>, raw (older patches)
+#   speedleds,playback                       send:speed is a playback speed, shown on the LEDs
 #   speedleds,off                            dark speed LEDs (default: the knob)
 #   speed,pages                              (implied by page: lines)
-#   page:pitch:note,/audrey/note,16,76[,curve[,default[,step]]]
+#   page:pitch:note,audrey:note,16,76[,curve[,default[,step]]]
 #   cv:pitch,note                            page the CV goes to, or none
-#   hold:record:speed:echo_cutoff,/audrey/echo_cutoff,100,8000[,curve[,default[,step]]]
+#   hold:record:speed:echo_cutoff,audrey:echo_cutoff,100,8000[,curve[,default[,step]]]
 #                                            the encoder while the button is held
 #   hold:record+file:pitch:echo_volume,...   while file is held during the record hold
-#   osc:density,/scsynth/feedback,0,1        .scd: a path /scsynth/<name> goes straight to
-#                                            a control bus of scsynth, /sclang/<name> to
-#                                            sclang (NebInterface.onBusChange), any other
-#                                            path to sclang as it is; .pd/.prog: every
-#                                            path to the engine's port. Reserved paths
-#                                            are Nebulae's own messages, under the
-#                                            engine's prefix (/sclang, /pd, /<program>):
-#                                            an instrument that routes to one is not loaded
+# The address is <target>:<name>, the target the instrument's engine:
+#   scsynth:<name>   .scd: straight onto a control bus of scsynth
+#   sclang:<name>    .scd: to sclang as /sclang/<name> (NebInterface.onBusChange)
+#   pd:<name>        .pd: /<name> on Pd's port
+#   <program>:<name> .prog (its file name): /<name> on its port
+#   csound:<name>    .instr: the Csound channel <name> (not one of Nebulae's own)
+# An address of another engine, or one that reaches Nebulae's own messages
+# (/sclang/save, /pd/save, ...), and the instrument is not loaded.
 # Details: Programs/README.md.
 #
 # Where the entries are:
@@ -39,7 +39,7 @@
 #                                             */   (sclang never sees it)
 #   .pd     one comment box per entry, starting with "nebconfig":
 #           nebconfig kernel,rt
-# A key given twice: the last one counts, except osc:, page: and hold: lines,
+# A key given twice: the last one counts, except send:, page: and hold: lines,
 # which all count: a second line of the same page sends its value to one more
 # path (its own min, max and curve). A line starting with # is a comment (a
 # whole line only, not after an entry).
@@ -72,7 +72,6 @@ HOLD_BUTTONS = ("record", "file", "reset", "freeze", "source")
 
 KERNELS = ("rt", "normal", "any")
 
-SCSYNTH_PREFIX = "/scsynth/"
 SCLANG_PREFIX = "/sclang/"
 # Nebulae's own messages to every engine, under its prefix: never an
 # instrument's route.
@@ -80,6 +79,15 @@ NEB_MESSAGES = ("save", "enc/pitch", "enc/speed", "enc/pitch/click", "enc/speed/
 # And to sclang, which loads the patches.
 SCLANG_RESERVED = ("loadScFile", "hasbeenloaded", "quit", "free")
 SCLANG_RESERVED_PATHS = frozenset(SCLANG_PREFIX + name for name in NEB_MESSAGES + SCLANG_RESERVED)
+
+
+# "scsynth:freq" -> ("scsynth", "freq"); None: no target or name, a space, a
+# second ":".
+def splitAddress(address):
+    target, colon, name = address.partition(":")
+    if not target or not name or ":" in name or re.search(r"\s", address):
+        return None
+    return target, name
 
 
 # "/<prefix>/save", ...: an engine's own messages.
@@ -165,7 +173,7 @@ class NebConfig(object):
         return "hybrid"
 
     # The speed LEDs show, as the granular looper shows its speed: the knob
-    # (None, the default), or "playback": the speed control's osc: value as a
+    # (None, the default), or "playback": the speed control's send: value as a
     # playback speed (1 = normal, negative = backward); "off": dark.
     def speedLeds(self):
         value = (self.value("speedleds") or "").strip().lower()
@@ -241,17 +249,23 @@ class NebConfig(object):
             raise ValueError("oscport %r: a UDP port, 1024..65535" % value)
         return port
 
-    # ([(control, path, min, max, curve)], [error, ...])
-    def oscBindings(self):
+    # ([(control, address, min, max, curve)], [error, ...]); an osc: line (the
+    # old key) is an error.
+    def sendBindings(self):
         bindings, errors = [], []
+        usage = "send:<control>,<target>:<name>,<min>,<max>[,curve]"
         for key, values in self._lines:
-            if not key.startswith("osc:"):
+            if key.startswith("osc:"):
+                line = ",".join(v.strip() for v in values)
+                errors.append("%s,%s: osc: is now %s" % (key, line, usage))
                 continue
-            control = key[4:].strip()
+            if not key.startswith("send:"):
+                continue
+            control = key[5:].strip()
             values = [v.strip() for v in values]
             try:
-                if not control or len(values) < 3 or not values[0].startswith("/"):
-                    raise ValueError("osc:<control>,<path>,<min>,<max>[,curve]")
+                if not control or len(values) < 3 or not splitAddress(values[0]):
+                    raise ValueError(usage)
                 lo, hi = float(values[1]), float(values[2])
                 curve = values[3].lower() if len(values) > 3 and values[3] else "lin"
                 if curve not in OSC_CURVES:
@@ -306,42 +320,37 @@ class NebConfig(object):
                 errors.append("%s,%s: %s" % (key, ",".join(values), e))
         return holds, errors
 
-    # The names of the paths with this prefix in the osc:, page: and hold:
+    # The names of this target's addresses in the send:, page: and hold:
     # lines, in the order they first appear.
-    def routeNames(self, prefix):
+    def routeNames(self, target):
         names = []
-        for key, values in self._lines:
-            if not key.startswith(("osc:", "page:", "hold:")) or not values:
-                continue
-            path = values[0].strip()
-            name = path[len(prefix):]
-            if path.startswith(prefix) and name and name not in names:
-                names.append(name)
+        for address in self.addresses():
+            split = splitAddress(address)
+            if split[0] == target and split[1] not in names:
+                names.append(split[1])
         return names
 
-    # name -> scsynth control bus of the "/scsynth/<name>" paths, then of
-    # extra (the controls without an osc: line).
-    def scsynthBuses(self, extra=()):
-        names = _withExtra(self.routeNames(SCSYNTH_PREFIX), extra)[:SCSYNTH_BUSES]
+    # Every valid address of those lines once, in block order.
+    def addresses(self):
+        addresses = []
+        for key, values in self._lines:
+            if not key.startswith(("send:", "page:", "hold:")) or not values:
+                continue
+            address = values[0].strip()
+            if splitAddress(address) and address not in addresses:
+                addresses.append(address)
+        return addresses
+
+    # name -> scsynth control bus of the "scsynth:<name>" addresses, in block order.
+    def scsynthBuses(self):
+        names = self.routeNames("scsynth")[:SCSYNTH_BUSES]
         return dict((name, SCSYNTH_BUS_BASE + i) for i, name in enumerate(names))
 
-    # The paths of reserved (a bank's own messages) this block routes to, in
-    # the order they first appear: an instrument with any is not loaded.
-    def reservedRoutes(self, reserved):
-        paths = []
-        for key, values in self._lines:
-            if not key.startswith(("osc:", "page:", "hold:")) or not values:
-                continue
-            path = values[0].strip()
-            if path in reserved and path not in paths:
-                paths.append(path)
-        return paths
-
     # What sclang needs to know, sent with /sclang/loadScFile: the scsynth bus of
-    # each /scsynth/ name and the /sclang/ names to listen for.
-    def scRoutes(self, extra=()):
-        routes = ["scsynth:%s=%d" % (name, bus) for name, bus in self.scsynthBuses(extra).items()]
-        routes += ["sclang:%s" % name for name in self.routeNames(SCLANG_PREFIX)]
+    # each scsynth: name and the sclang: names to listen for.
+    def scRoutes(self):
+        routes = ["scsynth:%s=%d" % (name, bus) for name, bus in self.scsynthBuses().items()]
+        routes += ["sclang:%s" % name for name in self.routeNames("sclang")]
         return " ".join(routes)
 
     def cvTargets(self):
@@ -366,10 +375,6 @@ class NebConfig(object):
         return number
 
 
-def _withExtra(names, extra):
-    return names + [name for name in extra if name not in names]
-
-
 # A page's first line makes it; a later line of the same key (seen: key ->
 # its page) adds a destination.
 def _addPage(pageList, seen, key, name, fields):
@@ -383,7 +388,7 @@ def _addPage(pageList, seen, key, name, fields):
 
 # (path, min, max, curve, default, step) of a page: or hold: line.
 def _pageFields(values, usage):
-    if len(values) < 3 or not values[0].startswith("/"):
+    if len(values) < 3 or not splitAddress(values[0]):
         raise ValueError(usage)
     lo, hi = float(values[1]), float(values[2])
     curve = values[3].lower() if len(values) > 3 and values[3] else "lin"

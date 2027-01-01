@@ -1,7 +1,7 @@
 miRings: Mutable Instruments Rings (Emilie Gillet, MIT) as a Nebulae program.
 Only the lines between nebconfigbegin and nebconfigend are read; this text is not.
 
-Controls (change the osc: lines to move them, no compile needed):
+Controls (change the send: lines to move them, no compile needed):
   pitch    note, C1..C6 (knob + 1V/oct CV over 5 octaves)
   speed    FM, -12..+12 semitones
   blend    structure (also the chord of the sympathetic-string models)
@@ -24,18 +24,19 @@ source/main.cc.
 nebconfigbegin
 run,miRings
 oscport,3020
+alsa,on
 kernel,normal
 blocksize,128
-osc:pitch,/rings/note,24,84
-osc:speed,/rings/fm,-12,12
-osc:blend,/rings/structure,0,1
-osc:window,/rings/brightness,0,1
-osc:density,/rings/damping,0,1
-osc:start,/rings/position,0,1
-osc:overlap,/rings/model,0,11,int
-osc:size,/rings/polyphony,1,4,int
-osc:reset,/rings/strum,0,1
-osc:freeze,/rings/internal_exciter,1,0
-osc:blend_alt,/rings/fm_in,0,48
-osc:record_alt,/rings/mono,0,1
+send:pitch,miRings:note,24,84
+send:speed,miRings:fm,-12,12
+send:blend,miRings:structure,0,1
+send:window,miRings:brightness,0,1
+send:density,miRings:damping,0,1
+send:start,miRings:position,0,1
+send:overlap,miRings:model,0,11,int
+send:size,miRings:polyphony,1,4,int
+send:reset,miRings:strum,0,1
+send:freeze,miRings:internal_exciter,1,0
+send:blend_alt,miRings:fm_in,0,48
+send:record_alt,miRings:mono,0,1
 nebconfigend

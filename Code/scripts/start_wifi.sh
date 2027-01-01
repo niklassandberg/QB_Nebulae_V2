@@ -8,7 +8,7 @@ rfkill unblock wifi
 # USB put back as it was.
 bash /home/alarm/QB_Nebulae_V2/Code/scripts/usb_power.sh status; USB_WAS_ON=$?
 bash /home/alarm/QB_Nebulae_V2/Code/scripts/usb_power.sh on
-mount /dev/sda1 /mnt/memory
+bash /home/alarm/QB_Nebulae_V2/Code/scripts/stick.sh mount
 rm /home/alarm/wifi.log
 if [ -f /mnt/memory/wlan0-wifi ]
 then
@@ -20,6 +20,6 @@ else
   ( sleep 10; systemctl start systemd-resolved; netctl stop-all; pkill -f "wpa_supplicant.*wlan0"; pkill -f "wpa_cli.*wlan0"; sleep 2; sh /home/alarm/QB_Nebulae_V2/Code/scripts/create_ap.sh --no-virt -c 6 -n wlan0 Nebulae eurorack >> /home/alarm/wifi.log 2>&1 ) &
 fi
 
-umount /dev/sda1
+bash /home/alarm/QB_Nebulae_V2/Code/scripts/stick.sh umount
 [ $USB_WAS_ON = 0 ] || bash /home/alarm/QB_Nebulae_V2/Code/scripts/usb_power.sh off
 ( sleep 10; systemctl start NebFile ) &

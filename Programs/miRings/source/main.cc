@@ -1,35 +1,34 @@
-// miRings - Mutable Instruments Rings (Emilie Gillet, MIT) as a JACK program.
+// miRings - Mutable Instruments Rings (Emilie Gillet, MIT) as a Nebulae program.
 //
 //   miRings --port 3020 [--name miRings] [--no-connect] [-z <frames>] [-Z <frames>]
-//           [file.prog]
+//           [--alsa <device> -r <rate>] [file.prog]
 //
-// -z/-Z: its own buffer on JACK (Programs/common/neb_jack_buffer.h).
+// Its audio through JACK or on the card (Programs/common/neb_audio.h).
 //
-// Inputs: "in" (capture_1) the exciter, "fm_in" (capture_2) FM, averaged per
+// Inputs: the first (capture_1) the exciter, the second (capture_2) FM, averaged per
 // 24-sample block. Outputs: ODD and EVEN. 48 kHz only.
 //
 // OSC on 127.0.0.1:<port>, one float per message:
-//   /rings/note              tonic, MIDI note (60 = C4)
-//   /rings/fm                frequency offset, semitones (-48..48)
-//   /rings/fm_in             depth of the FM input: semitones at full
+//   /note                    tonic, MIDI note (60 = C4)
+//   /fm                      frequency offset, semitones (-48..48)
+//   /fm_in                   depth of the FM input: semitones at full
 //                            scale (0..48, default 0 = off)
-//   /rings/structure         0..1 (also selects the chord of the
-//   /rings/brightness        0..1  sympathetic-string models)
-//   /rings/damping           0..1
-//   /rings/position          0..1
-//   /rings/model             0..5 resonator models, 6..11 the string
+//   /structure               0..1 (also selects the chord of the
+//   /brightness              0..1  sympathetic-string models)
+//   /damping                 0..1
+//   /position                0..1
+//   /model                   0..5 resonator models, 6..11 the string
 //                            synth ("easter egg") with its fx 0..5
-//   /rings/polyphony         1..4
-//   /rings/strum             a rising edge (>= 0.5) strums once
-//   /rings/internal_exciter  1: Rings excites itself (no input needed)
-//   /rings/internal_strum    1: strums by itself on input onsets or
+//   /polyphony               1..4
+//   /strum                   a rising edge (>= 0.5) strums once
+//   /internal_exciter        1: Rings excites itself (no input needed)
+//   /internal_strum          1: strums by itself on input onsets or
 //                            note changes (as with no trigger cable)
-//   /rings/level             output gain, 0..2 (default 1)
-//   /rings/mono              1: ODD + EVEN on both outputs (what the module
+//   /level                   output gain, 0..2 (default 1)
+//   /mono                    1: ODD + EVEN on both outputs (what the module
 //                            gives with only one cable in), 0: ODD left,
 //                            EVEN right (default)
 
-#include <jack/jack.h>
 #include <lo/lo.h>
 
 #include <atomic>
@@ -41,7 +40,7 @@
 #include <string>
 #include <unistd.h>
 
-#include "neb_jack_buffer.h"
+#include "neb_audio.h"
 #include "rings/dsp/part.h"
 #include "rings/dsp/string_synth_part.h"
 #include "rings/dsp/strummer.h"
@@ -68,11 +67,11 @@ struct Controls {
   std::atomic<bool> internal_exciter{true};
   std::atomic<bool> internal_strum{true};
   std::atomic<bool> mono{false};
-  std::atomic<unsigned> strums{0};  // counts rising edges of /rings/strum
+  std::atomic<unsigned> strums{0};  // counts rising edges of /strum
 };
 
 Controls controls;
-float strum_value = 0.0f;  // last /rings/strum value (OSC thread only)
+float strum_value = 0.0f;  // last /strum value (OSC thread only)
 
 uint16_t reverb_buffer[32768];
 Part part;
@@ -92,11 +91,6 @@ int model = -1;
 int polyphony = -1;
 unsigned strums_done = 0;
 
-jack_client_t* client = nullptr;
-jack_port_t* port_in = nullptr;
-jack_port_t* port_fm_in = nullptr;
-jack_port_t* port_out_l = nullptr;
-jack_port_t* port_out_r = nullptr;
 volatile sig_atomic_t quit = 0;
 
 float clampf(float v, float lo, float hi) {
@@ -210,12 +204,7 @@ void onProcess(const float* const* ins, float* const* outs, int nframes) {
   }
 }
 
-neb::JackBuffer buffer;
-
-void onShutdown(void*) {
-  std::fprintf(stderr, "miRings: jackd went away\n");
-  quit = 1;
-}
+neb::Audio audio;
 
 // One handler for every float address: user_data is the atomic it sets.
 int onFloat(const char*, const char*, lo_arg** argv, int, lo_message, void* data) {
@@ -255,16 +244,9 @@ void onOscError(int num, const char* msg, const char* where) {
 
 void onSignal(int) { quit = 1; }
 
-void connect(const char* from, const char* to) {
-  if (jack_connect(client, from, to) != 0) {
-    std::fprintf(stderr, "miRings: could not connect %s -> %s\n", from, to);
-  }
-}
-
 }  // namespace
 
 int main(int argc, char** argv) {
-  neb::BufferArgs buffer_args = neb::TakeBufferArgs(argc, argv);
   std::string port = "3020";
   std::string name = "miRings";
   bool autoconnect = true;
@@ -290,75 +272,42 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "miRings: cannot listen for OSC on port %s\n", port.c_str());
     return 1;
   }
-  lo_server_thread_add_method(osc, "/rings/note", "f", onFloat, &controls.note);
-  lo_server_thread_add_method(osc, "/rings/fm", "f", onFloat, &controls.fm);
-  lo_server_thread_add_method(osc, "/rings/fm_in", "f", onFloat, &controls.fm_in);
-  lo_server_thread_add_method(osc, "/rings/structure", "f", onFloat, &controls.structure);
-  lo_server_thread_add_method(osc, "/rings/brightness", "f", onFloat, &controls.brightness);
-  lo_server_thread_add_method(osc, "/rings/damping", "f", onFloat, &controls.damping);
-  lo_server_thread_add_method(osc, "/rings/position", "f", onFloat, &controls.position);
-  lo_server_thread_add_method(osc, "/rings/level", "f", onFloat, &controls.level);
-  lo_server_thread_add_method(osc, "/rings/model", "f", onModel, nullptr);
-  lo_server_thread_add_method(osc, "/rings/polyphony", "f", onPolyphony, nullptr);
-  lo_server_thread_add_method(osc, "/rings/strum", "f", onStrum, nullptr);
-  lo_server_thread_add_method(osc, "/rings/internal_exciter", "f", onBool, &controls.internal_exciter);
-  lo_server_thread_add_method(osc, "/rings/internal_strum", "f", onBool, &controls.internal_strum);
-  lo_server_thread_add_method(osc, "/rings/mono", "f", onBool, &controls.mono);
-
-  // jackd may not take clients yet when the program starts.
-  jack_status_t status;
-  for (int i = 0; i < 100 && !quit; ++i) {
-    client = jack_client_open(name.c_str(), JackNoStartServer, &status);
-    if (client) break;
-    usleep(100000);
-  }
-  if (!client) {
-    std::fprintf(stderr, "miRings: cannot connect to jackd (status 0x%x)\n", status);
-    lo_server_thread_free(osc);
-    return 1;
-  }
-  jack_nframes_t rate = jack_get_sample_rate(client);
-  if (rate != static_cast<jack_nframes_t>(kSampleRate)) {
-    std::fprintf(stderr, "miRings: jackd runs at %u Hz, Rings needs 48000 (set -r,48000 in the .prog)\n", rate);
-    jack_client_close(client);
-    lo_server_thread_free(osc);
-    return 1;
-  }
-  port_in = jack_port_register(client, "in", JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput, 0);
-  port_fm_in = jack_port_register(client, "fm_in", JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput, 0);
-  port_out_l = jack_port_register(client, "out_l", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput, 0);
-  port_out_r = jack_port_register(client, "out_r", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput, 0);
-  if (!port_in || !port_fm_in || !port_out_l || !port_out_r) {
-    std::fprintf(stderr, "miRings: cannot register JACK ports\n");
-    jack_client_close(client);
-    lo_server_thread_free(osc);
-    return 1;
-  }
-  buffer.Attach(client, {port_in, port_fm_in}, {port_out_l, port_out_r}, buffer_args, onProcess, "miRings");
-  jack_on_shutdown(client, onShutdown, nullptr);
+  lo_server_thread_add_method(osc, "/note", "f", onFloat, &controls.note);
+  lo_server_thread_add_method(osc, "/fm", "f", onFloat, &controls.fm);
+  lo_server_thread_add_method(osc, "/fm_in", "f", onFloat, &controls.fm_in);
+  lo_server_thread_add_method(osc, "/structure", "f", onFloat, &controls.structure);
+  lo_server_thread_add_method(osc, "/brightness", "f", onFloat, &controls.brightness);
+  lo_server_thread_add_method(osc, "/damping", "f", onFloat, &controls.damping);
+  lo_server_thread_add_method(osc, "/position", "f", onFloat, &controls.position);
+  lo_server_thread_add_method(osc, "/level", "f", onFloat, &controls.level);
+  lo_server_thread_add_method(osc, "/model", "f", onModel, nullptr);
+  lo_server_thread_add_method(osc, "/polyphony", "f", onPolyphony, nullptr);
+  lo_server_thread_add_method(osc, "/strum", "f", onStrum, nullptr);
+  lo_server_thread_add_method(osc, "/internal_exciter", "f", onBool, &controls.internal_exciter);
+  lo_server_thread_add_method(osc, "/internal_strum", "f", onBool, &controls.internal_strum);
+  lo_server_thread_add_method(osc, "/mono", "f", onBool, &controls.mono);
 
   lo_server_thread_start(osc);
-  if (jack_activate(client) != 0) {
-    std::fprintf(stderr, "miRings: cannot activate the JACK client\n");
-    jack_client_close(client);
+  audio.SetConnect(autoconnect);
+  if (!audio.Open(argc, argv, name.c_str(), 2, 2, onProcess)) {
     lo_server_thread_free(osc);
     return 1;
   }
-  if (autoconnect) {
-    std::string self = jack_get_client_name(client);
-    connect("system:capture_1", (self + ":in").c_str());
-    connect("system:capture_2", (self + ":fm_in").c_str());
-    connect((self + ":out_l").c_str(), "system:playback_1");
-    connect((self + ":out_r").c_str(), "system:playback_2");
+  if (audio.SampleRate() != kSampleRate) {
+    std::fprintf(stderr, "miRings: the audio runs at %d Hz, Rings needs 48000 (set -r,48000 in the .prog)\n",
+                 audio.SampleRate());
+    audio.Close();
+    lo_server_thread_free(osc);
+    return 1;
   }
-  std::fprintf(stderr, "miRings: running (JACK %u Hz, period %u, OSC port %s)\n",
-               rate, jack_get_buffer_size(client), port.c_str());
+  std::fprintf(stderr, "miRings: running (%d Hz, period %d, OSC port %s)\n", audio.SampleRate(), audio.Period(),
+               port.c_str());
 
-  while (!quit) {
+  while (!quit && audio.Running()) {
     usleep(100000);
-    buffer.Poll();
+    audio.Poll();
   }
-  jack_client_close(client);
+  audio.Close();
   lo_server_thread_stop(osc);
   lo_server_thread_free(osc);
   std::fprintf(stderr, "miRings: stopped\n");

@@ -2,7 +2,7 @@
 // this process, SuperCollider, Pd or a program in their own), runs the
 // handler and the UI, and starts the next one the instr selector chooses.
 // What only the machine knows is a NebulaeHost (nebulaehost.h); the banks'
-// engines are Engines (engine.h) and CsoundEngine.
+// engines are Engines (engine.h), the same steps for all (StartEngine).
 #pragma once
 
 #include <memory>
@@ -15,7 +15,6 @@
 #include "controls/controlhandler.h"
 #include "enginemix/enginefader.h"
 #include "engines/conductor.h"
-#include "engines/csoundengine.h"
 #include "engines/engineoptions.h"
 #include "engines/engineset.h"
 #include "host/nebulaehost.h"
@@ -48,21 +47,18 @@ public:
 
 private:
     std::pair<std::string, std::string> FirstInstrument();
-    void Start(const std::string &aInstr, const std::string &aInstrBank, const std::string &aPath);
-    void StartEngine(const std::string &aBank, const std::string &aName);
-    bool Run();
-    bool RunEngine();
+    // aPath: the instrument's file, empty: the bank's (InstrumentPath).
+    void StartEngine(const std::string &aBank, const std::string &aName, const std::string &aPath = "");
     void TakeReloadRequest();  // a new instrument chosen in the instr selector
     // The fade in at the engine's first sound, which the mix detects.
     void WaitForSound(MixSlot aSlot, const std::string &aWhat);
     void TakeSoundStart();
-    void Cleanup();
-    void CloseEngine();
+    // The running instrument goes: aStop, its engine too (else Release()).
+    void CloseEngine(bool aStop = false);
     std::string PagesPath(const std::string &aBank, const std::string &aName);
     void LoadUi();
     void LaunchBootled();
     void KillBootled();
-    bool IsEngineBank(const std::string &aBank) const;
     bool ScHandler() const;
     // The running engine's input of the engines' mix.
     MixSlot RunningSlot() const;
@@ -71,19 +67,17 @@ private:
     Logger mLog{"Nebulae"};
     BootInstr mBootInstr;
     EngineOptions mOptions;
-    CsoundEngine mCsound;
+    Conductor mOrcHandle;
     EngineSet mEngines;
     EngineFader mFader;
-    Conductor mOrcHandle;
+    // The engine of the running handler; nullptr: none. mApi: how it plays.
+    Engine *mEngine = nullptr;
+    AudioApi mApi = AudioApi::Jack;
     // The handler keeps the block it was made with.
     ConfigBlock mConfigData;
     std::unique_ptr<ControlHandler> mCHandle;
     std::unique_ptr<UserInterface> mUi;
     std::unique_ptr<LoopProfile> mProfile;
-    bool mFirstRun = true;
-    bool mCsoundRunning = false;
-    // Csound through JACK (config csound_jack or live mode, read at each start).
-    bool mCsoundOnJack = false;
     // Until the engine sounds or live_fadein_timeout passed: no fade in yet.
     bool mSoundStartPending = false;
     double mSoundStartBegin = 0.0, mSoundStartDeadline = 0.0;

@@ -51,11 +51,9 @@ NEBIO_API void nebio_encoder_set_raw(int aId, int aOn);
 NEBIO_API int  nebio_encoder_raw(int aId);
 /* Only the clicks go to the engine (hybrid encoders). */
 NEBIO_API void nebio_encoder_set_click(int aId, int aOn);
-/* The bank's engine: where the raw encoders go.
- * prefix: of the raw encoders' paths, "/sclang", "/pd" or "/<program>". */
-#define NEBIO_ENGINE_SCLANG 1   /* sclang, 3010 */
-#define NEBIO_ENGINE_OSC    2   /* nebio_osc_open's port */
-NEBIO_API void nebio_engine_set(int aTarget, const char *aPrefix);
+/* The bank's engine: the raw encoders go to its port (nebio_osc_open) as
+ * "<prefix>/enc/<name>"; prefix e.g. "/sclang", "/pd" or "/<program>". */
+NEBIO_API void nebio_engine_set(const char *aPrefix);
 /* End-of-loop gate output (GPIO 16). */
 NEBIO_API void nebio_set_eol(int aHigh);
 /* scan_hz 100-2000: encoders. digital_hz: buttons, clicks, gates. adc_hz:
@@ -107,7 +105,7 @@ NEBIO_API void nebio_led_commit(void);
  * behavior: "cycle", "pulse", "rainbow". */
 NEBIO_API void nebio_led_animation(const char *aColor, const char *aBehavior);
 NEBIO_API void nebio_led_animation_stop(void);
-NEBIO_API void nebio_led_clear_sc(void);
+NEBIO_API void nebio_led_clear_engine(void);
 /* 0 = off .. 1 = full, every LED. */
 NEBIO_API void nebio_led_set_dim(double aDim);
 /* File and freeze LEDs fully on or off: their PWM is heard in the audio. */
@@ -130,42 +128,35 @@ NEBIO_API void nebio_led_point(double aPosition, double aSpread, double aSeconds
  * shown. */
 NEBIO_API void nebio_led_progress_shown(int aOn);
 
-/* ---- SuperCollider (OSC) ----------------------------------------------- */
+/* ---- Engines (OSC) ------------------------------------------------------ */
 
-NEBIO_API int  nebio_sc_open_sender(void);      /* to 127.0.0.1:3010 */
-NEBIO_API void nebio_sc_close_sender(void);
-NEBIO_API int  nebio_sc_sender_open(void);
-/* On :3011, for every engine: "/neb/led/..." (nebio_encoder_set_raw), "/neb/sc/ready",
-   "/neb/sc/idle". */
-NEBIO_API int  nebio_sc_start_listener(void);
-NEBIO_API void nebio_sc_stop_listener(void);
-NEBIO_API int  nebio_sc_listener_running(void);
+/* On :3011, for every engine: "/neb/led/..." (nebio_encoder_set_raw),
+   "/neb/<engine>/ready" and "/neb/<engine>/idle". */
+NEBIO_API int  nebio_listener_start(void);
+NEBIO_API void nebio_listener_stop(void);
+NEBIO_API int  nebio_listener_running(void);
 
-/* Always sent. */
-NEBIO_API void nebio_sc_send_path_int(const char *aPath, int aValue);
-NEBIO_API void nebio_sc_send_path_float(const char *aPath, double aValue);
-/* "/sclang/loadScFile <file> <routes>", always sent. routes: "scsynth:<name>=<bus>
-   ... sclang:<name> ...", the /scsynth/ and /sclang/ paths of its nebconfig block. */
-NEBIO_API void nebio_sc_load(const char *aFile, const char *aRoutes);
+/* Any engine: from now on "/neb/<engine>/ready" and "/neb/<engine>/idle"
+   count (both cleared, the listener started); 0, or -1 when the listener
+   cannot start. */
+NEBIO_API int  nebio_ready_watch(const char *aEngine);
+/* "/neb/<engine>/ready": loaded and can sound; "/neb/<engine>/idle": the old
+   instrument gone, the engine silent. Since nebio_ready_watch(engine). */
+NEBIO_API int  nebio_ready(const char *aEngine);
+NEBIO_API int  nebio_idle(const char *aEngine);
 
-/* Set by "/neb/sc/ready" from sclang. */
-NEBIO_API int  nebio_sc_synth_is_up(void);
-NEBIO_API void nebio_sc_set_synth_down(void);
-/* Until "/neb/sc/ready" arrives, at most seconds; 1: it is up. */
-NEBIO_API int  nebio_sc_wait_synth_up(double aSeconds);
-/* Set by "/neb/sc/idle" (the old patch gone, scsynth silent); cleared with the
-   ready flag by nebio_sc_set_synth_down. */
-NEBIO_API int  nebio_sc_idle(void);
-
-/* ---- Engine of the Pd or programs bank (OSC to its port) ----------------- */
-
-/* To 127.0.0.1:<port>; opening again changes the port. */
+/* The engine's port on 127.0.0.1: the raw encoders' and nebio_osc_send_int/
+   float's target. Opening again changes the port. */
 NEBIO_API int  nebio_osc_open(int aPort);
 NEBIO_API void nebio_osc_close(void);
-/* Always sent. */
+NEBIO_API int  nebio_osc_is_open(void);
+/* To the engine's port, always sent (nothing while closed). */
+NEBIO_API void nebio_osc_send_int(const char *aPath, int aValue);
 NEBIO_API void nebio_osc_send_float(const char *aPath, double aValue);
-/* /c_set <bus> <value> to scsynth (127.0.0.1:57110). Never blocks. */
-NEBIO_API void nebio_scsynth_set(int aBus, double aValue);
+/* To any port on 127.0.0.1, always sent; its target stays open, so a send
+   never blocks. */
+NEBIO_API void nebio_osc_send_int_float(int aPort, const char *aPath, int aI, double aF);
+NEBIO_API void nebio_osc_send_strings(int aPort, const char *aPath, const char *const *aArgs, int aCount);
 
 /* ---- Codec card ---------------------------------------------------------- */
 

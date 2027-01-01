@@ -93,9 +93,9 @@ L97 [[s:a,s:1],[s:b,s:2],[s:c,s:3]]
 L105 fatal log W/nebsettings.txt is broken, at: c
 L105 fatal log The instrument started from its defaults; the file is kept as nebsettings.txt.bad.
 L105 fatal run bash /home/alarm/QB_Nebulae_V2/Code/scripts/usb_power.sh on
-L105 fatal run mount /dev/sda1 W/stick
+L105 fatal run bash /home/alarm/QB_Nebulae_V2/Code/scripts/stick.sh mount W/stick
 L105 fatal run journalctl -u nebulae -n 50 --no-pager -o short-iso
-L105 fatal run umount /dev/sda1
+L105 fatal run bash /home/alarm/QB_Nebulae_V2/Code/scripts/stick.sh umount W/stick
 L105 None
 L106 [[s:a,s:1],[s:b,s:2],[s:c,s:3]]
 L106 [[s:a,s:1],[s:b,s:2],[s:c,s:3]]

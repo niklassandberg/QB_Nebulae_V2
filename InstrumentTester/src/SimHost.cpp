@@ -52,7 +52,9 @@ SimHost::~SimHost() {
     mReaders.clear();
 }
 
-std::vector<std::string> SimHost::CsoundAudioOptions() { return platform::CsoundAudioOptions(); }
+neb::AudioDevice SimHost::Audio(neb::AudioApi) {
+    return {platform::AudioApi(), "", "", "", mPaths.extraBuffer};
+}
 
 bool SimHost::StartCsound(const std::vector<std::string> &options, const std::string &orc,
                           const std::string &sco) {
@@ -69,8 +71,8 @@ bool SimHost::StartCsound(const std::vector<std::string> &options, const std::st
     return mCsound.Start(options, orc, sco);
 }
 
-// Pd on the desktop's own audio, not JACK: its -audiobuf/-callback do not apply.
-std::vector<std::string> SimHost::PdCommand(const std::string &patch, int) {
+// Pd on the desktop's own audio, not JACK: the engine's audio flags do not apply.
+std::vector<std::string> SimHost::PdCommand(const std::string &patch, const std::vector<std::string> &) {
     return {mPaths.pd.getFullPathName().toStdString(), "-nogui", "-noprefs", "-stderr",
             neb::pdconvert::ForNebulae(patch)};
 }

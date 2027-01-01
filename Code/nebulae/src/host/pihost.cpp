@@ -73,15 +73,39 @@ void SendOscInt(int aPort, const std::string &aAddress, int aValue) {
 // the process in the middle of a JACK cycle, an xrun for every client.
 const char *kPdControlPatch = "/tmp/neb_pd_control.pd";
 
+// Pd's commands from Nebulae ("exit;"), and /neb/pd/ready to nebio at the first
+// DSP tick: Pd runs its scheduler, so DSP, only after every patch on its
+// command line is loaded.
 bool WritePdControlPatch() {
-    std::string text = "#N canvas 0 50 300 150 12;\n"
+    std::string text = "#N canvas 0 50 450 300 12;\n"
                        "#X obj 10 10 loadbang;\n"
                        "#X msg 10 40 listen " + std::to_string(kPdControlPort) + " 127.0.0.1;\n"
                        "#X obj 10 70 netreceive -u;\n"
                        "#X obj 10 100 s pd;\n"
+                       "#X obj 200 10 bang~;\n"
+                       "#X obj 200 40 spigot 1;\n"
+                       "#X obj 200 70 t b b;\n"
+                       "#X msg 300 100 0;\n"
+                       "#X msg 200 100 1;\n"
+                       "#X obj 200 130 oscformat neb pd ready;\n"
+                       "#X obj 200 160 list prepend send;\n"
+                       "#X obj 200 190 list trim;\n"
+                       "#X obj 200 250 netsend -u -b;\n"
+                       "#X msg 10 220 connect 127.0.0.1 " + std::to_string(kListenPort) + ";\n"
                        "#X connect 0 0 1 0;\n"
                        "#X connect 1 0 2 0;\n"
-                       "#X connect 2 0 3 0;\n";
+                       "#X connect 2 0 3 0;\n"
+                       "#X connect 4 0 5 0;\n"
+                       "#X connect 5 0 6 0;\n"
+                       "#X connect 6 1 7 0;\n"
+                       "#X connect 7 0 5 1;\n"
+                       "#X connect 6 0 8 0;\n"
+                       "#X connect 8 0 9 0;\n"
+                       "#X connect 9 0 10 0;\n"
+                       "#X connect 10 0 11 0;\n"
+                       "#X connect 11 0 12 0;\n"
+                       "#X connect 0 0 13 0;\n"
+                       "#X connect 13 0 12 0;\n";
     std::string error;
     return textfile::WriteAtomic(kPdControlPatch, text, error);
 }
@@ -96,12 +120,10 @@ PiHost::PiHost() : mCsound([this](const std::string &aLine) { NLOG(mLog, INFO, "
     };
 }
 
-std::vector<std::string> PiHost::CsoundAudioOptions() {
-    return {"-iadc:hw:0,0", "-odac:hw:0,0", "-+rtaudio=alsa"};
-}
-
-std::vector<std::string> PiHost::CsoundJackOptions() {
-    return {"-iadc:system:capture_", "-odac:system:playback_", "-+rtaudio=jack", "-+jack_client=csound"};
+// The Nebulae's card, its only one.
+AudioDevice PiHost::Audio(AudioApi aApi) {
+    if (aApi == AudioApi::Jack) return {"jack", "", "system:capture_", "system:playback_", 0};
+    return {"alsa", "hw:0,0", "", "", 0};
 }
 
 bool PiHost::StartCsound(const std::vector<std::string> &aOptions, const std::string &aOrc,
@@ -144,12 +166,11 @@ void PiHost::SetRealtime() {
         NLOG(mLog, ERROR, "Csound thread: no real-time priority: %s", std::strerror(err));
 }
 
-std::vector<std::string> PiHost::PdCommand(const std::string &aPatch, int aAudioBufMs) {
-    std::vector<std::string> cmd = {"pd", "-jack", "-rt", "-nogui"};
-    if (aAudioBufMs > 0)
-        cmd.insert(cmd.end(), {"-audiobuf", std::to_string(aAudioBufMs)});
-    else
-        cmd.push_back("-callback");
+std::vector<std::string> PiHost::PdCommand(const std::string &aPatch,
+                                          const std::vector<std::string> &aAudioFlags) {
+    std::vector<std::string> cmd = {"pd"};
+    cmd.insert(cmd.end(), aAudioFlags.begin(), aAudioFlags.end());
+    cmd.insert(cmd.end(), {"-rt", "-nogui"});
     for (const char *lib : {"else", "cyclone"}) {
         std::string libDir = std::string("/usr/lib/pd/extra/") + lib;
         std::error_code ec;
@@ -239,9 +260,9 @@ void PiHost::QuitScsynth() {
 bool PiHost::SetScsynthBuffer(int aFrames) {
     // The old patch goes first: a heavy one still running with a smaller -Z
     // falls behind (late periods) until sclang's soft reset frees it.
-    nebio::ScSetSynthDown();
-    nebio::ScSend("free");
-    for (int i = 0; i < 100 && !nebio::ScIdle(); ++i) usleep(10000);
+    nebio::ReadyWatch(kScEngine);
+    SendOscInt(kSclangPort, "/sclang/free", 0);
+    for (int i = 0; i < 100 && !nebio::Idle(kScEngine); ++i) usleep(10000);
     // "/cmd" ",si" "nebOwnBuffer" <frames>, padded to 4 bytes each.
     auto pad = [](std::string aS) {
         aS.push_back('\0');
@@ -370,7 +391,7 @@ void PiHost::WaitForJackToDie() {
     }
 }
 
-// JACK stops: Csound opens the card itself (csound_jack off).
+// JACK stops: the engine opens the card itself (run_as_jack off).
 void PiHost::LeaveJack() {
     StopJack();
     WaitForJackToDie();
@@ -388,7 +409,11 @@ void PiHost::ReloadKeeping(const std::string &aBank, const std::string &aName) {
     floader.Reload();
     nebio::LedAnimation("loading", "rainbow");
     std::error_code ec;
-    if (!fs::exists(path, ec)) floader.CopyFileInternaly(kept, InstrumentDir(aBank));
+    if (!fs::exists(path, ec)) {
+        MountFs("rw");
+        floader.CopyFileInternaly(kept, InstrumentDir(aBank));
+        MountFs("ro");
+    }
 }
 
 // Restarts the Pi into the kernel the instrument wants; waits for it.

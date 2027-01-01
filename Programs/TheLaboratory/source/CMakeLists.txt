@@ -8,9 +8,10 @@ endif()
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(JACK REQUIRED IMPORTED_TARGET jack)
+pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
 pkg_check_modules(LIBLO REQUIRED IMPORTED_TARGET liblo)
 
 add_executable(thelaboratory main.cc)
-target_link_libraries(thelaboratory PRIVATE PkgConfig::JACK PkgConfig::LIBLO pthread)
-# -z/-Z: the own buffer (Programs/common).
+target_link_libraries(thelaboratory PRIVATE PkgConfig::JACK PkgConfig::ALSA PkgConfig::LIBLO pthread)
+# The audio, JACK or the card, and the own buffer (Programs/common).
 target_include_directories(thelaboratory PRIVATE ../../common)

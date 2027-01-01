@@ -22,8 +22,8 @@ run,miRings
 oscport,3020
 kernel,normal
 blocksize,128
-osc:blend,/rings/structure,0,1
-osc:overlap,/rings/model,0,11,int
+send:blend,miRings:structure,0,1
+send:overlap,miRings:model,0,11,int
 nebconfigend
 ```
 
@@ -31,18 +31,19 @@ nebconfigend
 |---|---|
 | `run,<program>` | What to start. A bare name is in `/home/alarm/prog/` (copied from the USB stick together with the `.prog`). `.sh` runs with `sh`, `.py` with `python3`, anything else as a binary. |
 | `oscport,<port>` | The UDP port the program listens on (127.0.0.1), default 3020 (a Pd patch: 3000). |
-| `osc:<control>,<path>,<min>,<max>[,<curve>]` | Control `<control>` is sent to `<path>` as one float, scaled from 0..1 to min..max. Curve `lin` (default), `exp` (min and max > 0), `int` (rounded) or `raw` (the value as it is, not clamped: a counter such as `file,incremental`; min and max unused). min > max turns the control around. Several lines for one control: the value goes to each path. No comment after an entry. |
+| `alsa,on` | The program can play straight on the card (`common/neb_audio.h`): outside live mode Nebulae starts it so (below). Without it, always through JACK. |
+| `send:<control>,<target>:<name>,<min>,<max>[,<curve>]` | Control `<control>` is sent to `<target>:<name>` as one float, scaled from 0..1 to min..max. Curve `lin` (default), `exp` (min and max > 0), `int` (rounded) or `raw` (the value as it is, not clamped: a counter such as `file,incremental`; min and max unused). min > max turns the control around. Several lines for one control: the value goes to each address. No comment after an entry. |
 | `kernel`, `blocksize`, `-n`, `-r` | As for .scd/.pd: kernel, JACK period, periods, sample rate. |
 | `live,off` | The instrument does not run in live mode (web config page): it is not loaded while live mode is on. Without it, live mode runs it on the live JACK settings and kernel, and gives it its old `blocksize` as `-Z` when that was larger (`Code/nebulae/src/livemode.h`). |
-| `-z,<frames>`, `-Z,<frames>` | The program's block and own buffer, as scsynth's (`Supercollider/README.md`): with `-Z` larger than `blocksize` the program computes `-Z` frames at a time in a thread of its own, so a heavy block does not drop out at a small JACK period; 2 x `-Z` frames more latency. Passed as `-z <frames> -Z <frames>` only when the `.prog` has them. Our programs take them through `common/neb_jack_buffer.h`. |
-| `speedleds,playback` | The `osc:speed` value is a playback speed (1 = normal, negative = backward): the speed LEDs show it as the granular looper shows its speed (right = forward, left = backward; white 1/8, orange 1/4, yellow 1/2, blue 1, green 2, purple 4, bright on those speeds). Without it they show the speed knob that way (as the granular looper's speed); `speedleds,off`: dark. Speed pages show their pages. |
+| `-z,<frames>`, `-Z,<frames>` | The program's block and own buffer, as scsynth's (`Supercollider/README.md`): with `-Z` larger than `blocksize` the program computes `-Z` frames at a time in a thread of its own, so a heavy block does not drop out at a small JACK period; 2 x `-Z` frames more latency. Passed as `-z <frames> -Z <frames>` only when the `.prog` has them. Our programs take them through `common/neb_audio.h`. |
+| `speedleds,playback` | The `send:speed` value is a playback speed (1 = normal, negative = backward): the speed LEDs show it as the granular looper shows its speed (right = forward, left = backward; white 1/8, orange 1/4, yellow 1/2, blue 1, green 2, purple 4, bright on those speeds). Without it they show the speed knob that way (as the granular looper's speed); `speedleds,off`: dark. Speed pages show their pages. |
 | `speed,rawencoder` / `pitch,rawencoder` | The program reads the encoder itself (below). |
 
 Controls: `pitch speed start size blend density overlap window` (0..1, knob and
 CV), `reset freeze record source file` (buttons and gates, 0/1; `file` counts
 up), and in secondary controls the same names with `_alt`. A control with
-`osc:` lines goes to those paths; one without goes to `/<name>` with its value
-as it is (`/start 0.25`), so a program without a block still gets everything.
+`send:` lines goes to those addresses; one without is not sent, so every control
+the program uses needs its line.
 Every value once as soon as the program listens on its OSC port (Nebulae waits
 for it), then when a value changes. Button modes as for the other banks, e.g.
 `reset,momentary,rising` (a gate: 1 while held).
@@ -50,10 +51,16 @@ for it), then when a value changes. Button modes as for the other banks, e.g.
 The block is the same in a SuperCollider `.scd`, a Pd patch and a `.prog`, and
 is read by the same code (`Code/nebulae/src/nebconfig.cpp`,
 `controlhandlerEncoders.cpp`): every entry works the same in all three banks.
-Only where a path goes differs: in a `.prog` (and a Pd patch) every path goes
-to the `oscport`. Nebulae's own messages go under the program's name
+Only the address's target differs: in a `.prog` it is the program's file name
+(`miRings:note`), in a Pd patch `pd`, in SuperCollider `scsynth` or `sclang`,
+in a Csound `.instr` `csound`. The program gets `miRings:note` as `/note` on
+its `oscport`; Csound gets `csound:cutoff` in its channel `cutoff`
+(`chnget "cutoff"`), and every control still writes its own channel (`pitch`,
+`speed`, ...) as before. An address of another engine and the instrument is
+not started (Csound: it plays, those lines send nothing, red pulse until the
+instr selector); so are Csound's own channels (`pitch`, `eol`, ...). Nebulae's own messages go under the program's name
 (`/miRings/save`, `/miRings/enc/...`, below; a Pd patch's under `/pd`; a character an OSC address
-cannot hold becomes `_`) and cannot be a route: an instrument that routes to one is not started
+cannot hold becomes `_`) and cannot be reached by a line: an instrument that does is not started
 (red pulse until the instr selector, an error in the journal). sclang has a
 few more (`Supercollider/README.md`).
 
@@ -72,13 +79,13 @@ takes the encoder back.
 The speed and pitch encoders can have pages, as `Supercollider/Chompi/chompi.scd`:
 
 ```
-page:pitch:note,/audrey/note,16,76,lin,0.4      page:<encoder>:<name>,<path>,<min>,<max>[,curve[,default 0..1[,step]]]
-page:pitch:shape,/audrey/shape,0,1
+page:pitch:note,audrey:note,16,76,lin,0.4       page:<encoder>:<name>,<target>:<name>,<min>,<max>[,curve[,default 0..1[,step]]]
+page:pitch:shape,audrey:shape,0,1
 cv:pitch,note                                    the page the encoder's CV goes to at first (or none)
 ```
 
 - Click = next page, turn = the value of the page shown (0..1, sent scaled like
-  `osc:`). The instr selector opens as everywhere: the button combination
+  `send:`). The instr selector opens as everywhere: the button combination
   (config page, default source, file, record) held, then speed held 1.5 s.
 - `step`: how much of the range one encoder click moves. Default 0.01 (100
   clicks from min to max); smaller is finer: 0.002 = 500 clicks. As on pitch,
@@ -86,7 +93,7 @@ cv:pitch,note                                    the page the encoder's CV goes 
   after a change of direction is dropped; step 0.001 turns exactly like pitch.
   Held and turned: a jump of 0.2 per click, as pitch's octaves. Example, the
   note page in 0.1-semitone clicks over its 60 semitones:
-  `page:pitch:note,/audrey/note,16,76,lin,0.4,0.00167`.
+  `page:pitch:note,audrey:note,16,76,lin,0.4,0.00167`.
 - The two LEDs show the value as pitch does (white → orange → yellow → blue →
   green → purple, the left LED below the middle, the right one above, a flash
   on each step), and the LED that stays dark there shows the page's colour,
@@ -109,18 +116,18 @@ cv:pitch,note                                    the page the encoder's CV goes 
 - A pitch page over 60 semitones keeps the pitch CV at 1V/oct.
 - An encoder with pages is not sent as the control `speed`/`pitch`.
 - The same `page:`/`cv:` lines work in a SuperCollider `.scd` (read with
-  `NebCtl.kr(\name)` from a `/scsynth/<name>` path, example `Supercollider/Pages/pages.scd`) and a Pd patch.
+  `NebCtl.kr(\name)` from a `scsynth:<name>` address, example `Supercollider/Pages/pages.scd`) and a Pd patch.
 
 ## Held buttons (more parameters on the encoders)
 
 While a button is held, speed and pitch can set other values:
 
 ```
-hold:record:speed:echo_cutoff,/audrey/echo_cutoff,100,8000,exp,0.4745
-hold:record:pitch:echo_feedback,/audrey/echo_feedback,0,1.5,lin,0.5
+hold:record:speed:echo_cutoff,audrey:echo_cutoff,100,8000,exp,0.4745
+hold:record:pitch:echo_feedback,audrey:echo_feedback,0,1.5,lin,0.5
 ```
 
-`hold:<button>:<encoder>:<name>`, then the same fields as `page:` (path, min,
+`hold:<button>:<encoder>:<name>`, then the same fields as `page:` (address, min,
 max, curve, default, step). Buttons: `record file reset freeze source`.
 
 - While the button is down, the encoders show and change the button's values;
@@ -158,13 +165,19 @@ A change of the bindings is a change of the text: no compile.
 
 - Start with `--port <port> <path of the .prog>` (it may ignore both), and
   `-z <frames>` / `-Z <frames>` when the .prog has them (it may ignore those
-  too: then it computes in JACK's callback). `common/neb_jack_buffer.h` does
-  them for a C++ program: `TakeBufferArgs`, then `JackBuffer::Attach` instead
-  of `jack_set_process_callback`, and `Poll()` in the main loop.
-- Register with jackd and connect its own ports, e.g. to `system:capture_1`
-  and `system:playback_1/2`. The jackd process runs when the program starts,
-  but may need a moment before it takes clients: retry for a few seconds
-  (miRings: 10 s).
+  too: then it computes in JACK's callback).
+- Its audio: through JACK, or, with `alsa,on` in the .prog and outside live
+  mode (Run as JACK off, the web config), straight on the card:
+  `--alsa <device> -r <rate>`, its period `-Z` (else its JACK period), three
+  of them as the card's buffer. `common/neb_audio.h` does all of it for a C++
+  program (as audrey, miRings, TheLaboratory and Proxy): `neb::Audio::Open()`
+  takes those arguments out of argv, opens JACK (with its own buffer,
+  `common/neb_jack_buffer.h`) or the card, and connects; `Poll()` in the main
+  loop. A program without it stays on JACK: leave `alsa,on` out.
+- On JACK, register with jackd and connect its own ports, e.g. to
+  `system:capture_1` and `system:playback_1/2`. The jackd process runs when the
+  program starts, but may need a moment before it takes clients: retry for a
+  few seconds (`neb::Audio`: 10 s).
 - Listen for OSC floats on 127.0.0.1:<port>.
 - Stop on SIGTERM (after 4 s it gets SIGKILL).
 

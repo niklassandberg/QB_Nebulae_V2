@@ -1,13 +1,13 @@
 /*
 nebconfigbegin
-osc:pitch,/scsynth/rate,0,1
-osc:start,/scsynth/start,0,1
-osc:size,/scsynth/size,0,1
-osc:density,/scsynth/readhead,0,1
-osc:blend,/scsynth/wet,0,1
-osc:overlap,/scsynth/feedback,0,1
-osc:reset,/sclang/reset,0,1
-osc:file,/sclang/file,0,1
+send:pitch,scsynth:rate,0,1
+send:start,scsynth:start,0,1
+send:size,scsynth:size,0,1
+send:density,scsynth:readhead,0,1
+send:blend,scsynth:wet,0,1
+send:overlap,scsynth:feedback,0,1
+send:reset,sclang:reset,0,1
+send:file,sclang:file,0,1
 nebconfigend
 */
 // start, size and readhead come as 0..1: their ranges depend on the buffer.

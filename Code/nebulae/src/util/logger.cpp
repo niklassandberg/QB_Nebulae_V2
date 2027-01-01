@@ -84,7 +84,7 @@ void NebLogger::MountUsb() {
     std::puts("Mounting USB Device");
     // Left on: the file loader mounts right after and switches it off.
     std::system("bash /home/alarm/QB_Nebulae_V2/Code/scripts/usb_power.sh on");
-    std::system("mount /dev/sda1 /mnt/memory");
+    std::system("bash /home/alarm/QB_Nebulae_V2/Code/scripts/stick.sh mount");
     CheckUsbStatus();
     if (mUsbStatus) std::puts("USB drive is now mounted.");
     MountFs("ro");
@@ -98,7 +98,7 @@ void NebLogger::UnmountUsb() {
     }
     MountFs("rw");
     std::puts("Unmounting USB Device");
-    std::system("umount /dev/sda1");
+    std::system("bash /home/alarm/QB_Nebulae_V2/Code/scripts/stick.sh umount");
     CheckUsbStatus();
     if (!mUsbStatus) std::puts("USB drive is now safe to eject.");
     MountFs("ro");

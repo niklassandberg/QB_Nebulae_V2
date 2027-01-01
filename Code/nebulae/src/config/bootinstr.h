@@ -1,5 +1,6 @@
 // bootinstr.txt: the instrument Nebulae starts at the next boot, and the JACK
-// and scsynth settings startup.sh and startup.scd start early with.
+// and scsynth settings startup.sh and startup.scd start early with; card: the
+// instrument plays on the card itself (no JACK), scsynth too (startup.scd).
 #pragma once
 
 #include <optional>
@@ -18,9 +19,8 @@ public:
     // Written only when it changes.
     void Write(const std::string &aBank, const std::string &aInstr,
                std::optional<JackSettings> aJack = std::nullopt,
-               std::optional<EngineBuffer> aSc = std::nullopt);
-    // Removes the jack line (startup.sh's early jackd); the instrument stays.
-    void DropJack();
+               std::optional<EngineBuffer> aSc = std::nullopt,
+               std::optional<std::string> aCard = std::nullopt);
 
 private:
     NebulaeHost &mHost;

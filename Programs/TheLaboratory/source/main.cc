@@ -3,10 +3,10 @@
 // The sound is in looper.h.
 //
 //   thelaboratory --port 3023 [file.prog] [--no-connect] [-z <frames>] [-Z <frames>]
+//                 [--alsa <device> -r <rate>]
 //
-// -z/-Z: its own buffer on JACK (Programs/common/neb_jack_buffer.h).
+// Its audio through JACK or on the card (Programs/common/neb_audio.h).
 
-#include <jack/jack.h>
 #include <lo/lo.h>
 #include <sys/mman.h>
 
@@ -19,11 +19,11 @@
 #include <unistd.h>
 
 #include "looper.h"
-#include "neb_jack_buffer.h"
+#include "neb_audio.h"
 
 namespace {
 
-// Levels from Nebulae (the .prog's osc: lines).
+// Levels from Nebulae (the .prog's send: lines).
 std::atomic<float> record{0.0f};     // record button, latching
 std::atomic<float> fileHeld{0.0f};   // file button held (filestate)
 std::atomic<float> start{0.0f};
@@ -39,9 +39,6 @@ std::unique_ptr<Looper> looper;
 unsigned resetsDone = 0;   // audio thread only
 unsigned clearsDone = 0;
 
-jack_client_t* client = nullptr;
-jack_port_t* in_port[2];
-jack_port_t* out_port[2];
 volatile sig_atomic_t quit = 0;
 
 void process(const float* const* in, float* const* out, int nframes) {
@@ -69,7 +66,7 @@ void process(const float* const* in, float* const* out, int nframes) {
   }
 }
 
-neb::JackBuffer buffer;
+neb::Audio audio;
 
 int onLevel(const char*, const char*, lo_arg** argv, int, lo_message, void* data) {
   static_cast<std::atomic<float>*>(data)->store(argv[0]->f);
@@ -84,13 +81,11 @@ int onReset(const char*, const char*, lo_arg** argv, int, lo_message, void*) {
   return 0;
 }
 
-void onShutdown(void*) { quit = 1; }
 void onSignal(int) { quit = 1; }
 
 }  // namespace
 
 int main(int argc, char** argv) {
-  neb::BufferArgs buffer_args = neb::TakeBufferArgs(argc, argv);
   std::string port = "3023";
   bool autoconnect = true;
   for (int i = 1; i < argc; ++i) {
@@ -105,64 +100,35 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "thelaboratory: cannot listen for OSC on port %s\n", port.c_str());
     return 1;
   }
-  lo_server_thread_add_method(osc, "/lab/record", "f", onLevel, &record);
-  lo_server_thread_add_method(osc, "/lab/file_held", "f", onLevel, &fileHeld);
-  lo_server_thread_add_method(osc, "/lab/start", "f", onLevel, &start);
-  lo_server_thread_add_method(osc, "/lab/speed", "f", onLevel, &speed);
-  lo_server_thread_add_method(osc, "/lab/mix", "f", onLevel, &mix);
-  lo_server_thread_add_method(osc, "/lab/reset", "f", onReset, nullptr);
+  lo_server_thread_add_method(osc, "/record", "f", onLevel, &record);
+  lo_server_thread_add_method(osc, "/file_held", "f", onLevel, &fileHeld);
+  lo_server_thread_add_method(osc, "/start", "f", onLevel, &start);
+  lo_server_thread_add_method(osc, "/speed", "f", onLevel, &speed);
+  lo_server_thread_add_method(osc, "/mix", "f", onLevel, &mix);
+  lo_server_thread_add_method(osc, "/reset", "f", onReset, nullptr);
 
-  // jackd may not take clients yet when the program starts.
-  for (int i = 0; i < 100 && !quit && !client; ++i) {
-    client = jack_client_open("thelaboratory", JackNoStartServer, nullptr);
-    if (!client) usleep(100000);
-  }
-  if (!client) {
-    std::fprintf(stderr, "thelaboratory: cannot connect to jackd\n");
-    lo_server_thread_free(osc);
-    return 1;
-  }
-  // The buffer at JACK's rate, allocated and locked before the audio starts:
-  // no page faults in the real-time thread.
-  jack_nframes_t rate = jack_get_sample_rate(client);
-  looper = std::make_unique<Looper>(static_cast<double>(rate));
-  if (mlockall(MCL_CURRENT | MCL_FUTURE) != 0)
-    std::fprintf(stderr, "thelaboratory: could not lock memory, the buffer may page\n");
-
-  const char* in_names[2] = {"in_l", "in_r"};
-  const char* out_names[2] = {"out_l", "out_r"};
-  for (int ch = 0; ch < 2; ++ch) {
-    in_port[ch] = jack_port_register(client, in_names[ch], JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput, 0);
-    out_port[ch] = jack_port_register(client, out_names[ch], JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput, 0);
-  }
-  buffer.Attach(client, {in_port[0], in_port[1]}, {out_port[0], out_port[1]}, buffer_args, process,
-                "thelaboratory");
-  jack_on_shutdown(client, onShutdown, nullptr);
+  // The buffer at the audio's rate, allocated and locked before the audio
+  // starts: no page faults in the real-time thread.
+  auto prepare = [](int aRate) {
+    looper = std::make_unique<Looper>(static_cast<double>(aRate));
+    if (mlockall(MCL_CURRENT | MCL_FUTURE) != 0)
+      std::fprintf(stderr, "thelaboratory: could not lock memory, the buffer may page\n");
+  };
   lo_server_thread_start(osc);
-  if (jack_activate(client) != 0) {
-    std::fprintf(stderr, "thelaboratory: cannot activate the JACK client\n");
-    jack_client_close(client);
+  audio.SetConnect(autoconnect);
+  if (!audio.Open(argc, argv, "thelaboratory", 2, 2, process, prepare)) {
     lo_server_thread_free(osc);
     return 1;
   }
-  if (autoconnect) {
-    std::string self = jack_get_client_name(client);
-    for (int ch = 0; ch < 2; ++ch) {
-      std::string capture = "system:capture_" + std::to_string(ch + 1);
-      std::string playback = "system:playback_" + std::to_string(ch + 1);
-      jack_connect(client, capture.c_str(), (self + ":" + in_names[ch]).c_str());
-      jack_connect(client, (self + ":" + out_names[ch]).c_str(), playback.c_str());
-    }
-  }
-  std::fprintf(stderr, "thelaboratory: running (JACK %u Hz, period %u, %.0f s buffer, OSC port %s)\n",
-               rate, jack_get_buffer_size(client), Looper::kSeconds, port.c_str());
+  std::fprintf(stderr, "thelaboratory: running (%d Hz, period %d, %.0f s buffer, OSC port %s)\n",
+               audio.SampleRate(), audio.Period(), Looper::kSeconds, port.c_str());
 
-  while (!quit) {
+  while (!quit && audio.Running()) {
     usleep(100000);
-    buffer.Poll();
+    audio.Poll();
   }
 
-  jack_client_close(client);
+  audio.Close();
   lo_server_thread_stop(osc);
   lo_server_thread_free(osc);
   return 0;

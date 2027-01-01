@@ -121,7 +121,7 @@ if [ -f /home/alarm/QB_Nebulae_V2/Code/hwtest_mode ]
 then
     echo "hardware test mode"
     HWLOG=/tmp/hwtest_log.txt
-    if mount /dev/sda1 /mnt/memory
+    if bash /home/alarm/QB_Nebulae_V2/Code/scripts/stick.sh mount
     then
         HWLOG=/mnt/memory/hwtest_log.txt
     fi

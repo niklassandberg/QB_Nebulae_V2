@@ -2,6 +2,8 @@
 # JACK's callback (-callback), which is silent at a JACK period that is not a
 # multiple of Pd's block (64), so there Nebulae gives it the smallest buffer
 # that holds a period and a block; one too small is raised; a bad one: none.
+# Run as JACK: the JACK logic below (the card at the end).
+config.runAsJack b:True
 file.write defaultnebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23
 mkdir instr
 mkdir sc
@@ -46,5 +48,16 @@ neb.q
 calls
 # Not a number: none, -callback at JACK 64
 neb.load puredata bad
+neb.q
+calls
+# On the card (Run as JACK off): -alsa, -audiobuf the nebconfig's, else blocksize x -n, at least 3 ms
+config.runAsJack b:False
+neb.load puredata buffered
+neb.q
+calls
+neb.load puredata small
+neb.q
+calls
+neb.load puredata toosmall
 neb.q
 calls

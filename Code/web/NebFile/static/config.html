@@ -265,16 +265,16 @@ select:disabled { opacity: .45; }
         </div>
     </div>
 
-    <h2>Csound</h2>
+    <h2>Audio</h2>
     <div class="card">
-        <div class="row" data-key="csound_jack">
-            <div class="name">Csound through JACK <button type="button" class="info" aria-label="About">i</button></div>
-            <div class="control"><label class="switch"><input type="checkbox" name="csound_jack"><span class="slider-knob"></span></label></div>
-            <div class="tip">Off (default): Csound plays on the sound card itself (ALSA), and JACK is stopped for it.
-                On: Csound plays through JACK, like SuperCollider, Pd and the programs; a running JACK stays unless the
-                instrument asks for other JACK settings (blocksize, -n, -r in its nebconfig). Csound's -b and -B are
-                rounded up to whole JACK periods. Takes effect at the next Csound instrument; Restart applies it now.
-                In live mode Csound always plays through JACK.</div>
+        <div class="row" data-key="run_as_jack">
+            <div class="name">Run as JACK <button type="button" class="info" aria-label="About">i</button></div>
+            <div class="control"><label class="switch"><input type="checkbox" name="run_as_jack"><span class="slider-knob"></span></label></div>
+            <div class="tip">Off (default): every engine plays on the sound card itself (ALSA), and JACK is stopped for
+                it; an engine that cannot plays through JACK. On: every engine plays through JACK; a running JACK stays
+                unless the instrument asks for other JACK settings (blocksize, -n, -r in its nebconfig). Csound's -b and
+                -B are then rounded up to whole JACK periods. Saving it restarts Nebulae (the instrument is saved and
+                loaded again), so the running engine moves too. In live mode everything always plays through JACK.</div>
         </div>
     </div>
 
@@ -283,12 +283,13 @@ select:disabled { opacity: .45; }
         <div class="row" data-key="live_mode">
             <div class="name">Live mode <button type="button" class="info" aria-label="About">i</button></div>
             <div class="control"><label class="switch"><input type="checkbox" name="live_mode"><span class="slider-knob"></span></label></div>
-            <div class="tip">Off (default): every instrument runs on its own JACK settings and kernel (blocksize, -n,
-                -r, kernel in its nebconfig). On: every instrument, of every engine, runs on the JACK settings and the
+            <div class="tip">Off (default): every instrument runs on its own settings and kernel (blocksize, -n, -r,
+                kernel in its nebconfig), on the card itself unless Run as JACK is on. On: every instrument, of every engine, runs on the JACK settings and the
                 kernel below, so JACK never restarts between instruments. An instrument made for a larger JACK
                 period gets that as its engine's own buffer (more latency, no dropouts); its own -z/-Z, -b or
                 -audiobuf are kept; the files are not changed. Csound always plays through JACK then. An instrument
-                with live,off in its nebconfig does not load. Takes effect at the next instrument; a new JACK setting
+                with live,off in its nebconfig does not load. Switching it on or off restarts Nebulae (the instrument
+                is saved and loaded again); the settings below take effect at the next instrument, a new JACK setting
                 restarts JACK once then. A kernel that is not running restarts the Pi into it at once, when saved.</div>
         </div>
         <div class="row" data-key="live_period">
@@ -406,7 +407,7 @@ select:disabled { opacity: .45; }
     var liveRanges = { live_priority: [20, 95], live_timeout: [200, 10000], live_fade: [0, 5000] };
     var LIVE_NUMBERS = ["live_priority", "live_timeout", "live_fade"];
     var KEYS = ["wifi", "web_server", "power_regulator", "no_pwm", "led_stagger", "services_quiet", "led_dim",
-                "gate_interrupts", "gate_holdoff_ms", "nebio_fast_gpio", "buffer_16bit", "csound_jack",
+                "gate_interrupts", "gate_holdoff_ms", "nebio_fast_gpio", "buffer_16bit", "run_as_jack",
                 "button_combo", "selector_combo"].concat(RATES).concat(LIVE);
     var form = document.getElementById("form");
     var saveBtn = document.getElementById("save");
@@ -624,7 +625,7 @@ select:disabled { opacity: .45; }
         holdHint.classList.toggle("warn", !holdOk);
         var live = field("live_mode").checked;
         document.querySelectorAll(".live").forEach(function (el) { el.disabled = !live; });
-        field("csound_jack").disabled = live;
+        field("run_as_jack").disabled = live;
         field("live_fade").disabled = !live || !field("live_keep_engines").checked;
         var liveNumbersOk = true;
         LIVE_NUMBERS.forEach(function (key) {
@@ -786,19 +787,31 @@ select:disabled { opacity: .45; }
         var kernel = read("live_kernel");
         var kernelRestart = liveNow && ("live_kernel" in c || "live_mode" in c) &&
             !!(loaded.live_kernel_missing && loaded.live_kernel_missing[kernel]);
+        // Settings that move every engine between JACK and the card: Nebulae restarts (effects).
+        var restartKeys = Object.keys(c).filter(function (k) {
+            return loaded.effects && loaded.effects[k] === "restart_nebulae";
+        });
         if (kernelRestart) {
             if (!confirm("Live mode's kernel (" + kernel + ") is not the one running: the Pi restarts into it now. " +
                          "Save?")) return;
+        } else if (restartKeys.length) {
+            if (!confirm("Saving restarts Nebulae (" + restartKeys.join(", ") + "): the instrument is saved and " +
+                         "loaded again, the sound stops for a while. Save?")) return;
         } else if ((liveWas || liveNow) && LIVE_RESTART.some(function (k) { return k in c; })
                 && !confirm("Live mode: the next instrument restarts JACK once. Save?")) return;
         saveBtn.disabled = true;
         cancelBtn.disabled = true;
         setStatus("Saving...");
-        fetch("/config_save", {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams(c).toString()
-        })
+        var before;
+        restartStatus()
+            .then(function (s) {
+                before = s.started;
+                return fetch("/config_save", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                    body: new URLSearchParams(c).toString()
+                });
+            })
             .then(function (r) { return r.json(); })
             .then(function (res) {
                 if (!res.ok) throw new Error();
@@ -809,6 +822,11 @@ select:disabled { opacity: .45; }
                 }
                 if (kernelRestart) {
                     setStatus("Saved. The Pi restarts into the " + kernel + " kernel.");
+                    return;
+                }
+                if (restartKeys.length) {
+                    restartBtn.disabled = true;
+                    followRestart(Date.now(), before);
                     return;
                 }
                 waitApplied(10);

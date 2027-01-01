@@ -16,7 +16,7 @@ The keys are the same as for every instrument (`Code/nebulae/src/nebconfig.cpp`)
 
 | Kind | Declared with | Who handles the encoder |
 |---|---|---|
-| hybrid | nothing (the default) | Python. The patch gets the value from an `osc:speed,...` line, like any control. |
+| hybrid | nothing (the default) | Python. The patch gets the value from a `send:speed,...` line, like any control. |
 | pages | `page:` lines (see `Pages/pages.scd`, `Programs/README.md`) | Python: pages, LEDs and CV target. The patch reads `NebCtl.kr(\name)`. |
 | rawencoder | `speed,rawencoder` | The patch: its steps, click, value and LEDs. |
 
@@ -36,17 +36,17 @@ Nebulae writes both to `Code/config/bootinstr.txt` before the patch, and sclang 
 
 ## Routes
 
-Nebulae sends a control to the patch through its `osc:` lines (and the pages through their `page:`/`hold:` lines):
+Nebulae sends a control to the patch through its `send:` lines (and the pages through their `page:`/`hold:` lines). The address is `scsynth:<name>` or `sclang:<name>`:
 
 ```
-osc:pitch,/scsynth/freq,32.703,1046.502,exp   straight onto a scsynth control bus, scaled
-osc:reset,/sclang/pluck,0,1                   to sclang: NebInterface.onBusChange(\pluck, { |v| ... })
-osc:file,/scsynth/trig,0,1,raw                the value as it is (a counter: file,incremental)
+send:pitch,scsynth:freq,32.703,1046.502,exp   straight onto a scsynth control bus, scaled
+send:reset,sclang:pluck,0,1                   to sclang as /sclang/pluck: NebInterface.onBusChange(\pluck, { |v| ... })
+send:file,scsynth:trig,0,1,raw                the value as it is (a counter: file,incremental)
 ```
 
-Curves: `lin` (default), `exp`, `int`, `raw`; min > max turns the control around. A SynthDef reads any of them with `NebCtl.kr(\name)`; a name with both a `/scsynth/` and a `/sclang/` line gets the bus from scsynth and the callback in sclang. A control without a line goes to `/<name>` with its value as it is, as in every bank: sclang gets `/start 0.25` (for an `OSCdef`) and scsynth gets it on its bus (`NebCtl.kr(start)`). Nebulae's own messages (`/sclang/save`, `enc/...`, `loadScFile`, `hasbeenloaded`, `quit`, `free`, `blockSize`, `ownBuffer`; in Pd under `/pd`, in a program under its name) cannot be a route: a patch that uses one is not loaded. Examples: `Routes/routes.scd`, `Sine/sine.scd`, `Tape/tape.scd`.
+Curves: `lin` (default), `exp`, `int`, `raw`; min > max turns the control around. A SynthDef reads any of them with `NebCtl.kr(\name)`; a name with both a `scsynth:` and a `sclang:` line gets the bus from scsynth and the callback in sclang. A control without a line is not sent: every control the patch uses needs its line (only Pd and Csound get `/<name>` for a control without one). Nebulae's own messages (`/sclang/save`, `enc/...`, `loadScFile`, `hasbeenloaded`, `quit`, `free`, `blockSize`, `ownBuffer`; in Pd under `/pd`, in a program under its name) cannot be reached by a line, and an address of another engine is not allowed: such a patch is not loaded. Examples: `Routes/routes.scd`, `Sine/sine.scd`, `Tape/tape.scd`.
 
-The nebconfig block and the code that reads it are the same as for a Pd patch and a program's `.prog` (`Programs/README.md`); only where a path goes is the bank's own.
+The nebconfig block and the code that reads it are the same as for a Pd patch and a program's `.prog` (`Programs/README.md`); only the address's targets are the bank's own.
 
 ## rawencoder
 

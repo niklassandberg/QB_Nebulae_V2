@@ -1,9 +1,9 @@
 /*
 nebconfigbegin
-osc:pitch,/scsynth/freq,16.3515,523.248,exp
-osc:blend,/scsynth/shift,1,4,exp
-osc:speed,/scsynth/position,0,1
-osc:window,/scsynth/scan,0,1
+send:pitch,scsynth:freq,16.3515,523.248,exp
+send:blend,scsynth:shift,1,4,exp
+send:speed,scsynth:position,0,1
+send:window,scsynth:scan,0,1
 nebconfigend
 */
 
@@ -15,7 +15,7 @@ nebconfigend
 //           (low 16-523 Hz .. high 65-2093 Hz)
 //   speed   position inside the wavetable file
 //   window  scans across the files
-// The four values go straight to scsynth (/scsynth/ in the block above), already
+// The four values go straight to scsynth (scsynth: in the block above), already
 // scaled; the synth reads them with NebCtl.kr.
 s.waitForBoot {
     var neb = NebInterface.init(s);

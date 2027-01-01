@@ -1,5 +1,5 @@
 # nebconfig.cpp: the block, the keys the handlers read, page:/hold:/cv: lines
-file.write a.scd /*|nebconfigbegin|speed,pages|pitch,\_RawEncoder\_|#\_a\_comment|ksmps,64|sr,48000|freeze,triggered,rising|freeze,latching,falling|empty|page:speed:cut,/x/cut,100,8000,exp,0.5,0.02|page:speed:res,\_/x/res\_,0,1|page:pitch:bad,/x/b,a,1|page:speed:dup,/x/d,0,1|page:speed:dup,/x/d2,0,2,INT,2.5,1|cv:speed,\_res\_|cv:pitch,none|hold:record:speed:echo,/e/v,0,1,lin,0.3|hold:record+file:pitch:vol,/e/vol,0,1,,-1|hold:record+record:pitch:x,/e/x,0,1|hold:play:speed:x,/e/x,0,1|hold:file+reset+freeze:speed:x,/e/x,0,1|hold:reset:pitch:,/e/x,0,1|page:speed:st,/x/st,0,1,lin,0,0|page:speed:st2,/x/st,0,1,lin,0,1.5|page:pitch:c,/x/c,0,1,cubic|page:pitch:e,/x/e,0,1,exp|page:pitch:e2,/x/e,1,10,exp,nan|page:pitch:p,x/nopath,0,1|page:speed|page:volume:x,/x,0,1|page:speed:a:b,/x,0,1|hold:record:pitch:bad,/e/b,0,1,lin,0,1e-9|nebconfigend|*/|SynthDef(\pad)
+file.write a.scd /*|nebconfigbegin|speed,pages|pitch,\_RawEncoder\_|#\_a\_comment|ksmps,64|sr,48000|freeze,triggered,rising|freeze,latching,falling|empty|page:speed:cut,sclang:cut,100,8000,exp,0.5,0.02|page:speed:res,\_sclang:res\_,0,1|page:pitch:bad,sclang:b,a,1|page:speed:dup,sclang:d,0,1|page:speed:dup,sclang:d2,0,2,INT,2.5,1|cv:speed,\_res\_|cv:pitch,none|hold:record:speed:echo,sclang:v,0,1,lin,0.3|hold:record+file:pitch:vol,sclang:vol,0,1,,-1|hold:record+record:pitch:x,sclang:x,0,1|hold:play:speed:x,sclang:x,0,1|hold:file+reset+freeze:speed:x,sclang:x,0,1|hold:reset:pitch:,sclang:x,0,1|page:speed:st,sclang:st,0,1,lin,0,0|page:speed:st2,sclang:st,0,1,lin,0,1.5|page:pitch:c,sclang:c,0,1,cubic|page:pitch:e,sclang:e,0,1,exp|page:pitch:e2,sclang:e,1,10,exp,nan|page:pitch:p,x/nopath,0,1|page:speed|page:volume:x,sclang:x,0,1|page:speed:a:b,sclang:x,0,1|hold:record:pitch:bad,sclang:b,0,1,lin,0,1e-9|nebconfigend|*/|SynthDef(\pad)
 nc.new c a.scd
 nc.entries c
 nc.pages c
@@ -15,13 +15,13 @@ nc.value c s:empty
 nc.outputPeriod c
 # only bad page: lines (#10): no empty page list, the encoder stays hybrid,
 # also when the block says pages; a bad hold: line makes no empty layer
-file.write bad.scd nebconfigbegin|speed,pages|page:speed:x,/x,abc,1|page:pitch:y,/y,0|hold:record:pitch:z,/z,q,1|nebconfigend
+file.write bad.scd nebconfigbegin|speed,pages|page:speed:x,sclang:x,abc,1|page:pitch:y,sclang:y,0|hold:record:pitch:z,sclang:z,q,1|nebconfigend
 nc.new bp bad.scd
 nc.pages bp
 nc.encoderType bp s:speed
 nc.encoderType bp s:pitch
 # defaults: no block, page: lines imply pages, cv: without a value
-file.write b.scd SynthDef(\b)|nebconfigbegin|page:pitch:x,/x,0,1|cv:speed|cv:pitch,|ksmps,256|sr,44100|nebconfigend
+file.write b.scd SynthDef(\b)|nebconfigbegin|page:pitch:x,sclang:x,0,1|cv:speed|cv:pitch,|ksmps,256|sr,44100|nebconfigend
 nc.new b b.scd
 nc.entries b
 nc.encoderType b s:speed
@@ -38,17 +38,15 @@ file.write f.scd nebconfigbegin|ksmps,\_32\_|sr,96000
 nc.new f f.scd
 nc.outputPeriod f
 nc.new g nosuch.scd
-# routes: osc:/page:/hold: lines given twice all count; /scsynth/ and /sclang/ paths; reserved names
-file.write rt.scd nebconfigbegin|osc:file,/sclang/file,0,1,raw|osc:density,/scsynth/level,0,1|osc:density,/sclang/lvl,0,2|osc:blend,\_/scsynth/blend\_,0,1|page:speed:note,/scsynth/note,24,84,lin,0.5|page:speed:note,/sclang/note,0,1|page:speed:note,/x/bad|page:pitch:v,/x/v,a,1|page:pitch:v,/x/v2,0,1|page:pitch:v,/scsynth/v,0,4,int|hold:record:pitch:fb,/sclang/fb,0,1|hold:record:pitch:fb,/scsynth/fb,0,2,int|osc:reset,/sclang/quit,0,1|osc:file,/sclang/save,0,1|osc:freeze,/sclang/free2,0,1|osc:x,/scsynth/,0,1|osc:y,/scsynth/level,0,3|osc:z,/sclang/enc/speed/click,0,1|osc:w,/sclang/enc/other,0,1|osc:v,/rt/save,0,1|nebconfigend
+# routes: send:/page:/hold: lines given twice all count; scsynth: and sclang: addresses; reserved names
+file.write rt.scd nebconfigbegin|send:file,sclang:file,0,1,raw|send:density,scsynth:level,0,1|send:density,sclang:lvl,0,2|send:blend,\_scsynth:blend\_,0,1|page:speed:note,scsynth:note,24,84,lin,0.5|page:speed:note,sclang:note,0,1|page:speed:note,sclang:bad|page:pitch:v,sclang:v,a,1|page:pitch:v,sclang:v2,0,1|page:pitch:v,scsynth:v,0,4,int|hold:record:pitch:fb,sclang:fb,0,1|hold:record:pitch:fb,scsynth:fb,0,2,int|send:reset,sclang:quit,0,1|send:file,sclang:save,0,1|send:freeze,sclang:free2,0,1|send:x,scsynth:,0,1|send:y,scsynth:level,0,3|send:z,sclang:enc/speed/click,0,1|send:w,sclang:enc/other,0,1|send:v,sclang:save,0,1|nebconfigend
 nc.new rt rt.scd
-nc.osc rt
+nc.send rt
 nc.pages rt
 nc.holds rt
-nc.routeNames rt s:/scsynth/
-nc.routeNames rt s:/sclang/
-nc.reservedSC rt
-nc.reservedProg rt /rt
+nc.routeNames rt s:scsynth
+nc.routeNames rt s:sclang
+nc.addresses rt
 nc.scRoutes rt
-nc.reservedSC c
-nc.reservedProg c /c
+nc.addresses c
 nc.scRoutes c

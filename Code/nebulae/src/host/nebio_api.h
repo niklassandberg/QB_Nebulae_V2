@@ -25,7 +25,7 @@ public:
     virtual void EncoderSetRaw(int aId, int aOn) = 0;
     virtual int EncoderRaw(int aId) = 0;
     virtual void EncoderSetClick(int aId, int aOn) = 0;
-    virtual void EngineSet(int aTarget, const std::string &aPrefix) = 0;
+    virtual void EngineSet(const std::string &aPrefix) = 0;
     virtual void SetEol(int aHigh) = 0;
     virtual int SetInputRates(int aScan, int aDigital, int aAdc) = 0;
     virtual int InputScanHz() = 0;
@@ -40,7 +40,7 @@ public:
     virtual int GateInterrupts() = 0;
     virtual void SetGateHoldoffUs(int aUs) = 0;
     virtual std::string Stats() = 0;
-    virtual void LedClearSc() = 0;
+    virtual void LedClearEngine() = 0;
     virtual int LedsInit() = 0;
     virtual void LedAnimationStop() = 0;
     virtual void LedSetButton(int aId, double aBrightness) = 0;
@@ -54,26 +54,25 @@ public:
     virtual void LedPoint(double aPosition, double aSpread, double aSeconds) = 0;
     virtual void LedProgressShown(int aOn) = 0;
     virtual void Shutdown() = 0;
-    virtual int ScOpenSender() = 0;
-    virtual void ScCloseSender() = 0;
-    virtual int ScSenderOpen() = 0;
-    virtual int ScStartListener() = 0;
-    virtual void ScStopListener() = 0;
-    virtual int ScListenerRunning() = 0;
-    virtual void ScSendPathInt(const std::string &aPath, int aValue) = 0;
-    virtual void ScSendPathFloat(const std::string &aPath, double aValue) = 0;
-    virtual void ScLoad(const std::string &aFile, const std::string &aRoutes) = 0;
-    virtual int ScSynthIsUp() = 0;
-    virtual void ScSetSynthDown() = 0;
-    // Woken by /neb/sc/ready (nebio); nullopt: not here, nebio.cpp polls ScSynthIsUp.
-    virtual std::optional<bool> ScWaitSynthUp(double) { return std::nullopt; }
-    // /neb/sc/idle came (nebio); 0 where there is none: the mix waits from the ready.
-    virtual int ScIdle() { return 0; }
+    virtual int ListenerStart() = 0;
+    virtual void ListenerStop() = 0;
+    virtual int ListenerRunning() = 0;
+    // "/neb/<engine>/ready" and ".../idle" (nebio): watched from ReadyWatch
+    // on. Where there is no nebio: ready at once, never idle (the mix waits
+    // from the ready).
+    virtual void ReadyWatch(const std::string &) {}
+    virtual int Ready(const std::string &) { return 1; }
+    virtual int Idle(const std::string &) { return 0; }
     virtual int CardClipCount() = 0;
     virtual int OscOpen(int aPort) = 0;
     virtual void OscClose() = 0;
+    virtual int OscIsOpen() = 0;
+    virtual void OscSendInt(const std::string &aPath, int aValue) = 0;
     virtual void OscSendFloat(const std::string &aPath, double aValue) = 0;
-    virtual void ScsynthSet(int aBus, double aValue) = 0;
+    // Any engine, to 127.0.0.1:aPort (its target kept open).
+    virtual void OscSendIntFloat(int aPort, const std::string &aPath, int aI, double aF) = 0;
+    // Any engine: strings to 127.0.0.1:aPort.
+    virtual void OscSendStrings(int aPort, const std::string &aPath, const std::vector<std::string> &aArgs) = 0;
 };
 
 // time.time() and time.sleep().

@@ -1,13 +1,69 @@
 #include "engines/conductor.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 
 #include "config/settings.h"
+#include "util/textnum.h"
 
 namespace neb {
+
+namespace {
+
+// "instr 1, 2" or "  instr Name ; comment": the text after instr, else empty.
+std::string InstrHeader(const std::string &aLine) {
+    size_t start = aLine.find_first_not_of(" \t");
+    if (start == std::string::npos || aLine.compare(start, 5, "instr") != 0) return {};
+    size_t after = start + 5;
+    if (after >= aLine.size() || (aLine[after] != ' ' && aLine[after] != '\t')) return {};
+    return aLine.substr(after, aLine.find(';', after) - after);
+}
+
+template <typename F>
+void EachLine(const std::string &aText, F aFn) {
+    size_t start = 0;
+    while (start < aText.size()) {
+        size_t nl = aText.find('\n', start);
+        size_t end = nl == std::string::npos ? aText.size() : nl + 1;
+        aFn(aText.substr(start, end - start));
+        start = end;
+    }
+}
+
+// Csound says nothing when an instrument's init is done: the score starts this
+// right after i1, and its channel tells Nebulae (CsoundLib::Ready).
+const char *const kReadyInstr = "\ninstr NebReady\nchnset 1, \"neb_ready\"\nturnoff\nendin\n";
+
+}  // namespace
+
+std::string WithLocalKsmps(const std::string &aBody, long long aKsmps) {
+    std::string out;
+    EachLine(aBody, [&](const std::string &aLine) {
+        out += aLine;
+        if (InstrHeader(aLine).empty()) return;
+        if (out.back() != '\n') out += '\n';
+        out += "setksmps " + std::to_string(aKsmps) + "\n";
+    });
+    return out;
+}
+
+std::vector<std::string> InstrIds(const std::string &aBody) {
+    std::vector<std::string> ids;
+    EachLine(aBody, [&](const std::string &aLine) {
+        std::string header = InstrHeader(aLine);
+        size_t start = 0;
+        while (start < header.size()) {
+            size_t end = std::min(header.find(',', start), header.size());
+            std::string id = Strip(header.substr(start, end - start));
+            if (!id.empty()) ids.push_back(id);
+            start = end + 1;
+        }
+    });
+    return ids;
+}
 
 const char *const kOrcHeader = R"(
 ; File-Looping Orc
@@ -56,15 +112,30 @@ gipeak[] init 100
             )";
 
 void Conductor::GenerateOrc(const std::string &aInstr, const std::string &aInstrBank, const NebConfig &aConfig) {
-    RefreshFileHandler();
     mInstr = aInstr;
     mOrcheader = kOrcHeader;
     mSource = aInstrBank;
     mConfig = aConfig;
-    mPreamble = "ksmps = " + mConfig->Value("ksmps", "128") + "\n";
+    std::string ksmps = mConfig->Value("ksmps", "128");
+    std::string body = mConfig->mBody;
+    mKsmpsNote.clear();
+    if (mSharedKsmps > 0) {
+        // One instance for every instrument: its ksmps; an instrument that
+        // wants less gets it per instr block (setksmps), one that wants more
+        // runs at the instance's.
+        long long wanted = ParseInt(ksmps).value_or(mSharedKsmps);
+        if (wanted < mSharedKsmps && wanted > 0 && mSharedKsmps % wanted == 0)
+            body = WithLocalKsmps(body, wanted);
+        else if (wanted != mSharedKsmps)
+            mKsmpsNote = "ksmps " + ksmps + " runs at " + std::to_string(mSharedKsmps);
+        ksmps = std::to_string(mSharedKsmps);
+    }
+    mInstrIds = InstrIds(body);
+    mPreamble = "ksmps = " + ksmps + "\n";
     mPreamble += "sr = " + mConfig->Value("sr", "48000") + "\n";
-    // The longest possible score, i1 running all of it.
-    std::string isco = std::string("f 0 2147483641\n") + "i1 1 -10\n";
+    // The longest possible score, i1 running all of it; NebReady right behind
+    // it, so its init ends when instr 1's has.
+    std::string isco = std::string("f 0 2147483641\n") + "i1 1 -10\ni \"NebReady\" 1 0.01\n";
     std::string fsco, init = "\n";
     for (size_t i = 0; i < mFilehandler->mFiles.size(); ++i) {
         const std::string &f = mFilehandler->mFiles[i];
@@ -78,8 +149,14 @@ void Conductor::GenerateOrc(const std::string &aInstr, const std::string &aInstr
     }
     init += "ginumfiles init " + std::to_string(NumFiles()) + "\n";
     mArrayinitlines = init;
-    mCurOrc = mPreamble + mOrcheader + mArrayinitlines + mConfig->mBody;
+    mCurOrc = mPreamble + mOrcheader + mArrayinitlines + body + kReadyInstr;
     mCurSco = isco + fsco;
+    // Into a running instance: its header and channels stay, and so do the
+    // audio files' tables while the files are the same. Csound 6 never frees
+    // a compile's global code, so only what is new is compiled.
+    bool sameFiles = mInstanceFiles == mFilehandler->mFiles;
+    mWarmOrc = (sameFiles ? std::string() : mArrayinitlines) + body + kReadyInstr;
+    mWarmSco = "i1 0 -10\ni \"NebReady\" 0 0.01\n" + (sameFiles ? std::string() : fsco);
 
     if (gRemountFs) std::system("sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh rw");
     std::error_code ec;

@@ -56,6 +56,8 @@ public:
     ControlHandler(const ControlHandler &) = delete;
     ControlHandler &operator=(const ControlHandler &) = delete;
 
+    // A handler made before its Csound runs: every channel into this one.
+    virtual void AttachCsound(Csound *aCsound);
     virtual bool IsRaw(std::string_view) { return false; }
     int InputClipCount();
 

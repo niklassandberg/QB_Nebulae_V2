@@ -147,8 +147,13 @@ bool MountStick() {
     if (TheBackend().stickMounted()) return true;
     TheBackend().run({"bash", gScripts + "usb_power.sh", "on"});
     std::string stick = gStick.substr(0, gStick.size() - 1);
-    TheBackend().run({"mount", "/dev/sda1", stick});
+    TheBackend().run({"bash", gScripts + "stick.sh", "mount", stick});
     return TheBackend().stickMounted();
+}
+
+void UmountStick() {
+    std::string stick = gStick.substr(0, gStick.size() - 1);
+    TheBackend().run({"bash", gScripts + "stick.sh", "umount", stick});
 }
 
 void WriteReport(const std::vector<std::string> &aReport) {
@@ -256,7 +261,7 @@ void Stop(const std::string &aPath, size_t aPos) {
     for (size_t k = 1; k < report.size(); ++k) Log(report[k]);
     if (mounted) {
         WriteReport(report);
-        TheBackend().run({"umount", "/dev/sda1"});
+        UmountStick();
     }
 }
 }  // namespace
@@ -267,7 +272,7 @@ void ReportOnStick(const std::vector<std::string> &aReport) {
     bool wasMounted = TheBackend().stickMounted();
     if (!MountStick()) return;
     WriteReport(aReport);
-    if (!wasMounted) TheBackend().run({"umount", "/dev/sda1"});
+    if (!wasMounted) UmountStick();
 }
 
 void BadFile(const std::string &aPath, size_t aPos) {

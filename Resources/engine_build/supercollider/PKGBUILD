@@ -17,7 +17,7 @@
 
 pkgname=supercollider-headless
 pkgver=3.14.1
-pkgrel=4
+pkgrel=5
 pkgdesc="SuperCollider audio synthesis server and language (headless, no IDE, RPi4)"
 arch=('aarch64' 'armv7h')
 url="https://supercollider.github.io"
@@ -30,7 +30,7 @@ depends=(
     'yaml-cpp'       # YAML parsing
     'udev'           # HID / udev support in sclang
     'libxt'          # X toolkit stubs (needed even headless for sclang)
-    'alsa-lib'       # ALSA backend (fallback when JACK not running)
+    'alsa-lib'       # scsynth's own ALSA driver (-H alsa:<device>, sc-alsa-driver.patch)
 )
 makedepends=(
     'cmake'
@@ -47,10 +47,12 @@ conflicts=('supercollider')
 source=(
     "git+https://github.com/supercollider/supercollider.git#tag=Version-${pkgver}"
     "jack-own-buffer.patch"
+    "sc-alsa-driver.patch"
 )
 # git source: integrity guaranteed by tag
 sha256sums=('SKIP'
-            '5757882fa8aab88f811fd53adfe9b2f2cd86bbdabba3edaa5125674ab18c0f10')
+            '5757882fa8aab88f811fd53adfe9b2f2cd86bbdabba3edaa5125674ab18c0f10'
+            '093eeac33d38d51fffbe185fe030d104bd24b29b139df3979f4e66f53d06192a')
 
 # ── Build options ─────────────────────────────────────────────────────────────
 # !strip  → keep debug symbols (helpful when building/debugging UGens)
@@ -76,6 +78,9 @@ open(fn, 'w').write(content.replace(old, new, 1))
 
     # scsynth's own buffer on JACK (-Z larger than JACK's period), see README.md.
     patch -Np1 -i "${srcdir}/jack-own-buffer.patch"
+
+    # scsynth straight on the card without JACK (-H alsa:<device>), see README.md.
+    patch -Np1 -i "${srcdir}/sc-alsa-driver.patch"
 }
 
 build() {

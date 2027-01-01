@@ -13,6 +13,7 @@ public:
     using EncoderControlHandler::EncoderControlHandler;
 
     ControlMode EngineMode() const override { return ControlMode::Programs; }
+    bool DefaultSends() const override { return false; }
 };
 
 }  // namespace neb

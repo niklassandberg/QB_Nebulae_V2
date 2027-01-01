@@ -134,6 +134,8 @@ public:
 class CommChannel {
 public:
     CommChannel(Csound *aCsound, std::string aName);
+    // Its channel in this Csound (nullptr: none).
+    void Attach(Csound *aCsound);
     void Update();
     double GetState() const { return mState; }
     bool RisingEdge() const { return mState == 1 && mPrevState == 0; }
@@ -168,6 +170,8 @@ public:
                    Options aOpt = Options());
     ~ControlChannel();
 
+    // Its channel in this Csound (nullptr: none), the value written at once.
+    void Attach(Csound *aCsound);
     void SetValue(double aVal);
     double GetValue() const { return mCurVal; }
     double GetPrevValue() const { return mPrevVal; }

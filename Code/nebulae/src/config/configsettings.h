@@ -12,7 +12,7 @@
 //   csound_rt_priority=70  SCHED_FIFO 1-99, 0 = normal (by hand)
 //   gate_interrupts=off    off: gates polled with a Schmitt trigger hold-off; on: interrupts
 //   gate_holdoff_ms=5.0    0-100, only with gate_interrupts=off
-//   csound_jack=off        on: Csound plays through JACK (from its next start), off: on the card (ALSA)
+//   run_as_jack=off        on: every engine through JACK (from the next start), off: on the card (ALSA)
 //   buffer_16bit=off       the record buffer's WAV: off 32-bit float (as Csound has it), on 16-bit
 //   button_combo=file,record  1-3 buttons pressed in this order and held: the input level,
 //                          the alt reset and the instr selector (record, file, source, reset, freeze)
@@ -74,6 +74,13 @@ extern const std::vector<std::string> kLogLevels;
 
 using Request = std::map<std::string, std::string>;  // key: its checked text (on/off for a switch)
 
+// When a changed setting takes effect. The web page has the same table
+// (NebFile/configsettings.py SETTING_EFFECTS): it says so and waits.
+enum class Effect { Now, NextInstrument, RestartNebulae, RebootPi };
+// kEffects, Now for a key not in it. power_regulator restarts the Pi only to
+// or from nohlt (SetPowerRegulator()).
+Effect EffectOf(const std::string &aKey);
+
 // The valid settings of values (key: text), as setter arguments.
 Request CheckedRequest(const std::map<std::string, std::string> &aValues);
 Request TakeRequest();
@@ -109,19 +116,25 @@ public:
     long long CsoundRtPriority() const { return Locked(mCsoundRtPriority); }
     bool GateInterrupts() const { return Locked(mGateInterrupts); }
     bool Buffer16Bit() const { return Locked(mBuffer16Bit); }
-    bool CsoundJack() const { return Locked(mCsoundJack); }
+    bool RunAsJack() const { return Locked(mRunAsJack); }
     live::Settings Live() const { return Locked(mLive); }
     std::string ButtonCombo() const { return Locked(mButtonCombo); }
     std::string SelectorCombo() const { return Locked(mSelectorCombo); }
     // Grows with every saved change: a reader sees cheaply that a setting changed.
     unsigned Generation() const { return mGeneration.load(); }
+    // Every setting's value as saved (key: its text in the file).
+    config::Request Values() const;
+    // What the settings changed since aBefore (Values() then) need, the
+    // strongest of them (config::EffectOf; the power regulator only to or from
+    // nohlt; live mode's kernel when it is not running), and why, for the log.
+    std::pair<config::Effect, std::string> ActionSince(const config::Request &aBefore) const;
     double GateHoldoffMs() const { return Locked(mGateHoldoffMs); }
 
     void ApplyAtStart();
     bool SetPowerRegulator(const std::string &aValue);  // true: the Pi must restart
     void SetNoPwm(bool aOn);
     void SetBuffer16Bit(bool aOn);
-    void SetCsoundJack(bool aOn);
+    void SetRunAsJack(bool aOn);
     void SetLive(const live::Settings &aLive);
     // False (nothing changed) if aText is not a valid combination.
     bool SetButtonCombo(const std::string &aText);
@@ -155,6 +168,7 @@ private:
     bool WantNohlt() const { return Locked(mPowerRegulator) == "nohlt"; }
     ConfigJob WifiJob(bool aOn) const;
     void Save();  // called with mMutex held
+    std::string FileText() const;  // called with mMutex held
     void RunInBackground(ConfigJob aJob);
     void Worker();
 
@@ -169,7 +183,7 @@ private:
     long long mCsoundRtPriority = 70;
     bool mGateInterrupts = false;
     bool mBuffer16Bit = false;
-    bool mCsoundJack = false;
+    bool mRunAsJack = false;
     live::Settings mLive;
     std::string mButtonCombo = config::gButtonComboDefault;
     std::string mSelectorCombo = config::gSelectorComboDefault;

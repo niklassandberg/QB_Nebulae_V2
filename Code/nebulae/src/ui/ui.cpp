@@ -461,7 +461,8 @@ void UserInterface::ShowInputLevel() {
 }
 
 EncoderPages *UserInterface::PagedEncoder(const std::string &aName, ControlMode aMode) {
-    if (!IsEngineMode(aMode)) return nullptr;
+    // Normal: a Csound instrument's pages.
+    if (!IsEngineMode(aMode) && aMode != ControlMode::Normal) return nullptr;
     auto *enc = Encoders();
     return enc ? enc->GetEncoderPages(aName) : nullptr;
 }
@@ -747,6 +748,7 @@ void UserInterface::ApplyWebRequest() {
     auto on = [&](const std::string &aKey) { return request.at(aKey) == "on"; };
     auto rate = [&](const std::string &aKey) { return has(aKey) ? ParseInt(request.at(aKey)) : std::nullopt; };
     auto &cs = TheConfigSettings();
+    config::Request before = cs.Values();
     if (has("led_dim")) {
         mLedDim = *ParseDouble(request.at("led_dim"));
         nebio::LedSetDim(mLedDim);
@@ -769,25 +771,25 @@ void UserInterface::ApplyWebRequest() {
         cs.SetNebioFastGpio(on("nebio_fast_gpio"));
         ApplyFastGpio();
     }
-    bool restart = has("power_regulator") && cs.SetPowerRegulator(request.at("power_regulator"));
+    if (has("power_regulator")) cs.SetPowerRegulator(request.at("power_regulator"));
     // Last: off cuts the page's own connection.
     if (has("web_server")) cs.SetWebServer(on("web_server"));
     if (has("wifi")) cs.SetWifiOn(on("wifi"));
     if (has("buffer_16bit")) cs.SetBuffer16Bit(on("buffer_16bit"));
-    if (has("csound_jack")) cs.SetCsoundJack(on("csound_jack"));
+    if (has("run_as_jack")) cs.SetRunAsJack(on("run_as_jack"));
     if (std::any_of(live::kKeys.begin(), live::kKeys.end(), has)) cs.SetLive(live::Read(request, cs.Live()));
-    bool kernelRestart = (has("live_mode") || has("live_kernel")) && live::NeedsKernelRestart(cs.Live());
     if (has("button_combo")) cs.SetButtonCombo(request.at("button_combo"));
     if (has("selector_combo")) cs.SetSelectorCombo(request.at("selector_combo"));
     if (mScriptFhandle) mScriptFhandle->Refresh();
-    if (restart) {
-        NLOG(mLog, INFO, "Power regulator %s: restarting the Pi (nohlt)", request.at("power_regulator").c_str());
+    auto [effect, why] = cs.ActionSince(before);
+    if (effect == config::Effect::RebootPi) {
+        NLOG(mLog, INFO, "%s: restarting the Pi", why.c_str());
         mControlhandler->SaveInstrument();
         ui::gPopen({"systemctl", "reboot"});
     } else if (has("restart") && request.at("restart") == "nebulae") {
         RestartNebulae("the web page");
-    } else if (kernelRestart) {
-        RestartNebulae("live mode's kernel " + cs.Live().kernel);
+    } else if (effect == config::Effect::RestartNebulae) {
+        RestartNebulae(why);
     }
 }
 

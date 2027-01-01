@@ -37,15 +37,16 @@ public:
     // Stop: sclang and its scsynth exit too.
     void stopSclang();
 
-    std::vector<std::string> CsoundAudioOptions() override;
-    int ExtraBufferFrames() override { return mPaths.extraBuffer; }
+    // The desktop's own audio, whatever Nebulae asks for: no ALSA or JACK here.
+    neb::AudioDevice Audio(neb::AudioApi) override;
     bool StartCsound(const std::vector<std::string> &options, const std::string &orc,
                      const std::string &sco) override;
     neb::Csound *GetCsound() override { return &mCsound; }
     bool CsoundPlaying() override { return mCsound.Performing(); }
     void StopCsound() override { mCsound.Stop(); }
 
-    std::vector<std::string> PdCommand(const std::string &patch, int audioBufMs) override;
+    std::vector<std::string> PdCommand(const std::string &patch,
+                                       const std::vector<std::string> &audioFlags) override;
     bool StartProcess(const std::vector<std::string> &command) override;
     bool ProcessRunning() override { return mEngine.isRunning(); }
     void StopProcess() override { mEngine.kill(); }

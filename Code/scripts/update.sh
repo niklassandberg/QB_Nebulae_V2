@@ -11,7 +11,7 @@ leds() {
     BOOTLEDS=/home/alarm/QB_Nebulae_V2/Code/nebulae/build/bootleds
     [ -x $BOOTLEDS ] && $BOOTLEDS "$@" &
 }
-mount /dev/sda1 /mnt/memory 2>/dev/null
+bash /home/alarm/QB_Nebulae_V2/Code/scripts/stick.sh mount 2>/dev/null
 # "update_bootloader" on the stick: flash the EEPROM once.
 if [ -f /mnt/memory/update_bootloader ]
 then
@@ -24,7 +24,7 @@ if [ ! -f "$ZIP" ] && [ ! -d /home/alarm/QB_Nebulae_V2/Code/packages ] \
     && ! ls /mnt/memory/*.tar.xz /mnt/memory/*.tar.zst >/dev/null 2>&1
 then
     echo "No Update Detected"
-    umount /dev/sda1
+    bash /home/alarm/QB_Nebulae_V2/Code/scripts/stick.sh umount
     echo "Advancing to the rest of the startup script."
     exit 0
 fi
@@ -225,6 +225,6 @@ else
       echo "No Update Detected"
     fi
 fi
-umount /dev/sda1
+bash /home/alarm/QB_Nebulae_V2/Code/scripts/stick.sh umount
 sh /home/alarm/QB_Nebulae_V2/Code/scripts/mountfs.sh ro
 echo "Advancing to the rest of the startup script."

@@ -8,10 +8,11 @@ endif()
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(JACK REQUIRED IMPORTED_TARGET jack)
+pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
 pkg_check_modules(LIBLO REQUIRED IMPORTED_TARGET liblo)
 
 # Your own .cc/.cpp files go in this list.
 add_executable(proxy main.cc)
-target_link_libraries(proxy PRIVATE PkgConfig::JACK PkgConfig::LIBLO pthread)
-# -z/-Z: the own buffer (Programs/common).
+target_link_libraries(proxy PRIVATE PkgConfig::JACK PkgConfig::ALSA PkgConfig::LIBLO pthread)
+# The audio, JACK or the card, and the own buffer (Programs/common).
 target_include_directories(proxy PRIVATE ../../common)

@@ -23,7 +23,7 @@ public:
     void EncoderSetRaw(int aId, int aOn) override { nebio_encoder_set_raw(aId, aOn); }
     int EncoderRaw(int aId) override { return nebio_encoder_raw(aId); }
     void EncoderSetClick(int aId, int aOn) override { nebio_encoder_set_click(aId, aOn); }
-    void EngineSet(int aTarget, const std::string &aPrefix) override { nebio_engine_set(aTarget, aPrefix.c_str()); }
+    void EngineSet(const std::string &aPrefix) override { nebio_engine_set(aPrefix.c_str()); }
     void SetEol(int aHigh) override { nebio_set_eol(aHigh); }
     int SetInputRates(int aS, int aD, int aA) override { return nebio_set_input_rates(aS, aD, aA); }
     int InputScanHz() override { return nebio_input_scan_hz(); }
@@ -41,7 +41,7 @@ public:
         const char *s = nebio_stats();
         return s ? s : "";
     }
-    void LedClearSc() override { nebio_led_clear_sc(); }
+    void LedClearEngine() override { nebio_led_clear_engine(); }
     int LedsInit() override { return nebio_leds_init(); }
     void LedAnimationStop() override { nebio_led_animation_stop(); }
     void LedSetButton(int aId, double aB) override { nebio_led_set_button(aId, aB); }
@@ -61,24 +61,26 @@ public:
     }
     void LedProgressShown(int aOn) override { nebio_led_progress_shown(aOn); }
     void Shutdown() override { nebio_shutdown(); }
-    int ScOpenSender() override { return nebio_sc_open_sender(); }
-    void ScCloseSender() override { nebio_sc_close_sender(); }
-    int ScSenderOpen() override { return nebio_sc_sender_open(); }
-    int ScStartListener() override { return nebio_sc_start_listener(); }
-    void ScStopListener() override { nebio_sc_stop_listener(); }
-    int ScListenerRunning() override { return nebio_sc_listener_running(); }
-    void ScSendPathInt(const std::string &aP, int aV) override { nebio_sc_send_path_int(aP.c_str(), aV); }
-    void ScSendPathFloat(const std::string &aP, double aV) override { nebio_sc_send_path_float(aP.c_str(), aV); }
-    void ScLoad(const std::string &aF, const std::string &aR) override { nebio_sc_load(aF.c_str(), aR.c_str()); }
-    int ScSynthIsUp() override { return nebio_sc_synth_is_up(); }
-    void ScSetSynthDown() override { nebio_sc_set_synth_down(); }
-    std::optional<bool> ScWaitSynthUp(double aTimeout) override { return nebio_sc_wait_synth_up(aTimeout) != 0; }
-    int ScIdle() override { return nebio_sc_idle(); }
+    int ListenerStart() override { return nebio_listener_start(); }
+    void ListenerStop() override { nebio_listener_stop(); }
+    int ListenerRunning() override { return nebio_listener_running(); }
+    int Idle(const std::string &aEngine) override { return nebio_idle(aEngine.c_str()); }
+    void ReadyWatch(const std::string &aEngine) override { nebio_ready_watch(aEngine.c_str()); }
+    int Ready(const std::string &aEngine) override { return nebio_ready(aEngine.c_str()); }
     int CardClipCount() override { return nebio_card_clip_count(); }
     int OscOpen(int aPort) override { return nebio_osc_open(aPort); }
     void OscClose() override { nebio_osc_close(); }
+    int OscIsOpen() override { return nebio_osc_is_open(); }
+    void OscSendInt(const std::string &aP, int aV) override { nebio_osc_send_int(aP.c_str(), aV); }
     void OscSendFloat(const std::string &aP, double aV) override { nebio_osc_send_float(aP.c_str(), aV); }
-    void ScsynthSet(int aBus, double aV) override { nebio_scsynth_set(aBus, aV); }
+    void OscSendStrings(int aPort, const std::string &aPath, const std::vector<std::string> &aArgs) override {
+        std::vector<const char *> args;
+        for (auto &a : aArgs) args.push_back(a.c_str());
+        nebio_osc_send_strings(aPort, aPath.c_str(), args.data(), static_cast<int>(args.size()));
+    }
+    void OscSendIntFloat(int aPort, const std::string &aP, int aI, double aF) override {
+        nebio_osc_send_int_float(aPort, aP.c_str(), aI, aF);
+    }
 };
 
 class AlsaAsound : public Asound {

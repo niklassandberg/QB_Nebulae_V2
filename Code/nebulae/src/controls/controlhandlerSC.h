@@ -23,15 +23,16 @@ public:
 
     void CloseSockets() override;
     // /scsynth/<name>: straight onto its control bus; anything else (also
-    // /sclang/<name>) to sclang, a control without an osc: line onto its bus too.
+    // /sclang/<name>) to sclang.
     void SendPath(const std::string &aPath, double aValue) override;
     std::string EnginePrefix() const override { return "/sclang"; }
     std::set<std::string> ReservedPaths() const override { return kSclangReservedPaths; }
+    // scsynth:<name> -> "/scsynth/<name>" (its bus), sclang:<name> -> "/sclang/<name>".
+    std::optional<std::string> EnginePath(const std::string &aAddress) const override;
     ControlMode EngineMode() const override { return ControlMode::SuperCollider; }
-    std::string EngineTarget() const override { return "sclang"; }
+    bool DefaultSends() const override { return false; }
+
     void SetConfig(const NebConfig &aConfig, const std::string &aPagesPath) override;
-    void OpenEngine() override;
-    void CloseEngine() override;
     // Until sclang's /neb/sc/ready: the patch is loaded, its controls can go.
     void SynthIsUpStatus();
     // Called once (Idle) during a load: at sclang's /neb/sc/idle (the old
@@ -48,8 +49,6 @@ public:
     EngineBuffer mServerOptions;
 
     std::vector<std::pair<std::string, int>> mScsynthBuses;  // name -> control bus of its "/scsynth/<name>" lines
-    // name -> bus of a control without an osc: line, also sent to sclang.
-    std::map<std::string, int, std::less<>> mDefaultBuses;
     std::string mScRoutes;                                   // for sclang, with /sclang/loadScFile
     // Where waitForSclangPort() looks for sclang's UDP port.
     std::vector<std::string> mUdpTables = {"/proc/net/udp", "/proc/net/udp6"};

@@ -1,13 +1,13 @@
 /*
 nebconfigbegin
-osc:pitch,/scsynth/phasing,0,100
-osc:speed,/scsynth/shift,-30,30
-osc:start,/scsynth/flanging,0,1
-osc:size,/scsynth/chaos,0,1
-osc:density,/scsynth/multiplier,1,8
-osc:blend,/scsynth/strength,0,1
-osc:overlap,/scsynth/lowcut,30,22000,exp
-osc:window,/scsynth/highcut,30,22000,exp
+send:pitch,scsynth:phasing,0,100
+send:speed,scsynth:shift,-30,30
+send:start,scsynth:flanging,0,1
+send:size,scsynth:chaos,0,1
+send:density,scsynth:multiplier,1,8
+send:blend,scsynth:strength,0,1
+send:overlap,scsynth:lowcut,30,22000,exp
+send:window,scsynth:highcut,30,22000,exp
 nebconfigend
 */
 

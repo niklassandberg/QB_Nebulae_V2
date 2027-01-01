@@ -16,9 +16,14 @@ public:
                                                        const std::string &aBank,
                                                        const std::string &aName,
                                                        const NebConfig &aConfig) override;
-    void Start(EncoderControlHandler &aHandler, const std::string &aName, const std::string &aPath,
-               const NebConfig &aConfig, const JackSettings &aJack, const OnIdle &aOnIdle) override;
+    bool Start(EncoderControlHandler &aHandler, const std::string &aName, const std::string &aPath,
+               const NebConfig &aConfig, const JackSettings &aJack, const AudioDevice &aAudio,
+               const OnIdle &aOnIdle) override;
     MixSlot Slot() const override { return MixSlot::kSc; }
+    std::string Name() const override { return kScEngine; }
+    // scsynth's ALSA driver (sc-alsa-driver.patch): sclang boots it with the
+    // card from bootinstr.txt (NebInterface.setServerOptions).
+    bool HasAlsa(const NebConfig &) const override { return true; }
 };
 
 }  // namespace neb

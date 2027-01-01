@@ -15,6 +15,8 @@ file.write prog/buffered.prog nebconfigbegin|run,buffered|oscport,3021|blocksize
 file.write prog/blocks.prog nebconfigbegin|run,blocks|oscport,3021|blocksize,32|-z,16|-Z,256|nebconfigend
 file.write prog/smallblock.prog nebconfigbegin|run,smallblock|oscport,3021|blocksize,64|-z,32|nebconfigend
 file.write prog/notmultiple.prog nebconfigbegin|run,notmultiple|oscport,3021|blocksize,64|-Z,96|nebconfigend
+file.write prog/card.prog nebconfigbegin|run,card|oscport,3021|blocksize,64|alsa,on|nebconfigend
+file.write prog/cardbuffered.prog nebconfigbegin|run,cardbuffered|oscport,3021|blocksize,64|-z,32|-Z,256|alsa,on|nebconfigend
 calib speed,0.0|pitch,0.0|start,0.0|size,0.0|blend,0.0|density,0.0|overlap,0.0|window,0.0
 # The buttons and encoder clicks released; every program listens at once.
 gpio 22 1
@@ -45,5 +47,18 @@ neb.q
 calls
 # -Z 96 is not one of the values: a warning, no -Z
 neb.load programs notmultiple
+neb.q
+calls
+# alsa,on (neb_audio.h): on the card (Run as JACK off), its JACK period as -Z, the card and the rate
+neb.load programs card
+neb.q
+calls
+# -z and -Z of its own: those
+neb.load programs cardbuffered
+neb.q
+calls
+# Run as JACK: through JACK again
+config.runAsJack b:True
+neb.load programs card
 neb.q
 calls

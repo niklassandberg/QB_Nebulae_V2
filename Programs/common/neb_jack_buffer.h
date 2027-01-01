@@ -21,11 +21,14 @@
 // in JACK's thread or in the own one, never in both at once.
 #pragma once
 
+#include <arpa/inet.h>
 #include <jack/jack.h>
 #include <jack/thread.h>
+#include <netinet/in.h>
 #include <pthread.h>
 #include <sched.h>
 #include <semaphore.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -91,11 +94,15 @@ public:
     }
 
     // In the program's main loop: follows a new JACK period, reports late
-    // chunks (at most every 5 s). Not real time.
+    // chunks (at most every 5 s), tells Nebulae once that it runs. Not real time.
     void Poll() {
         if (mChanged.exchange(false)) {
             StopRing();
             Configure();
+        }
+        if (!mSentReady && mRan.load(std::memory_order_acquire)) {
+            mSentReady = true;
+            SendReady();
         }
         Ring *ring = mRing.get();
         auto now = std::chrono::steady_clock::now();
@@ -292,6 +299,20 @@ private:
         mReady.store(true, std::memory_order_release);
     }
 
+    // "/neb/prog/ready" (OSC, int 1) to Nebulae's nebio listener on
+    // 127.0.0.1:3011, as Pd's control patch sends /neb/pd/ready.
+    static void SendReady() {
+        static const char kMsg[] = "/neb/prog/ready\0,i\0\0\0\0\0\1";
+        int sock = socket(AF_INET, SOCK_DGRAM, 0);
+        if (sock < 0) return;
+        sockaddr_in to{};
+        to.sin_family = AF_INET;
+        to.sin_port = htons(3011);
+        to.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        sendto(sock, kMsg, sizeof kMsg - 1, 0, reinterpret_cast<sockaddr *>(&to), sizeof to);
+        close(sock);
+    }
+
     // The callback no longer uses the ring when this returns.
     void StopRing() {
         mReady.store(false, std::memory_order_release);
@@ -315,8 +336,10 @@ private:
             for (size_t ch = 0; ch < self->mOutPorts.size(); ++ch) std::memset(out[ch], 0, aFrames * sizeof(float));
         } else if (ring) {
             ring->Callback(in, out);
+            self->mRan.store(true, std::memory_order_release);
         } else {
             self->RunBlocks(in, out, static_cast<int>(aFrames));
+            self->mRan.store(true, std::memory_order_release);
         }
         self->mCycles.fetch_add(1, std::memory_order_release);
         return 0;
@@ -342,6 +365,9 @@ private:
     std::atomic<bool> mReady{false}, mChanged{false};
     std::atomic<int> mPeriod{0};
     std::atomic<uint64_t> mCycles{0};
+    // A JACK cycle ran the program (or filled its ring): it is set up and runs.
+    std::atomic<bool> mRan{false};
+    bool mSentReady = false;
     int64_t mReportedLate = 0, mReportedSkipped = 0;
     std::chrono::steady_clock::time_point mReportedAt{};
 };

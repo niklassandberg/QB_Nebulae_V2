@@ -1,4 +1,4 @@
-# Csound through JACK (config csound_jack) and back to the card: a running
+# Csound through JACK (config run_as_jack) and back to the card: a running
 # jackd stays unless the instrument wants other JACK settings (blocksize,
 # -n, -r, as SC and Pd); -b and -B are rounded up to whole JACK periods;
 # bootinstr.txt gets the jack line (early jackd at boot) and loses it again.
@@ -26,10 +26,10 @@ gpio 4 1
 gpio 24 1
 gpio 23 1
 file.write proc_udp \_sl\_local_address\_rem_address|\_0:\_0100007F:0BC2\_00000000:0000
-ret sc_synth_is_up 1
+ret ready_sc 1
 logs 1
 # Through JACK from the start: no jackd runs, the default JACK starts.
-config.csoundJack b:True
+config.runAsJack b:True
 neb.new
 neb.q
 neb.bank instr a
@@ -49,7 +49,7 @@ neb.load instr d
 neb.q
 calls
 # Back to the card: jackd goes, the jack line too; -b and -B as the instrument has them.
-config.csoundJack b:False
+config.runAsJack b:False
 neb.load instr c
 neb.q
 calls

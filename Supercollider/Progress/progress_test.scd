@@ -1,13 +1,13 @@
 /*
 nebconfigbegin
-osc:start,/sclang/bar,0,1
-osc:size,/sclang/hold,1,10
-osc:reset,/sclang/sweep,0,1
-osc:freeze,/sclang/off,0,1
-osc:density,/sclang/point,0,1
-osc:overlap,/sclang/spread,0,1
+send:start,sclang:bar,0,1
+send:size,sclang:hold,1,10
+send:reset,sclang:sweep,0,1
+send:freeze,sclang:off,0,1
+send:density,sclang:point,0,1
+send:overlap,sclang:spread,0,1
 source,latching,rising
-osc:source,/sclang/meter,0,1
+send:source,sclang:meter,0,1
 nebconfigend
 */
 

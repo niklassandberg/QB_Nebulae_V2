@@ -59,7 +59,7 @@ def _stop(path, pos):
         _log(line)
     if mounted:
         _writeReport(report)
-        _run(["umount", "/dev/sda1"])
+        _run(["bash", SCRIPTS + "stick.sh", "umount", STICK.rstrip("/")])
 
 
 # (bank, name) when path is an instrument's file on the Pi or the stick.
@@ -105,7 +105,7 @@ def _mountStick():
     if _stickMounted():
         return True
     _run(["bash", SCRIPTS + "usb_power.sh", "on"])
-    _run(["mount", "/dev/sda1", STICK.rstrip("/")])
+    _run(["bash", SCRIPTS + "stick.sh", "mount", STICK.rstrip("/")])
     return _stickMounted()
 
 

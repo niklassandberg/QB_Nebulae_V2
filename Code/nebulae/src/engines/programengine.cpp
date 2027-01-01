@@ -26,25 +26,34 @@ std::unique_ptr<EncoderControlHandler> ProgramEngine::MakeHandler(int aFiles, Co
                                                 mHost.MakeHandlerEnv());
 }
 
-void ProgramEngine::Start(EncoderControlHandler &aHandler, const std::string &aName,
+bool ProgramEngine::HasAlsa(const NebConfig &aConfig) const {
+    auto v = aConfig.Value("alsa");
+    return v && Strip(*v) == "on";
+}
+
+bool ProgramEngine::Start(EncoderControlHandler &aHandler, const std::string &aName,
                           const std::string &aPath, const NebConfig &aConfig,
-                          const JackSettings &aJack, const OnIdle &aOnIdle) {
+                          const JackSettings &aJack, const AudioDevice &aAudio, const OnIdle &aOnIdle) {
     // A new process: silent until it runs.
     if (aOnIdle) aOnIdle();
-    if (!aHandler.mRefused.empty()) return;
+    if (!aHandler.mRefused.empty()) return true;
     auto program = aConfig.Run();
     if (!program) {
         NLOG(mLog, ERROR, "%s has no run entry: nothing started", aPath.c_str());
-        return;
+        return true;
     }
     std::vector<std::string> cmd = {*program, "--port", std::to_string(aHandler.mOscPort)};
     // -z/-Z only when the .prog has them: a program that does not know
-    // them is started as before.
-    if (aConfig.Value("-z") || aConfig.Value("-Z")) {
+    // them is started as before. On the card -Z is its period: else as long
+    // as its JACK period.
+    bool card = aAudio.api == "alsa";
+    if (aConfig.Value("-z") || aConfig.Value("-Z") || card) {
         EngineBuffer buffer = mOptions.Buffer(aName, aConfig, std::get<0>(aJack));
+        if (card && buffer.buffer == 0) buffer.buffer = std::get<0>(aJack);
         if (aConfig.Value("-z")) cmd.insert(cmd.end(), {"-z", std::to_string(buffer.blockSize)});
         if (buffer.buffer > 0) cmd.insert(cmd.end(), {"-Z", std::to_string(buffer.buffer)});
     }
+    if (card) cmd.insert(cmd.end(), {"--alsa", aAudio.card, "-r", std::to_string(std::get<2>(aJack))});
     cmd.push_back(aPath);
     std::error_code ec;
     if (EndsWith(*program, ".sh")) {
@@ -58,7 +67,12 @@ void ProgramEngine::Start(EncoderControlHandler &aHandler, const std::string &aN
                             fs::perms::others_read | fs::perms::others_exec,
                         ec);
     }
+    WatchReady();
     StartProcess(cmd, aHandler.mOscPort, aName);
+    // Programs with neb_jack_buffer.h send /neb/prog/ready at their first JACK
+    // cycle; one without it is ready at its port, after this wait.
+    WaitForReady(aName, kReadyTimeout, false);
+    return true;
 }
 
 }  // namespace neb

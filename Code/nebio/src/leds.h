@@ -61,10 +61,10 @@ public:
     // secondary controls): the bar or point is kept, not shown.
     void SetProgressShown(bool aShown);
 
-    // Remembered always, shown while sclang owns the LED.
-    void SetScRgb(int aId, double aR, double aG, double aB);
-    void SetScOwned(int aId, bool aOwned);
-    void ClearSc();  // new instrument: forget the engine's colours
+    // Remembered always, shown while the engine owns the LED.
+    void SetEngineRgb(int aId, double aR, double aG, double aB);
+    void SetEngineOwned(int aId, bool aOwned);
+    void ClearEngine();  // new instrument: forget the engine's colours
 
 private:
     Leds() = default;
@@ -90,10 +90,10 @@ private:
     int mWritten[16];
     bool mWrittenValid = false;
 
-    // sclang's RGB colours (as PCA9685 off values), guarded by mMutex
-    int mScRgb[4][3];
-    bool mScValid[4] = {false, false, false, false};
-    bool mScOwned[4] = {false, false, false, false};
+    // the engine's RGB colours (as PCA9685 off values), guarded by mMutex
+    int mEngineRgb[4][3];
+    bool mEngineValid[4] = {false, false, false, false};
+    bool mEngineOwned[4] = {false, false, false, false};
 
     // Animation
     bool mAnimating = false;

@@ -2,9 +2,9 @@
 nebconfigbegin
 kernel,rt
 blocksize,64
-osc:pitch,/scsynth/freq,32.703,1046.502,exp
-osc:blend,/scsynth/shift,1,2,exp
-osc:window,/scsynth/amp,0,1
+send:pitch,scsynth:freq,32.703,1046.502,exp
+send:blend,scsynth:shift,1,2,exp
+send:window,scsynth:amp,0,1
 nebconfigend
 */
 
