@@ -79,3 +79,8 @@ live.kernelMissing 1
 cfg.writeRequest live_kernel=rt
 neb.step 400
 calls
+# Live mode off from the page: bootinstr.txt is back on the card before the
+# restart, as the instrument plays without live mode.
+cfg.writeRequest live_mode=off
+neb.step 400
+calls

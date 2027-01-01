@@ -12,14 +12,9 @@ namespace neb::stick {
 namespace fs = std::filesystem;
 
 namespace {
-const char *kById = "/dev/disk/by-id";
+const char *kBlock = "/sys/block";
 const char *kUsbController = "/sys/bus/pci/drivers/xhci_hcd/0000:01:00.0";
 const std::string kUsbPower = "bash /home/alarm/QB_Nebulae_V2/Code/scripts/usb_power.sh";
-
-bool EndsWith(const std::string &aText, const std::string &aEnd) {
-    return aText.size() >= aEnd.size() &&
-           aText.compare(aText.size() - aEnd.size(), aEnd.size(), aEnd) == 0;
-}
 
 // The device mounted at aDir as /proc/mounts has it; empty: nothing there.
 std::string MountedAt(const std::string &aDir) {
@@ -36,15 +31,14 @@ std::string MountedAt(const std::string &aDir) {
 
 std::optional<std::string> Device() {
     std::error_code ec;
-    std::string disk;
-    for (const auto &entry : fs::directory_iterator(kById, ec)) {
+    for (const auto &entry : fs::directory_iterator(kBlock, ec)) {
         std::string name = entry.path().filename().string();
-        if (name.rfind("usb-", 0) != 0) continue;
-        if (EndsWith(name, "-part1")) return fs::canonical(entry.path(), ec).string();
-        if (name.find("-part") == std::string::npos) disk = entry.path().string();
+        if (name.rfind("sd", 0) != 0) continue;
+        if (fs::canonical(entry.path(), ec).string().find("/usb") == std::string::npos) continue;
+        std::string part = "/dev/" + name + "1";
+        return fs::exists(part, ec) ? part : "/dev/" + name;
     }
-    if (disk.empty()) return std::nullopt;
-    return fs::canonical(disk, ec).string();
+    return std::nullopt;
 }
 
 void PowerOn() {

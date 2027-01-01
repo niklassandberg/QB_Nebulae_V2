@@ -1,0 +1,32 @@
+L4 n:1
+L5 n:1
+L6 n:1
+L7 n:1
+L8 call target_add(s:scsynth,n:57110,n:1,s:,s:)
+L8 call target_bus(s:scsynth,s:freq,n:16000)
+L8 call target_add(s:sclang,n:3010,n:0,s:/sclang,s:/sclang)
+L8 call target_add(s:pd,n:3000,n:0,s:,s:/pd)
+L11 n:0
+L13 call target_add(s:audrey,n:3021,n:0,s:,s:/audrey)
+L14 None
+L15 None
+L16 None
+L17 None
+L18 call target_send_float(s:scsynth,s:freq,n:0.5)
+L18 call target_send_int(s:sclang,s:gate,n:1)
+L18 call target_send_own_int(s:pd,s:save,n:1)
+L18 call target_send_own_strings(s:sclang,s:loadScFile,s:a.scd,s:sclang:gate)
+L20 n:1
+L21 n:1
+L22 n:1
+L23 n:1
+L24 call target_add(s:pd.2,n:3001,n:0,s:,s:/pd)
+L24 call target_encoder(s:pd,n:0,n:1)
+L24 call target_encoder(s:pd.2,n:0,n:1)
+L24 call target_encoder(s:sclang,n:1,n:2)
+L26 n:0
+L28 None
+L29 None
+L30 call target_encoder(s:nothing,n:0,n:1)
+L30 call target_remove(s:pd)
+L30 call target_clear()

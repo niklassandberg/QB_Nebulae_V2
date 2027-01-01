@@ -1,6 +1,6 @@
 // The SuperCollider bank. The engine is sclang, which
-// loads the patches (/sclang/loadScFile) and answers /neb/sc/ready; /scsynth/
-// routes go straight onto scsynth's control buses.
+// loads the patches (/sclang/loadScFile) and answers /neb/sc/ready; scsynth:
+// addresses go onto scsynth's control buses (ScEngine's targets).
 #pragma once
 
 #include <functional>
@@ -22,13 +22,6 @@ public:
                      HandlerEnv aEnv = HandlerEnv());
 
     void CloseSockets() override;
-    // /scsynth/<name>: straight onto its control bus; anything else (also
-    // /sclang/<name>) to sclang.
-    void SendPath(const std::string &aPath, double aValue) override;
-    std::string EnginePrefix() const override { return "/sclang"; }
-    std::set<std::string> ReservedPaths() const override { return kSclangReservedPaths; }
-    // scsynth:<name> -> "/scsynth/<name>" (its bus), sclang:<name> -> "/sclang/<name>".
-    std::optional<std::string> EnginePath(const std::string &aAddress) const override;
     ControlMode EngineMode() const override { return ControlMode::SuperCollider; }
     bool DefaultSends() const override { return false; }
 
@@ -48,7 +41,6 @@ public:
     // The running server's -z and -Z (sclang reads them from bootinstr.txt).
     EngineBuffer mServerOptions;
 
-    std::vector<std::pair<std::string, int>> mScsynthBuses;  // name -> control bus of its "/scsynth/<name>" lines
     std::string mScRoutes;                                   // for sclang, with /sclang/loadScFile
     // Where waitForSclangPort() looks for sclang's UDP port.
     std::vector<std::string> mUdpTables = {"/proc/net/udp", "/proc/net/udp6"};

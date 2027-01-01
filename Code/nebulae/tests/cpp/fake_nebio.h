@@ -23,7 +23,7 @@ inline std::string Esc(const std::string &aS) {
 
 // A number as "n:<value>", whatever its C++ or Python type: the trace checks
 // values, not types (what goes out is typed by the nebio call, e.g.
-// osc_send_int or osc_send_float). Whole numbers without ".0", no -0.
+// target_send_int or target_send_float). Whole numbers without ".0", no -0.
 inline std::string Num(double aX) {
     if (aX == 0.0) return "n:0";
     if (std::isfinite(aX) && aX == std::trunc(aX) && std::fabs(aX) < 1e15)
@@ -118,10 +118,7 @@ public:
         q.pop_front();
         return r;
     }
-    void EncoderSetRaw(int aId, int aOn) override { Call("encoder_set_raw", {I(aId), I(aOn)}); }
     int EncoderRaw(int aId) override { return Call("encoder_raw", {I(aId)}); }
-    void EncoderSetClick(int aId, int aOn) override { Call("encoder_set_click", {I(aId), I(aOn)}); }
-    void EngineSet(const std::string &aPrefix) override { Call("engine_set", {S(aPrefix)}); }
     void SetEol(int aH) override { Call("set_eol", {I(aH)}); }
     int SetInputRates(int aS, int aD, int aA) override { return Call("set_input_rates", {I(aS), I(aD), I(aA)}); }
     int InputScanHz() override { return Call("input_scan_hz"); }
@@ -171,18 +168,35 @@ public:
         return R(key);
     }
     int CardClipCount() override { return Call("card_clip_count"); }
-    int OscOpen(int aPort) override { return Call("osc_open", {I(aPort)}); }
-    void OscClose() override { Call("osc_close"); }
-    int OscIsOpen() override { return Call("osc_is_open"); }
-    void OscSendInt(const std::string &aP, int aV) override { Call("osc_send_int", {S(aP), I(aV)}); }
-    void OscSendFloat(const std::string &aP, double aV) override { Call("osc_send_float", {S(aP), F(aV)}); }
-    void OscSendStrings(int aPort, const std::string &aP, const std::vector<std::string> &aArgs) override {
-        std::vector<Value> args = {I(aPort), S(aP)};
-        for (auto &a : aArgs) args.push_back(S(a));
-        Call("osc_send_strings", args);
+    int TargetAdd(const std::string &aT, int aPort, int aForm, const std::string &aPrefix,
+                  const std::string &aOwnPrefix) override {
+        return Call("target_add", {S(aT), I(aPort), I(aForm), S(aPrefix), S(aOwnPrefix)});
     }
-    void OscSendIntFloat(int aPort, const std::string &aP, int aI, double aF) override {
-        Call("osc_send_int_float", {I(aPort), S(aP), I(aI), F(aF)});
+    int TargetBus(const std::string &aT, const std::string &aName, int aBus) override {
+        return Call("target_bus", {S(aT), S(aName), I(aBus)});
+    }
+    void TargetRemove(const std::string &aT) override { Call("target_remove", {S(aT)}); }
+    void TargetClear() override { Call("target_clear"); }
+    void TargetSendFloat(const std::string &aT, const std::string &aName, double aV) override {
+        Call("target_send_float", {S(aT), S(aName), F(aV)});
+    }
+    void TargetSendInt(const std::string &aT, const std::string &aName, int aV) override {
+        Call("target_send_int", {S(aT), S(aName), I(aV)});
+    }
+    void TargetSendOwnInt(const std::string &aT, const std::string &aName, int aV) override {
+        Call("target_send_own_int", {S(aT), S(aName), I(aV)});
+    }
+    void TargetSendOwnFloat(const std::string &aT, const std::string &aName, double aV) override {
+        Call("target_send_own_float", {S(aT), S(aName), F(aV)});
+    }
+    void TargetSendOwnStrings(const std::string &aT, const std::string &aName,
+                              const std::vector<std::string> &aArgs) override {
+        std::vector<Value> args = {S(aT), S(aName)};
+        for (auto &a : aArgs) args.push_back(S(a));
+        Call("target_send_own_strings", args);
+    }
+    int TargetEncoder(const std::string &aT, int aId, int aMode) override {
+        return Call("target_encoder", {S(aT), I(aId), I(aMode)});
     }
 };
 

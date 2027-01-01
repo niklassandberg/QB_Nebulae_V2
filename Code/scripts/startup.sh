@@ -116,6 +116,13 @@ fi
 export HOME=/root
 set -a; . /etc/environment; set +a
 
+# Until the kernel and udev have set up the boot's devices: after a reboot
+# into another kernel the card and the knobs' SPI came a second after nebio
+# and the engine looked for them. As late as this, it is mostly no wait.
+SETTLE_START=$(date +%s%N)
+udevadm settle --timeout=10
+echo "devices settled after $(( ($(date +%s%N) - SETTLE_START) / 1000000 )) ms"
+
 # Hardware test firmware (create_fw_update.sh --hwtest). exit 0: no restart.
 if [ -f /home/alarm/QB_Nebulae_V2/Code/hwtest_mode ]
 then

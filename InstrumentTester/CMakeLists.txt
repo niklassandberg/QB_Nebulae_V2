@@ -73,6 +73,7 @@ juce_add_gui_app(InstrumentTester PRODUCT_NAME "Nebulae Instrument Tester")
 target_sources(InstrumentTester PRIVATE
     src/Main.cpp
     src/SimNebio.cpp
+    ../Code/nebio/src/targets.cpp
     src/Panel.cpp
     src/NebulaeThread.cpp
     src/SimHost.cpp

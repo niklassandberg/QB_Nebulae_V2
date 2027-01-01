@@ -14,12 +14,24 @@ std::unique_ptr<EncoderControlHandler> PdEngine::MakeHandler(int aFiles, ConfigB
                                               mHost.MakeHandlerEnv());
 }
 
+// Older patches take their controls as "/<name>"; Nebulae's own messages and
+// the raw encoders go under "/pd".
+std::vector<nebio::TargetSpec> PdTargets(int aPort) {
+    return {{"pd", aPort, nebio::TargetForm::kPath, "", "/pd", kNebMessages, {}}};
+}
+
+std::vector<nebio::TargetSpec> PdEngine::Targets(const std::string &aName,
+                                                 const NebConfig &aConfig) const {
+    return PdTargets(OscPort(aName, aConfig, kPdPort));
+}
+
 bool PdEngine::Start(EncoderControlHandler &aHandler, const std::string &aName,
                      const std::string &aPath, const NebConfig &aConfig,
                      const JackSettings &aJack, const AudioDevice &aAudio, const OnIdle &aOnIdle) {
     // A new process: silent until it runs.
     if (aOnIdle) aOnIdle();
     if (!aHandler.mRefused.empty()) return true;
+    AddTargets(aName, aConfig);
     WatchReady();
     StartProcess(mHost.PdCommand(aPath, AudioFlags(aName, aConfig, aJack, aAudio)), aHandler.mOscPort, aName);
     // The OSC port is bound while the patch still loads: ready is the control

@@ -30,6 +30,7 @@ add_library(nebio SHARED
   src/leds.cpp
   src/ledlogic.cpp
   src/links.cpp
+  src/targets.cpp
   src/cardclip.cpp
 )
 

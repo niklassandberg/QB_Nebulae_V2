@@ -111,8 +111,9 @@ endif()
 
 # nebio's input and LED logic, without its hardware (libgpiod, SPI, I2C).
 add_executable(nebio_tests ../nebio/tests/nebio_tests.cpp ../nebio/src/inputlogic.cpp
-                           ../nebio/src/ledlogic.cpp)
+                           ../nebio/src/ledlogic.cpp ../nebio/src/targets.cpp)
 target_include_directories(nebio_tests PRIVATE ../nebio/src ../nebio/include)
+target_link_libraries(nebio_tests PRIVATE Threads::Threads)
 add_test(NAME nebio_tests COMMAND nebio_tests)
 endif()
 

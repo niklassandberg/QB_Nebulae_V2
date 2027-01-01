@@ -133,7 +133,7 @@ bool CsoundEngine::Start(EncoderControlHandler &aHandler, const std::string &aNa
 
 std::string CsoundEngine::FallbackPath() const { return mHost.FirmwareDir() + kFactoryInstr; }
 
-void CsoundEngine::Release() {
+void CsoundEngine::ReleaseEngine() {
     if (!Shared()) {
         Stop();
         return;
@@ -148,7 +148,7 @@ void CsoundEngine::Release() {
     NLOG(mLog, INFO, "Csound is idle: %s is gone, the instance stays", mInstr.c_str());
 }
 
-void CsoundEngine::Stop() {
+void CsoundEngine::StopEngine() {
     NLOG(mLog, INFO, "Cleaning Up");
     mHost.StopCsound();
     mRunning = false;

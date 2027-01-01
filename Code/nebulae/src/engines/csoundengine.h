@@ -36,20 +36,20 @@ public:
     std::string FallbackPath() const override;
     MixSlot Slot() const override { return MixSlot::kCsound; }
     bool Alive() override { return mHost.CsoundPlaying(); }
-    // Live mode: the instance stays, silent and empty, for the next Csound
-    // instrument (its audio files' tables too); else it goes.
-    void Release() override;
-    // The instance goes, an idle one too.
-    void Stop() override;
-    void Shutdown() override {
-        if (mRunning || mIdle) Stop();
-    }
     // Csound ended by itself: Nebulae ends.
     bool Ended() override { return mRunning && !mHost.CsoundPlaying(); }
     std::string Name() const override { return "cs"; }
 
 protected:
     bool Ready() override { return mHost.CsoundReady(); }
+    // Live mode: the instance stays, silent and empty, for the next Csound
+    // instrument (its audio files' tables too); else it goes.
+    void ReleaseEngine() override;
+    // The instance goes, an idle one too.
+    void StopEngine() override;
+    void ShutdownEngine() override {
+        if (mRunning || mIdle) Stop();
+    }
 
 private:
     std::vector<std::string> AudioOptions(const AudioDevice &aAudio, const JackSettings &aJack,

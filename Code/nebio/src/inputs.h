@@ -13,6 +13,7 @@
 #include "adc.h"
 #include "gpio.h"
 #include "inputlogic.h"
+#include "targets.h"
 
 namespace nebio {
 
@@ -32,12 +33,13 @@ public:
     int GpioLevels(int *aOut, int aN) const;
     int EncoderId(int aPinA, int aPinB) const;
     int EncoderSteps(int aId);
-    // See nebio_encoder_set_raw / nebio_encoder_set_click.
-    void SetEncoderRaw(int aId, bool aOn);
+    // A target takes its steps (nebio_target_encoder).
     bool EncoderRaw(int aId) const;
-    void SetEncoderClick(int aId, bool aOn);
-    // The raw paths: <prefix>/enc/<name>.
-    void SetEnginePrefix(const std::string &aPrefix);
+    // What aTarget takes of encoder aId (targets.h); a press it got keeps its
+    // release. False: no such target or encoder.
+    bool SetTargetEncoder(const std::string &aTarget, int aId, EncoderMode aMode);
+    // A target was removed: its encoders no longer count.
+    void TargetEncodersChanged();
     void SetEol(int aHigh);
     void Stats(char *aBuf, size_t aLen);
 
@@ -136,16 +138,19 @@ private:
 
     // Raw encoders, guarded by mRawMutex (taken before mMutex, never after).
     struct RawState {
-        std::atomic<bool> on{false};     // steps and click to the engine
-        std::atomic<bool> click{false};  // click only to the engine
+        // A target takes the steps and click, or only the click.
+        std::atomic<bool> on{false};
+        std::atomic<bool> click{false};
         bool pressed = false;      // press sent to the engine, release not yet
         bool waitRelease = false;  // held when the click was routed: skip until released
         int lastDir = 0;
-        std::string stepsPath, clickPath;
         bool SendsClick() const { return on || click; }
     };
     std::mutex mRawMutex;
     RawState mRaw[2];
+    // mRawMutex held: to every target that takes it.
+    void SendRaw(int aId, bool aClick, int aValue);
+    void ApplyRaw(int aId);
     std::atomic<bool> mAnyRaw{false};  // any steps or clicks routed to the engine
 
     // Stats

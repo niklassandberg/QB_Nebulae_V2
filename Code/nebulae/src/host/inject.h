@@ -39,10 +39,7 @@ public:
     int GpioLevels(int *aOut, int aN) override;
     int EncoderId(int aPinA, int aPinB) override;
     int EncoderSteps(int aId) override;
-    void EncoderSetRaw(int aId, int aOn) override { mReal.EncoderSetRaw(aId, aOn); }
     int EncoderRaw(int aId) override { return mReal.EncoderRaw(aId); }
-    void EncoderSetClick(int aId, int aOn) override { mReal.EncoderSetClick(aId, aOn); }
-    void EngineSet(const std::string &aPrefix) override { mReal.EngineSet(aPrefix); }
     void SetEol(int aHigh) override { mReal.SetEol(aHigh); }
     int SetInputRates(int aScan, int aDigital, int aAdc) override {
         return mReal.SetInputRates(aScan, aDigital, aAdc);
@@ -86,16 +83,33 @@ public:
     void ReadyWatch(const std::string &aEngine) override { mReal.ReadyWatch(aEngine); }
     int Ready(const std::string &aEngine) override { return mReal.Ready(aEngine); }
     int CardClipCount() override { return mReal.CardClipCount(); }
-    int OscOpen(int aPort) override { return mReal.OscOpen(aPort); }
-    void OscClose() override { mReal.OscClose(); }
-    int OscIsOpen() override { return mReal.OscIsOpen(); }
-    void OscSendInt(const std::string &aPath, int aValue) override { mReal.OscSendInt(aPath, aValue); }
-    void OscSendFloat(const std::string &aPath, double aValue) override { mReal.OscSendFloat(aPath, aValue); }
-    void OscSendStrings(int aPort, const std::string &aPath, const std::vector<std::string> &aArgs) override {
-        mReal.OscSendStrings(aPort, aPath, aArgs);
+    int TargetAdd(const std::string &aT, int aPort, int aForm, const std::string &aPrefix,
+                  const std::string &aOwnPrefix) override {
+        return mReal.TargetAdd(aT, aPort, aForm, aPrefix, aOwnPrefix);
     }
-    void OscSendIntFloat(int aPort, const std::string &aPath, int aI, double aF) override {
-        mReal.OscSendIntFloat(aPort, aPath, aI, aF);
+    int TargetBus(const std::string &aT, const std::string &aName, int aBus) override {
+        return mReal.TargetBus(aT, aName, aBus);
+    }
+    void TargetRemove(const std::string &aT) override { mReal.TargetRemove(aT); }
+    void TargetClear() override { mReal.TargetClear(); }
+    void TargetSendFloat(const std::string &aT, const std::string &aName, double aV) override {
+        mReal.TargetSendFloat(aT, aName, aV);
+    }
+    void TargetSendInt(const std::string &aT, const std::string &aName, int aV) override {
+        mReal.TargetSendInt(aT, aName, aV);
+    }
+    void TargetSendOwnInt(const std::string &aT, const std::string &aName, int aV) override {
+        mReal.TargetSendOwnInt(aT, aName, aV);
+    }
+    void TargetSendOwnFloat(const std::string &aT, const std::string &aName, double aV) override {
+        mReal.TargetSendOwnFloat(aT, aName, aV);
+    }
+    void TargetSendOwnStrings(const std::string &aT, const std::string &aName,
+                              const std::vector<std::string> &aArgs) override {
+        mReal.TargetSendOwnStrings(aT, aName, aArgs);
+    }
+    int TargetEncoder(const std::string &aT, int aId, int aMode) override {
+        return mReal.TargetEncoder(aT, aId, aMode);
     }
 
 private:

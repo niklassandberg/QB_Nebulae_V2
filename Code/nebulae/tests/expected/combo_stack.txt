@@ -24,15 +24,13 @@ L27 call input_adc_hz()
 L27 call set_gate_holdoff_us(n:5000)
 L27 call set_gate_interrupts(n:0)
 L27 call gate_interrupts()
-L27 call encoder_set_click(n:1,n:0)
-L27 call encoder_set_click(n:0,n:0)
+L27 call target_encoder(s:st,n:1,n:0)
+L27 call target_encoder(s:st,n:0,n:0)
 L27 call led_clear_engine()
-L27 call engine_set(s:/st)
-L27 call osc_open(n:3022)
-L27 call osc_send_float(s:/st/save,n:1)
-L27 call osc_send_float(s:/source,n:0)
-L27 call osc_send_float(s:/x,n:0.5)
-L27 call osc_send_float(s:/source,n:1)
+L27 call target_send_own_float(s:st,s:save,n:1)
+L27 call target_send_float(s:st,s:source,n:0)
+L27 call target_send_float(s:st,s:x,n:0.5)
+L27 call target_send_float(s:st,s:source,n:1)
 L31 None
 L33 None
 L34 s:secondary controls
@@ -43,23 +41,22 @@ L41 n:1
 L45 None
 L48 None
 L49 n:100
-L50 [s:source+file,n:100,n:0,[[s:/x,n:0.5]],n:0]
+L50 [s:source+file,n:100,n:0,[[s:st:x,n:0.5]],n:0]
 L53 None
 L54 n:1
 L55 n:1
-L56 [None,n:1,n:0,[[s:/x,n:0.5]],n:0]
+L56 [None,n:1,n:0,[[s:st:x,n:0.5]],n:0]
 L59 None
 L60 n:100
-L61 [s:source+file,n:100,n:0,[[s:/x,n:0.5]],n:0]
+L61 [s:source+file,n:100,n:0,[[s:st:x,n:0.5]],n:0]
 L64 None
 L65 n:-1
 L66 n:1
 L67 s:programs
-L68 call encoder_set_click(n:1,n:0)
-L68 call encoder_set_click(n:0,n:0)
-L68 call osc_send_float(s:/st/save,n:1)
-L68 call osc_open(n:3022)
-L68 call osc_send_float(s:/st/save,n:1)
+L68 call target_encoder(s:st,n:1,n:0)
+L68 call target_encoder(s:st,n:0,n:0)
+L68 call target_send_own_float(s:st,s:save,n:1)
+L68 call target_send_own_float(s:st,s:save,n:1)
 L73 None
 L76 None
 L78 None

@@ -43,17 +43,10 @@ NEBIO_API int nebio_gpio_levels(int *aOut, int aN);
 NEBIO_API int nebio_encoder_id(int aPinA, int aPinB);
 /* Steps since the last call (then reset to 0). Always 0 while the encoder is raw. */
 NEBIO_API int nebio_encoder_steps(int aId);
-/* rawencoder. On: steps ("<prefix>/enc/<name> i") and clicks
- * ("<prefix>/enc/<name>/click i") go to the engine (nebio_engine_set),
- * which owns the encoder's LEDs ("/neb/led/<name>_pos|_neg r g b" to the
- * listener on 3011). Off: a held click gets its release. */
-NEBIO_API void nebio_encoder_set_raw(int aId, int aOn);
+/* 1 while a target takes the encoder's steps (nebio_target_encoder): the
+ * engine then owns its LEDs ("/neb/led/<name>_pos|_neg r g b" to the
+ * listener on 3011). */
 NEBIO_API int  nebio_encoder_raw(int aId);
-/* Only the clicks go to the engine (hybrid encoders). */
-NEBIO_API void nebio_encoder_set_click(int aId, int aOn);
-/* The bank's engine: the raw encoders go to its port (nebio_osc_open) as
- * "<prefix>/enc/<name>"; prefix e.g. "/sclang", "/pd" or "/<program>". */
-NEBIO_API void nebio_engine_set(const char *aPrefix);
 /* End-of-loop gate output (GPIO 16). */
 NEBIO_API void nebio_set_eol(int aHigh);
 /* scan_hz 100-2000: encoders. digital_hz: buttons, clicks, gates. adc_hz:
@@ -130,7 +123,7 @@ NEBIO_API void nebio_led_progress_shown(int aOn);
 
 /* ---- Engines (OSC) ------------------------------------------------------ */
 
-/* On :3011, for every engine: "/neb/led/..." (nebio_encoder_set_raw),
+/* On :3011, for every engine: "/neb/led/..." (raw encoders),
    "/neb/<engine>/ready" and "/neb/<engine>/idle". */
 NEBIO_API int  nebio_listener_start(void);
 NEBIO_API void nebio_listener_stop(void);
@@ -145,18 +138,41 @@ NEBIO_API int  nebio_ready_watch(const char *aEngine);
 NEBIO_API int  nebio_ready(const char *aEngine);
 NEBIO_API int  nebio_idle(const char *aEngine);
 
-/* The engine's port on 127.0.0.1: the raw encoders' and nebio_osc_send_int/
-   float's target. Opening again changes the port. */
-NEBIO_API int  nebio_osc_open(int aPort);
-NEBIO_API void nebio_osc_close(void);
-NEBIO_API int  nebio_osc_is_open(void);
-/* To the engine's port, always sent (nothing while closed). */
-NEBIO_API void nebio_osc_send_int(const char *aPath, int aValue);
-NEBIO_API void nebio_osc_send_float(const char *aPath, double aValue);
-/* To any port on 127.0.0.1, always sent; its target stays open, so a send
-   never blocks. */
-NEBIO_API void nebio_osc_send_int_float(int aPort, const char *aPath, int aI, double aF);
-NEBIO_API void nebio_osc_send_strings(int aPort, const char *aPath, const char *const *aArgs, int aCount);
+/* ---- Targets (OSC) ------------------------------------------------------ */
+
+/* An engine's target: a name Nebulae gives it (one per running engine, e.g.
+   "pd" and "pd.2" while two cross-fade), a port on 127.0.0.1, a form and two
+   prefixes: aPrefix for its controls, aOwnPrefix for its own messages and
+   raw encoders (Pd: "" and "/pd"). Senders name a target and a control,
+   never an engine, a port or a prefix. A send to a target that is not there
+   (removed, its engine gone) is dropped. */
+#define NEBIO_FORM_PATH 0 /* "<prefix>/<name> value" */
+#define NEBIO_FORM_BUS 1  /* "/c_set <bus> value", the name's bus (scsynth) */
+/* Replaces a target of the same name. 0, or -1: no name, a bad port or form,
+   or the port cannot be opened. */
+NEBIO_API int  nebio_target_add(const char *aTarget, int aPort, int aForm, const char *aPrefix,
+                                const char *aOwnPrefix);
+/* A NEBIO_FORM_BUS target's bus for a control; -1: no such target. */
+NEBIO_API int  nebio_target_bus(const char *aTarget, const char *aName, int aBus);
+/* The socket is closed at once; its raw encoders end. */
+NEBIO_API void nebio_target_remove(const char *aTarget);
+NEBIO_API void nebio_target_clear(void);
+NEBIO_API int  nebio_target_exists(const char *aTarget);
+NEBIO_API void nebio_target_send_float(const char *aTarget, const char *aName, double aValue);
+NEBIO_API void nebio_target_send_int(const char *aTarget, const char *aName, int aValue);
+/* The engine's own message: "<own prefix>/<name>" (save, loadScFile). */
+NEBIO_API void nebio_target_send_own_int(const char *aTarget, const char *aName, int aValue);
+NEBIO_API void nebio_target_send_own_float(const char *aTarget, const char *aName, double aValue);
+NEBIO_API void nebio_target_send_own_strings(const char *aTarget, const char *aName,
+                                             const char *const *aArgs, int aCount);
+/* What a target takes of encoder aId (nebio_encoder_id): its steps and click
+   as "<own prefix>/enc/<pitch|speed>[/click] i", only the click, or nothing.
+   An encoder is raw while any target takes it; a press a target got keeps
+   its release. -1: no such target or encoder. */
+#define NEBIO_ENCODER_OFF 0
+#define NEBIO_ENCODER_RAW 1
+#define NEBIO_ENCODER_CLICK 2
+NEBIO_API int  nebio_target_encoder(const char *aTarget, int aId, int aMode);
 
 /* ---- Codec card ---------------------------------------------------------- */
 

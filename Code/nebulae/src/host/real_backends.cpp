@@ -20,10 +20,7 @@ public:
     int GpioLevels(int *aOut, int aN) override { return nebio_gpio_levels(aOut, aN); }
     int EncoderId(int aA, int aB) override { return nebio_encoder_id(aA, aB); }
     int EncoderSteps(int aId) override { return nebio_encoder_steps(aId); }
-    void EncoderSetRaw(int aId, int aOn) override { nebio_encoder_set_raw(aId, aOn); }
     int EncoderRaw(int aId) override { return nebio_encoder_raw(aId); }
-    void EncoderSetClick(int aId, int aOn) override { nebio_encoder_set_click(aId, aOn); }
-    void EngineSet(const std::string &aPrefix) override { nebio_engine_set(aPrefix.c_str()); }
     void SetEol(int aHigh) override { nebio_set_eol(aHigh); }
     int SetInputRates(int aS, int aD, int aA) override { return nebio_set_input_rates(aS, aD, aA); }
     int InputScanHz() override { return nebio_input_scan_hz(); }
@@ -68,18 +65,36 @@ public:
     void ReadyWatch(const std::string &aEngine) override { nebio_ready_watch(aEngine.c_str()); }
     int Ready(const std::string &aEngine) override { return nebio_ready(aEngine.c_str()); }
     int CardClipCount() override { return nebio_card_clip_count(); }
-    int OscOpen(int aPort) override { return nebio_osc_open(aPort); }
-    void OscClose() override { nebio_osc_close(); }
-    int OscIsOpen() override { return nebio_osc_is_open(); }
-    void OscSendInt(const std::string &aP, int aV) override { nebio_osc_send_int(aP.c_str(), aV); }
-    void OscSendFloat(const std::string &aP, double aV) override { nebio_osc_send_float(aP.c_str(), aV); }
-    void OscSendStrings(int aPort, const std::string &aPath, const std::vector<std::string> &aArgs) override {
+    int TargetAdd(const std::string &aT, int aPort, int aForm, const std::string &aPrefix,
+                  const std::string &aOwnPrefix) override {
+        return nebio_target_add(aT.c_str(), aPort, aForm, aPrefix.c_str(), aOwnPrefix.c_str());
+    }
+    int TargetBus(const std::string &aT, const std::string &aName, int aBus) override {
+        return nebio_target_bus(aT.c_str(), aName.c_str(), aBus);
+    }
+    void TargetRemove(const std::string &aT) override { nebio_target_remove(aT.c_str()); }
+    void TargetClear() override { nebio_target_clear(); }
+    void TargetSendFloat(const std::string &aT, const std::string &aName, double aV) override {
+        nebio_target_send_float(aT.c_str(), aName.c_str(), aV);
+    }
+    void TargetSendInt(const std::string &aT, const std::string &aName, int aV) override {
+        nebio_target_send_int(aT.c_str(), aName.c_str(), aV);
+    }
+    void TargetSendOwnInt(const std::string &aT, const std::string &aName, int aV) override {
+        nebio_target_send_own_int(aT.c_str(), aName.c_str(), aV);
+    }
+    void TargetSendOwnFloat(const std::string &aT, const std::string &aName, double aV) override {
+        nebio_target_send_own_float(aT.c_str(), aName.c_str(), aV);
+    }
+    void TargetSendOwnStrings(const std::string &aT, const std::string &aName,
+                              const std::vector<std::string> &aArgs) override {
         std::vector<const char *> args;
         for (auto &a : aArgs) args.push_back(a.c_str());
-        nebio_osc_send_strings(aPort, aPath.c_str(), args.data(), static_cast<int>(args.size()));
+        nebio_target_send_own_strings(aT.c_str(), aName.c_str(), args.data(),
+                                      static_cast<int>(args.size()));
     }
-    void OscSendIntFloat(int aPort, const std::string &aP, int aI, double aF) override {
-        nebio_osc_send_int_float(aPort, aP.c_str(), aI, aF);
+    int TargetEncoder(const std::string &aT, int aId, int aMode) override {
+        return nebio_target_encoder(aT.c_str(), aId, aMode);
     }
 };
 

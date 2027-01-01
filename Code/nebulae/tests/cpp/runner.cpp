@@ -39,6 +39,9 @@
 #include "controls/encoderpages.h"
 #include "controls/inputs.h"
 #include "engines/conductor.h"
+#include "engines/pdengine.h"
+#include "engines/programengine.h"
+#include "engines/scengine.h"
 #include "fake_nebio.h"
 #include "host/filehandler.h"
 #include "host/nebio.h"
@@ -596,7 +599,7 @@ private:
             }
             total += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
             if (aSend)
-                for (auto *c : aChans) nebio::OscSend("/sclang/" + c->mName, c->GetValue());
+                for (auto *c : aChans) nebio::TargetSend("sclang", c->mName, c->GetValue());
         }
         return total;
     }
@@ -1342,7 +1345,18 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
             throw;
         }
     }
-    else if (aOp == "h.setConfig") { Enc(aA.at(0)).SetConfig(*O(aA.at(1)).nc, Path(aA.at(2))); }
+    else if (aOp == "h.setConfig") {
+        // The targets its engine would give it (Nebulae::StartEngine).
+        EncoderControlHandler &h = Enc(aA.at(0));
+        const NebConfig &nc = *O(aA.at(1)).nc;
+        if (dynamic_cast<SCControlHandler *>(&h))
+            h.SetTargets(ScTargets(nc));
+        else if (dynamic_cast<PDControlHandler *>(&h))
+            h.SetTargets(PdTargets(h.mOscPort));
+        else if (dynamic_cast<ProgControlHandler *>(&h))
+            h.SetTargets(ProgramTargets(h.mCurrentInstr, h.mOscPort));
+        h.SetConfig(nc, Path(aA.at(2)));
+    }
     else if (aOp == "h.state") {
         ControlHandler &h = *O(aA.at(0)).h;
         std::vector<Value> flags;
@@ -1383,7 +1397,9 @@ void Runner::Op(const std::string &aOp, const std::vector<std::string> &aA) {
     }
     else if (aOp == "h.sc") {
         SCControlHandler &h = Sc(aA.at(0));
-        std::vector<std::pair<std::string, int>> buses(h.mScsynthBuses);
+        std::vector<std::pair<std::string, int>> buses;
+        for (auto &spec : h.mTargets)
+            if (spec.name == "scsynth") buses = spec.buses;
         std::sort(buses.begin(), buses.end());
         std::vector<Value> busList;
         for (auto &[k, bus] : buses) busList.push_back(L({S(k), I(bus)}));
@@ -1434,10 +1450,7 @@ void Runner::NebioOp(const std::string &aName, const std::vector<std::string> &a
     }
     else if (aName == "encoder_id") Put(I(nebio::EncoderId(static_cast<int>(ToInt(arg(0))), static_cast<int>(ToInt(arg(1))))));
     else if (aName == "encoder_steps") Put(I(nebio::EncoderSteps(static_cast<int>(ToInt(arg(0))))));
-    else if (aName == "encoder_set_raw") { nebio::EncoderSetRaw(str(0), arg(1).Truthy()); Put(Value()); }
     else if (aName == "encoder_raw") Put(B(nebio::EncoderRaw(str(0))));
-    else if (aName == "encoder_set_click") { nebio::EncoderSetClick(str(0), arg(1).Truthy()); Put(Value()); }
-    else if (aName == "engine_set") { nebio::EngineSet(str(0)); Put(Value()); }
     else if (aName == "engine_start_listener") { nebio::EngineStartListener(); Put(Value()); }
     else if (aName == "set_eol") { nebio::SetEol(arg(0).Truthy()); Put(Value()); }
     else if (aName == "set_input_rates") Put(tuple3(nebio::SetInputRates(static_cast<int>(ToInt(arg(0))), static_cast<int>(ToInt(arg(1))),
@@ -1452,15 +1465,30 @@ void Runner::NebioOp(const std::string &aName, const std::vector<std::string> &a
     else if (aName == "stats") Put(S(nebio::Stats()));
     else if (aName == "led_clear_engine") { nebio::LedClearEngine(); Put(Value()); }
     else if (aName == "ready_watch") { nebio::ReadyWatch(str(0)); Put(Value()); }
-    else if (aName == "osc_open") Put(B(nebio::OscOpen(static_cast<int>(ToInt(arg(0))))));
-    else if (aName == "osc_close") { nebio::OscClose(); Put(Value()); }
-    else if (aName == "osc_is_open") Put(B(nebio::OscIsOpen()));
-    else if (aName == "osc_send_int") { nebio::OscSendInt(str(0), static_cast<int>(ToInt(arg(1)))); Put(Value()); }
-    else if (aName == "osc_send_int_float") {
-        nebio::OscSendIntFloat(static_cast<int>(ToInt(arg(0))), str(1), static_cast<int>(ToInt(arg(2))), ToFloat(arg(3)));
+    else if (aName == "target_add") {
+        auto form = ToInt(arg(2)) ? nebio::TargetForm::kBus : nebio::TargetForm::kPath;
+        Put(B(nebio::TargetAdd(str(0), static_cast<int>(ToInt(arg(1))), form, str(3), str(4))));
+    }
+    else if (aName == "target_bus") Put(B(nebio::TargetBus(str(0), str(1), static_cast<int>(ToInt(arg(2))))));
+    else if (aName == "target_remove") { nebio::TargetRemove(str(0)); Put(Value()); }
+    else if (aName == "target_clear") { nebio::TargetClear(); Put(Value()); }
+    else if (aName == "target_send") { nebio::TargetSend(str(0), str(1), ToFloat(arg(2))); Put(Value()); }
+    else if (aName == "target_send_int") {
+        nebio::TargetSendInt(str(0), str(1), static_cast<int>(ToInt(arg(2))));
         Put(Value());
     }
-    else if (aName == "osc_send") { nebio::OscSend(str(0), ToFloat(arg(1))); Put(Value()); }
+    else if (aName == "target_send_own_int") {
+        nebio::TargetSendOwnInt(str(0), str(1), static_cast<int>(ToInt(arg(2))));
+        Put(Value());
+    }
+    else if (aName == "target_send_own_strings") {
+        std::vector<std::string> args;
+        for (size_t k = 2; k < v.size(); ++k) args.push_back(str(k));
+        nebio::TargetSendOwnStrings(str(0), str(1), args);
+        Put(Value());
+    }
+    else if (aName == "target_encoder")
+        Put(B(nebio::TargetEncoder(str(0), str(1), static_cast<nebio::EncoderUse>(ToInt(arg(2))))));
     else if (aName == "card_clip_count") Put(I(nebio::CardClipCount()));
     else if (aName == "last_error") Put(S(nebio::LastError()));
     else throw ScenarioError("AttributeError", aName);
@@ -1526,8 +1554,7 @@ void Runner::MethodOp(const std::string &aPrefix, const std::string &aM, const s
         else throw ScenarioError("AttributeError", aM);
     } else if (aPrefix == "raw") {
         RawEncoderData &d = Data<RawEncoderData>(aA[0]);
-        if (aM == "setActive") { d.SetActive(arg(0).Truthy()); none(); }
-        else if (aM == "getValue") Put(d.GetValue());
+        if (aM == "getValue") Put(d.GetValue());
         else if (aM == "setValue") { d.SetValue(ToFloat(arg(0))); none(); }
         else if (aM == "setIgnoreHID") { d.SetIgnoreHid(arg(0).Truthy()); none(); }
         else throw ScenarioError("AttributeError", aM);

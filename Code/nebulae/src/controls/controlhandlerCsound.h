@@ -18,7 +18,7 @@ public:
                          HandlerEnv aEnv = HandlerEnv());
 
     ControlMode EngineMode() const override { return ControlMode::Normal; }
-    std::string EngineTarget() const override { return "csound"; }
+    std::string EngineTarget() const { return "csound"; }
     // csound:<name> -> the channel <name>.
     std::optional<std::string> EnginePath(const std::string &aAddress) const override;
     // The channels Nebulae writes and reads itself.
@@ -27,8 +27,6 @@ public:
     // The buttons come from the block at the start (ControlHandler), as before.
     void SetConfig(const NebConfig &aConfig, const std::string &aPagesPath) override;
     void SendPath(const std::string &aPath, double aValue) override;
-    void OpenEngine() override {}
-    void CloseEngine() override {}
     void SaveInstrument() override;
     // The modes as ControlHandler's: Csound has no raw encoders, no OSC.
     void EnterNormalMode() override { ControlHandler::EnterNormalMode(); }

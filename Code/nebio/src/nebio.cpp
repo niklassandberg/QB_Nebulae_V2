@@ -2,6 +2,8 @@
 
 #include <mutex>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "cardclip.h"
 #include "inputs.h"
@@ -38,7 +40,7 @@ int nebio_leds_init(void) { return Leds::Instance().Init(); }
 
 void nebio_shutdown(void) {
     nebio::StopListener();
-    nebio::Engine().Close();
+    nebio::TheTargets().Clear();
     Leds::Instance().Shutdown();
     Inputs::Instance().Shutdown();
 }
@@ -55,18 +57,7 @@ int nebio_adc_codes(int *aOut, int aN) { return Inputs::Instance().AdcCodes(aOut
 int nebio_gpio_levels(int *aOut, int aN) { return Inputs::Instance().GpioLevels(aOut, aN); }
 int nebio_encoder_id(int aPinA, int aPinB) { return Inputs::Instance().EncoderId(aPinA, aPinB); }
 int nebio_encoder_steps(int aId) { return Inputs::Instance().EncoderSteps(aId); }
-void nebio_encoder_set_raw(int aId, int aOn) {
-    if (aId < 0 || aId > 1) return;
-    Inputs::Instance().SetEncoderRaw(aId, aOn != 0);
-    // pitch (0) -> NEBIO_RGB_PITCH_POS/NEG, speed (1) -> NEBIO_RGB_SPEED_POS/NEG
-    Leds::Instance().SetEngineOwned(aId * 2, aOn != 0);
-    Leds::Instance().SetEngineOwned(aId * 2 + 1, aOn != 0);
-}
 int nebio_encoder_raw(int aId) { return Inputs::Instance().EncoderRaw(aId) ? 1 : 0; }
-void nebio_encoder_set_click(int aId, int aOn) { Inputs::Instance().SetEncoderClick(aId, aOn != 0); }
-void nebio_engine_set(const char *aPrefix) {
-    Inputs::Instance().SetEnginePrefix(aPrefix ? aPrefix : "");
-}
 void nebio_set_eol(int aHigh) { Inputs::Instance().SetEol(aHigh); }
 int nebio_set_input_rates(int aScanHz, int aDigitalHz, int aAdcHz) {
     return Inputs::Instance().SetRates(aScanHz, aDigitalHz, aAdcHz);
@@ -117,19 +108,80 @@ int nebio_ready_watch(const char *aEngine) { return nebio::ReadyWatch(aEngine ? 
 int nebio_ready(const char *aEngine) { return nebio::Ready(aEngine ? aEngine : ""); }
 int nebio_idle(const char *aEngine) { return nebio::Idle(aEngine ? aEngine : ""); }
 
-int nebio_osc_open(int aPort) { return nebio::Engine().Open(aPort) ? 0 : -1; }
-void nebio_osc_close(void) { nebio::Engine().Close(); }
-int nebio_osc_is_open(void) { return nebio::Engine().IsOpen() ? 1 : 0; }
-void nebio_osc_send_int(const char *aPath, int aValue) { nebio::Engine().SendInt(aPath, aValue); }
-void nebio_osc_send_float(const char *aPath, double aValue) { nebio::Engine().SendFloat(aPath, aValue); }
-void nebio_osc_send_int_float(int aPort, const char *aPath, int aI, double aF) {
-    lo_message m = lo_message_new();
-    lo_message_add_int32(m, aI);
-    lo_message_add_float(m, static_cast<float>(aF));
-    nebio::PortTarget(aPort).Send(aPath, m);
+// ---- Targets (OSC) ---------------------------------------------------------
+
+namespace {
+std::string Text(const char *aText) { return aText ? aText : ""; }
+
+// A raw encoder's two RGB LEDs show the engine's colours: pitch (0) ->
+// NEBIO_RGB_PITCH_POS/NEG, speed (1) -> NEBIO_RGB_SPEED_POS/NEG.
+void EncoderLedsToRaw() {
+    for (int id = 0; id < 2; ++id) {
+        bool raw = Inputs::Instance().EncoderRaw(id);
+        Leds::Instance().SetEngineOwned(id * 2, raw);
+        Leds::Instance().SetEngineOwned(id * 2 + 1, raw);
+    }
 }
-void nebio_osc_send_strings(int aPort, const char *aPath, const char *const *aArgs, int aCount) {
-    nebio::SendStrings(aPort, aPath, aArgs, aCount);
+
+// A target's encoders changed (or it went): the input thread and the LEDs
+// follow.
+void TargetEncodersChanged() {
+    Inputs::Instance().TargetEncodersChanged();
+    EncoderLedsToRaw();
+}
+}  // namespace
+
+int nebio_target_add(const char *aTarget, int aPort, int aForm, const char *aPrefix,
+                     const char *aOwnPrefix) {
+    if (aForm != NEBIO_FORM_PATH && aForm != NEBIO_FORM_BUS) return -1;
+    nebio::Form form = aForm == NEBIO_FORM_BUS ? nebio::Form::kBus : nebio::Form::kPath;
+    bool added =
+        nebio::TheTargets().Add(Text(aTarget), aPort, form, Text(aPrefix), Text(aOwnPrefix));
+    // A replaced target's raw encoders are gone.
+    TargetEncodersChanged();
+    return added ? 0 : -1;
+}
+int nebio_target_bus(const char *aTarget, const char *aName, int aBus) {
+    return nebio::TheTargets().SetBus(Text(aTarget), Text(aName), aBus) ? 0 : -1;
+}
+void nebio_target_remove(const char *aTarget) {
+    nebio::TheTargets().Remove(Text(aTarget));
+    TargetEncodersChanged();
+}
+void nebio_target_clear(void) {
+    nebio::TheTargets().Clear();
+    TargetEncodersChanged();
+}
+int nebio_target_exists(const char *aTarget) { return nebio::TheTargets().Has(Text(aTarget)) ? 1 : 0; }
+void nebio_target_send_float(const char *aTarget, const char *aName, double aValue) {
+    nebio::TheTargets().Send(Text(aTarget), Text(aName), aValue);
+}
+void nebio_target_send_int(const char *aTarget, const char *aName, int aValue) {
+    nebio::TheTargets().SendInt(Text(aTarget), Text(aName), aValue);
+}
+void nebio_target_send_own_int(const char *aTarget, const char *aName, int aValue) {
+    nebio::TheTargets().SendOwnInt(Text(aTarget), Text(aName), aValue);
+}
+void nebio_target_send_own_float(const char *aTarget, const char *aName, double aValue) {
+    nebio::TheTargets().SendOwnFloat(Text(aTarget), Text(aName), aValue);
+}
+void nebio_target_send_own_strings(const char *aTarget, const char *aName,
+                                   const char *const *aArgs, int aCount) {
+    std::vector<std::string> args;
+    for (int i = 0; i < aCount; ++i) args.push_back(Text(aArgs[i]));
+    nebio::TheTargets().SendOwnStrings(Text(aTarget), Text(aName), args);
+}
+int nebio_target_encoder(const char *aTarget, int aId, int aMode) {
+    nebio::EncoderMode mode;
+    switch (aMode) {
+        case NEBIO_ENCODER_OFF: mode = nebio::EncoderMode::kOff; break;
+        case NEBIO_ENCODER_RAW: mode = nebio::EncoderMode::kRaw; break;
+        case NEBIO_ENCODER_CLICK: mode = nebio::EncoderMode::kClick; break;
+        default: return -1;
+    }
+    bool ok = Inputs::Instance().SetTargetEncoder(Text(aTarget), aId, mode);
+    EncoderLedsToRaw();
+    return ok ? 0 : -1;
 }
 
 // ---- Codec card ------------------------------------------------------------

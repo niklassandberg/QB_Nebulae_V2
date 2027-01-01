@@ -178,6 +178,8 @@ void Nebulae::Stop() {
         CloseEngine(true);
     }
     mEngines.Shutdown();
+    // Each engine removed its own; none is left for a later start.
+    nebio::TargetClear();
     if (mUi) mUi->mControlhandler = nullptr;
     mCHandle.reset();
     mEngine = nullptr;
@@ -213,25 +215,16 @@ void Nebulae::StartEngine(const std::string &aBank, const std::string &aName, co
         return;
     }
 
-    // JACK in live mode, by the setting, and for an engine without ALSA; else
-    // on the card, which JACK must leave first.
     auto &cs = TheConfigSettings();
-    AudioApi api = cs.RunAsJack() || cs.Live().on || !engine.HasAlsa(config) ? AudioApi::Jack : AudioApi::Alsa;
-    AudioDevice audio = mHost.Audio(api);
-
     // sclang and its scsynth stay from one patch to the next, unless the
     // audio (card or JACK), the JACK settings or the server's (-z, -Z) change.
     bool reuse = aBank == "supercollider" && ScHandler();
     mHost.SwitchKernel(aName, config);
-    JackSettings jack = mOptions.Jack(aName, config);
-    std::optional<EngineBuffer> sc;
-    if (aBank == "supercollider") sc = mOptions.Buffer(aName, config, std::get<0>(jack));
-    // On the card scsynth's period is -Z, else as long as the instrument's JACK
-    // period, at its rate.
-    if (sc && api == AudioApi::Alsa) {
-        if (sc->buffer == 0) sc->buffer = std::get<0>(jack);
-        sc->rate = std::get<2>(jack);
-    }
+    Audio playing = AudioFor(aBank, aName, engine, config);
+    AudioApi api = playing.api;
+    const AudioDevice &audio = playing.device;
+    const JackSettings &jack = playing.jack;
+    std::optional<EngineBuffer> sc = playing.sc;
     auto running = mHost.RunningJack();
     if (reuse && api != mApi) {
         NLOG(mLog, INFO, "%s plays %s: restarting scsynth", aName.c_str(),
@@ -272,16 +265,17 @@ void Nebulae::StartEngine(const std::string &aBank, const std::string &aName, co
         }
     }
     // A fallback (aPath) leaves the boot instrument as it was chosen.
-    bool boot = aPath.empty();
+    if (aPath.empty()) {
+        mChosenBank = mNewBank;
+        mChosenInstr = mNewInstr;
+        WriteBootInstr(mNewBank, mNewInstr, playing);
+    }
     if (api == AudioApi::Jack) {
-        if (boot) mBootInstr.Write(mNewBank, mNewInstr, jack, sc);
         if (aBank != "supercollider") mHost.QuitScsynth();
         mHost.SetJackOptions(live::JackEnvironment(cs.Live()));
         mHost.StartJack(jack);
         mHost.WaitForJackToStart();
     } else {
-        // No early jackd at the next boot either.
-        if (boot) mBootInstr.Write(mNewBank, mNewInstr, std::nullopt, sc, audio.card);
         if (aBank != "supercollider") mHost.QuitScsynth();
         mHost.LeaveJack();
     }
@@ -295,6 +289,8 @@ void Nebulae::StartEngine(const std::string &aBank, const std::string &aName, co
     if (sc) static_cast<SCControlHandler &>(enc).mServerOptions = *sc;
     // A reused handler: its addresses' target is the new instrument's.
     enc.SetCurrentInstr(mNewInstr);
+    // The addresses resolve with the engine's targets, which its start adds.
+    enc.SetTargets(engine.Targets(aName, config));
     enc.SetConfig(config, PagesPath(aBank, aName));
     enc.EnterNormalMode();
     if (!enc.mRefused.empty())
@@ -333,12 +329,51 @@ void Nebulae::StartEngine(const std::string &aBank, const std::string &aName, co
     nebmixer::Enable();
 }
 
+Nebulae::Audio Nebulae::AudioFor(const std::string &aBank, const std::string &aName,
+                                 const Engine &aEngine, const NebConfig &aConfig) {
+    auto &cs = TheConfigSettings();
+    Audio out;
+    out.api = cs.RunAsJack() || cs.Live().on || !aEngine.HasAlsa(aConfig) ? AudioApi::Jack : AudioApi::Alsa;
+    out.device = mHost.Audio(out.api);
+    out.jack = mOptions.Jack(aName, aConfig);
+    if (aBank == "supercollider") out.sc = mOptions.Buffer(aName, aConfig, std::get<0>(out.jack));
+    // On the card scsynth's period is -Z, else as long as the instrument's JACK
+    // period, at its rate.
+    if (out.sc && out.api == AudioApi::Alsa) {
+        if (out.sc->buffer == 0) out.sc->buffer = std::get<0>(out.jack);
+        out.sc->rate = std::get<2>(out.jack);
+    }
+    return out;
+}
+
+// Through JACK: its settings for an early jackd. On the card: the card for
+// scsynth and no early jackd.
+void Nebulae::WriteBootInstr(const std::string &aBank, const std::string &aInstr, const Audio &aAudio) {
+    if (aAudio.api == AudioApi::Jack)
+        mBootInstr.Write(aBank, aInstr, aAudio.jack, aAudio.sc);
+    else
+        mBootInstr.Write(aBank, aInstr, std::nullopt, aAudio.sc, aAudio.device.card);
+}
+
+void Nebulae::WriteBootInstr() {
+    Engine *engine = mEngines.For(mChosenBank);
+    if (!engine) return;
+    NebConfig config({});
+    std::string error;
+    if (auto read = NebConfig::ReadFile(InstrumentPath(mChosenBank, mChosenInstr), &error)) config = *read;
+    if (!live::Apply(mChosenBank, mChosenInstr, config, mLog)) return;
+    NLOG(mLog, INFO, "bootinstr.txt for %s with the settings now", mChosenInstr.c_str());
+    WriteBootInstr(mChosenBank, mChosenInstr, AudioFor(mChosenBank, mChosenInstr, *engine, config));
+}
+
 MixSlot Nebulae::RunningSlot() const { return mEngine ? mEngine->Slot() : MixSlot::kCsound; }
 
 void Nebulae::CloseEngine(bool aStop) {
     mSoundStartPending = false;
     mCHandle->CloseSockets();
-    if (!mEngine || !mEngine->Alive()) return;
+    if (!mEngine) return;
+    mEngine->DropTargets();
+    if (!mEngine->Alive()) return;
     NLOG(mLog, INFO, "Stopping %s", mCurrentInstr.c_str());
     if (aStop)
         mEngine->Stop();
@@ -355,6 +390,7 @@ void Nebulae::LoadUi() {
     if (!mUi) {
         TheConfigSettings().ApplyAtStart();
         mUi = std::make_unique<UserInterface>(mCHandle.get());
+        mUi->mBeforeRestart = [this] { WriteBootInstr(); };
     } else {
         mUi->mControlhandler = mCHandle.get();
         mUi->ClearAllLeDs();

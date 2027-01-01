@@ -122,9 +122,4 @@ L149 n:0.75
 L152 n:0
 L153 None
 L154 None
-L155 None
-L156 None
-L158 E
-L159 call inputs_init()
-L159 call encoder_set_raw(n:1,n:1)
-L159 call encoder_set_raw(n:1,n:0)
+L156 call inputs_init()

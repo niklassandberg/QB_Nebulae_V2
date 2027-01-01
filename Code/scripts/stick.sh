@@ -1,5 +1,5 @@
 #!/bin/bash
-# The USB stick, found through udev whatever its name: after it drops off
+# The USB stick, found as the USB disk whatever its name: after it drops off
 # the bus it comes back as sdb1, and the dead sda can still be mounted.
 #   stick.sh device                 its partition (/dev/sdX1); exit 1: no stick
 #   stick.sh mount [--reset] [dir]  mount it at dir (/mnt/memory); a mount whose
@@ -10,13 +10,15 @@
 
 SCRIPTS=$(dirname "$0")
 
-# udev's links, kept right at every plug and unplug (host/stick.cpp reads the same).
+# The kernel's /sys/block, right from the first moment of the boot (udev's
+# /dev/disk links come later: update.sh runs before them); host/stick.cpp
+# reads the same.
 device() {
-    local link
-    for link in /dev/disk/by-id/usb-*-part1 /dev/disk/by-id/usb-*; do
-        [ -e "$link" ] || continue
-        case "$link" in *-part[0-9]*) [ "${link%-part1}" = "$link" ] && continue ;; esac
-        readlink -f "$link"
+    local disk name
+    for disk in /sys/block/sd*; do
+        case "$(readlink -f "$disk")" in */usb*) ;; *) continue ;; esac
+        name=${disk##*/}
+        if [ -b "/dev/${name}1" ]; then echo "/dev/${name}1"; else echo "/dev/$name"; fi
         return 0
     done
     return 1

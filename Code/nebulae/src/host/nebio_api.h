@@ -5,6 +5,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "util/textnum.h"
@@ -22,10 +23,7 @@ public:
     virtual int GpioLevels(int *aOut, int aN) = 0;
     virtual int EncoderId(int aPinA, int aPinB) = 0;
     virtual int EncoderSteps(int aId) = 0;
-    virtual void EncoderSetRaw(int aId, int aOn) = 0;
     virtual int EncoderRaw(int aId) = 0;
-    virtual void EncoderSetClick(int aId, int aOn) = 0;
-    virtual void EngineSet(const std::string &aPrefix) = 0;
     virtual void SetEol(int aHigh) = 0;
     virtual int SetInputRates(int aScan, int aDigital, int aAdc) = 0;
     virtual int InputScanHz() = 0;
@@ -64,15 +62,22 @@ public:
     virtual int Ready(const std::string &) { return 1; }
     virtual int Idle(const std::string &) { return 0; }
     virtual int CardClipCount() = 0;
-    virtual int OscOpen(int aPort) = 0;
-    virtual void OscClose() = 0;
-    virtual int OscIsOpen() = 0;
-    virtual void OscSendInt(const std::string &aPath, int aValue) = 0;
-    virtual void OscSendFloat(const std::string &aPath, double aValue) = 0;
-    // Any engine, to 127.0.0.1:aPort (its target kept open).
-    virtual void OscSendIntFloat(int aPort, const std::string &aPath, int aI, double aF) = 0;
-    // Any engine: strings to 127.0.0.1:aPort.
-    virtual void OscSendStrings(int aPort, const std::string &aPath, const std::vector<std::string> &aArgs) = 0;
+    // The engines' targets by name (nebio_target_*); aForm 0 path, 1 bus.
+    virtual int TargetAdd(const std::string &aTarget, int aPort, int aForm,
+                          const std::string &aPrefix, const std::string &aOwnPrefix) = 0;
+    virtual int TargetBus(const std::string &aTarget, const std::string &aName, int aBus) = 0;
+    virtual void TargetRemove(const std::string &aTarget) = 0;
+    virtual void TargetClear() = 0;
+    virtual void TargetSendFloat(const std::string &aTarget, const std::string &aName, double aValue) = 0;
+    virtual void TargetSendInt(const std::string &aTarget, const std::string &aName, int aValue) = 0;
+    virtual void TargetSendOwnInt(const std::string &aTarget, const std::string &aName,
+                                  int aValue) = 0;
+    virtual void TargetSendOwnFloat(const std::string &aTarget, const std::string &aName,
+                                    double aValue) = 0;
+    virtual void TargetSendOwnStrings(const std::string &aTarget, const std::string &aName,
+                                      const std::vector<std::string> &aArgs) = 0;
+    // aMode 0 off, 1 raw, 2 click only.
+    virtual int TargetEncoder(const std::string &aTarget, int aId, int aMode) = 0;
 };
 
 // time.time() and time.sleep().

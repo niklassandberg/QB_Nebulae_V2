@@ -785,6 +785,7 @@ void UserInterface::ApplyWebRequest() {
     if (effect == config::Effect::RebootPi) {
         NLOG(mLog, INFO, "%s: restarting the Pi", why.c_str());
         mControlhandler->SaveInstrument();
+        if (mBeforeRestart) mBeforeRestart();
         ui::gPopen({"systemctl", "reboot"});
     } else if (has("restart") && request.at("restart") == "nebulae") {
         RestartNebulae("the web page");
@@ -797,6 +798,7 @@ void UserInterface::ApplyWebRequest() {
 void UserInterface::RestartNebulae(const std::string &aSource) {
     NLOG(mLog, INFO, "Restart from %s: saving the instrument, restarting Nebulae", aSource.c_str());
     mControlhandler->SaveInstrument();
+    if (mBeforeRestart) mBeforeRestart();
     // --no-block: systemctl is in Nebulae's own cgroup and is stopped with it.
     ui::gPopen({"systemctl", "--no-block", "restart", "nebulae.service"});
 }

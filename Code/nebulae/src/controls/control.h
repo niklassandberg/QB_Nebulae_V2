@@ -119,11 +119,11 @@ private:
     int mCvIndex = 0;
 };
 
-// rawencoder: sclang owns the value and LEDs; this only switches the routing.
+// rawencoder: the engine owns the value and LEDs (the handler routes it:
+// SetRawActive).
 class RawEncoderData : public InputData {
 public:
     explicit RawEncoderData(std::string aName) : mName(std::move(aName)) {}
-    void SetActive(bool aState);
     double GetValue() override { return 0.0; }
     void SetValue(double) override {}
     void SetIgnoreHid(bool) {}
@@ -208,7 +208,6 @@ public:
     AdcData *Adc() const { return dynamic_cast<AdcData *>(mInput.get()); }
     HybridData *Hybrid() const { return dynamic_cast<HybridData *>(mInput.get()); }
     DigitalData *Digital() const;
-    RawEncoderData *Raw() const { return dynamic_cast<RawEncoderData *>(mInput.get()); }
 
 private:
     InputData &Input();  // NEB_ASSERT: no input for this source

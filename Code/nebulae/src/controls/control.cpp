@@ -224,8 +224,6 @@ double HybridData::GetValue() {
     return mCurVal;
 }
 
-void RawEncoderData::SetActive(bool aState) { nebio::EncoderSetRaw(mName, aState); }
-
 // ---- CommChannel -----------------------------------------------------------
 
 CommChannel::CommChannel(Csound *aCsound, std::string aName) : mName(std::move(aName)) { Attach(aCsound); }

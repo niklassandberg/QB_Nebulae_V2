@@ -11,10 +11,9 @@ L15 [None,n:-1,n:0,[],n:0]
 L16 [[s:speed,s:hybrid,n:0.625],[s:pitch,s:hybrid,n:0.6],[s:start,s:analog,n:0],[s:size,s:analog,n:0],[s:blend,s:analog,n:0],[s:density,s:analog,n:0],[s:overlap,s:analog,n:0],[s:window,s:analog,n:0],[s:reset,s:digital,n:0],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:0],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
 L16 [[s:speed_alt,n:0],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
 L17 n:0
-L19 call encoder_set_click(n:1,n:0)
-L19 call encoder_set_click(n:0,n:0)
+L19 call target_encoder(s:sclang,n:1,n:0)
+L19 call target_encoder(s:sclang,n:0,n:0)
 L19 call led_clear_engine()
-L19 call engine_set(s:/sclang)
 L20 [None,n:-1,n:0,[],n:0]
 L21 [[s:speed,n:0,s:cut,None,[n:0.5,n:0.2],None],[s:record:pitch,n:0,None,None,[n:0.3],[n:0,n:4095,n:4095]],[s:record:speed,n:0,None,None,[n:0],[n:0,n:4095,n:4095]],[s:record+file:pitch,n:0,None,None,[n:0.5],[n:4095,n:2000,n:0]]]
 L22 [[s:speed,s:hybrid,n:0.625],[s:pitch,s:hybrid,n:0.6],[s:start,s:analog,n:0],[s:size,s:analog,n:0],[s:blend,s:analog,n:0],[s:density,s:analog,n:0],[s:overlap,s:analog,n:0],[s:window,s:analog,n:0],[s:reset,s:digital,n:0],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:0],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
@@ -24,11 +23,10 @@ L24 []
 L25 None
 L26 None
 L27 [s:supercollider,s:normal,n:0,n:0,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
-L28 call osc_open(n:3010)
-L28 call osc_send_float(s:/sclang/save,n:1)
+L28 call target_send_own_float(s:sclang,s:save,n:1)
 L28 call listener_start()
-L28 call encoder_set_click(n:1,n:1)
-L28 call encoder_set_click(n:0,n:1)
+L28 call target_encoder(s:sclang,n:1,n:2)
+L28 call target_encoder(s:sclang,n:0,n:2)
 L31 asound snd_mixer_open(&,n:0)
 L31 asound snd_mixer_attach(None,s:hw:sndrpiproto)
 L31 asound snd_mixer_selem_register(None,None,None)
@@ -41,14 +39,14 @@ L31 asound snd_mixer_find_selem(None,None)
 L31 asound snd_mixer_selem_set_capture_volume(n:1234,n:0,n:23)
 L31 asound snd_mixer_selem_set_capture_volume(n:1234,n:1,n:23)
 L31 None
-L32 call osc_send_float(s:/sclang/cut,n:894.4271909999159)
-L32 call osc_send_float(s:/sclang/res,n:0.2)
-L32 call osc_send_float(s:/sclang/echo,n:0.3)
-L32 call osc_send_float(s:/sclang/fb,n:0)
-L32 call osc_send_float(s:/sclang/vol,n:5)
+L32 call target_send_float(s:sclang,s:cut,n:894.4271909999159)
+L32 call target_send_float(s:sclang,s:res,n:0.2)
+L32 call target_send_float(s:sclang,s:echo,n:0.3)
+L32 call target_send_float(s:sclang,s:fb,n:0)
+L32 call target_send_float(s:sclang,s:vol,n:5)
 L36 None
 L38 None
-L39 call osc_send_float(s:/sclang/cut,n:4061.457995318767)
+L39 call target_send_float(s:sclang,s:cut,n:4061.457995318767)
 L41 n:0.34530000000000005
 L42 None
 L43 None
@@ -56,35 +54,35 @@ L44 None
 L45 None
 L46 [[s:speed,n:1,s:cut,None,[n:0.35,n:0.325],None],[s:record:pitch,n:0,None,None,[n:0.3],[n:0,n:4095,n:4095]],[s:record:speed,n:0,None,None,[n:0],[n:0,n:4095,n:4095]],[s:record+file:pitch,n:0,None,None,[n:0.5],[n:4095,n:2000,n:0]]]
 L48 None
-L49 call osc_send_float(s:/sclang/cut,n:2397.3985624082857)
-L49 call osc_send_float(s:/sclang/res,n:0.325)
-L50 [None,n:-1,n:0,[[s:/sclang/cut,n:2397.3985624082857],[s:/sclang/echo,n:0.3],[s:/sclang/fb,n:0],[s:/sclang/res,n:0.325],[s:/sclang/vol,n:5]],n:1]
+L49 call target_send_float(s:sclang,s:cut,n:2397.3985624082857)
+L49 call target_send_float(s:sclang,s:res,n:0.325)
+L50 [None,n:-1,n:0,[[s:sclang:cut,n:2397.3985624082857],[s:sclang:echo,n:0.3],[s:sclang:fb,n:0],[s:sclang:res,n:0.325],[s:sclang:vol,n:5]],n:1]
 L54 None
-L55 [s:record,n:100,n:0,[[s:/sclang/cut,n:2397.3985624082857],[s:/sclang/echo,n:0.3],[s:/sclang/fb,n:0],[s:/sclang/res,n:0.325],[s:/sclang/vol,n:5]],n:1]
+L55 [s:record,n:100,n:0,[[s:sclang:cut,n:2397.3985624082857],[s:sclang:echo,n:0.3],[s:sclang:fb,n:0],[s:sclang:res,n:0.325],[s:sclang:vol,n:5]],n:1]
 L56 None
 L57 None
 L58 [[s:speed,n:1,s:cut,None,[n:0.35,n:0.325],None],[s:record:pitch,n:0,None,None,[n:0.33],[n:0,n:4095,n:4095]],[s:record:speed,n:0,None,None,[n:0.01],[n:0,n:4095,n:4095]],[s:record+file:pitch,n:0,None,None,[n:0.5],[n:4095,n:2000,n:0]]]
 L60 None
-L61 call osc_send_float(s:/sclang/echo,n:0.33)
-L61 call osc_send_float(s:/sclang/fb,n:0.02)
+L61 call target_send_float(s:sclang,s:echo,n:0.33)
+L61 call target_send_float(s:sclang,s:fb,n:0.02)
 L64 None
-L65 [None,n:-1,n:0,[[s:/sclang/cut,n:2397.3985624082857],[s:/sclang/echo,n:0.33],[s:/sclang/fb,n:0.02],[s:/sclang/res,n:0.325],[s:/sclang/vol,n:5]],n:1]
+L65 [None,n:-1,n:0,[[s:sclang:cut,n:2397.3985624082857],[s:sclang:echo,n:0.33],[s:sclang:fb,n:0.02],[s:sclang:res,n:0.325],[s:sclang:vol,n:5]],n:1]
 L70 None
 L72 None
 L75 None
-L76 [None,n:-1,n:0,[[s:/sclang/cut,n:2397.3985624082857],[s:/sclang/echo,n:0.33],[s:/sclang/fb,n:0.02],[s:/sclang/res,n:0.325],[s:/sclang/vol,n:5]],n:1]
+L76 [None,n:-1,n:0,[[s:sclang:cut,n:2397.3985624082857],[s:sclang:echo,n:0.33],[s:sclang:fb,n:0.02],[s:sclang:res,n:0.325],[s:sclang:vol,n:5]],n:1]
 L81 None
 L84 None
-L85 [s:record+file,n:101,n:0,[[s:/sclang/cut,n:2397.3985624082857],[s:/sclang/echo,n:0.33],[s:/sclang/fb,n:0.02],[s:/sclang/res,n:0.325],[s:/sclang/vol,n:5]],n:1]
+L85 [s:record+file,n:101,n:0,[[s:sclang:cut,n:2397.3985624082857],[s:sclang:echo,n:0.33],[s:sclang:fb,n:0.02],[s:sclang:res,n:0.325],[s:sclang:vol,n:5]],n:1]
 L86 None
 L87 [[s:speed,n:1,s:cut,None,[n:0.35,n:0.325],None],[s:record:pitch,n:0,None,None,[n:0.33],[n:0,n:4095,n:4095]],[s:record:speed,n:0,None,None,[n:0.01],[n:0,n:4095,n:4095]],[s:record+file:pitch,n:0,None,None,[n:0.54],[n:4095,n:2000,n:0]]]
 L90 None
-L91 [s:record,n:100,n:0,[[s:/sclang/cut,n:2397.3985624082857],[s:/sclang/echo,n:0.33],[s:/sclang/fb,n:0.02],[s:/sclang/res,n:0.325],[s:/sclang/vol,n:5]],n:1]
+L91 [s:record,n:100,n:0,[[s:sclang:cut,n:2397.3985624082857],[s:sclang:echo,n:0.33],[s:sclang:fb,n:0.02],[s:sclang:res,n:0.325],[s:sclang:vol,n:5]],n:1]
 L94 None
-L95 [None,n:-1,n:0,[[s:/sclang/cut,n:2397.3985624082857],[s:/sclang/echo,n:0.33],[s:/sclang/fb,n:0.02],[s:/sclang/res,n:0.325],[s:/sclang/vol,n:5]],n:1]
+L95 [None,n:-1,n:0,[[s:sclang:cut,n:2397.3985624082857],[s:sclang:echo,n:0.33],[s:sclang:fb,n:0.02],[s:sclang:res,n:0.325],[s:sclang:vol,n:5]],n:1]
 L100 None
 L103 None
-L104 [None,n:3,n:1,[[s:/sclang/cut,n:2397.3985624082857],[s:/sclang/echo,n:0.33],[s:/sclang/fb,n:0.02],[s:/sclang/res,n:0.325],[s:/sclang/vol,n:5]],n:1]
+L104 [None,n:3,n:1,[[s:sclang:cut,n:2397.3985624082857],[s:sclang:echo,n:0.33],[s:sclang:fb,n:0.02],[s:sclang:res,n:0.325],[s:sclang:vol,n:5]],n:1]
 L105 n:1
 L106 n:0
 L107 n:0
@@ -97,24 +95,23 @@ L113 E
 L114 [[s:speed,n:0,s:cut,s:cut,[n:0.35,n:0.375],None],[s:record:pitch,n:0,None,None,[n:0.33],[n:0,n:4095,n:4095]],[s:record:speed,n:0,None,None,[n:0.01],[n:0,n:4095,n:4095]],[s:record+file:pitch,n:0,None,None,[n:0.54],[n:4095,n:2000,n:0]]]
 L118 None
 L121 None
-L122 [None,n:-1,n:0,[[s:/sclang/cut,n:2397.3985624082857],[s:/sclang/echo,n:0.33],[s:/sclang/fb,n:0.02],[s:/sclang/res,n:0.375],[s:/sclang/vol,n:5]],n:1]
+L122 [None,n:-1,n:0,[[s:sclang:cut,n:2397.3985624082857],[s:sclang:echo,n:0.33],[s:sclang:fb,n:0.02],[s:sclang:res,n:0.375],[s:sclang:vol,n:5]],n:1]
 L123 [[s:speed,n:0,s:cut,s:cut,[n:0.35,n:0.375],None],[s:record:pitch,n:0,None,None,[n:0.33],[n:0,n:4095,n:4095]],[s:record:speed,n:0,None,None,[n:0.01],[n:0,n:4095,n:4095]],[s:record+file:pitch,n:0,None,None,[n:0.54],[n:4095,n:2000,n:0]]]
-L124 call osc_send_float(s:/sclang/res,n:0.375)
+L124 call target_send_float(s:sclang,s:res,n:0.375)
 L127 None
 L128 file p.pages value,speed,cut,0.35|value,speed,res,0.375|cv,speed,cut|value,record:pitch,echo,0.33|cv,record:pitch,none|value,record:speed,fb,0.01|cv,record:speed,none|value,record+file:pitch,vol,0.54|cv,record+file:pitch,none|
 L132 None
 L134 None
 L135 [s:secondary controls,s:supercollider,n:0,n:0,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
-L136 call encoder_set_click(n:1,n:0)
-L136 call encoder_set_click(n:0,n:0)
-L136 call osc_send_float(s:/sclang/save,n:1)
+L136 call target_encoder(s:sclang,n:1,n:0)
+L136 call target_encoder(s:sclang,n:0,n:0)
+L136 call target_send_own_float(s:sclang,s:save,n:1)
 L139 None
 L143 None
 L144 [s:supercollider,s:secondary controls,n:0,n:0,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
-L145 call osc_open(n:3010)
-L145 call osc_send_float(s:/sclang/save,n:1)
-L145 call encoder_set_click(n:1,n:1)
-L145 call encoder_set_click(n:0,n:1)
+L145 call target_send_own_float(s:sclang,s:save,n:1)
+L145 call target_encoder(s:sclang,n:1,n:2)
+L145 call target_encoder(s:sclang,n:0,n:2)
 L147 None
 L148 None
 L149 None
@@ -122,126 +119,113 @@ L152 None
 L155 None
 L156 n:0
 L157 [s:instr selector,s:secondary controls,n:0,n:0,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
-L158 call encoder_set_click(n:1,n:0)
-L158 call encoder_set_click(n:0,n:0)
-L158 call osc_send_float(s:/sclang/save,n:1)
+L158 call target_encoder(s:sclang,n:1,n:0)
+L158 call target_encoder(s:sclang,n:0,n:0)
+L158 call target_send_own_float(s:sclang,s:save,n:1)
 L159 None
 L160 [s:supercollider,s:instr selector,n:0,n:0,n:0,n:23,n:0,n:0,[[s:freeze,n:0],[s:record,n:0],[s:reset,n:0],[s:source,n:0],[s:sourcegate,n:0]]]
-L161 call osc_open(n:3010)
-L161 call osc_send_float(s:/sclang/save,n:1)
-L161 call encoder_set_click(n:1,n:1)
-L161 call encoder_set_click(n:0,n:1)
-L165 None
-L166 call ready(s:sc)
-L168 n:0
-L170 n:1
-L173 n:1
-L175 n:1
-L177 None
-L178 call osc_open(n:3010)
-L178 call listener_start()
-L178 call ready_watch(s:sc)
-L178 call osc_send_strings(n:3010,s:/sclang/loadScFile,s:/home/alarm/sc/p.scd,s:sclang:cut sclang:res sclang:echo sclang:fb sclang:vol)
-L178 call ready(s:sc)
+L161 call target_send_own_float(s:sclang,s:save,n:1)
+L161 call target_encoder(s:sclang,n:1,n:2)
+L161 call target_encoder(s:sclang,n:0,n:2)
+L164 None
+L165 call ready(s:sc)
+L167 n:0
+L169 n:1
+L172 n:1
+L174 n:1
+L176 None
+L177 call listener_start()
+L177 call ready_watch(s:sc)
+L177 call target_send_own_strings(s:sclang,s:loadScFile,s:/home/alarm/sc/p.scd,s:sclang:cut sclang:res sclang:echo sclang:fb sclang:vol)
+L177 call ready(s:sc)
+L178 None
 L179 None
-L180 None
-L181 file nebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23|
-L182 file p.pages value,speed,cut,0.35|value,speed,res,0.375|cv,speed,cut|value,record:pitch,echo,0.33|cv,record:pitch,none|value,record:speed,fb,0.01|cv,record:speed,none|value,record+file:pitch,vol,0.54|cv,record+file:pitch,none|
-L183 call osc_send_int(s:/sclang/quit,n:0)
-L183 call osc_send_float(s:/sclang/save,n:1)
-L188 [[s:speed,s:rawencoder,n:0],[s:pitch,s:hybrid,n:1.034],[s:start,s:analog,n:1],[s:size,s:analog,n:1],[s:blend,s:analog,n:1],[s:density,s:analog,n:1],[s:overlap,s:analog,n:1],[s:window,s:analog,n:1],[s:reset,s:digital,n:0],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:0],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
-L188 [[s:speed_alt,n:0],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
-L189 [None,n:-1,n:0,[],n:0]
-L190 []
-L191 n:1
-L192 [s:speed]
+L180 file nebsettings.txt speed,0.625|pitch,0.6|start,0|size,0|blend,0|density,0|overlap,0|window,0|reset,0|freeze,0|source,0|record,0|file,0|speed_alt,0|pitch_alt,0|start_alt,0|size_alt,0|blend_alt,0|density_alt,0|overlap_alt,0|window_alt,0.0|reset_alt,0|freeze_alt,0|source_alt,0|record_alt,0|file_alt,0|input_level,23|
+L181 file p.pages value,speed,cut,0.35|value,speed,res,0.375|cv,speed,cut|value,record:pitch,echo,0.33|cv,record:pitch,none|value,record:speed,fb,0.01|cv,record:speed,none|value,record+file:pitch,vol,0.54|cv,record+file:pitch,none|
+L182 call target_send_own_int(s:sclang,s:quit,n:0)
+L182 call target_send_own_float(s:sclang,s:save,n:1)
+L187 [[s:speed,s:rawencoder,n:0],[s:pitch,s:hybrid,n:1.034],[s:start,s:analog,n:1],[s:size,s:analog,n:1],[s:blend,s:analog,n:1],[s:density,s:analog,n:1],[s:overlap,s:analog,n:1],[s:window,s:analog,n:1],[s:reset,s:digital,n:0],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:0],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
+L187 [[s:speed_alt,n:0],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
+L188 [None,n:-1,n:0,[],n:0]
+L189 []
+L190 n:1
+L191 [s:speed]
+L192 None
 L193 None
 L194 None
-L195 None
-L196 call encoder_set_click(n:1,n:0)
-L196 call encoder_set_click(n:0,n:0)
-L196 call led_clear_engine()
-L196 call engine_set(s:/sclang)
-L196 call listener_start()
-L196 call encoder_set_raw(n:1,n:1)
-L196 call encoder_set_click(n:1,n:1)
-L196 call encoder_set_click(n:0,n:1)
-L196 call osc_open(n:3010)
-L196 call osc_send_float(s:/sclang/save,n:1)
-L196 call encoder_set_raw(n:1,n:1)
-L196 call encoder_set_click(n:1,n:1)
-L196 call encoder_set_click(n:0,n:1)
-L197 None
-L198 call osc_send_int(s:/sclang/quit,n:0)
-L198 call encoder_set_raw(n:1,n:0)
-L198 call encoder_set_click(n:1,n:0)
-L198 call encoder_set_click(n:0,n:0)
-L198 call osc_send_float(s:/sclang/save,n:1)
-L198 call osc_close()
-L203 [[s:speed,s:hybrid,n:1],[s:pitch,s:hybrid,n:1.034],[s:start,s:analog,n:1],[s:size,s:analog,n:1],[s:blend,s:analog,n:1],[s:density,s:analog,n:1],[s:overlap,s:analog,n:1],[s:window,s:analog,n:1],[s:reset,s:digital,n:0],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:0],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
-L203 [[s:speed_alt,n:0],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
+L195 call target_encoder(s:sclang,n:1,n:0)
+L195 call target_encoder(s:sclang,n:0,n:0)
+L195 call led_clear_engine()
+L195 call listener_start()
+L195 call target_encoder(s:sclang,n:1,n:1)
+L195 call target_encoder(s:sclang,n:0,n:2)
+L195 call target_send_own_float(s:sclang,s:save,n:1)
+L195 call target_encoder(s:sclang,n:1,n:1)
+L195 call target_encoder(s:sclang,n:0,n:2)
+L196 None
+L197 call target_send_own_int(s:sclang,s:quit,n:0)
+L197 call target_encoder(s:sclang,n:1,n:0)
+L197 call target_encoder(s:sclang,n:0,n:0)
+L197 call target_send_own_float(s:sclang,s:save,n:1)
+L202 [[s:speed,s:hybrid,n:1],[s:pitch,s:hybrid,n:1.034],[s:start,s:analog,n:1],[s:size,s:analog,n:1],[s:blend,s:analog,n:1],[s:density,s:analog,n:1],[s:overlap,s:analog,n:1],[s:window,s:analog,n:1],[s:reset,s:digital,n:0],[s:freeze,s:digital,n:0],[s:record,s:digital,n:0],[s:file,s:digital,n:0],[s:source,s:digital,n:0],[s:filestate,s:digital,n:0],[s:sourcegate,s:digital,n:0]]
+L202 [[s:speed_alt,n:0],[s:pitch_alt,n:0],[s:start_alt,n:0],[s:size_alt,n:0],[s:blend_alt,n:0],[s:density_alt,n:0],[s:overlap_alt,n:0],[s:window_alt,n:0],[s:reset_alt,n:0],[s:freeze_alt,n:0],[s:source_alt,n:0],[s:record_alt,n:0],[s:file_alt,n:0]]
+L203 E
 L204 E
-L205 E
-L210 [[[s:level,n:16000],[s:note,n:16001],[s:rate,n:16002]],s:scsynth:level=16000 scsynth:note=16001 scsynth:rate=16002 sclang:file sclang:lvl sclang:note sclang:quit,[s:sclang:quit],s:playback,[],[[s:density,[[s:/scsynth/level,n:0,n:1,s:lin],[s:/sclang/lvl,n:0,n:2,s:lin]]],[s:file,[[s:/sclang/file,n:0,n:1,s:raw]]],[s:reset,[[s:/sclang/quit,n:0,n:1,s:lin]]],[s:speed,[[s:/scsynth/rate,n:-2,n:2,s:lin]]]]]
-L211 call encoder_set_raw(n:1,n:0)
-L211 call encoder_set_click(n:1,n:0)
-L211 call encoder_set_click(n:0,n:0)
-L211 call led_clear_engine()
-L211 call engine_set(s:/sclang)
-L211 call encoder_set_click(n:1,n:0)
-L211 call encoder_set_click(n:0,n:0)
-L211 call led_clear_engine()
-L211 call engine_set(s:/sclang)
+L209 [[[s:level,n:16000],[s:note,n:16001],[s:rate,n:16002]],s:scsynth:level=16000 scsynth:note=16001 scsynth:rate=16002 sclang:file sclang:lvl sclang:note sclang:quit,[s:sclang:quit],s:playback,[],[[s:density,[[s:scsynth:level,n:0,n:1,s:lin],[s:sclang:lvl,n:0,n:2,s:lin]]],[s:file,[[s:sclang:file,n:0,n:1,s:raw]]],[s:reset,[[s:sclang:quit,n:0,n:1,s:lin]]],[s:speed,[[s:scsynth:rate,n:-2,n:2,s:lin]]]]]
+L210 call target_encoder(s:sclang,n:1,n:0)
+L210 call target_encoder(s:sclang,n:0,n:0)
+L210 call led_clear_engine()
+L210 call target_encoder(s:sclang,n:1,n:0)
+L210 call target_encoder(s:sclang,n:0,n:0)
+L210 call led_clear_engine()
+L211 None
 L212 None
-L213 None
-L214 call listener_start()
-L214 call encoder_set_click(n:1,n:1)
-L214 call encoder_set_click(n:0,n:1)
-L214 call osc_send_int_float(n:57110,s:/c_set,n:16000,n:1)
-L214 call osc_send_float(s:/sclang/lvl,n:2)
-L214 call osc_send_float(s:/sclang/file,n:0)
-L214 call osc_send_int_float(n:57110,s:/c_set,n:16001,n:24)
-L214 call osc_send_float(s:/sclang/note,n:0)
-L215 [[[s:level,n:16000],[s:note,n:16001],[s:rate,n:16002]],s:scsynth:level=16000 scsynth:note=16001 scsynth:rate=16002 sclang:file sclang:lvl sclang:note sclang:quit,[s:sclang:quit],s:playback,[[s:/sclang/file,n:0],[s:/sclang/lvl,n:2],[s:/sclang/quit,n:0],[s:/scsynth/level,n:1]],[[s:density,[[s:/scsynth/level,n:0,n:1,s:lin],[s:/sclang/lvl,n:0,n:2,s:lin]]],[s:file,[[s:/sclang/file,n:0,n:1,s:raw]]],[s:reset,[[s:/sclang/quit,n:0,n:1,s:lin]]],[s:speed,[[s:/scsynth/rate,n:-2,n:2,s:lin]]]]]
+L213 call listener_start()
+L213 call target_encoder(s:sclang,n:1,n:2)
+L213 call target_encoder(s:sclang,n:0,n:2)
+L213 call target_send_float(s:scsynth,s:level,n:1)
+L213 call target_send_float(s:sclang,s:lvl,n:2)
+L213 call target_send_float(s:sclang,s:file,n:0)
+L213 call target_send_float(s:scsynth,s:note,n:24)
+L213 call target_send_float(s:sclang,s:note,n:0)
+L214 [[[s:level,n:16000],[s:note,n:16001],[s:rate,n:16002]],s:scsynth:level=16000 scsynth:note=16001 scsynth:rate=16002 sclang:file sclang:lvl sclang:note sclang:quit,[s:sclang:quit],s:playback,[[s:sclang:file,n:0],[s:sclang:lvl,n:2],[s:sclang:quit,n:0],[s:scsynth:level,n:1]],[[s:density,[[s:scsynth:level,n:0,n:1,s:lin],[s:sclang:lvl,n:0,n:2,s:lin]]],[s:file,[[s:sclang:file,n:0,n:1,s:raw]]],[s:reset,[[s:sclang:quit,n:0,n:1,s:lin]]],[s:speed,[[s:scsynth:rate,n:-2,n:2,s:lin]]]]]
+L215 None
 L216 None
 L217 None
 L218 None
 L219 None
 L220 None
 L221 None
-L222 None
-L223 call osc_send_int_float(n:57110,s:/c_set,n:16000,n:0.5)
-L223 call osc_send_float(s:/sclang/lvl,n:0.25)
-L223 call osc_send_int_float(n:57110,s:/c_set,n:16000,n:0.5)
-L223 call osc_send_float(s:/sclang/lvl,n:1)
-L223 call osc_send_float(s:/sclang/file,n:3)
-L224 None
-L225 call osc_open(n:3010)
-L225 call listener_start()
-L225 call ready_watch(s:sc)
-L225 call osc_send_int(s:/sclang/free,n:0)
-L226 None
-L227 call encoder_set_click(n:1,n:0)
-L227 call encoder_set_click(n:0,n:0)
-L227 call leds_init()
-L227 call led_animation_stop()
-L227 call osc_send_float(s:/sclang/save,n:1)
+L222 call target_send_float(s:scsynth,s:level,n:0.5)
+L222 call target_send_float(s:scsynth,s:nosuch,n:0.5)
+L222 call target_send_float(s:sclang,s:lvl,n:0.25)
+L222 call target_send_float(s:scsynth,s:level,n:0.5)
+L222 call target_send_float(s:sclang,s:lvl,n:1)
+L222 call target_send_float(s:sclang,s:file,n:3)
+L223 None
+L224 call listener_start()
+L224 call ready_watch(s:sc)
+L224 call target_send_own_int(s:sclang,s:free,n:0)
+L225 None
+L226 call target_encoder(s:sclang,n:1,n:0)
+L226 call target_encoder(s:sclang,n:0,n:0)
+L226 call leds_init()
+L226 call led_animation_stop()
+L226 call target_send_own_float(s:sclang,s:save,n:1)
+L227 None
 L228 None
-L229 None
-L230 call osc_send_int(s:/sclang/quit,n:0)
-L230 call osc_send_float(s:/sclang/save,n:1)
-L235 [[[s:level,n:16000]],s:scsynth:level=16000 sclang:note,[],None,[],[[s:density,[[s:/scsynth/level,n:0,n:1,s:lin]]]]]
-L236 None
-L237 call encoder_set_click(n:1,n:0)
-L237 call encoder_set_click(n:0,n:0)
-L237 call led_clear_engine()
-L237 call engine_set(s:/sclang)
-L237 call osc_open(n:3010)
-L237 call listener_start()
-L237 call ready_watch(s:sc)
-L237 call osc_send_strings(n:3010,s:/sclang/loadScFile,s:/home/alarm/sc/rs.scd,s:scsynth:level=16000 sclang:note)
-L237 call ready(s:sc)
-L238 None
-L239 call encoder_set_click(n:1,n:0)
-L239 call encoder_set_click(n:0,n:0)
-L239 call osc_send_float(s:/sclang/save,n:1)
+L229 call target_send_own_int(s:sclang,s:quit,n:0)
+L229 call target_send_own_float(s:sclang,s:save,n:1)
+L234 [[[s:level,n:16000]],s:scsynth:level=16000 sclang:note,[],None,[],[[s:density,[[s:scsynth:level,n:0,n:1,s:lin]]]]]
+L235 None
+L236 call target_encoder(s:sclang,n:1,n:0)
+L236 call target_encoder(s:sclang,n:0,n:0)
+L236 call led_clear_engine()
+L236 call listener_start()
+L236 call ready_watch(s:sc)
+L236 call target_send_own_strings(s:sclang,s:loadScFile,s:/home/alarm/sc/rs.scd,s:scsynth:level=16000 sclang:note)
+L236 call ready(s:sc)
+L237 None
+L238 call target_encoder(s:sclang,n:1,n:0)
+L238 call target_encoder(s:sclang,n:0,n:0)
+L238 call target_send_own_float(s:sclang,s:save,n:1)

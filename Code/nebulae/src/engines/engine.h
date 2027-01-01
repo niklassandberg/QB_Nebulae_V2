@@ -57,11 +57,31 @@ public:
     // It ended by itself and Nebulae ends with it (Csound).
     virtual bool Ended() { return false; }
     // The instrument goes for the next one (Csound in live mode: the instance
-    // stays, empty). Stop(): the engine goes.
-    virtual void Release() { Stop(); }
-    virtual void Stop() { mHost.StopProcess(); }
-    // At the end, whether it runs or not: what is left of it.
-    virtual void Shutdown() {}
+    // stays, empty). Stop(): the engine goes. Shutdown(): at the end, whether
+    // it runs or not, what is left of it. Each removes the engine's OSC targets
+    // first: nothing more is sent to it.
+    void Release() {
+        DropTargets();
+        ReleaseEngine();
+    }
+    void Stop() {
+        DropTargets();
+        StopEngine();
+    }
+    void Shutdown() {
+        DropTargets();
+        ShutdownEngine();
+    }
+    // Its OSC targets removed, also when it is not running (sclang is a
+    // service, not Nebulae's process).
+    void DropTargets();
+    // Its OSC targets for aName's instrument (ports, buses from aConfig), as
+    // the nebconfig's addresses name them; the first takes Nebulae's own
+    // messages and the raw encoders. None: it takes no OSC (Csound).
+    virtual std::vector<nebio::TargetSpec> Targets(const std::string & /*aName*/,
+                                                   const NebConfig & /*aConfig*/) const {
+        return {};
+    }
     // Its name in "/neb/<name>/ready" and other engine messages.
     virtual std::string Name() const = 0;
 
@@ -78,6 +98,12 @@ protected:
     // The process, then until it listens on its OSC port.
     void StartProcess(const std::vector<std::string> &aCommand, int aPort,
                       const std::string &aName);
+    // What Release(), Stop() and Shutdown() do for this engine.
+    virtual void ReleaseEngine() { StopEngine(); }
+    virtual void StopEngine() { mHost.StopProcess(); }
+    virtual void ShutdownEngine() {}
+    // Targets(aName, aConfig) added in nebio; they go when the engine goes.
+    void AddTargets(const std::string &aName, const NebConfig &aConfig);
 
     NebulaeHost &mHost;
     Logger &mLog;
@@ -85,6 +111,8 @@ protected:
 
 private:
     void WaitForPort(int aPort, const std::string &aWhat, double aTimeout = 5.0);
+
+    std::vector<std::string> mTargets;
 };
 
 }  // namespace neb

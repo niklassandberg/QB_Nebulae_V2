@@ -123,69 +123,56 @@ bool OscNumber(const char *aTypes, lo_arg **aArgv, int aArgc, int aI, double &aO
     }
 }
 
-bool OscTarget::Open(int aPort) {
-    std::lock_guard<std::mutex> lock(mMutex);
-    if (mAddress) lo_address_free(mAddress);
-    std::string p = std::to_string(aPort);
-    mAddress = lo_address_new(kHost, p.c_str());
-    if (!mAddress) LogError("could not create OSC address %s:%s", kHost, p.c_str());
-    return mAddress != nullptr;
-}
+namespace {
+class LoLink : public Link {
+public:
+    explicit LoLink(lo_address aAddress) : mAddress(aAddress) {}
+    ~LoLink() override { lo_address_free(mAddress); }
 
-void OscTarget::Close() {
-    std::lock_guard<std::mutex> lock(mMutex);
-    if (mAddress) lo_address_free(mAddress);
-    mAddress = nullptr;
-}
-
-void OscTarget::Send(const char *aPath, lo_message aMessage) {
-    {
-        std::lock_guard<std::mutex> lock(mMutex);
-        if (mAddress && lo_send_message(mAddress, aPath, aMessage) < 0)
-            LogError("could not send %s: %s", aPath, lo_address_errstr(mAddress));
+    void SendInt(const std::string &aPath, int aValue) override {
+        lo_message m = lo_message_new();
+        lo_message_add_int32(m, aValue);
+        Send(aPath, m);
     }
-    lo_message_free(aMessage);
-}
+    void SendFloat(const std::string &aPath, double aValue) override {
+        lo_message m = lo_message_new();
+        lo_message_add_float(m, static_cast<float>(aValue));
+        Send(aPath, m);
+    }
+    void SendIntFloat(const std::string &aPath, int aI, double aF) override {
+        lo_message m = lo_message_new();
+        lo_message_add_int32(m, aI);
+        lo_message_add_float(m, static_cast<float>(aF));
+        Send(aPath, m);
+    }
+    void SendStrings(const std::string &aPath, const std::vector<std::string> &aArgs) override {
+        lo_message m = lo_message_new();
+        for (auto &a : aArgs) lo_message_add_string(m, a.c_str());
+        Send(aPath, m);
+    }
 
-void OscTarget::SendInt(const char *aPath, int aValue) {
-    lo_message m = lo_message_new();
-    lo_message_add_int32(m, aValue);
-    Send(aPath, m);
-}
+private:
+    void Send(const std::string &aPath, lo_message aMessage) {
+        if (lo_send_message(mAddress, aPath.c_str(), aMessage) < 0)
+            LogError("could not send %s: %s", aPath.c_str(), lo_address_errstr(mAddress));
+        lo_message_free(aMessage);
+    }
 
-void OscTarget::SendFloat(const char *aPath, double aValue) {
-    lo_message m = lo_message_new();
-    lo_message_add_float(m, static_cast<float>(aValue));
-    Send(aPath, m);
-}
+    lo_address mAddress;
+};
+}  // namespace
 
 // Never destroyed, see GpioChip.
-OscTarget &Engine() {
-    static OscTarget *sTarget = new OscTarget();
-    return *sTarget;
-}
-
-OscTarget &PortTarget(int aPort) {
-    static std::mutex sMutex;
-    static auto *sTargets = new std::map<int, OscTarget *>();
-    std::lock_guard<std::mutex> lock(sMutex);
-    OscTarget *&target = (*sTargets)[aPort];
-    if (!target) {
-        target = new OscTarget();
-        target->Open(aPort);
-    }
-    return *target;
-}
-
-void SendStrings(int aPort, const char *aPath, const char *const *aArgs, int aCount) {
-    lo_address address = lo_address_new("127.0.0.1", std::to_string(aPort).c_str());
-    if (!address) return;
-    lo_message m = lo_message_new();
-    for (int i = 0; i < aCount; ++i) lo_message_add_string(m, aArgs[i] ? aArgs[i] : "");
-    if (lo_send_message(address, aPath, m) < 0)
-        LogError("could not send %s: %s", aPath, lo_address_errstr(address));
-    lo_message_free(m);
-    lo_address_free(address);
+Targets &TheTargets() {
+    static Targets *sTargets = new Targets([](int aPort) -> std::unique_ptr<Link> {
+        lo_address address = lo_address_new(kHost, std::to_string(aPort).c_str());
+        if (!address) {
+            LogError("could not create OSC address %s:%d", kHost, aPort);
+            return nullptr;
+        }
+        return std::make_unique<LoLink>(address);
+    });
+    return *sTargets;
 }
 
 bool StartListener() {

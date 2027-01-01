@@ -79,26 +79,14 @@ const std::map<std::string, int, std::less<>> kRgbLeds = {{"pitch_pos", 0}, {"pi
 // The values last sent, by LED number: an unchanged LED is not sent again.
 std::array<std::optional<double>, 5> gButtonLast;
 std::array<std::optional<std::array<double, 4>>, 4> gRgbLast;
+// What each "<target>:<encoder>" was last given (TargetEncoder).
+std::map<std::string, EncoderUse> gEncoderUse;
 }  // namespace
-
-void EncoderSetRaw(const std::string &aName, bool aOn) {
-    NebioC &l = Inputs();
-    l.EncoderSetRaw(EncoderIndex(aName), aOn ? 1 : 0);
-    // nebio showed the engine's colours meanwhile.
-    gRgbLast.fill(std::nullopt);
-}
 
 bool EncoderRaw(const std::string &aName) {
     NebioC &l = Inputs();
     return l.EncoderRaw(EncoderIndex(aName)) != 0;
 }
-
-void EncoderSetClick(const std::string &aName, bool aOn) {
-    NebioC &l = Inputs();
-    l.EncoderSetClick(EncoderIndex(aName), aOn ? 1 : 0);
-}
-
-void EngineSet(const std::string &aPrefix) { TheNebioC().EngineSet(aPrefix); }
 
 void EngineStartListener() {
     if (TheNebioC().ListenerStart() != 0) NLOG(gLog, ERROR, "nebio: %s", LastError().c_str());
@@ -218,23 +206,42 @@ bool WaitReady(const std::string &aEngine, double aTimeout) {
     return true;
 }
 
-bool OscOpen(int aPort) {
-    if (TheNebioC().OscOpen(aPort) != 0) {
-        NLOG(gLog, ERROR, "nebio: %s", LastError().c_str());
-        return false;
-    }
-    return true;
+bool TargetAdd(const std::string &aTarget, int aPort, TargetForm aForm, const std::string &aPrefix,
+               const std::string &aOwnPrefix) {
+    if (TheNebioC().TargetAdd(aTarget, aPort, static_cast<int>(aForm), aPrefix, aOwnPrefix) == 0)
+        return true;
+    NLOG(gLog, ERROR, "nebio: no OSC target %s on port %d", aTarget.c_str(), aPort);
+    return false;
 }
-
-void OscClose() { TheNebioC().OscClose(); }
-bool OscIsOpen() { return TheNebioC().OscIsOpen() != 0; }
-void OscSend(const std::string &aPath, double aValue) { TheNebioC().OscSendFloat(aPath, aValue); }
-void OscSendInt(const std::string &aPath, int aValue) { TheNebioC().OscSendInt(aPath, aValue); }
-void OscSendIntFloat(int aPort, const std::string &aPath, int aI, double aF) {
-    TheNebioC().OscSendIntFloat(aPort, aPath, aI, aF);
+bool TargetBus(const std::string &aTarget, const std::string &aName, int aBus) {
+    return TheNebioC().TargetBus(aTarget, aName, aBus) == 0;
 }
-void OscSendStrings(int aPort, const std::string &aPath, const std::vector<std::string> &aArgs) {
-    TheNebioC().OscSendStrings(aPort, aPath, aArgs);
+void TargetRemove(const std::string &aTarget) { TheNebioC().TargetRemove(aTarget); }
+void TargetClear() { TheNebioC().TargetClear(); }
+void TargetSend(const std::string &aTarget, const std::string &aName, double aValue) {
+    TheNebioC().TargetSendFloat(aTarget, aName, aValue);
+}
+void TargetSendInt(const std::string &aTarget, const std::string &aName, int aValue) {
+    TheNebioC().TargetSendInt(aTarget, aName, aValue);
+}
+void TargetSendOwnInt(const std::string &aTarget, const std::string &aName, int aValue) {
+    TheNebioC().TargetSendOwnInt(aTarget, aName, aValue);
+}
+void TargetSendOwn(const std::string &aTarget, const std::string &aName, double aValue) {
+    TheNebioC().TargetSendOwnFloat(aTarget, aName, aValue);
+}
+void TargetSendOwnStrings(const std::string &aTarget, const std::string &aName,
+                          const std::vector<std::string> &aArgs) {
+    TheNebioC().TargetSendOwnStrings(aTarget, aName, aArgs);
+}
+bool TargetEncoder(const std::string &aTarget, const std::string &aEncoder, EncoderUse aUse) {
+    int use = static_cast<int>(aUse);
+    bool ok = TheNebioC().TargetEncoder(aTarget, EncoderIndex(aEncoder), use) == 0;
+    // A raw encoder on or off: nebio showed the engine's colours meanwhile.
+    EncoderUse &last = gEncoderUse[aTarget + ":" + aEncoder];
+    if (aUse == EncoderUse::kRaw || last == EncoderUse::kRaw) gRgbLast.fill(std::nullopt);
+    last = aUse;
+    return ok;
 }
 int CardClipCount() { return TheNebioC().CardClipCount(); }
 

@@ -1,5 +1,7 @@
 #include "engines/engine.h"
 
+#include <algorithm>
+
 #include "host/nebio.h"
 
 namespace neb {
@@ -24,6 +26,21 @@ int Engine::OscPort(const std::string &aName, const NebConfig &aConfig, int aDef
     if (port) return *port;
     NLOG(mLog, ERROR, "%s: %s", aName.c_str(), error.c_str());
     return aDefault;
+}
+
+void Engine::AddTargets(const std::string &aName, const NebConfig &aConfig) {
+    for (auto &spec : Targets(aName, aConfig)) {
+        if (!nebio::TargetAdd(spec.name, spec.port, spec.form, spec.prefix, spec.ownPrefix))
+            continue;
+        for (auto &[control, bus] : spec.buses) nebio::TargetBus(spec.name, control, bus);
+        if (std::find(mTargets.begin(), mTargets.end(), spec.name) == mTargets.end())
+            mTargets.push_back(spec.name);
+    }
+}
+
+void Engine::DropTargets() {
+    for (auto &target : mTargets) nebio::TargetRemove(target);
+    mTargets.clear();
 }
 
 void Engine::StartProcess(const std::vector<std::string> &aCommand, int aPort,

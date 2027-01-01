@@ -1,7 +1,7 @@
-// The USB stick, found through udev's /dev/disk/by-id/usb-* links: udev keeps
-// them right at every plug and unplug, so a look costs no process and no
-// stick costs nothing. The name behind them changes (sdb1 after the stick
-// dropped off the bus). The Pi only; Code/scripts/stick.sh is the same for
+// The USB stick, found as the USB disk in the kernel's /sys/block: right from
+// the start of the boot (udev's /dev/disk links come later), whatever its name
+// (sdb1 after the stick dropped off the bus), and a look costs no process, so
+// no stick costs nothing. The Pi only; Code/scripts/stick.sh is the same for
 // the scripts.
 #pragma once
 

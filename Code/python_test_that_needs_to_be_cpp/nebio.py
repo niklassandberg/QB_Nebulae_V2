@@ -56,10 +56,7 @@ def lib():
         "nebio_gpio_levels": (c_int, [ctypes.POINTER(c_int), c_int]),
         "nebio_encoder_id": (c_int, [c_int, c_int]),
         "nebio_encoder_steps": (c_int, [c_int]),
-        "nebio_encoder_set_raw": (None, [c_int, c_int]),
         "nebio_encoder_raw": (c_int, [c_int]),
-        "nebio_encoder_set_click": (None, [c_int, c_int]),
-        "nebio_engine_set": (None, [c_char_p]),
         "nebio_set_eol": (None, [c_int]),
         "nebio_set_input_rates": (c_int, [c_int, c_int, c_int]),
         "nebio_input_scan_hz": (c_int, []),
@@ -86,18 +83,20 @@ def lib():
         "nebio_listener_start": (c_int, []),
         "nebio_listener_stop": (None, []),
         "nebio_listener_running": (c_int, []),
-        "nebio_osc_send_strings": (None, [c_int, c_char_p, ctypes.POINTER(c_char_p), c_int]),
         "nebio_idle": (c_int, [c_char_p]),
         "nebio_ready_watch": (c_int, [c_char_p]),
         "nebio_ready": (c_int, [c_char_p]),
         "nebio_card_clip_count": (c_int, []),
-        "nebio_osc_open": (c_int, [c_int]),
-        "nebio_osc_is_open": (c_int, []),
-        "nebio_osc_send_int": (None, [c_char_p, c_int]),
-        "nebio_osc_send_int_float": (None, [c_int, c_char_p, c_int, c_double]),
-        "nebio_osc_close": (None, []),
-        "nebio_osc_send_float": (None, [c_char_p, c_double]),
         "nebio_stats": (c_char_p, []),
+        "nebio_target_add": (c_int, [c_char_p, c_int, c_int, c_char_p, c_char_p]),
+        "nebio_target_bus": (c_int, [c_char_p, c_char_p, c_int]),
+        "nebio_target_remove": (None, [c_char_p]),
+        "nebio_target_clear": (None, []),
+        "nebio_target_send_float": (None, [c_char_p, c_char_p, c_double]),
+        "nebio_target_send_int": (None, [c_char_p, c_char_p, c_int]),
+        "nebio_target_send_own_int": (None, [c_char_p, c_char_p, c_int]),
+        "nebio_target_send_own_float": (None, [c_char_p, c_char_p, c_double]),
+        "nebio_target_encoder": (c_int, [c_char_p, c_int, c_int]),
     }
     for name, (restype, argtypes) in sigs.items():
         fn = getattr(l, name)
@@ -177,26 +176,9 @@ def encoder_steps(enc_id):
     return inputs().nebio_encoder_steps(enc_id)
 
 
-# On: steps, clicks and the two LEDs belong to the engine.
-def encoder_set_raw(name, on):
-    inputs().nebio_encoder_set_raw(ENCODERS[name], 1 if on else 0)
-    # nebio showed the engine's colours meanwhile.
-    _rgb_last.clear()
-
-
+# A target takes its steps (target_encoder).
 def encoder_raw(name):
     return bool(inputs().nebio_encoder_raw(ENCODERS[name]))
-
-
-# The click only goes to the engine (<prefix>/enc/<name>/click).
-def encoder_set_click(name, on):
-    inputs().nebio_encoder_set_click(ENCODERS[name], 1 if on else 0)
-
-
-# The bank's engine: the raw encoders go to its port (osc_open) as
-# "<prefix>/enc/<name>".
-def engine_set(prefix):
-    lib().nebio_engine_set(_b(prefix))
 
 
 # The engine's LED colours (/neb/led/...) and sclang's /neb/sc/ready, on 3011.
@@ -346,9 +328,6 @@ class LedDriver(object):
         pass
 
 
-_osc_paths = {}
-
-
 def ready_watch(engine):
     """From now on "/neb/<engine>/ready" and ".../idle" count (both cleared)."""
     return lib().nebio_ready_watch(_b(engine))
@@ -374,43 +353,62 @@ def wait_ready(engine, timeout):
     return True
 
 
-def osc_send_strings(port, path, args):
-    """Any engine: an OSC message of strings to 127.0.0.1:port."""
-    arr = (c_char_p * len(args))(*[_b(a) for a in args])
-    lib().nebio_osc_send_strings(int(port), _b(path), arr, len(args))
+# -1: the card driver has no counter.
+def card_clip_count():
+    return lib().nebio_card_clip_count()
 
 
-def osc_open(port):
-    if lib().nebio_osc_open(int(port)) != 0:
-        _log.error("nebio: %s", last_error())
+# The engines' targets by name (nebio_target_*): a send names a target and a
+# control, never an engine or a port.
+TARGET_PATH = 0
+TARGET_BUS = 1
+
+
+def target_add(target, port, form, prefix, own_prefix):
+    """prefix for its controls, own_prefix for its own messages (Pd: "" and "/pd")."""
+    if lib().nebio_target_add(_b(target), int(port), int(form), _b(prefix), _b(own_prefix)) != 0:
+        _log.error("nebio: no OSC target %s on port %s", target, port)
         return False
     return True
 
 
-def osc_close():
-    lib().nebio_osc_close()
+def target_bus(target, name, bus):
+    return lib().nebio_target_bus(_b(target), _b(name), int(bus)) == 0
 
 
-def osc_is_open():
-    return bool(lib().nebio_osc_is_open())
+def target_remove(target):
+    lib().nebio_target_remove(_b(target))
 
 
-def osc_send_int(path, value):
-    lib().nebio_osc_send_int(_b(path), int(value))
+def target_clear():
+    lib().nebio_target_clear()
 
 
-def osc_send(path, value):
-    bpath = _osc_paths.get(path)
-    if bpath is None:
-        bpath = _osc_paths[path] = _b(path)
-    lib().nebio_osc_send_float(bpath, float(value))
+def target_send(target, name, value):
+    lib().nebio_target_send_float(_b(target), _b(name), float(value))
 
 
-# Any engine, to 127.0.0.1:port (its target kept open: never blocks).
-def osc_send_int_float(port, path, i, f):
-    lib().nebio_osc_send_int_float(int(port), _b(path), int(i), float(f))
+def target_send_int(target, name, value):
+    lib().nebio_target_send_int(_b(target), _b(name), int(value))
 
 
-# -1: the card driver has no counter.
-def card_clip_count():
-    return lib().nebio_card_clip_count()
+def target_send_own_int(target, name, value):
+    """The engine's own message: "<own prefix>/<name>"."""
+    lib().nebio_target_send_own_int(_b(target), _b(name), int(value))
+
+
+def target_send_own(target, name, value):
+    lib().nebio_target_send_own_float(_b(target), _b(name), float(value))
+
+
+ENCODER_OFF = 0
+ENCODER_RAW = 1
+ENCODER_CLICK = 2
+
+
+def target_encoder(target, name, mode):
+    """What the target takes of the encoder name ("pitch", "speed")."""
+    ok = lib().nebio_target_encoder(_b(target), ENCODERS[name], int(mode)) == 0
+    # nebio showed the engine's colours meanwhile.
+    _rgb_last.clear()
+    return ok

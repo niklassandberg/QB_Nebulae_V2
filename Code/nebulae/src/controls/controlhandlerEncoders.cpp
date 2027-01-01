@@ -54,7 +54,6 @@ void EncoderControlHandler::SetConfig(const NebConfig &aConfig, const std::strin
     mRawReady = false;
     // The old instrument's LED colours.
     nebio::LedClearEngine();
-    nebio::EngineSet(EnginePrefix());
     SetRoutes(aConfig, aPagesPath);
     SetButtonConfig(aConfig);
     SetSpeedLeds(aConfig);
@@ -90,8 +89,26 @@ void EncoderControlHandler::SetRoutes(const NebConfig &aConfig, const std::strin
 
 std::optional<std::string> EncoderControlHandler::EnginePath(const std::string &aAddress) const {
     std::string target, name;
-    if (!SplitAddress(aAddress, target, name) || target != EngineTarget()) return std::nullopt;
-    return "/" + name;
+    if (!SplitAddress(aAddress, target, name)) return std::nullopt;
+    for (auto &spec : mTargets)
+        if (spec.name == target) return target + ":" + name;
+    return std::nullopt;
+}
+
+// "<prefix>/<name>" equal to "<own prefix>/<message>": Pd's pd:pd/save,
+// sclang's sclang:save.
+std::set<std::string> EncoderControlHandler::ReservedPaths() const {
+    std::set<std::string> reserved;
+    for (auto &spec : mTargets) {
+        if (spec.form != nebio::TargetForm::kPath) continue;
+        std::string head = spec.prefix + "/";
+        for (auto &message : spec.ownMessages) {
+            std::string path = spec.ownPrefix + "/" + message;
+            if (path.compare(0, head.size(), head) == 0)
+                reserved.insert(spec.name + ":" + path.substr(head.size()));
+        }
+    }
+    return reserved;
 }
 
 void EncoderControlHandler::RoutePath(const std::string &aPath, double aValue) {
@@ -183,7 +200,8 @@ void EncoderControlHandler::SetBindings(const std::vector<SendBinding> &aBinding
         std::vector<ControlChannel *> all(mChannels);
         all.insert(all.end(), mAltchannels.begin(), mAltchannels.end());
         for (auto *chn : all)
-            if (!mBindings.count(chn->mName)) mBindings[chn->mName] = {Target{"/" + chn->mName, 0.0, 1.0, "raw"}};
+            if (!mBindings.count(chn->mName))
+                mBindings[chn->mName] = {Target{MainTarget() + ":" + chn->mName, 0.0, 1.0, "raw"}};
     }
     ForgetSent();
 }
@@ -276,26 +294,27 @@ void EncoderControlHandler::SaveInstrument() {
     ControlHandler::SaveInstrument();
     SavePages();
     // Nebulae saves what it sends; this is for the engine's own values.
-    SendPath(EnginePrefix() + "/save", 1);
+    nebio::TargetSendOwn(MainTarget(), "save", 1);
 }
 
 void EncoderControlHandler::CloseSockets() {
     SetRawActive(false);
     SaveInstrument();
     ControlHandler::CloseSockets();
-    CloseEngine();
 }
 
-void EncoderControlHandler::SendPath(const std::string &aPath, double aValue) { nebio::OscSend(aPath, aValue); }
-
-void EncoderControlHandler::OpenEngine() { nebio::OscOpen(mOscPort); }
-
-void EncoderControlHandler::CloseEngine() { nebio::OscClose(); }
-
-void EncoderControlHandler::EnterNormalMode() {
-    OpenEngine();
-    EnterEngineMode(EngineMode());
+const std::string &EncoderControlHandler::MainTarget() const {
+    static const std::string kNone;
+    return mTargets.empty() ? kNone : mTargets.front().name;
 }
+
+void EncoderControlHandler::SendPath(const std::string &aPath, double aValue) {
+    size_t colon = aPath.find(':');
+    if (colon != std::string::npos)
+        nebio::TargetSend(aPath.substr(0, colon), aPath.substr(colon + 1), aValue);
+}
+
+void EncoderControlHandler::EnterNormalMode() { EnterEngineMode(EngineMode()); }
 
 std::vector<ControlChannel *> EncoderControlHandler::RawChannels() const {
     std::vector<ControlChannel *> out;
@@ -313,8 +332,13 @@ bool EncoderControlHandler::IsRaw(std::string_view aName) {
 // (/neb/led/progress, /neb/led/point) only in normal mode: the instr
 // selector and the secondary controls need them.
 void EncoderControlHandler::SetRawActive(bool aState) {
-    for (auto *chn : RawChannels()) chn->Raw()->SetActive(aState);
-    for (auto &name : kEncoders) nebio::EncoderSetClick(name, aState);
+    using nebio::EncoderUse;
+    for (auto &name : kEncoders) {
+        EncoderUse use = !aState     ? EncoderUse::kOff
+                         : IsRaw(name) ? EncoderUse::kRaw
+                                       : EncoderUse::kClick;
+        nebio::TargetEncoder(MainTarget(), name, use);
+    }
     nebio::LedProgressShown(aState);
 }
 

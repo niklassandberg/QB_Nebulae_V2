@@ -11,8 +11,11 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "host/nebio_api.h"
+#include "../../Code/nebio/src/targets.h"
 
 namespace sim {
 
@@ -40,7 +43,7 @@ public:
     // the engine), buttons by NEBIO_LED_* id; animation and dim applied.
     std::array<float, 3> rgbLed(int id) const;
     float buttonLed(int id);
-    bool encoderRaw(int id) const { return mRaw[id]; }
+    bool encoderRaw(int id) const { return raw(id); }
     bool synthUp() { return Ready("sc") != 0; }
 
     // ---- neb::NebioC ----------------------------------------------------
@@ -52,10 +55,7 @@ public:
     int GpioLevels(int *out, int n) override;
     int EncoderId(int aPinA, int aPinB) override;
     int EncoderSteps(int id) override;
-    void EncoderSetRaw(int id, int on) override;
-    int EncoderRaw(int id) override { return id >= 0 && id < 2 && mRaw[id] ? 1 : 0; }
-    void EncoderSetClick(int id, int on) override;
-    void EngineSet(const std::string &prefix) override;
+    int EncoderRaw(int id) override { return id >= 0 && id < 2 && raw(id) ? 1 : 0; }
     void SetEol(int) override {}
     int SetInputRates(int, int, int) override { return 0; }
     int InputScanHz() override { return 1000; }
@@ -94,36 +94,45 @@ public:
     int Ready(const std::string &engine) override;
     int Idle(const std::string &engine) override;
     int CardClipCount() override { return -1; }
-    int OscOpen(int port) override;
-    void OscClose() override;
-    int OscIsOpen() override { return mEngineOpen ? 1 : 0; }
-    void OscSendInt(const std::string &path, int value) override;
-    void OscSendFloat(const std::string &path, double value) override;
-    void OscSendStrings(int port, const std::string &path, const std::vector<std::string> &args) override;
-    void OscSendIntFloat(int port, const std::string &path, int i, double f) override;
+    int TargetAdd(const std::string &target, int port, int form, const std::string &prefix,
+                  const std::string &ownPrefix) override;
+    int TargetBus(const std::string &target, const std::string &name, int bus) override;
+    void TargetRemove(const std::string &target) override { mTargets.Remove(target); }
+    void TargetClear() override { mTargets.Clear(); }
+    void TargetSendFloat(const std::string &target, const std::string &name, double value) override;
+    void TargetSendInt(const std::string &target, const std::string &name, int value) override;
+    void TargetSendOwnInt(const std::string &target, const std::string &name, int value) override;
+    void TargetSendOwnFloat(const std::string &target, const std::string &name,
+                            double value) override {
+        mTargets.SendOwnFloat(target, name, value);
+    }
+    void TargetSendOwnStrings(const std::string &target, const std::string &name,
+                               const std::vector<std::string> &args) override;
+    int TargetEncoder(const std::string &target, int id, int mode) override;
 
 private:
     void oscMessageReceived(const juce::OSCMessage &message) override;
-    void sendToEngine(const std::string &path, int value);
+    // A raw encoder's steps or click: to every target that takes it.
+    void sendRaw(int id, bool click, int value) { mTargets.SendEncoder(id, click, value); }
+    // A target takes the encoder's steps.
+    bool raw(int id) const { return mTargets.Encoder(id) == ::nebio::EncoderMode::kRaw; }
+    bool clickRouted(int id) const {
+        return mTargets.Encoder(id) != ::nebio::EncoderMode::kOff;
+    }
 
     std::array<std::atomic<int>, 16> mAdc;
     std::atomic<int> mSrBits{0};
     std::array<std::atomic<int>, 64> mGpio;
     std::array<std::atomic<int>, 2> mSteps{};
-    std::array<std::atomic<bool>, 2> mRaw{};
-    std::array<std::atomic<bool>, 2> mClick{};
     std::atomic<long long> mSnapshots{0};
     // Engine name -> "/neb/<name>/ready" and ".../idle" came since its ReadyWatch.
     std::mutex mStateMutex;
     std::map<std::string, bool> mReady, mIdle;
     std::string mLastError;
 
-    std::mutex mOscMutex;
-    juce::OSCSender mEngine;
-    bool mEngineOpen = false, mListening = false;
-    std::string mPrefix;
-    // OscSendIntFloat's targets by port, kept open.
-    std::map<int, std::unique_ptr<juce::OSCSender>> mPortSenders;
+    bool mListening = false;
+    // The engines' targets, nebio's own table with JUCE sockets.
+    ::nebio::Targets mTargets;
 
     mutable std::mutex mLedMutex;
     std::array<std::array<float, 3>, 4> mEngineRgb{}, mStagedRgb{}, mRgb{};

@@ -13,9 +13,39 @@ namespace {
 constexpr int kClickPin[2] = {22, 26};  // ui.py: pitch, speed
 const char *const kLedPath[4] = {"/neb/led/pitch_pos", "/neb/led/pitch_neg", "/neb/led/speed_pos",
                                  "/neb/led/speed_neg"};
+
+// nebio's target table (targets.h) sends through this: one JUCE socket.
+class JuceLink : public ::nebio::Link {
+public:
+    bool Connect(int port) { return mSender.connect("127.0.0.1", port); }
+    ~JuceLink() override { mSender.disconnect(); }
+    void SendInt(const std::string &path, int value) override {
+        mSender.send(juce::OSCAddressPattern(path), (juce::int32) value);
+    }
+    void SendFloat(const std::string &path, double value) override {
+        mSender.send(juce::OSCAddressPattern(path), (float) value);
+    }
+    void SendIntFloat(const std::string &path, int i, double f) override {
+        mSender.send(juce::OSCAddressPattern(path), (juce::int32) i, (float) f);
+    }
+    void SendStrings(const std::string &path, const std::vector<std::string> &args) override {
+        juce::OSCMessage message{juce::OSCAddressPattern(path)};
+        for (auto &a : args) message.addString(juce::String(a));
+        mSender.send(message);
+    }
+
+private:
+    juce::OSCSender mSender;
+};
+
+std::unique_ptr<::nebio::Link> MakeLink(int port) {
+    auto link = std::make_unique<JuceLink>();
+    if (!link->Connect(port)) return nullptr;
+    return link;
+}
 }  // namespace
 
-SimNebio::SimNebio() {
+SimNebio::SimNebio() : mTargets(MakeLink) {
     // Knobs at noon; CV jacks unplugged (0 V reads 2048).
     for (auto &a : mAdc) a = 2048;
     // Pull-ups: an idle gate or encoder click reads 1.
@@ -25,8 +55,6 @@ SimNebio::SimNebio() {
 
 SimNebio::~SimNebio() {
     disconnect();
-    mEngine.disconnect();
-    for (auto &[port, sender] : mPortSenders) sender->disconnect();
 }
 
 void SimNebio::setPot(int channel, double value) {
@@ -43,21 +71,21 @@ void SimNebio::setButton(int bit, bool down) {
 void SimNebio::setGate(int pin, bool high) { mGpio[pin] = high ? 0 : 1; }
 
 void SimNebio::turnEncoder(int id, int steps) {
-    if (mRaw[id])
-        sendToEngine(mPrefix + "/enc/" + (id == kPitch ? "pitch" : "speed"), steps);
+    if (raw(id))
+        sendRaw(id, false, steps);
     else
         mSteps[id] += steps;
 }
 
 void SimNebio::setEncoderPressed(int id, bool down) {
     mGpio[kClickPin[id]] = down ? 0 : 1;
-    if (mRaw[id] || mClick[id])
-        sendToEngine(mPrefix + "/enc/" + (id == kPitch ? "pitch" : "speed") + "/click", down ? 1 : 0);
+    if (clickRouted(id))
+        sendRaw(id, true, down ? 1 : 0);
 }
 
 std::array<float, 3> SimNebio::rgbLed(int id) const {
     std::lock_guard<std::mutex> lock(mLedMutex);
-    std::array<float, 3> out = mRaw[id / 2] ? mEngineRgb[id] : mRgb[id];
+    std::array<float, 3> out = raw(id / 2) ? mEngineRgb[id] : mRgb[id];
     if (mAnimating) {
         double t = juce::Time::getMillisecondCounterHiRes() / 1000.0;
         float level = 1.0f;
@@ -181,23 +209,8 @@ int SimNebio::EncoderId(int aPinA, int aPinB) {
 }
 
 int SimNebio::EncoderSteps(int id) {
-    if (id < 0 || id > 1 || mRaw[id]) return 0;
+    if (id < 0 || id > 1 || raw(id)) return 0;
     return mSteps[id].exchange(0);
-}
-
-void SimNebio::EncoderSetRaw(int id, int on) {
-    if (id < 0 || id > 1) return;
-    mRaw[id] = on != 0;
-    mSteps[id] = 0;
-}
-
-void SimNebio::EncoderSetClick(int id, int on) {
-    if (id >= 0 && id < 2) mClick[id] = on != 0;
-}
-
-void SimNebio::EngineSet(const std::string &prefix) {
-    std::lock_guard<std::mutex> lock(mOscMutex);
-    mPrefix = prefix;
 }
 
 void SimNebio::LedClearEngine() {
@@ -216,50 +229,45 @@ void SimNebio::ListenerStop() {
     mListening = false;
 }
 
-int SimNebio::OscOpen(int port) {
-    std::lock_guard<std::mutex> lock(mOscMutex);
-    mEngine.disconnect();
-    mEngineOpen = mEngine.connect("127.0.0.1", port);
-    if (!mEngineOpen) mLastError = "could not open the engine's OSC port";
-    return mEngineOpen ? 0 : -1;
+int SimNebio::TargetAdd(const std::string &target, int port, int form, const std::string &prefix,
+                        const std::string &ownPrefix) {
+    if (form != 0 && form != 1) return -1;
+    auto f = form == 1 ? ::nebio::Form::kBus : ::nebio::Form::kPath;
+    if (mTargets.Add(target, port, f, prefix, ownPrefix)) return 0;
+    mLastError = "could not open the OSC target " + target;
+    return -1;
 }
 
-void SimNebio::OscClose() {
-    std::lock_guard<std::mutex> lock(mOscMutex);
-    mEngine.disconnect();
-    mEngineOpen = false;
+int SimNebio::TargetBus(const std::string &target, const std::string &name, int bus) {
+    return mTargets.SetBus(target, name, bus) ? 0 : -1;
 }
 
-void SimNebio::OscSendInt(const std::string &path, int value) {
-    std::lock_guard<std::mutex> lock(mOscMutex);
-    if (mEngineOpen) mEngine.send(juce::OSCAddressPattern(path), (juce::int32) value);
+void SimNebio::TargetSendFloat(const std::string &target, const std::string &name, double value) {
+    mTargets.Send(target, name, value);
 }
 
-void SimNebio::OscSendFloat(const std::string &path, double value) {
-    std::lock_guard<std::mutex> lock(mOscMutex);
-    if (mEngineOpen) mEngine.send(juce::OSCAddressPattern(path), (float) value);
+void SimNebio::TargetSendInt(const std::string &target, const std::string &name, int value) {
+    mTargets.SendInt(target, name, value);
 }
 
-void SimNebio::OscSendStrings(int port, const std::string &path, const std::vector<std::string> &args) {
-    juce::OSCMessage message{juce::OSCAddressPattern(path)};
-    for (auto &a : args) message.addString(juce::String(a));
-    juce::OSCSender sender;
-    if (sender.connect("127.0.0.1", port)) sender.send(message);
+void SimNebio::TargetSendOwnInt(const std::string &target, const std::string &name, int value) {
+    mTargets.SendOwnInt(target, name, value);
 }
 
-void SimNebio::OscSendIntFloat(int port, const std::string &path, int i, double f) {
-    std::lock_guard<std::mutex> lock(mOscMutex);
-    auto &sender = mPortSenders[port];
-    if (!sender) {
-        sender = std::make_unique<juce::OSCSender>();
-        sender->connect("127.0.0.1", port);
-    }
-    sender->send(juce::OSCAddressPattern(path), (juce::int32) i, (float) f);
+void SimNebio::TargetSendOwnStrings(const std::string &target, const std::string &name,
+                                    const std::vector<std::string> &args) {
+    mTargets.SendOwnStrings(target, name, args);
 }
 
-void SimNebio::sendToEngine(const std::string &path, int value) {
-    std::lock_guard<std::mutex> lock(mOscMutex);
-    if (mEngineOpen) mEngine.send(juce::OSCAddressPattern(path), (juce::int32) value);
+int SimNebio::TargetEncoder(const std::string &target, int id, int mode) {
+    if (id < 0 || id > 1 || mode < 0 || mode > 2) return -1;
+    auto m = mode == 1 ? ::nebio::EncoderMode::kRaw
+                       : (mode == 2 ? ::nebio::EncoderMode::kClick : ::nebio::EncoderMode::kOff);
+    bool was = raw(id);
+    if (!mTargets.SetEncoder(target, id, m)) return -1;
+    // Steps from before the switch belong to nobody.
+    if (raw(id) != was) mSteps[id] = 0;
+    return 0;
 }
 
 void SimNebio::ReadyWatch(const std::string &engine) {

@@ -74,6 +74,8 @@ neb "echo '$NEB_ROOT_PW' | sudo -S -p '' bash -c '
     # Quiet mode unbinds the USB controller: no stick until it is on again.
     usb=/tmp/usb_power.sh
     stick=/tmp/stick.sh
+    # A Windows checkout has CRLF (the zip is converted, these two are not).
+    sed -i \"s/\r\$//\" \$usb \$stick
     usb_was_on=1
     bash \$usb status || usb_was_on=0
     bash \$usb on

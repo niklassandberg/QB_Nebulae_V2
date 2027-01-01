@@ -1,16 +1,21 @@
 // nebio's input and LED logic without hardware: debounce, the gates' Schmitt
 // trigger hold-off, changes kept until read, the encoder decoder, the LED bar,
-// the PCA9685 registers and the LED values.
+// the PCA9685 registers, the LED values and the OSC targets.
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "inputlogic.h"
 #include "ledlogic.h"
 #include "nebio_bar.h"
+#include "targets.h"
 
 using namespace nebio;
 
@@ -42,6 +47,150 @@ int Steps(const std::vector<int> &aStates) {
 }
 
 constexpr int64_t kMs = 1000000;
+
+// What the target links sent, "<port> <path> <args>", and how many are open.
+struct LinkLog {
+    std::mutex mutex;
+    std::vector<std::string> sent;
+    std::atomic<int> open{0};
+
+    void Add(const std::string &aLine) {
+        std::lock_guard<std::mutex> lock(mutex);
+        sent.push_back(aLine);
+    }
+    std::vector<std::string> Take() {
+        std::lock_guard<std::mutex> lock(mutex);
+        std::vector<std::string> out;
+        out.swap(sent);
+        return out;
+    }
+};
+
+class FakeLink : public Link {
+public:
+    FakeLink(LinkLog &aLog, int aPort) : mLog(aLog), mPort(std::to_string(aPort)) { ++mLog.open; }
+    ~FakeLink() override { --mLog.open; }
+    void SendInt(const std::string &aPath, int aValue) override {
+        mLog.Add(mPort + " " + aPath + " i" + std::to_string(aValue));
+    }
+    void SendFloat(const std::string &aPath, double aValue) override {
+        mLog.Add(mPort + " " + aPath + " f" + Number(aValue));
+    }
+    void SendIntFloat(const std::string &aPath, int aI, double aF) override {
+        mLog.Add(mPort + " " + aPath + " i" + std::to_string(aI) + " f" + Number(aF));
+    }
+    void SendStrings(const std::string &aPath, const std::vector<std::string> &aArgs) override {
+        std::string line = mPort + " " + aPath;
+        for (auto &a : aArgs) line += " s" + a;
+        mLog.Add(line);
+    }
+
+private:
+    static std::string Number(double aValue) {
+        char buf[32];
+        std::snprintf(buf, sizeof buf, "%g", aValue);
+        return buf;
+    }
+    LinkLog &mLog;
+    std::string mPort;
+};
+
+using Lines = std::vector<std::string>;
+
+void TargetTests() {
+    LinkLog log;
+    Targets t([&](int aPort) -> std::unique_ptr<Link> {
+        // A port that cannot be opened.
+        if (aPort == 9999) return nullptr;
+        return std::make_unique<FakeLink>(log, aPort);
+    });
+
+    Check(t.Add("pd", 3000, Form::kPath, "", "/pd"), "target: add pd");
+    Check(t.Add("sclang", 3010, Form::kPath, "/sclang", "/sclang"), "target: add sclang");
+    Check(t.Add("scsynth", 57110, Form::kBus, "", ""), "target: add scsynth");
+    Check(t.SetBus("scsynth", "freq", 16000), "target: a bus");
+    Check(!t.SetBus("nothing", "freq", 1), "target: no bus without the target");
+    t.Send("pd", "freq", 0.5);
+    t.SendInt("sclang", "gate", 1);
+    t.Send("scsynth", "freq", 0.25);
+    t.Send("scsynth", "nobus", 1);
+    t.SendOwnInt("pd", "save", 1);
+    t.SendOwnStrings("sclang", "loadScFile", {"a.scd", "routes"});
+    Check(log.Take() == Lines({"3000 /freq f0.5", "3010 /sclang/gate i1",
+                               "57110 /c_set i16000 f0.25", "3000 /pd/save i1",
+                               "3010 /sclang/loadScFile sa.scd sroutes"}),
+          "target: path and bus forms, the own prefix");
+
+    Check(!t.Add("", 3000, Form::kPath, "", "") && !t.Add("x", 0, Form::kPath, "", "") &&
+              !t.Add("x", 70000, Form::kPath, "", "") && !t.Add("x", 9999, Form::kPath, "", "") &&
+              !t.Has("x"),
+          "target: no name, a bad port or a port not opened");
+
+    // Two engines cross-fading: each its own target, both take the raw pitch.
+    Check(t.Add("pd.2", 3001, Form::kPath, "", "/pd"), "target: a second pd");
+    t.Send("pd", "freq", 1);
+    t.Send("pd.2", "freq", 2);
+    Check(log.Take() == Lines({"3000 /freq f1", "3001 /freq f2"}), "target: two at once");
+    Check(t.Encoder(0) == EncoderMode::kOff, "encoder: nobody takes it");
+    Check(t.SetEncoder("pd", 0, EncoderMode::kRaw) && t.SetEncoder("pd.2", 0, EncoderMode::kRaw) &&
+              t.SetEncoder("sclang", 1, EncoderMode::kClick),
+          "encoder: set per target");
+    Check(!t.SetEncoder("nothing", 0, EncoderMode::kRaw) &&
+              !t.SetEncoder("pd", 2, EncoderMode::kRaw),
+          "encoder: no such target or encoder");
+    Check(t.Encoder(0) == EncoderMode::kRaw && t.Encoder(1) == EncoderMode::kClick,
+          "encoder: the most");
+    t.SendEncoder(0, false, 3);
+    t.SendEncoder(0, true, 1);
+    t.SendEncoder(1, false, 2);
+    t.SendEncoder(1, true, 1);
+    Check(log.Take() == Lines({"3000 /pd/enc/pitch i3", "3001 /pd/enc/pitch i3",
+                               "3000 /pd/enc/pitch/click i1", "3001 /pd/enc/pitch/click i1",
+                               "3010 /sclang/enc/speed/click i1"}),
+          "encoder: steps to raw targets, clicks also to click targets");
+
+    int before = log.open;
+    t.Remove("pd");
+    t.Send("pd", "freq", 3);
+    t.SendOwnInt("pd", "save", 1);
+    t.SendEncoder(0, false, 1);
+    Check(log.Take() == Lines({"3001 /pd/enc/pitch i1"}) && !t.Has("pd") && log.open == before - 1,
+          "target: removed, its socket closed, its sends and encoders gone");
+    t.Remove("pd");
+
+    before = log.open;
+    Check(t.Add("pd.2", 3002, Form::kPath, "", "/pd"), "target: replaced");
+    t.Send("pd.2", "freq", 4);
+    Check(log.Take() == Lines({"3002 /freq f4"}) && log.open == before &&
+              t.Encoder(0) == EncoderMode::kOff,
+          "target: the old socket and its encoders gone");
+
+    t.Clear();
+    t.Send("sclang", "gate", 1);
+    Check(log.open == 0 && log.Take().empty() && !t.Has("sclang") &&
+              t.Encoder(1) == EncoderMode::kOff,
+          "target: clear closes all");
+
+    // The input thread sends while Nebulae's thread adds and removes.
+    std::atomic<bool> stop{false};
+    std::thread sender([&] {
+        while (!stop) {
+            t.SendOwnInt("prog", "enc/pitch", 1);
+            t.SendEncoder(0, false, 1);
+        }
+    });
+    for (int i = 0; i < 2000; ++i) {
+        t.Add("prog", 3020 + i % 3, Form::kPath, "", "/prog");
+        t.SetEncoder("prog", 0, EncoderMode::kRaw);
+        t.Remove("prog");
+    }
+    stop = true;
+    sender.join();
+    log.Take();
+    t.SendOwnInt("prog", "enc/pitch", 1);
+    t.SendEncoder(0, false, 1);
+    Check(log.open == 0 && log.Take().empty(), "target: removed while another thread sends");
+}
 
 }  // namespace
 
@@ -223,6 +372,8 @@ int main() {
     Check(hsv(1.0 / 3) == std::vector<double>({0, 1, 0}), "rainbow: green");
     Check(hsv(2.0 / 3) == std::vector<double>({0, 0, 1}), "rainbow: blue");
     Check(hsv(1.0 / 6) == std::vector<double>({1, 1, 0}), "rainbow: yellow");
+
+    TargetTests();
 
     std::printf("%s (%d failures)\n", gFailures ? "FAILED" : "all nebio tests passed", gFailures);
     return gFailures ? 1 : 0;

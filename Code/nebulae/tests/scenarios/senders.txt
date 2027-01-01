@@ -3,8 +3,7 @@ time 50
 sc.const
 calls
 calls
-# nebio.cpp: the engine's port, the ready handshake, the engine's messages
-n.osc_is_open
+# nebio.cpp: the ready handshake, the engine's messages
 ret ready_sc i:0
 sc.wait f:0.05
 ret ready_sc i:1
@@ -12,27 +11,23 @@ sc.wait f:0.05
 sc.wait i:0
 calls
 n.ready_watch s:sc
-n.osc_open i:3010
-ret osc_is_open i:1
-n.osc_is_open
-n.osc_close
 calls
-# osc_send_int: always sent (no change check)
-n.osc_send_int s:/sclang/save i:1
-n.osc_send_int s:/sclang/save i:1
-n.osc_send_int s:/sclang/quit i:0
-n.osc_send_int s:/sclang/free f:2.0
-n.osc_send_int_float i:57110 s:/c_set i:3 f:0.5
+# target_send_own_int: always sent (no change check)
+n.target_send_own_int s:sclang s:save i:1
+n.target_send_own_int s:sclang s:save i:1
+n.target_send_own_int s:sclang s:quit i:0
+n.target_send_own_int s:sclang s:free f:2.0
 calls
 # nebio.cpp functions the handlers call
-n.osc_send s:/sclang/x f:0.5
-n.osc_send s:/sclang/x i:1
-n.osc_open i:3023
-ret osc_open i:-1
-n.osc_open f:3023.9
-n.osc_send s:/lab/speed i:1
-n.osc_send s:/lab/speed f:-0.5
-n.osc_close
+n.target_send s:sclang s:x f:0.5
+n.target_send s:sclang s:x i:1
+ret target_add i:-1
+n.target_add s:lab i:3023 i:0 s: s:/lab
+ret target_add i:0
+n.target_add s:lab f:3023.9 i:0 s: s:/lab
+n.target_send s:lab s:speed i:1
+n.target_send s:lab s:speed f:-0.5
+n.target_remove s:lab
 n.card_clip_count
 ret card_clip_count i:-1
 n.card_clip_count
@@ -40,13 +35,13 @@ n.stats
 n.last_error
 n.led_clear_engine
 calls
-n.encoder_set_raw s:speed b:True
-n.encoder_set_raw s:pitch i:0
-n.encoder_set_raw s:volume b:True
+n.target_encoder s:sclang s:speed i:1
+n.target_encoder s:sclang s:pitch i:0
+n.target_encoder s:sclang s:volume i:1
 n.encoder_raw s:pitch
 ret encoder_raw i:1
 n.encoder_raw s:speed
-n.encoder_set_click s:speed b:True
+n.target_encoder s:sclang s:speed i:2
 n.encoder_id i:5 i:6
 n.encoder_steps i:0
 n.set_eol b:True

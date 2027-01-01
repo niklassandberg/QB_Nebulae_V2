@@ -6,6 +6,9 @@
 
 namespace neb {
 
+// Pd on aPort, as PdEngine::Targets gives it (also the tests).
+std::vector<nebio::TargetSpec> PdTargets(int aPort);
+
 class PdEngine : public Engine {
 public:
     using Engine::Engine;
@@ -18,10 +21,14 @@ public:
     bool Start(EncoderControlHandler &aHandler, const std::string &aName, const std::string &aPath,
                const NebConfig &aConfig, const JackSettings &aJack, const AudioDevice &aAudio,
                const OnIdle &aOnIdle) override;
+    std::vector<nebio::TargetSpec> Targets(const std::string &aName,
+                                           const NebConfig &aConfig) const override;
     MixSlot Slot() const override { return MixSlot::kPd; }
-    void Stop() override { mHost.StopPd(); }
     std::string Name() const override { return "pd"; }
     bool HasAlsa(const NebConfig &) const override { return true; }
+
+protected:
+    void StopEngine() override { mHost.StopPd(); }
 
 private:
     std::vector<std::string> AudioFlags(const std::string &aName, const NebConfig &aConfig,

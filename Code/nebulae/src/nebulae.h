@@ -39,6 +39,11 @@ public:
     void Load(const std::string &aBank, const std::string &aInstr);
     // The engine exits; load() starts one again.
     void Stop();
+    // bootinstr.txt for the chosen instrument as it plays with the settings
+    // now, before a restart (UserInterface::mBeforeRestart): a setting that
+    // needs one (live mode, run_as_jack) then starts the boot's early engines
+    // on the same audio, in both directions.
+    void WriteBootInstr();
 
     ControlHandler *Handler() { return mCHandle.get(); }
     UserInterface *GetUserInterface() { return mUi.get(); }
@@ -46,6 +51,19 @@ public:
     std::string mNewBank, mNewInstr, mCurrentInstr;
 
 private:
+    // How an instrument plays with the settings now; the start and
+    // bootinstr.txt both take it from AudioFor().
+    struct Audio {
+        AudioApi api;
+        AudioDevice device;
+        JackSettings jack;
+        std::optional<EngineBuffer> sc;  // the SC bank's server options
+    };
+    // Through JACK in live mode, by the setting and for an engine without
+    // ALSA, else on the card; aConfig after live::Apply.
+    Audio AudioFor(const std::string &aBank, const std::string &aName, const Engine &aEngine,
+                   const NebConfig &aConfig);
+    void WriteBootInstr(const std::string &aBank, const std::string &aInstr, const Audio &aAudio);
     std::pair<std::string, std::string> FirstInstrument();
     // aPath: the instrument's file, empty: the bank's (InstrumentPath).
     void StartEngine(const std::string &aBank, const std::string &aName, const std::string &aPath = "");
@@ -70,6 +88,9 @@ private:
     Conductor mOrcHandle;
     EngineSet mEngines;
     EngineFader mFader;
+    // The instrument chosen (a fallback that runs instead is not): what
+    // WriteBootInstr() writes.
+    std::string mChosenBank, mChosenInstr;
     // The engine of the running handler; nullptr: none. mApi: how it plays.
     Engine *mEngine = nullptr;
     AudioApi mApi = AudioApi::Jack;

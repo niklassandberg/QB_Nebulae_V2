@@ -615,36 +615,42 @@ bool Inputs::ClickPressed(int aId) const {
     return s >= 0 && mPinDebounce[s].stable == 0;  // pulled up, pressed = 0
 }
 
-void Inputs::SetEncoderRaw(int aId, bool aOn) {
-    if (aId < 0 || aId > 1) return;
+bool Inputs::SetTargetEncoder(const std::string &aTarget, int aId, EncoderMode aMode) {
+    if (aId < 0 || aId > 1) return false;
     std::lock_guard<std::mutex> lock(mRawMutex);
-    RawState &r = mRaw[aId];
-    if (r.on == aOn) return;
-    mEnc[aId].steps.exchange(0);  // steps from before the switch belong to nobody
-    r.lastDir = 0;
-    bool clickBefore = r.SendsClick();
-    r.on = aOn;
-    RouteChanged(aId, clickBefore);
-    LogInfo("encoder %s: %s", aId == 0 ? "pitch" : "speed",
-            aOn ? "raw (engine)" : "hybrid (Nebulae)");
+    // A press this target got keeps its release when it stops taking clicks.
+    if (mRaw[aId].pressed && aMode == EncoderMode::kOff)
+        TheTargets().SendOwnInt(aTarget, std::string("enc/") + kEncName[aId] + "/click", 0);
+    if (!TheTargets().SetEncoder(aTarget, aId, aMode)) return false;
+    ApplyRaw(aId);
+    return true;
 }
 
-void Inputs::SetEncoderClick(int aId, bool aOn) {
-    if (aId < 0 || aId > 1) return;
+void Inputs::TargetEncodersChanged() {
     std::lock_guard<std::mutex> lock(mRawMutex);
-    RawState &r = mRaw[aId];
-    if (r.click == aOn) return;
-    bool clickBefore = r.SendsClick();
-    r.click = aOn;
-    RouteChanged(aId, clickBefore);
+    for (int id = 0; id < 2; ++id) ApplyRaw(id);
 }
 
-void Inputs::SetEnginePrefix(const std::string &aPrefix) {
-    std::lock_guard<std::mutex> lock(mRawMutex);
-    for (int id = 0; id < 2; ++id) {
-        mRaw[id].stepsPath = aPrefix + "/enc/" + kEncName[id];
-        mRaw[id].clickPath = mRaw[id].stepsPath + "/click";
+// mRawMutex held: raw while any target takes it.
+void Inputs::ApplyRaw(int aId) {
+    RawState &r = mRaw[aId];
+    EncoderMode mode = TheTargets().Encoder(aId);
+    bool on = mode == EncoderMode::kRaw;
+    bool click = mode == EncoderMode::kClick;
+    bool clickBefore = r.SendsClick();
+    if (r.on != on) {
+        mEnc[aId].steps.exchange(0);  // steps from before the switch belong to nobody
+        r.lastDir = 0;
+        LogInfo("encoder %s: %s", aId == 0 ? "pitch" : "speed",
+                on ? "raw (engine)" : "hybrid (Nebulae)");
     }
+    r.on = on;
+    r.click = click;
+    if (clickBefore != r.SendsClick()) RouteChanged(aId, clickBefore);
+}
+
+void Inputs::SendRaw(int aId, bool aClick, int aValue) {
+    TheTargets().SendEncoder(aId, aClick, aValue);
 }
 
 // mRawMutex held. Click routing started: a click held now is skipped until it
@@ -656,7 +662,7 @@ void Inputs::RouteChanged(int aId, bool aClickBefore) {
         r.pressed = false;
         r.waitRelease = ClickPressed(aId);
     } else if (aClickBefore && !clickNow && r.pressed) {
-        Engine().SendInt(mRaw[aId].clickPath.c_str(), 0);
+        SendRaw(aId, true, 0);
         r.pressed = false;
     }
     mAnyRaw = mRaw[0].SendsClick() || mRaw[1].SendsClick();
@@ -679,7 +685,7 @@ void Inputs::SendRawEncoders(const int aClickLevel[2]) {
             int steps = mEnc[id].steps.exchange(0);
             if (steps != 0) {
                 int dir = steps > 0 ? 1 : -1;
-                if (dir == r.lastDir) Engine().SendInt(r.stepsPath.c_str(), steps);
+                if (dir == r.lastDir) SendRaw(id, false, steps);
                 r.lastDir = dir;
             }
         }
@@ -689,7 +695,7 @@ void Inputs::SendRawEncoders(const int aClickLevel[2]) {
             if (!pressed) r.waitRelease = false;
         } else if (pressed != r.pressed) {
             r.pressed = pressed;
-            Engine().SendInt(mRaw[id].clickPath.c_str(), pressed ? 1 : 0);
+            SendRaw(id, true, pressed ? 1 : 0);
         }
     }
 }

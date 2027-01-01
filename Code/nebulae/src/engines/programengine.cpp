@@ -31,6 +31,16 @@ bool ProgramEngine::HasAlsa(const NebConfig &aConfig) const {
     return v && Strip(*v) == "on";
 }
 
+// Controls as "/<name>", its own messages and raw encoders under its name.
+std::vector<nebio::TargetSpec> ProgramTargets(const std::string &aName, int aPort) {
+    return {{aName, aPort, nebio::TargetForm::kPath, "", OscPrefix(aName), kNebMessages, {}}};
+}
+
+std::vector<nebio::TargetSpec> ProgramEngine::Targets(const std::string &aName,
+                                                      const NebConfig &aConfig) const {
+    return ProgramTargets(aName, OscPort(aName, aConfig, kProgPort));
+}
+
 bool ProgramEngine::Start(EncoderControlHandler &aHandler, const std::string &aName,
                           const std::string &aPath, const NebConfig &aConfig,
                           const JackSettings &aJack, const AudioDevice &aAudio, const OnIdle &aOnIdle) {
@@ -67,6 +77,7 @@ bool ProgramEngine::Start(EncoderControlHandler &aHandler, const std::string &aN
                             fs::perms::others_read | fs::perms::others_exec,
                         ec);
     }
+    AddTargets(aName, aConfig);
     WatchReady();
     StartProcess(cmd, aHandler.mOscPort, aName);
     // Programs with neb_jack_buffer.h send /neb/prog/ready at their first JACK

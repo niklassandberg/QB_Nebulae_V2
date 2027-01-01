@@ -1,6 +1,6 @@
 // Base for the SuperCollider, Pd and programs
-// banks: the same nebconfig block and behaviour for all, the engine reached by
-// OSC on oscPort. SC overrides how a value reaches its engine.
+// banks: the same nebconfig block and behaviour for all, the engine reached
+// through its OSC targets by name (Engine::Targets, nebio).
 #pragma once
 
 #include <map>
@@ -55,22 +55,22 @@ public:
         mSentValues.clear();
         SendBound(aName, aValue, true);
     }
-    // How a value reaches the bank's engine.
+    // The engine's OSC targets (Engine::Targets), before SetConfig: the
+    // addresses resolve with them. The first takes Nebulae's own messages and
+    // the raw encoders.
+    void SetTargets(std::vector<nebio::TargetSpec> aTargets) { mTargets = std::move(aTargets); }
+    const std::string &MainTarget() const;
+    // How a value reaches the engine: aPath is what EnginePath() gave.
     virtual void SendPath(const std::string &aPath, double aValue);
-    virtual void OpenEngine();
-    virtual void CloseEngine();
-    // Nebulae's own messages to the engine are "<prefix>/save", ...: a
-    // program's name (OscPrefix); SC and Pd have their own.
-    virtual std::string EnginePrefix() const { return OscPrefix(mCurrentInstr); }
-    virtual std::set<std::string> ReservedPaths() const { return neb::ReservedPaths(EnginePrefix()); }
-    // The engine's path of an address of the block ("<target>:<name>"), once
-    // at load; nullopt: not this engine's (the instrument is refused).
+    // The addresses that would reach a target's own messages.
+    virtual std::set<std::string> ReservedPaths() const;
+    // An address of the block ("<target>:<name>") as SendPath() takes it, once
+    // at load; nullopt: not one of this engine's targets (the instrument is
+    // refused).
     virtual std::optional<std::string> EnginePath(const std::string &aAddress) const;
-    // The target of this bank's addresses: a program's name, "pd".
-    virtual std::string EngineTarget() const { return mCurrentInstr; }
-    // Nebulae's own "<prefix>/<name> <value>" to the engine's port.
+    // Nebulae's own message to the engine: "<own prefix>/<name> <value>".
     void SendEngine(const std::string &aName, int aValue = 0) {
-        nebio::OscSendInt(EnginePrefix() + "/" + aName, aValue);
+        nebio::TargetSendOwnInt(MainTarget(), aName, aValue);
     }
     virtual ControlMode EngineMode() const = 0;
     // Every value of a route goes through here: never to a reserved path.
@@ -112,6 +112,7 @@ public:
         std::string curve;
     };
     int mOscPort;
+    std::vector<nebio::TargetSpec> mTargets;
     std::map<std::string, std::vector<Target>> mBindings;  // control -> its send: lines, engine paths
     std::map<std::string, double> mOscSent;
     // Each control's value when its send: lines were last sent: an unchanged

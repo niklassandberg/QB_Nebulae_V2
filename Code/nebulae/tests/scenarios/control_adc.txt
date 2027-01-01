@@ -152,8 +152,5 @@ raw.new r speed
 raw.getValue r
 raw.setValue r f:0.3
 raw.setIgnoreHID r b:True
-raw.setActive r b:True
-raw.setActive r b:False
 raw.new r2 volume
-raw.setActive r2 b:True
 calls

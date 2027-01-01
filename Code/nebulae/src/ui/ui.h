@@ -109,6 +109,9 @@ public:
     nebio::Color BlendColor(const nebio::Color &aA, const nebio::Color &aB, double aAmount) const;
 
     ControlHandler *mControlhandler;
+    // Before every restart of Nebulae or the Pi from here: what the next start
+    // needs is written with the settings now (Nebulae::WriteBootInstr).
+    std::function<void()> mBeforeRestart;
     std::optional<std::string> mCurrentInstr;
     int mLedState = 1;
     nebio::LedDriver mLedDriver;

@@ -6,6 +6,10 @@
 
 namespace neb {
 
+// The program aName on aPort, as ProgramEngine::Targets gives it (also the
+// tests).
+std::vector<nebio::TargetSpec> ProgramTargets(const std::string &aName, int aPort);
+
 class ProgramEngine : public Engine {
 public:
     using Engine::Engine;
@@ -18,6 +22,8 @@ public:
     bool Start(EncoderControlHandler &aHandler, const std::string &aName, const std::string &aPath,
                const NebConfig &aConfig, const JackSettings &aJack, const AudioDevice &aAudio,
                const OnIdle &aOnIdle) override;
+    std::vector<nebio::TargetSpec> Targets(const std::string &aName,
+                                           const NebConfig &aConfig) const override;
     MixSlot Slot() const override { return MixSlot::kPrograms; }
     // Only a program that says so (alsa,on: Programs/common/neb_audio.h).
     bool HasAlsa(const NebConfig &aConfig) const override;

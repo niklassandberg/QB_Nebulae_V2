@@ -13,8 +13,6 @@ public:
     using EncoderControlHandler::EncoderControlHandler;
 
     ControlMode EngineMode() const override { return ControlMode::PureData; }
-    std::string EnginePrefix() const override { return "/pd"; }
-    std::string EngineTarget() const override { return "pd"; }
 };
 
 }  // namespace neb

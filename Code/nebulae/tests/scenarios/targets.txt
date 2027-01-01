@@ -1,0 +1,30 @@
+# nebio.cpp: the engines' OSC targets by name (nebio's target table)
+time 50
+calls
+n.target_add s:scsynth i:57110 i:1 s: s:
+n.target_bus s:scsynth s:freq i:16000
+n.target_add s:sclang i:3010 i:0 s:/sclang s:/sclang
+n.target_add s:pd i:3000 i:0 s: s:/pd
+calls
+# a failed add is logged
+ret target_add i:-1
+n.target_add s:audrey i:3021 i:0 s: s:/audrey
+ret target_add i:0
+calls
+n.target_send s:scsynth s:freq f:0.5
+n.target_send_int s:sclang s:gate i:1
+n.target_send_own_int s:pd s:save i:1
+n.target_send_own_strings s:sclang s:loadScFile s:a.scd s:sclang:gate
+calls
+# two engines cross-fading: both take the raw pitch encoder, one the speed click
+n.target_add s:pd.2 i:3001 i:0 s: s:/pd
+n.target_encoder s:pd s:pitch i:1
+n.target_encoder s:pd.2 s:pitch i:1
+n.target_encoder s:sclang s:speed i:2
+calls
+ret target_encoder i:-1
+n.target_encoder s:nothing s:pitch i:1
+ret target_encoder i:0
+n.target_remove s:pd
+n.target_clear
+calls
